@@ -1,0 +1,711 @@
+{
+  "jobs": [
+    {
+      "id": "J17P01",
+      "member": "J17P01",
+      "filename": "J17P01_BUILD.jcl",
+      "title": "Build the target banking program",
+      "purpose": "Compile the adapted COBOL Module 15 source and bundled posting helper, then bind them as one versioned private BANK17 program object.",
+      "expected": "If both inner procedure steps return zero, RECPT SYSUT2 contains two records and the private PDSE contains BANK17. Keep the actual compiler, binder and directory evidence separately.",
+      "output_file": "expected-build-receipt.txt",
+      "preparation": [
+        "Prepare and verify a private FB80 source library and a separate empty executable PDSE for the same version under approved training allocation.",
+        "Transfer BANK17.cbl as fixed-format COBOL source with the site code-page translation. Preserve all sequence and code columns. Store it as ZUSER.JCL17.V001.SOURCE(BANK17).",
+        "Use the approved private qualifiers and confirm the local IGYWCL procedure, names of inner steps and supported options before submission."
+      ],
+      "observations": [
+        "Inspect JESJCL, the compiler and binder listings, both individual condition codes and the exact BANK17 load member.",
+        "Retain source and version identity, full build job ID, options and binder entry information before either run. If a build fails, select a fresh private version and keep the failure evidence."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Supply the training accounting data, job label and message class. The trailing comma continues the JOB statement."
+        },
+        {
+          "line": 2,
+          "text": "Request JCL and execution messages for the evidence packet."
+        },
+        {
+          "line": 3,
+          "text": "Restrict the build to a fresh executable library and the paired source."
+        },
+        {
+          "line": 4,
+          "text": "Invoke the site-approved IBM compile and link-edit procedure."
+        },
+        {
+          "line": 5,
+          "text": "Generate the object, compile literal CALLs as static, and avoid DLL and binder NAME card generation."
+        },
+        {
+          "line": 6,
+          "text": "Use compatible external names and request diagnostic listings. Verify the accepted options in the compiler listing."
+        },
+        {
+          "line": 7,
+          "text": "Bind compiler SYSIN to the uploaded fixed-format source member in the private versioned library."
+        },
+        {
+          "line": 8,
+          "text": "Direct binder output to member BANK17 and take exclusive allocation of the existing library for this build."
+        },
+        {
+          "line": 9,
+          "text": "Drop the inherited allocation overrides for this already allocated PDSE. Its own cataloged attributes apply."
+        },
+        {
+          "line": 10,
+          "text": "Require a normal zero from both named internal steps. A skipped binder cannot satisfy this test."
+        },
+        {
+          "line": 11,
+          "text": "Copy the two literal routing records after the exact branch is selected."
+        },
+        {
+          "line": 12,
+          "text": "Capture IEBGENER diagnostics in the message class."
+        },
+        {
+          "line": 13,
+          "text": "Route the two records to a separate spool DD."
+        },
+        {
+          "line": 14,
+          "text": "Request an unedited sequential copy without a utility control stream."
+        },
+        {
+          "line": 15,
+          "text": "Begin the input stream for the routing records."
+        },
+        {
+          "line": 16,
+          "text": "Print the qualified success result after both inner steps return zero."
+        },
+        {
+          "line": 17,
+          "text": "Remind the operator to record build identity and target evidence."
+        },
+        {
+          "line": 18,
+          "text": "End the two-record input stream."
+        },
+        {
+          "line": 19,
+          "text": "End the build receipt gate."
+        },
+        {
+          "line": 20,
+          "text": "End the submitted job."
+        }
+      ]
+    },
+    {
+      "id": "J17P02",
+      "member": "J17P02",
+      "filename": "J17P02_HOLD.jcl",
+      "title": "Run the original fixture and retain a held proposal",
+      "purpose": "Run the original COBOL Module 15 fixture through the actual target program and retain a held proposal separately from the master.",
+      "expected": "PAY returns normal RC 4 with 12 read, 4 accepted and 8 rejected. The closing proposal totals 1673.45. HOLD SYSUT2 contains two hold reminders.",
+      "output_file": "expected-held-notice.txt",
+      "preparation": [
+        "Require an accepted J17P01 build of BANK17 in the exact ZUSER.JCL17.V001.LOAD library. Use the same private version in both runs.",
+        "Use a held or browseable class that preserves these fixed logical records through width 400. Confirm the local DFSORT library, LE runtime access and disk unit.",
+        "Keep the deck with the run evidence. Preflight original widths before substituting any rows. The OUTREC trims only known fixture transport padding."
+      ],
+      "observations": [
+        "Check ACCTSTG and TXNSTG for zero, and PAY for normal RC 4 with HOLD reached. The later IEBGENER code cannot change the meaning of PAY.",
+        "Compare all four PAY outputs. Both occurrences of 00000008 must appear in REJECTS at original ordinals 8 and 9. The last malformed amount must remain visible.",
+        "Retain the actual job ID, source snapshot, load library, all emitted DD records and the hold notice for review."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the training run under the approved accounting and output settings. The comma continues the JOB."
+        },
+        {
+          "line": 2,
+          "text": "Request JES job, allocation, conversion and execution messages."
+        },
+        {
+          "line": 3,
+          "text": "Limit this case to its intended training records and component build."
+        },
+        {
+          "line": 4,
+          "text": "Stage the supplied records with IBM DFSORT."
+        },
+        {
+          "line": 5,
+          "text": "Keep DFSORT diagnostics separate from the staged records."
+        },
+        {
+          "line": 6,
+          "text": "Begin the in-stream input with 34-character payloads carried in padded JES records."
+        },
+        {
+          "line": 7,
+          "text": "Open the proposal with account 10001 and 1000.00. Preserve the twenty-character name field."
+        },
+        {
+          "line": 8,
+          "text": "Open the proposal with account 20002 and 500.00. Master IDs must be sorted and unique."
+        },
+        {
+          "line": 9,
+          "text": "Open account 30003 at zero. The final nine characters carry implied cents."
+        },
+        {
+          "line": 10,
+          "text": "End the fixture input stream."
+        },
+        {
+          "line": 11,
+          "text": "Allocate job-local disk work and pass it forward. Substitute the approved disk unit."
+        },
+        {
+          "line": 12,
+          "text": "Request one primary and one secondary track for the tiny fixture."
+        },
+        {
+          "line": 13,
+          "text": "Set fixed blocked 34-byte sequential records and let the system choose block size."
+        },
+        {
+          "line": 14,
+          "text": "Begin the IBM DFSORT control stream."
+        },
+        {
+          "line": 15,
+          "text": "Copy in original source order without sorting or dropping duplicates."
+        },
+        {
+          "line": 16,
+          "text": "Keep the 34 known source bytes, dropping only JES transport padding."
+        },
+        {
+          "line": 17,
+          "text": "End the control stream."
+        },
+        {
+          "line": 18,
+          "text": "Stage the supplied records with IBM DFSORT."
+        },
+        {
+          "line": 19,
+          "text": "Keep DFSORT diagnostics separate from the staged records."
+        },
+        {
+          "line": 20,
+          "text": "Begin the in-stream input with 28-character payloads carried in padded JES records."
+        },
+        {
+          "line": 21,
+          "text": "Preserve transfer 00000003 at the start of the raw input. The program later transfers 200.00 in transaction-ID order."
+        },
+        {
+          "line": 22,
+          "text": "Deposit 100.00 to 10001 for 00000001. The program posts it before the transfer."
+        },
+        {
+          "line": 23,
+          "text": "Withdraw 50.00 from 20002 for 00000002, before the transfer arrives in posting order."
+        },
+        {
+          "line": 24,
+          "text": "Attempt a 1.00 withdrawal from the still-zero 30003. Expect an insufficient-funds rejection."
+        },
+        {
+          "line": 25,
+          "text": "Try to transfer 1.00 to the absent destination 99999. Expect a missing-destination rejection."
+        },
+        {
+          "line": 26,
+          "text": "Try to transfer 1.00 between identical IDs. Expect a distinct-accounts rejection."
+        },
+        {
+          "line": 27,
+          "text": "Supply a zero-amount deposit. Expect an amount-validation rejection."
+        },
+        {
+          "line": 28,
+          "text": "Keep the first occurrence of 00000008, a deposit. The program rejects both duplicates."
+        },
+        {
+          "line": 29,
+          "text": "Keep the second occurrence of 00000008, a withdrawal. It keeps its own physical row identity."
+        },
+        {
+          "line": 30,
+          "text": "Supply X as the operation. Expect an unknown-operation rejection."
+        },
+        {
+          "line": 31,
+          "text": "Deposit 123.45 to account 30003 for 00000010. The application accepts the transaction."
+        },
+        {
+          "line": 32,
+          "text": "Keep the X in the amount. The row is the right width and fails numeric validation."
+        },
+        {
+          "line": 33,
+          "text": "End the fixture input stream."
+        },
+        {
+          "line": 34,
+          "text": "Allocate job-local disk work and pass it forward. Substitute the approved disk unit."
+        },
+        {
+          "line": 35,
+          "text": "Request one primary and one secondary track for the tiny fixture."
+        },
+        {
+          "line": 36,
+          "text": "Set fixed blocked 28-byte sequential records and let the system choose block size."
+        },
+        {
+          "line": 37,
+          "text": "Begin the IBM DFSORT control stream."
+        },
+        {
+          "line": 38,
+          "text": "Copy in original source order without sorting or dropping duplicates."
+        },
+        {
+          "line": 39,
+          "text": "Keep the 28 known source bytes, dropping only JES transport padding."
+        },
+        {
+          "line": 40,
+          "text": "End the control stream."
+        },
+        {
+          "line": 41,
+          "text": "Use the two job-local data sets only when both named producers completed normally with zero."
+        },
+        {
+          "line": 42,
+          "text": "Execute the target build derived from the COBOL Module 15 program and its posting helper."
+        },
+        {
+          "line": 43,
+          "text": "Find BANK17 in the exact private version used for the accepted build."
+        },
+        {
+          "line": 44,
+          "text": "Bind the staged FB34 account master to its COBOL ASSIGN name and release scratch after use."
+        },
+        {
+          "line": 45,
+          "text": "Bind FB28 transactions and release scratch after use. The program reads the original physical order."
+        },
+        {
+          "line": 46,
+          "text": "Write the candidate closing master to a stream separate from ACCTIN."
+        },
+        {
+          "line": 47,
+          "text": "Capture counts, totals and the reconciliation statement without print carriage control."
+        },
+        {
+          "line": 48,
+          "text": "Preserve rejected rows with their original ordinal and reason."
+        },
+        {
+          "line": 49,
+          "text": "Preserve accepted events in posting order, with amounts and balance evidence."
+        },
+        {
+          "line": 50,
+          "text": "Keep COBOL status text and sort diagnostics separate from the data outputs."
+        },
+        {
+          "line": 51,
+          "text": "Give Language Environment diagnostics their own spool definition."
+        },
+        {
+          "line": 52,
+          "text": "Give the runtime a separate destination for a formatted dump when applicable."
+        },
+        {
+          "line": 53,
+          "text": "Identify the host's DFSORT library for the internal COBOL sort. Substitute the site-approved library."
+        },
+        {
+          "line": 54,
+          "text": "Supply the first temporary disk work allocation for the internal sort."
+        },
+        {
+          "line": 55,
+          "text": "Supply a second temporary disk work allocation for the internal sort."
+        },
+        {
+          "line": 56,
+          "text": "Supply a third work allocation. These small quantities are for the supplied fixtures."
+        },
+        {
+          "line": 57,
+          "text": "Require normal BANK17 code 4. Unrelated return codes, a skipped PAY or an abend cannot select the notice."
+        },
+        {
+          "line": 58,
+          "text": "Copy the two literal routing records after the exact branch is selected."
+        },
+        {
+          "line": 59,
+          "text": "Capture IEBGENER diagnostics in the message class."
+        },
+        {
+          "line": 60,
+          "text": "Route the two records to a separate spool DD."
+        },
+        {
+          "line": 61,
+          "text": "Request an unedited sequential copy without a utility control stream."
+        },
+        {
+          "line": 62,
+          "text": "Begin the input stream for the routing records."
+        },
+        {
+          "line": 63,
+          "text": "Mark the business-rejection route after the actual BANK17 return code is observed."
+        },
+        {
+          "line": 64,
+          "text": "Remind the operator to keep the complete held-proposal evidence."
+        },
+        {
+          "line": 65,
+          "text": "End the two-record input stream."
+        },
+        {
+          "line": 66,
+          "text": "Close the qualified BANK17 return-code condition."
+        },
+        {
+          "line": 67,
+          "text": "Close the two-producer staging condition."
+        },
+        {
+          "line": 68,
+          "text": "End this job stream."
+        }
+      ],
+      "additional_outputs": [
+        {
+          "ddname": "ACCTOUT",
+          "step": "PAY",
+          "file": "expected-held-acctout.txt",
+          "detail": "3 logical records. Compare payload after removing only fixed-record end padding."
+        },
+        {
+          "ddname": "REPORT",
+          "step": "PAY",
+          "file": "expected-held-report.txt",
+          "detail": "11 logical records. Compare payload after removing only fixed-record end padding."
+        },
+        {
+          "ddname": "REJECTS",
+          "step": "PAY",
+          "file": "expected-held-rejects.txt",
+          "detail": "8 logical records. Compare payload after removing only fixed-record end padding."
+        },
+        {
+          "ddname": "AUDIT",
+          "step": "PAY",
+          "file": "expected-held-audit.txt",
+          "detail": "4 logical records. Compare payload after removing only fixed-record end padding."
+        }
+      ]
+    },
+    {
+      "id": "J17C01",
+      "member": "J17C01",
+      "filename": "J17C01_CLEAN.jcl",
+      "title": "Run the clean fixture and review a release candidate",
+      "purpose": "Run the same BANK17 build against the separate clean sample and reconcile a proposal for manual review.",
+      "expected": "PAY returns normal RC 0. Four records are read and accepted, with zero rejected. CANDIDAT SYSUT2 contains two review reminders.",
+      "output_file": "expected-clean-notice.txt",
+      "preparation": [
+        "Require an accepted J17P01 build of BANK17 in the exact ZUSER.JCL17.V001.LOAD library. Use the same private version in both runs.",
+        "Use a held or browseable class that preserves these fixed logical records through width 400. Confirm the local DFSORT library, LE runtime access and disk unit.",
+        "Keep the deck with the run evidence. Preflight original widths before substituting any rows. The OUTREC trims only known fixture transport padding."
+      ],
+      "observations": [
+        "Check both staging steps and PAY for zero and verify that CANDIDAT ran.",
+        "Compare PAY REPORT, AUDIT and ACCTOUT to their files. Closing total is 1673.45 and the report shows RECONCILIATION: OK.",
+        "Confirm that REJECTS has zero logical rows. A site can suppress an empty spool stream. Use actual run evidence with the zero report count to distinguish an empty stream from failed output.",
+        "Retain the four DD comparisons, actual RCs and independent reconciliation before marking the proposal a candidate. This job binds no active ledger."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the training run under the approved accounting and output settings. The comma continues the JOB."
+        },
+        {
+          "line": 2,
+          "text": "Request JES job, allocation, conversion and execution messages."
+        },
+        {
+          "line": 3,
+          "text": "Limit this case to its intended training records and component build."
+        },
+        {
+          "line": 4,
+          "text": "Stage the supplied records with IBM DFSORT."
+        },
+        {
+          "line": 5,
+          "text": "Keep DFSORT diagnostics separate from the staged records."
+        },
+        {
+          "line": 6,
+          "text": "Begin the in-stream input with 34-character payloads carried in padded JES records."
+        },
+        {
+          "line": 7,
+          "text": "Open the proposal with account 10001 and 1000.00. Preserve the twenty-character name field."
+        },
+        {
+          "line": 8,
+          "text": "Open the proposal with account 20002 and 500.00. Master IDs must be sorted and unique."
+        },
+        {
+          "line": 9,
+          "text": "Open account 30003 at zero. The final nine characters carry implied cents."
+        },
+        {
+          "line": 10,
+          "text": "End the fixture input stream."
+        },
+        {
+          "line": 11,
+          "text": "Allocate job-local disk work and pass it forward. Substitute the approved disk unit."
+        },
+        {
+          "line": 12,
+          "text": "Request one primary and one secondary track for the tiny fixture."
+        },
+        {
+          "line": 13,
+          "text": "Set fixed blocked 34-byte sequential records and let the system choose block size."
+        },
+        {
+          "line": 14,
+          "text": "Begin the IBM DFSORT control stream."
+        },
+        {
+          "line": 15,
+          "text": "Copy in original source order without sorting or dropping duplicates."
+        },
+        {
+          "line": 16,
+          "text": "Keep the 34 known source bytes, dropping only JES transport padding."
+        },
+        {
+          "line": 17,
+          "text": "End the control stream."
+        },
+        {
+          "line": 18,
+          "text": "Stage the supplied records with IBM DFSORT."
+        },
+        {
+          "line": 19,
+          "text": "Keep DFSORT diagnostics separate from the staged records."
+        },
+        {
+          "line": 20,
+          "text": "Begin the in-stream input with 28-character payloads carried in padded JES records."
+        },
+        {
+          "line": 21,
+          "text": "Keep 00000003 first in the clean fixture. The transfer still posts after 00000001 and 00000002."
+        },
+        {
+          "line": 22,
+          "text": "Deposit 100.00 to 10001 for 00000001. The program posts it before the transfer."
+        },
+        {
+          "line": 23,
+          "text": "Withdraw 50.00 from 20002 for 00000002, before the transfer arrives in posting order."
+        },
+        {
+          "line": 24,
+          "text": "Deposit 123.45 to account 30003 for 00000010. The application accepts the transaction."
+        },
+        {
+          "line": 25,
+          "text": "End the fixture input stream."
+        },
+        {
+          "line": 26,
+          "text": "Allocate job-local disk work and pass it forward. Substitute the approved disk unit."
+        },
+        {
+          "line": 27,
+          "text": "Request one primary and one secondary track for the tiny fixture."
+        },
+        {
+          "line": 28,
+          "text": "Set fixed blocked 28-byte sequential records and let the system choose block size."
+        },
+        {
+          "line": 29,
+          "text": "Begin the IBM DFSORT control stream."
+        },
+        {
+          "line": 30,
+          "text": "Copy in original source order without sorting or dropping duplicates."
+        },
+        {
+          "line": 31,
+          "text": "Keep the 28 known source bytes, dropping only JES transport padding."
+        },
+        {
+          "line": 32,
+          "text": "End the control stream."
+        },
+        {
+          "line": 33,
+          "text": "Use the two job-local data sets only when both named producers completed normally with zero."
+        },
+        {
+          "line": 34,
+          "text": "Execute the target build derived from the COBOL Module 15 program and its posting helper."
+        },
+        {
+          "line": 35,
+          "text": "Find BANK17 in the exact private version used for the accepted build."
+        },
+        {
+          "line": 36,
+          "text": "Bind the staged FB34 account master to its COBOL ASSIGN name and release scratch after use."
+        },
+        {
+          "line": 37,
+          "text": "Bind FB28 transactions and release scratch after use. The program reads the original physical order."
+        },
+        {
+          "line": 38,
+          "text": "Write the candidate closing master to a stream separate from ACCTIN."
+        },
+        {
+          "line": 39,
+          "text": "Capture counts, totals and the reconciliation statement without print carriage control."
+        },
+        {
+          "line": 40,
+          "text": "Preserve rejected rows with their original ordinal and reason."
+        },
+        {
+          "line": 41,
+          "text": "Preserve accepted events in posting order, with amounts and balance evidence."
+        },
+        {
+          "line": 42,
+          "text": "Keep COBOL status text and sort diagnostics separate from the data outputs."
+        },
+        {
+          "line": 43,
+          "text": "Give Language Environment diagnostics their own spool definition."
+        },
+        {
+          "line": 44,
+          "text": "Give the runtime a separate destination for a formatted dump when applicable."
+        },
+        {
+          "line": 45,
+          "text": "Identify the host's DFSORT library for the internal COBOL sort. Substitute the site-approved library."
+        },
+        {
+          "line": 46,
+          "text": "Supply the first temporary disk work allocation for the internal sort."
+        },
+        {
+          "line": 47,
+          "text": "Supply a second temporary disk work allocation for the internal sort."
+        },
+        {
+          "line": 48,
+          "text": "Supply a third work allocation. These small quantities are for the supplied fixtures."
+        },
+        {
+          "line": 49,
+          "text": "Require normal BANK17 code 0. Unrelated return codes, a skipped PAY or an abend cannot select the notice."
+        },
+        {
+          "line": 50,
+          "text": "Copy the two literal routing records after the exact branch is selected."
+        },
+        {
+          "line": 51,
+          "text": "Capture IEBGENER diagnostics in the message class."
+        },
+        {
+          "line": 52,
+          "text": "Route the two records to a separate spool DD."
+        },
+        {
+          "line": 53,
+          "text": "Request an unedited sequential copy without a utility control stream."
+        },
+        {
+          "line": 54,
+          "text": "Begin the input stream for the routing records."
+        },
+        {
+          "line": 55,
+          "text": "Use normal zero to mark a candidate pending the manual comparisons."
+        },
+        {
+          "line": 56,
+          "text": "Identify the review work that still precedes any release authorization."
+        },
+        {
+          "line": 57,
+          "text": "End the two-record input stream."
+        },
+        {
+          "line": 58,
+          "text": "Close the qualified BANK17 return-code condition."
+        },
+        {
+          "line": 59,
+          "text": "Close the two-producer staging condition."
+        },
+        {
+          "line": 60,
+          "text": "End this job stream."
+        }
+      ],
+      "additional_outputs": [
+        {
+          "ddname": "ACCTOUT",
+          "step": "PAY",
+          "file": "expected-clean-acctout.txt",
+          "detail": "3 logical records. Compare payload after removing only fixed-record end padding."
+        },
+        {
+          "ddname": "REPORT",
+          "step": "PAY",
+          "file": "expected-clean-report.txt",
+          "detail": "11 logical records. Compare payload after removing only fixed-record end padding."
+        },
+        {
+          "ddname": "REJECTS",
+          "step": "PAY",
+          "file": "expected-clean-rejects.txt",
+          "detail": "0 logical records. Compare payload after removing only fixed-record end padding."
+        },
+        {
+          "ddname": "AUDIT",
+          "step": "PAY",
+          "file": "expected-clean-audit.txt",
+          "detail": "4 logical records. Compare payload after removing only fixed-record end padding."
+        }
+      ]
+    }
+  ]
+}

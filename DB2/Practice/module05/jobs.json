@@ -1,0 +1,385 @@
+{
+  "execution": "transaction",
+  "jobs": [
+    {
+      "id": "DB05L01",
+      "member": "DB05L01",
+      "filename": "DB05L01_QUEUE.sql",
+      "title": "Change one private review task at a time",
+      "purpose": "Copy four original rejected records into a private review queue, mark one occurrence of a duplicate ID as reviewed, remove a closed queue task, and commit the changes.",
+      "expected": "Expect three queue rows in source-line order. Line 5 is absent, line 8 is REVIEWED, and lines 9 and 12 are OPEN. The raw stage and COBOL outcomes are unaffected.",
+      "output_file": "expected-queue.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Use the private schema holding the shared fixture with a new M05_QUEUE table name. Run each statement in one manual-commit session. For a repeat, start in a fresh training schema provisioned with the same fixture.",
+        "Run the INSERT source as a read-only SELECT first if practicing the preflight. It should find source lines 5, 8, 9 and 12. Preview the intended update and delete by both source line and original OPEN state.",
+        "Execute one statement at a time in the same manual-commit session, including COMMIT and ROLLBACK. Check each affected count before running the next statement."
+      ],
+      "observations": [
+        "Inspect the activity for 4 inserted, 1 updated and 1 deleted. Issue ROLLBACK immediately and investigate if a statement errors or any count differs. Proceed to COMMIT after confirming the three counts.",
+        "Both rows with ID 00000008 survive, but their review states differ. Use SOURCE_LINE to prove exactly which one changed.",
+        "The absence of line 5 applies to the private queue only. It remains a rejected source record in the shared tables."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Create a private queue table separate from the input and outcome evidence."
+        },
+        {
+          "line": 2,
+          "text": "Use the physical source line as the unique non-null key for this one batch."
+        },
+        {
+          "line": 3,
+          "text": "Keep the transaction identifier as eight characters so its leading zeros survive."
+        },
+        {
+          "line": 4,
+          "text": "Record the queue state independently of the original banking outcome."
+        },
+        {
+          "line": 5,
+          "text": "Carry the recorded reject reason into the queue as context."
+        },
+        {
+          "line": 6,
+          "text": "Finish the table definition."
+        },
+        {
+          "line": 7,
+          "text": "Place the selected rows in the private queue."
+        },
+        {
+          "line": 8,
+          "text": "Name the target columns in the same order as the selected values."
+        },
+        {
+          "line": 9,
+          "text": "Copy the source line, business ID and reason and give each new task its initial OPEN state."
+        },
+        {
+          "line": 10,
+          "text": "Use original staged input as the source of the record identity."
+        },
+        {
+          "line": 11,
+          "text": "Match the recorded disposition for the exact physical input record."
+        },
+        {
+          "line": 12,
+          "text": "Restrict the exercise to the four chosen rejected inputs. Check the insert count of four."
+        },
+        {
+          "line": 13,
+          "text": "Target the private queue for a state transition."
+        },
+        {
+          "line": 14,
+          "text": "Set the state for the rows that qualify under the next line."
+        },
+        {
+          "line": 15,
+          "text": "Select the first duplicate occurrence at its expected prior state. Expect one row."
+        },
+        {
+          "line": 16,
+          "text": "Remove a row from the private worklist after its exercise task has been closed."
+        },
+        {
+          "line": 17,
+          "text": "Limit the queue removal to the specified open source line. Expect one row."
+        },
+        {
+          "line": 18,
+          "text": "Make the queue changes durable after confirming the three DML counts."
+        },
+        {
+          "line": 19,
+          "text": "Read the queue identities, states and retained reasons after the commit."
+        },
+        {
+          "line": 20,
+          "text": "Read the private queue whose changes were just committed."
+        },
+        {
+          "line": 21,
+          "text": "Display the surviving tasks in deterministic original arrival order."
+        }
+      ]
+    },
+    {
+      "id": "DB05L02",
+      "member": "DB05L02",
+      "filename": "DB05L02_ROLLBACK.sql",
+      "title": "Restore the committed baseline after a rehearsal",
+      "purpose": "Commit a copy of the three opening balances, rehearse a provisional update and removal in one unit of work, then roll back both before reading the baseline again.",
+      "expected": "Expect the original three private opening balances after ROLLBACK. Account 10001 is again 1000.00 and account 30003 is present with 0.00.",
+      "output_file": "expected-rollback.txt",
+      "decimal_columns": [
+        "BALANCE"
+      ],
+      "preparation": [
+        "Choose a fresh private M05_ROLL_BAL name in the approved training schema with the banking fixture. Use one connection in manual-commit mode through the baseline commit, trial changes and rollback.",
+        "The first COMMIT belongs to setup. Verify 3 inserted opening balances before it. The next two changes belong to a new unit of work and must remain pending until ROLLBACK.",
+        "Execute one statement at a time in the same manual-commit session, including COMMIT and ROLLBACK. Check each affected count before running the next statement."
+      ],
+      "observations": [
+        "Expect affected row counts of 1 for the provisional +100.00 adjustment and 1 for the provisional removal. Count diagnostics describe qualification and do not establish a final disposition.",
+        "An optional same-session read before rollback would show 10001 at 1100.00 and leave only two rows. Stop and roll back if you encounter a statement error.",
+        "After rollback the balance is 1000.00 and the removed row exists again. If either provisional value survives, inspect the client commit mode, connection identity and command history."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Create a private balance copy for a controlled rollback demonstration."
+        },
+        {
+          "line": 2,
+          "text": "Keep one row per original account using the five-character key."
+        },
+        {
+          "line": 3,
+          "text": "Store money in a fixed-precision decimal column."
+        },
+        {
+          "line": 4,
+          "text": "Finish the table definition."
+        },
+        {
+          "line": 5,
+          "text": "Name the private columns receiving the copied keys and balances."
+        },
+        {
+          "line": 6,
+          "text": "Read the original account ID and opening balance as a pair."
+        },
+        {
+          "line": 7,
+          "text": "Copy all three original master records. Check the inserted row count."
+        },
+        {
+          "line": 8,
+          "text": "Establish the committed baseline that the later rollback will restore."
+        },
+        {
+          "line": 9,
+          "text": "Start a provisional change against the private balance copy."
+        },
+        {
+          "line": 10,
+          "text": "Increase the qualifying balance by the trial amount."
+        },
+        {
+          "line": 11,
+          "text": "Require the expected key and prior value. Expect one qualified row."
+        },
+        {
+          "line": 12,
+          "text": "Stage a second change in the same uncommitted unit of work."
+        },
+        {
+          "line": 13,
+          "text": "Restrict this trial removal to the one original zero-balance row."
+        },
+        {
+          "line": 14,
+          "text": "Back out both provisional changes while preserving the prior committed baseline."
+        },
+        {
+          "line": 15,
+          "text": "Select the keys and amounts needed to verify the restored baseline."
+        },
+        {
+          "line": 16,
+          "text": "Inspect the private table after rollback."
+        },
+        {
+          "line": 17,
+          "text": "Compare the restored keys in ascending order."
+        }
+      ]
+    },
+    {
+      "id": "DB05L03",
+      "member": "DB05L03",
+      "filename": "DB05L03_TRANSFER.sql",
+      "title": "Keep both sides of a training transfer together",
+      "purpose": "Rehearse original source line 1 in isolation with opening balances, commit both balance changes with a private evidence row, and reconcile the result.",
+      "expected": "Three balances remain. The origin ends at 800.00, destination at 700.00 and the third account at 0.00. The original source line 1 and amount 200.00 appear on the origin evidence row. The three balances still total 1500.00.",
+      "output_file": "expected-transfer.txt",
+      "decimal_columns": [
+        "BALANCE",
+        "TRANSFER_AMOUNT"
+      ],
+      "preparation": [
+        "Use new M05_XFER_BAL and M05_XFER_LOG tables in your approved schema and keep the same manual-commit session. Verify that the shared source line 1 is an A-status T from 10001 to 20002 for 200.00.",
+        "After confirming the three opening rows and committing setup, execute the guarded UPDATE through its semicolon. Advance only if Db2 reports two qualifying rows. On zero, one, or any SQL error, roll back the unit and stop.",
+        "Execute the evidence INSERT separately and expect one inserted row. Verify both balances and the evidence row in the same session if comparing before commit. Execute the second COMMIT only after these checks match.",
+        "Execute one statement at a time in the same manual-commit session, including COMMIT and ROLLBACK. Check each affected count before running the next statement."
+      ],
+      "observations": [
+        "The debit and credit use the same 200.00 amount. The total balance stays 1500.00. The evidence key is source line 1 for the one-batch fixture.",
+        "If you only debit or receive an unexpected count, a full rollback must also undo any uncommitted evidence row. The SQL file relies on the operator gates described above. Run the statements through those gates instead of sending an unattended script.",
+        "This exercise isolates a transfer from the held proposal. The COBOL proposal for the entire fixture also reflects deposits and withdrawals. Its different total must be reconciled against that wider set of outcomes."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Create the private balance target for this transfer simulation."
+        },
+        {
+          "line": 2,
+          "text": "Use the account identifier as the balance row key."
+        },
+        {
+          "line": 3,
+          "text": "Keep currency amounts exact to two decimal places."
+        },
+        {
+          "line": 4,
+          "text": "Finish defining the private balance target."
+        },
+        {
+          "line": 5,
+          "text": "Create a private table for the linked evidence row."
+        },
+        {
+          "line": 6,
+          "text": "Allow one evidence row for each physical source line in this one batch."
+        },
+        {
+          "line": 7,
+          "text": "Store the account taking the debit."
+        },
+        {
+          "line": 8,
+          "text": "Store the account receiving the credit."
+        },
+        {
+          "line": 9,
+          "text": "Keep the recorded transfer amount for reconciliation."
+        },
+        {
+          "line": 10,
+          "text": "Finish defining the evidence table."
+        },
+        {
+          "line": 11,
+          "text": "Name the private balance columns to populate."
+        },
+        {
+          "line": 12,
+          "text": "Read each original key with its opening balance."
+        },
+        {
+          "line": 13,
+          "text": "Use all three fixture accounts as the opening baseline."
+        },
+        {
+          "line": 14,
+          "text": "Commit setup after confirming three inserts and an empty log."
+        },
+        {
+          "line": 15,
+          "text": "Target the private balance table for both transfer effects."
+        },
+        {
+          "line": 16,
+          "text": "Choose the balance expression according to the account key."
+        },
+        {
+          "line": 17,
+          "text": "Debit 200.00 from the original transfer origin."
+        },
+        {
+          "line": 18,
+          "text": "Credit the same amount to the original destination."
+        },
+        {
+          "line": 19,
+          "text": "Keep the expression unchanged for an account outside the two mapped roles."
+        },
+        {
+          "line": 20,
+          "text": "Finish the CASE expression supplying the new balance."
+        },
+        {
+          "line": 21,
+          "text": "Require the origin key and exactly the expected prior amount for the training run."
+        },
+        {
+          "line": 22,
+          "text": "Require the destination key and its exact prior balance. Expect two rows overall before continuing."
+        },
+        {
+          "line": 23,
+          "text": "Pause after the UPDATE. Affected count two is required to proceed. On a mismatch or SQL error, roll back the pending unit."
+        },
+        {
+          "line": 24,
+          "text": "Add evidence in the same pending unit as the paired balance effects."
+        },
+        {
+          "line": 25,
+          "text": "List the log fields in the order of the incoming source values."
+        },
+        {
+          "line": 26,
+          "text": "Pull the transfer identity, account roles and amount from the original input row."
+        },
+        {
+          "line": 27,
+          "text": "Start from the supplied read-only staged transactions."
+        },
+        {
+          "line": 28,
+          "text": "Match the recorded original outcome by physical input line."
+        },
+        {
+          "line": 29,
+          "text": "Select the one accepted source row used in the replay."
+        },
+        {
+          "line": 30,
+          "text": "Require the expected transfer code and exact amount."
+        },
+        {
+          "line": 31,
+          "text": "Match both account roles and check that exactly one evidence row was written."
+        },
+        {
+          "line": 32,
+          "text": "Pause after the evidence INSERT. Affected count one is required before inspecting the result and committing the unit."
+        },
+        {
+          "line": 33,
+          "text": "Commit the balance changes with their evidence only after both gates pass."
+        },
+        {
+          "line": 34,
+          "text": "Project one result row per account with its new private balance."
+        },
+        {
+          "line": 35,
+          "text": "Show the linked source line on the origin row."
+        },
+        {
+          "line": 36,
+          "text": "Display the recorded move amount beside that origin."
+        },
+        {
+          "line": 37,
+          "text": "Preserve the three account balances as the result population."
+        },
+        {
+          "line": 38,
+          "text": "Attach the one log row in its origin role and keep all three account rows."
+        },
+        {
+          "line": 39,
+          "text": "Display the balances and origin evidence in a deterministic order."
+        }
+      ]
+    }
+  ]
+}

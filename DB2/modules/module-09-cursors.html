@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Db2 Module 09 · Cursors &amp; Batch Processing · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · Db2</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All Db2 Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">Db2 Module 09</div>
+  <h1 class="main-title">Cursors &amp;<br>Batch Processing</h1>
+  <p class="subtitle">Fetch ordered banking rows, handle NULL and SQL diagnostics, and reconcile the original held batch in COBOL.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#choose-cursor">Choose a cursor for a result with many rows</a><a href="#one-fetch">Trace one FETCH and its status</a><a href="#counter-eof">Make EOF and row counts agree</a><a href="#units-of-work">Understand held cursors and unit boundaries</a><a href="#retry-and-evidence">Handle partial output and fresh runs</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Training setup</strong>
+    <p>Use the shared banking fixture before running the labs. The expected files describe training evidence or application records.</p>
+    <a href="../Practice/bank-fixture/README.md">Banking fixture guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Declare, open, fetch and close a static row cursor from Enterprise COBOL.</li><li>Handle clean fetches, SQLCODE +100, warnings and errors at the point of execution.</li><li>Pair a nullable packed decimal host field with its output indicator.</li><li>Use physical source order to keep duplicates and reconcile the held batch control counts.</li><li>Explain held cursor behavior at unit boundaries and retain separate run evidence.</li></ul></section>
+<section id="choose-cursor"><h2>Choose a cursor for a result with many rows</h2><p>Embedded singleton SELECT is a good fit for looking up one bank account by its unique key. It cannot deliver a list of all three accounts to one group of host variables. A cursor gives a program an ordered sequence when the SELECT includes an appropriate ORDER BY. The COBOL program asks Db2 for each next result and processes that row while its fields and diagnostics describe the same fetch. Cursor attributes and the unit of work govern how long that position remains usable.</p><p>The three labs use the same tables with different outputs. Lab 1 produces one text row per account. Lab 2 shows four physical input rows selected from the held file, including repeated business IDs and a NULL amount. Lab 3 consumes the complete held population and emits one summary. All three have the same lifecycle, while their processing paragraphs do different work between successful FETCH calls.</p><p>Choose the smallest result that serves the consumer. A pure count or sum can usually be computed in SQL, as you saw in Modules 03 and 06. The summary lab repeats those controls in COBOL so you can watch the application inspect status, branch on operation and protect its output from partial reads. It uses a fixed training snapshot with three accounts, twelve input rows and twelve recorded outcomes.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Lab</th><th>Input grain</th><th>Application result</th></tr></thead><tbody><tr><td>DB09L01</td><td>One row per account</td><td>Three ordered roster lines and an end count</td></tr><tr><td>DB09L02</td><td>One row per original source ordinal</td><td>Four ordered rows and a null count</td></tr><tr><td>DB09L03</td><td>One row per held arrival</td><td>One batch control row</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=invoked-static-invocation-select-statement">IBM Db2 for z/OS · Static invocation of a SELECT statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-declare-cursor">IBM Db2 for z/OS · DECLARE CURSOR statement</a></p></section>
+<section id="declare-cursor"><h2>Read the static cursor declaration</h2><p>DECLARE CURSOR names the result and ties it to the SELECT. In these sources it appears in the PROCEDURE DIVISION before the executable cursor statements. The SQL processor recognizes it as a declaration and it issues no query by itself. Its SELECT column order becomes the positional contract for FETCH INTO. The linker and package paths from Module 08 still apply because the query is embedded static SQL.</p><p>The declaration states the intended result grain. BANK_ACCOUNT has a single row per ACCOUNT_ID. BANK_TXN has a single row per SOURCE_LINE. BANK_OUTCOME also keys on SOURCE_LINE so the left join used by the summary lab cannot increase the held input row count under that schema. If a maintenance change adds another source with multiple matches per key, review that join and its expected cardinality before changing any COBOL code.</p><p>These programs have a normal forward row cursor and issue only read operations. Timing and visibility depend on the options and environment chosen for the package. When a program&#x27;s query is meant to be formally read-only, Db2 supports FOR READ ONLY where appropriate on the SELECT. This clause describes how the cursor can be used and is distinct from the site&#x27;s isolation choice and the authorization of the execution ID.</p><div class="code-block"><div class="code-header"><span class="code-title">Declaration excerpt from the roster</span></div><pre>EXEC SQL
+    DECLARE ACCOUNT_ROWS CURSOR FOR
+        SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE
+        FROM BANK_ACCOUNT
+        ORDER BY ACCOUNT_ID
+END-EXEC</pre></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-declare-cursor">IBM Db2 for z/OS · DECLARE CURSOR statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=invoked-static-invocation-select-statement">IBM Db2 for z/OS · Static invocation of a SELECT statement</a></p></section>
+<section id="open-and-bind"><h2>Open the result in the intended environment</h2><p>OPEN executes the cursor&#x27;s query and establishes its initial position before the first row. Db2 can report certain errors at OPEN or defer detection until FETCH, depending on the circumstances. A clean OPEN makes it appropriate to attempt FETCH. It does not establish that the result is nonempty, and a failed OPEN is not an indication that the WHERE clause selected zero rows.</p><p>Fixture SQL in the labs has no input host variables. If you adapt a cursor to filter by an account passed in a COBOL host field, assign the field before OPEN. A value changed later in WORKING-STORAGE does not retarget the active cursor. CLOSE it, set the new value and OPEN again if the application needs a separate scan. Check each operation independently for the two opens.</p><p>Use the same Db2 subsystem and intended schema that you used to provision the fixture. The cursor source uses unqualified table references. The static package qualifier from Module 08 must resolve them to the intended objects. A newly downloaded COBOL file and a similar old load member can produce different evidence. Preserve the source revision, package collection and name, plan, selected subsystem and run identifiers alongside the output.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-open">IBM Db2 for z/OS · OPEN statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=invoked-static-invocation-select-statement">IBM Db2 for z/OS · Static invocation of a SELECT statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol">IBM Db2 for z/OS · Defining SQLCA, SQLSTATE and SQLCODE in COBOL</a></p></section>
+<section id="one-fetch"><h2>Trace one FETCH and its status</h2><p>A successful forward FETCH advances the cursor and writes new values into the INTO host variables. The COBOL decision immediately following the call accepts a clean status, recognizes end of data, or records a failure. Do not move monetary fields or increment counters before classifying the SQL result. The values left in working storage at an unsuccessful FETCH are not a new record.</p><p>The labs test SQLCODE 100 as end-of-data for these ordinary single-row, forward fetches. They accept a row only when SQLCODE is zero and SQLWARN0 is blank. Other status combinations are treated conservatively as failures in this learning program. Db2 warnings can permit additional policies in real applications, but the program needs an explicit rule and evidence for that choice.</p><p>The table applies to the FETCH checks in these programs. Exact SQLCODE and SQLSTATE diagnostics from other cursor types, bind settings, and statements still need to be read in their context. For example, rowset fetches can have partial success semantics that differ from a one-row result and do not belong in this loop.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>FETCH status in the labs</th><th>Consume values?</th><th>Next action</th></tr></thead><tbody><tr><td>0 with SQLWARN0 blank</td><td>Yes, subject to indicator</td><td>Process the current row once</td></tr><tr><td>+100</td><td>No</td><td>Latch EOF and proceed to CLOSE</td></tr><tr><td>Negative SQLCODE or other warning</td><td>No</td><td>Log current SQLCA, latch failure, and close where appropriate</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch">IBM Db2 for z/OS · FETCH statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cursor-executing-sql-statements-by-using-row">IBM Db2 for z/OS · Executing SQL statements by using a row cursor</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=adburpc-specifying-action-that-row-cursor-is-take-when-it-reaches-end-data">IBM Db2 for z/OS · Specifying the action at the end of the data</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=programming-handling-sql-error-codes">IBM Db2 for z/OS · Handling SQL error codes</a></p></section>
+<section id="fetch-host-layout"><h2>Map cursor columns to COBOL fields</h2><p>FETCH INTO uses position. In Lab 2, the first selected column is an INTEGER ordinal, the second is an eight-character ID and the third is a nullable decimal. The host fields correspond to those types in the same order. The source ordinal uses PIC S9(9) COMP-5, while the ID uses PIC X(8) so an original identity such as 00000008 survives the move into the report.</p><p>Use a signed packed PIC S9(7)V99 COMP-3 host for DECIMAL(9,2), with seven digits to the left of the implied decimal point and two to the right. The halfword signed indicator is PIC S9(4) COMP-5. The indicator follows the one host field it describes; it consumes no separate SELECT column. The account name in Lab 1 fits a fixed character buffer sized for the maximum declared length of ACCOUNT_NAME. TRIM removes surrounding output padding.</p><p>Keep arithmetic storage separate from display editing. The numeric-edited output shows a decimal point and exactly two digits. The COUNTS and SOURCE_LINE columns retain their specified leading zeroes, and text fields stay character values. A learner can use the SQL Console to check the row contents, then use the COBOL output to verify positional mapping and editing.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Source</th><th>Host declaration</th><th>What to look for</th></tr></thead><tbody><tr><td>TXN_ID CHAR(8)</td><td>PIC X(8)</td><td>Leading zeroes and repeated business IDs</td></tr><tr><td>SOURCE_LINE INTEGER</td><td>PIC S9(9) COMP-5</td><td>Numerical ordinal edited to seven positions</td></tr><tr><td>AMOUNT DECIMAL(9,2)</td><td>PIC S9(7)V99 COMP-3</td><td>A two-decimal money value only for a valid indicator</td></tr><tr><td>Indicator for AMOUNT</td><td>PIC S9(4) COMP-5</td><td>0 for a present value, -1 for the original SQL NULL</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=v-host-variables">IBM Db2 for z/OS · Host variables</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-declaring-host-variables-indicator-variables-in-cobol">IBM Db2 for z/OS · Declaring host and indicator variables in COBOL</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch">IBM Db2 for z/OS · FETCH statement</a></p></section>
+<section id="zero-null"><h2>Distinguish zero, NULL and stale data</h2><p>The staged zero amount on source line 7 is a real DECIMAL value. Its fetch returns a zero indicator and the program formats the amount as 0.00. The raw amount on source line 12 failed the COBOL parse and is SQL NULL in BANK_TXN. The indicator provides evidence of the missing value even if the numeric host buffer still holds a previous amount. Read the indicator before reading the amount.</p><p>Suppressing a null row or translating it to zero would change the meaning of Lab 2. The report deliberately prints NULL and retains its source identity. It counts the null separately from the zero. If the long-term consumer needs a numeric default, specify that mapping and carry a separate missing-value indicator through the report, so reconciliation can identify which number came from the input.</p><p>On a clean fetch an unexpected indicator is a separate condition. For instance, IBM documents -2 in certain conversion or arithmetic warning cases. The labs only use indicator zero to consume a numeric value and -1 as the SQL NULL case. Observe the statement diagnostics and indicator together. A missing indicator on a nullable output can produce SQLCODE -305 when a NULL is assigned.</p><div class="code-block"><div class="code-header"><span class="code-title">One nullable cursor output</span></div><pre>FETCH INPUT_SAMPLES
+    INTO :HV-SOURCE-LINE, :HV-TXN-ID,
+         :HV-AMOUNT :HV-AMOUNT-IND</pre></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=v-host-variables">IBM Db2 for z/OS · Host variables</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-305">IBM Db2 for z/OS · SQLCODE -305</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch">IBM Db2 for z/OS · FETCH statement</a></p></section>
+<section id="counter-eof"><h2>Make EOF and row counts agree</h2><p>Lab 1 emits an account row for each clean fetch. The roster has three rows, so the fourth FETCH normally reports +100. The EOF branch sets a flag and leaves the host variables out of processing. If the existing working storage still contains account 30003, treating the fourth iteration as a row duplicates that last account and breaks the true count.</p><p>A first FETCH can also return +100 on an empty result. An empty cursor is valid SQL output. Whether an empty extract is valid evidence depends on scope. A search exercise may legitimately return no hits. The held input control for this lesson expects twelve rows, so an empty scan would require checking the schema, input load, predicates and snapshot identity before accepting the report.</p><p>Count deliveries and source dispositions explicitly. In Lab 2, four clean SELECT results become four report rows even though one has an SQL NULL amount. Only three have values that can be formatted numerically. The compact END record carries both counts; the FILE output can then be compared with an independent SQL count that retains the same row-picking predicate.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=adburpc-specifying-action-that-row-cursor-is-take-when-it-reaches-end-data">IBM Db2 for z/OS · Specifying the action at the end of the data</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=programming-handling-sql-error-codes">IBM Db2 for z/OS · Handling SQL error codes</a></p></section>
+<section id="diagnostics-and-close"><h2>Keep the original diagnostic through cleanup</h2><p>Every executable SQL operation updates the SQL communications area. The programs choose the phase label before issuing OPEN, FETCH or CLOSE. They display the stage name, SQLCODE, SQLSTATE and SQLWARN0 as soon as their fail branch is entered. A later SQL statement can replace that information. A successful cleanup must never erase a prior failure from the course run.</p><p>On the successful-open path the main paragraph always attempts CLOSE after exiting the loop. Db2 documents cursor errors that can make position unpredictable or close the cursor. The original error is already emitted, so a secondary close error has its own phase label. On failed OPEN the program logs that error and skips the cursor loop and its CLOSE. This yields an observable owner of the open lifecycle.</p><p>Success has multiple signals. The COBOL application returns zero after a clean loop and CLOSE and writes the terminal record. If it sees a SQL or data inconsistency it latches a flag, returns 12 and omits the success summary. The run job may use an attachment that adds or handles condition codes, so inspect the actual program result, the Db2 messages and the batch step together before accepting its output.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-close">IBM Db2 for z/OS · CLOSE statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=programming-handling-sql-error-codes">IBM Db2 for z/OS · Handling SQL error codes</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol">IBM Db2 for z/OS · Defining SQLCA, SQLSTATE and SQLCODE in COBOL</a></p></section>
+<section id="cursor-order"><h2>Select a unique order for staging evidence</h2><p>The fixture reflects the original arrival order when sorted by SOURCE_LINE. It does not enter by numeric transaction ID. Original transaction 00000003 appears on source line 1, before source lines 2 and 3, and business ID 00000008 appears on source lines 8 and 9. Ordering by business ID alone leaves the two equal IDs tied and changes the report&#x27;s original arrival order.</p><p>Use the order belonging to the operation you are building. The account roster orders by unique ACCOUNT_ID. The transaction reviews and controls order by the source ordinal for repeatable examination. The COBOL capstone used its own processing sort to decide proposal results. This lesson reads and reviews fixed historical outcomes keyed by original source, so the report order does not reproduce or replace that business sort.</p><p>An ORDER BY gives a defined sequence for the returned result; it does not promise a stable snapshot across an unrelated change or prove that an index will be used. Keep the original source rows and the staging version constant for an exact output comparison. If the report is extended to multiple imported batches, include the batch identity before source line in the comparison and ordering contract.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-declare-cursor">IBM Db2 for z/OS · DECLARE CURSOR statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=table-ordering-result-rows">IBM Db2 for z/OS · Ordering the result rows</a></p></section>
+<section id="units-of-work"><h2>Understand held cursors and unit boundaries</h2><p>The read-only lab programs deliberately avoid explicit transaction boundaries inside the scan. They open, fetch to the appropriate stopping condition and close. In a regular Db2 unit of work, a COMMIT closes a non-held cursor. Calling FETCH after that point without the appropriate open cursor is a lifecycle error. Retain the intended unit of work when executing the tutorial on z/OS.</p><p>When DECLARE CURSOR uses WITH HOLD, Db2 can preserve the cursor across a successful commit. For a forward row cursor, continue by fetching according to the post-commit position rules. This does not preserve every lock or allow an immediate positioned update of a row fetched only in the prior unit. Full rollback closes cursors under ordinary Db2 handling. Attachment-specific exceptions and close situations are documented separately.</p><p>WITH HOLD is an in-session tool for commit boundaries. It provides no durable restart record if a process ends or its session is lost. When a design later combines reads and updates in groups, choose a commit interval and recovery policy together. Capture durable batch scope and resume evidence before retry. The lesson keeps the input snapshot fixed, and isolation and restart design are treated in their subsequent modules.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cursors-held-non-held">IBM Db2 for z/OS · Held and non-held cursors</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-declare-cursor">IBM Db2 for z/OS · DECLARE CURSOR statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-open">IBM Db2 for z/OS · OPEN statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statement-isolation-clause">IBM Db2 for z/OS · Isolation clause</a></p></section>
+<section id="held-join"><h2>Keep every arrival while reconciling outcomes</h2><p>The cumulative cursor starts from BANK_TXN and left-joins BANK_OUTCOME by SOURCE_LINE. Because the original persistent outcome key is unique, matching cannot add multiple rows for one arrival. Missing outcomes remain visible. The selected COALESCE expression returns a one-character &#x27;?&#x27; marker when no outcome exists, and COBOL treats that marker as a batch data error.</p><p>On the twelve-row held fixture, every source line has a captured acceptance or rejection. An inner join would have the same result today but could silently drop an input if a future staged copy lost its outcome. Including the source ordinal in the fetch lets an operator locate the original offending raw record when the program rejects a missing result.</p><p>A business outcome and a SQL condition describe different facts. Status R means the earlier COBOL proposal rejected the transaction. The cursor can fetch that record normally with SQLCODE zero and can count it even when its amount is NULL. A native FETCH error means there is no reliable input for the processing paragraph. Only the second is diagnosed as a SQL error.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Case</th><th>Evidence</th><th>Program response</th></tr></thead><tbody><tr><td>Source line 5</td><td>Unknown transfer destination, outcome R</td><td>Count one rejection</td></tr><tr><td>Source lines 8 and 9</td><td>Same ID, separate outcomes R</td><td>Count both physical rejects</td></tr><tr><td>Source line 12</td><td>Outcome R with NULL parsed amount</td><td>Count the reject and ignore monetary buffer</td></tr><tr><td>Missing outcome in a training copy</td><td>The left join returns the &#x27;?&#x27; marker</td><td>Report a data error and withhold summary</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-declare-cursor">IBM Db2 for z/OS · DECLARE CURSOR statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch">IBM Db2 for z/OS · FETCH statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=table-outer-joins">IBM Db2 for z/OS · Outer joins</a></p></section>
+<section id="batch-controls"><h2>Accumulate the correct money totals</h2><p>The summary program counts every delivered input row and adds money only for a successfully checked accepted record. Its amount indicator must be zero, its amount positive and its operation one of D, W or T. Rejected lines can have numeric amounts or the known SQL NULL, but neither contributes to the monetary totals. This matches the intent of the original COBOL reconciliation.</p><p>The two original accepted deposits are 100.00 and 123.45, giving 223.45. The original accepted withdrawal is 50.00. The original accepted transfer is 200.00, an internal movement with equal origin and destination effects across the tracked accounts. Record it as 200.00 of transfer volume and keep the external net at 173.45. Adding that net to 1500.00 reproduces the capstone&#x27;s proposed total 1673.45.</p><p>The summary is independent of row printing. It publishes one row only after EOF and a successful close, with 12 read, 4 accepted and 8 rejected. Compare the result with the SQL reconstruction in Modules 03 and 06 and with the COBOL held-run report. This app does not post balances. Module 06 is the prior evidence for account-level proposed results and the transfer&#x27;s two distinct legs.</p></section>
+<section id="retry-and-evidence"><h2>Handle partial output and fresh runs</h2><p>A run can print some successful rows before it fails. A roster listing without its final END marker is partial evidence for this course. If you see a SQL-ERROR or DATA-ERROR line, keep it with the program name, run identity and fixture, then review the step outcome and the first failing operation. A later clean diagnostic for CLOSE is cleanup evidence. It does not turn the earlier scan into a complete run.</p><p>Rerun a corrected lab from the start against the same fixed training snapshot. Keep separate report output for the new submission so an operator does not mistake concatenated partial and complete rows for a single result. Match the package, plan, executable and input identities against the first run before comparing counts. Review SQL and business diagnostics in separate fields even if they share a spool.</p><p>When a later production workflow needs restart inside an input stream, decide what the durable identity is and when a result is committed before designing a resume predicate. A cursor position exists only within the live execution context. SOURCE_LINE is a stable identity within this input, while TXN_ID alone can repeat. The read-only programs avoid treating any cursor state or partial report as recovery authorization.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cursor-executing-sql-statements-by-using-row">IBM Db2 for z/OS · Executing SQL statements by using a row cursor</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=programming-handling-sql-error-codes">IBM Db2 for z/OS · Handling SQL error codes</a></p></section>
+<section id="run-review"><h2>Record native build and run evidence</h2><p>Start in the authorized schema with the shared held banking fixture. Keep each downloaded fixed-format record through its active source area. Use your approved Enterprise COBOL and Db2 preparation route with SQLCA support from Modules 07 and 08. Assign each program its own source, DBRM and load member, then bind the package with the intended qualifier and make it available through the chosen plan.</p><p>Record the native SQL processing, COBOL compilation, link and bind outcomes before trying to interpret any run result. Capture the actual run identifier and read the application display stream specified by your site&#x27;s procedure. Compare header fields and order, data lines, count markers and final program status with the corresponding expected file.</p><p>A workstation can verify the fixture&#x27;s ordered result sets and replay those values through the COBOL loops. That verifies data selection and program-side flow against a controlled example. Native Db2 OPEN, FETCH, diagnostics, bind and attachment behavior require the authorized z/OS training system. Preserve those distinct evidence sources so the next analyst can tell which checks were actually performed.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol">IBM Db2 for z/OS · Defining SQLCA, SQLSTATE and SQLCODE in COBOL</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-open">IBM Db2 for z/OS · OPEN statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch">IBM Db2 for z/OS · FETCH statement</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <p>Predict the result, then trace the source and compare each row. The first two labs isolate concepts and the third brings them together.</p>
+  <p>Use the Db2 SQL coprocessor or approved precompiler, bind the resulting DBRM, and run on the training subsystem. The package needs the qualifier for the shared banking tables. Compare the application DISPLAY records and the program outcome separately.</p>
+  <div class="download-row">
+    <a href="../Practice/module09/README.md">Module practice guide</a>
+    <a download href="../Practice/bank-fixture/setup.sql">Download shared setup SQL</a>
+    <a href="../modules/module-08-compile-bind-run.html">Build, bind and run guide</a>
+  </div>
+  <article class="job-section" id="DB09L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Read the opening account roster with a row cursor</h3>
+  <p class="job-goal">Walk DECLARE, OPEN, one-row FETCH, EOF and CLOSE while displaying the three original opening balances.</p>
+  <h4>Before you run</h4>
+  <ul><li>Translate the downloaded fixed-format COBOL to the approved FB 80 source data set with the site’s text transfer settings. Keep source through column 72.</li><li>Use the authorized training build, bind and run route from Module 08. Use a distinct DBRM, load member and private package for this program. Bind the unqualified table references to the schema containing the shared banking fixture.</li><li>Retain the build and run identifiers and compare the ordered DISPLAY rows separately from Db2 command messages and JES step completion.</li><li>Verify the three original master rows with Db2 Module 01 before running this member.</li></ul>
+  <div class="download-row"><a download href="../labs/module09/DB09L01.cbl">Download DB09L01.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB09L01.cbl</span></div>
+  <pre data-source="DB09L01.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. DB09L01.
+      *PRINT THE THREE ORIGINAL OPENING ACCOUNT ROWS.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
+       01  WS-END                   PIC X VALUE &#x27;N&#x27;.
+       01  WS-FAILED                PIC X VALUE &#x27;N&#x27;.
+       01  WS-PHASE                 PIC X(5).
+       01  OUT-SQLCODE              PIC +9(10).
+       01  HV-ACCOUNT               PIC X(5).
+       01  HV-NAME                  PIC X(20).
+       01  HV-BALANCE               PIC S9(7)V99 COMP-3.
+       01  OUT-BALANCE              PIC -(7)9.99.
+       01  OUT-COUNT                PIC 9(5) VALUE ZERO.
+       PROCEDURE DIVISION.
+       MAIN.
+           EXEC SQL
+               DECLARE ACCOUNT_ROWS CURSOR FOR
+                   SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE
+                   FROM BANK_ACCOUNT
+                   ORDER BY ACCOUNT_ID
+           END-EXEC
+           MOVE &#x27;OPEN&#x27; TO WS-PHASE
+           EXEC SQL OPEN ACCOUNT_ROWS END-EXEC
+           IF SQLCODE = ZERO AND SQLWARN0 = SPACE
+               DISPLAY &#x27;ACCOUNT_ID|ACCOUNT_NAME|OPENING_BALANCE&#x27;
+               PERFORM UNTIL WS-END = &#x27;Y&#x27; OR WS-FAILED = &#x27;Y&#x27;
+                   PERFORM READ-ROW
+               END-PERFORM
+               PERFORM CLOSE-CURSOR
+           ELSE
+               PERFORM REPORT-SQL-ERROR
+           END-IF
+           IF WS-FAILED = &#x27;Y&#x27;
+               MOVE 12 TO RETURN-CODE
+           ELSE
+               PERFORM WRITE-SUMMARY
+               MOVE ZERO TO RETURN-CODE
+           END-IF
+           GOBACK.
+       READ-ROW.
+           MOVE &#x27;FETCH&#x27; TO WS-PHASE
+           EXEC SQL
+               FETCH ACCOUNT_ROWS
+                   INTO :HV-ACCOUNT, :HV-NAME, :HV-BALANCE
+           END-EXEC
+           EVALUATE TRUE
+               WHEN SQLCODE = 100
+                   MOVE &#x27;Y&#x27; TO WS-END
+               WHEN SQLCODE = ZERO AND SQLWARN0 = SPACE
+                   PERFORM PROCESS-ROW
+               WHEN OTHER
+                   PERFORM REPORT-SQL-ERROR
+           END-EVALUATE.
+       PROCESS-ROW.
+           ADD 1 TO OUT-COUNT
+           MOVE HV-BALANCE TO OUT-BALANCE
+           DISPLAY HV-ACCOUNT &#x27;|&#x27; FUNCTION TRIM(HV-NAME)
+               &#x27;|&#x27; FUNCTION TRIM(OUT-BALANCE).
+       WRITE-SUMMARY.
+           DISPLAY &#x27;END|&#x27; OUT-COUNT.
+       CLOSE-CURSOR.
+           MOVE &#x27;CLOSE&#x27; TO WS-PHASE
+           EXEC SQL CLOSE ACCOUNT_ROWS END-EXEC
+           IF SQLCODE NOT = ZERO OR SQLWARN0 NOT = SPACE
+               PERFORM REPORT-SQL-ERROR
+           END-IF.
+       REPORT-SQL-ERROR.
+           MOVE SQLCODE TO OUT-SQLCODE
+           DISPLAY &#x27;SQL-ERROR|&#x27; FUNCTION TRIM(WS-PHASE)
+               &#x27;|&#x27; OUT-SQLCODE &#x27;|&#x27; SQLSTATE &#x27;|&#x27; SQLWARN0
+           MOVE &#x27;Y&#x27; TO WS-FAILED.
+       END PROGRAM DB09L01.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB09L01.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Begin the program identity.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. DB09L01.</td><td>Name the external COBOL program and load member.</td></tr><tr><td>3</td><td class="source-line">      *PRINT THE THREE ORIGINAL OPENING ACCOUNT ROWS.</td><td>State the exercise purpose in column-7 comment format.</td></tr><tr><td>4</td><td class="source-line">       DATA DIVISION.</td><td>Introduce application storage and the SQL diagnostics area.</td></tr><tr><td>5</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Declare storage retained across all paragraph calls in this run.</td></tr><tr><td>6</td><td class="source-line">           EXEC SQL INCLUDE SQLCA END-EXEC.</td><td>Request the Db2 SQL communication area in the native preparation step.</td></tr><tr><td>7</td><td class="source-line">       01  WS-END                   PIC X VALUE &#x27;N&#x27;.</td><td>Keep the EOF state separate from failed SQL or batch checks.</td></tr><tr><td>8</td><td class="source-line">       01  WS-FAILED                PIC X VALUE &#x27;N&#x27;.</td><td>Retain any failure across a later cursor close.</td></tr><tr><td>9</td><td class="source-line">       01  WS-PHASE                 PIC X(5).</td><td>Label the last lifecycle operation for the diagnostic display.</td></tr><tr><td>10</td><td class="source-line">       01  OUT-SQLCODE              PIC +9(10).</td><td>Edit signed SQLCODE for readable output in failure cases.</td></tr><tr><td>11</td><td class="source-line">       01  HV-ACCOUNT               PIC X(5).</td><td>Receive the five-character account key without losing leading zeroes.</td></tr><tr><td>12</td><td class="source-line">       01  HV-NAME                  PIC X(20).</td><td>Receive the name in a fixed display buffer large enough for VARCHAR(20).</td></tr><tr><td>13</td><td class="source-line">       01  HV-BALANCE               PIC S9(7)V99 COMP-3.</td><td>Match the signed packed representation of DECIMAL(9,2).</td></tr><tr><td>14</td><td class="source-line">       01  OUT-BALANCE              PIC -(7)9.99.</td><td>Format a sign when needed and show two decimal places.</td></tr><tr><td>15</td><td class="source-line">       01  OUT-COUNT                PIC 9(5) VALUE ZERO.</td><td>Count delivered roster records and preserve five output positions.</td></tr><tr><td>16</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Begin the executable COBOL instructions.</td></tr><tr><td>17</td><td class="source-line">       MAIN.</td><td>Define the single application entry and setup paragraph.</td></tr><tr><td>18</td><td class="source-line">           EXEC SQL</td><td>Begin the static cursor declaration for the SQL processor.</td></tr><tr><td>19</td><td class="source-line">               DECLARE ACCOUNT_ROWS CURSOR FOR</td><td>Name a row cursor and associate its read query.</td></tr><tr><td>20</td><td class="source-line">                   SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE</td><td>Select the key, human-readable name and original balance in fetch order.</td></tr><tr><td>21</td><td class="source-line">                   FROM BANK_ACCOUNT</td><td>Read the original account master in the bound qualifier.</td></tr><tr><td>22</td><td class="source-line">                   ORDER BY ACCOUNT_ID</td><td>Give the roster a stable unique order.</td></tr><tr><td>23</td><td class="source-line">           END-EXEC</td><td>End the declaration without ending the COBOL paragraph.</td></tr><tr><td>24</td><td class="source-line">           MOVE &#x27;OPEN&#x27; TO WS-PHASE</td><td>Save the operation name before executing its SQL statement.</td></tr><tr><td>25</td><td class="source-line">           EXEC SQL OPEN ACCOUNT_ROWS END-EXEC</td><td>Open the declared result and position before its first fetched row.</td></tr><tr><td>26</td><td class="source-line">           IF SQLCODE = ZERO AND SQLWARN0 = SPACE</td><td>Enter the normal loop only after a clean OPEN.</td></tr><tr><td>27</td><td class="source-line">               DISPLAY &#x27;ACCOUNT_ID|ACCOUNT_NAME|OPENING_BALANCE&#x27;</td><td>Show the result layout only after a successful OPEN.</td></tr><tr><td>28</td><td class="source-line">               PERFORM UNTIL WS-END = &#x27;Y&#x27; OR WS-FAILED = &#x27;Y&#x27;</td><td>Stop the loop at EOF or at the first observed failure.</td></tr><tr><td>29</td><td class="source-line">                   PERFORM READ-ROW</td><td>Fetch and handle one result at a time.</td></tr><tr><td>30</td><td class="source-line">               END-PERFORM</td><td>Complete the active cursor loop.</td></tr><tr><td>31</td><td class="source-line">               PERFORM CLOSE-CURSOR</td><td>Close the cursor opened on this branch, even after a failed fetch.</td></tr><tr><td>32</td><td class="source-line">           ELSE</td><td>Handle the OPEN diagnostic before any other SQL call.</td></tr><tr><td>33</td><td class="source-line">               PERFORM REPORT-SQL-ERROR</td><td>Mark the failure and leave the fetch loop unused.</td></tr><tr><td>34</td><td class="source-line">           END-IF</td><td>End the branch that owns the open cursor.</td></tr><tr><td>35</td><td class="source-line">           IF WS-FAILED = &#x27;Y&#x27;</td><td>Make a flagged SQL or business failure visible to the caller.</td></tr><tr><td>36</td><td class="source-line">               MOVE 12 TO RETURN-CODE</td><td>Return the lab&#x27;s application error condition code.</td></tr><tr><td>37</td><td class="source-line">           ELSE</td><td>Terminate normally only after clean EOF and close.</td></tr><tr><td>38</td><td class="source-line">               PERFORM WRITE-SUMMARY</td><td>Emit final application evidence after the entire scan.</td></tr><tr><td>39</td><td class="source-line">               MOVE ZERO TO RETURN-CODE</td><td>Set the intended successful condition code.</td></tr><tr><td>40</td><td class="source-line">           END-IF</td><td>Finish the return-code decision.</td></tr><tr><td>41</td><td class="source-line">           GOBACK.</td><td>Return to the caller and end the main paragraph.</td></tr><tr><td>42</td><td class="source-line">       READ-ROW.</td><td>Begin one FETCH and decision for its immediate result.</td></tr><tr><td>43</td><td class="source-line">           MOVE &#x27;FETCH&#x27; TO WS-PHASE</td><td>Mark the next native statement for diagnostics.</td></tr><tr><td>44</td><td class="source-line">           EXEC SQL</td><td>Begin the embedded single-row fetch.</td></tr><tr><td>45</td><td class="source-line">               FETCH ACCOUNT_ROWS</td><td>Request the next result from the open cursor.</td></tr><tr><td>46</td><td class="source-line">                   INTO :HV-ACCOUNT, :HV-NAME, :HV-BALANCE</td><td>Assign the three selected columns by position before processing.</td></tr><tr><td>47</td><td class="source-line">           END-EXEC</td><td>End the native fetch and inspect its SQLCA before any output use.</td></tr><tr><td>48</td><td class="source-line">           EVALUATE TRUE</td><td>Give end of data, success and failure distinct branches.</td></tr><tr><td>49</td><td class="source-line">               WHEN SQLCODE = 100</td><td>Db2 signals no new row for normal forward exhaustion.</td></tr><tr><td>50</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO WS-END</td><td>Stop the main loop before reading host data again.</td></tr><tr><td>51</td><td class="source-line">               WHEN SQLCODE = ZERO AND SQLWARN0 = SPACE</td><td>Count or display a row after a clean delivery.</td></tr><tr><td>52</td><td class="source-line">                   PERFORM PROCESS-ROW</td><td>Consume the current successful row only.</td></tr><tr><td>53</td><td class="source-line">               WHEN OTHER</td><td>Any other code or warning flag fails this strict training run.</td></tr><tr><td>54</td><td class="source-line">                   PERFORM REPORT-SQL-ERROR</td><td>Preserve diagnostics before CLOSE can change them.</td></tr><tr><td>55</td><td class="source-line">           END-EVALUATE.</td><td>Finish decision for this fetch request.</td></tr><tr><td>56</td><td class="source-line">       PROCESS-ROW.</td><td>Process the one account the clean fetch returned.</td></tr><tr><td>57</td><td class="source-line">           ADD 1 TO OUT-COUNT</td><td>Increment once per delivered account.</td></tr><tr><td>58</td><td class="source-line">           MOVE HV-BALANCE TO OUT-BALANCE</td><td>Convert packed decimal to a readable money field.</td></tr><tr><td>59</td><td class="source-line">           DISPLAY HV-ACCOUNT &#x27;|&#x27; FUNCTION TRIM(HV-NAME)</td><td>Print the account key and trim only the surrounding name padding.</td></tr><tr><td>60</td><td class="source-line">               &#x27;|&#x27; FUNCTION TRIM(OUT-BALANCE).</td><td>Append the formatted opening balance and end the line.</td></tr><tr><td>61</td><td class="source-line">       WRITE-SUMMARY.</td><td>Emit a completion marker after clean scanning and closing.</td></tr><tr><td>62</td><td class="source-line">           DISPLAY &#x27;END|&#x27; OUT-COUNT.</td><td>Show the number of roster rows emitted.</td></tr><tr><td>63</td><td class="source-line">       CLOSE-CURSOR.</td><td>Complete the cursor lifecycle on the successful-open path.</td></tr><tr><td>64</td><td class="source-line">           MOVE &#x27;CLOSE&#x27; TO WS-PHASE</td><td>Identify the SQL operation in a later log entry.</td></tr><tr><td>65</td><td class="source-line">           EXEC SQL CLOSE ACCOUNT_ROWS END-EXEC</td><td>Release the open cursor and its row position.</td></tr><tr><td>66</td><td class="source-line">           IF SQLCODE NOT = ZERO OR SQLWARN0 NOT = SPACE</td><td>Check that CLOSE itself completed cleanly.</td></tr><tr><td>67</td><td class="source-line">               PERFORM REPORT-SQL-ERROR</td><td>Record CLOSE failure without clearing any earlier failure.</td></tr><tr><td>68</td><td class="source-line">           END-IF.</td><td>Finish the cleanup paragraph.</td></tr><tr><td>69</td><td class="source-line">       REPORT-SQL-ERROR.</td><td>Record statement status immediately, while SQLCA describes it.</td></tr><tr><td>70</td><td class="source-line">           MOVE SQLCODE TO OUT-SQLCODE</td><td>Edit the most recent signed Db2 code.</td></tr><tr><td>71</td><td class="source-line">           DISPLAY &#x27;SQL-ERROR|&#x27; FUNCTION TRIM(WS-PHASE)</td><td>Print the operation that produced the SQL condition.</td></tr><tr><td>72</td><td class="source-line">               &#x27;|&#x27; OUT-SQLCODE &#x27;|&#x27; SQLSTATE &#x27;|&#x27; SQLWARN0</td><td>Preserve the code, SQLSTATE and warning summary.</td></tr><tr><td>73</td><td class="source-line">           MOVE &#x27;Y&#x27; TO WS-FAILED.</td><td>Latch failure so a clean CLOSE can never hide it.</td></tr><tr><td>74</td><td class="source-line">       END PROGRAM DB09L01.</td><td>Close this COBOL source member.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The application emits three roster rows in account order and END|00003. The zero balance on 30003 appears as 0.00. An approved normal run should reach COBOL return code 0.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-01.txt</span></div>
+  <pre data-expected="expected-01.txt">ACCOUNT_ID|ACCOUNT_NAME|OPENING_BALANCE
+10001|Grace Hopper|1000.00
+20002|Alan Turing|500.00
+30003|Ada Lovelace|0.00
+END|00003
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module09/expected-01.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>The first fetch delivers account 10001 and the final successful fetch delivers 30003.</li><li>A fourth fetch normally yields +100. It adds no row and does not reuse the old contents of the host variables.</li><li>The END marker is written after CLOSE succeeds. A SQL-ERROR line or a missing END marker requires investigation even when some account rows were written.</li></ul>
+</article>
+<article class="job-section" id="DB09L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Review duplicate and nullable transaction inputs</h3>
+  <p class="job-goal">Read four original physical arrivals and use an output indicator to distinguish numeric zero from a missing parsed amount.</p>
+  <h4>Before you run</h4>
+  <ul><li>Translate the downloaded fixed-format COBOL to the approved FB 80 source data set with the site’s text transfer settings. Keep source through column 72.</li><li>Use the authorized training build, bind and run route from Module 08. Use a distinct DBRM, load member and private package for this program. Bind the unqualified table references to the schema containing the shared banking fixture.</li><li>Retain the build and run identifiers and compare the ordered DISPLAY rows separately from Db2 command messages and JES step completion.</li><li>Confirm all twelve arrivals are present. Use the held fixture, which carries the two duplicates and the malformed amount.</li></ul>
+  <div class="download-row"><a download href="../labs/module09/DB09L02.cbl">Download DB09L02.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB09L02.cbl</span></div>
+  <pre data-source="DB09L02.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. DB09L02.
+      *PRESERVE RAW SOURCE IDENTITY AND NULL AMOUNT.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
+       01  WS-END                   PIC X VALUE &#x27;N&#x27;.
+       01  WS-FAILED                PIC X VALUE &#x27;N&#x27;.
+       01  WS-PHASE                 PIC X(5).
+       01  OUT-SQLCODE              PIC +9(10).
+       01  HV-SOURCE-LINE           PIC S9(9) COMP-5.
+       01  HV-TXN-ID                PIC X(8).
+       01  HV-AMOUNT                PIC S9(7)V99 COMP-3.
+       01  HV-AMOUNT-IND            PIC S9(4) COMP-5.
+       01  OUT-SOURCE-LINE          PIC 9(7).
+       01  OUT-AMOUNT               PIC -(7)9.99.
+       01  OUT-ROWS                 PIC 9(5) VALUE ZERO.
+       01  OUT-NULLS                PIC 9(5) VALUE ZERO.
+       PROCEDURE DIVISION.
+       MAIN.
+           EXEC SQL
+               DECLARE INPUT_SAMPLES CURSOR FOR
+                   SELECT SOURCE_LINE, TXN_ID, AMOUNT
+                   FROM BANK_TXN
+                   WHERE SOURCE_LINE IN (7, 8, 9, 12)
+                   ORDER BY SOURCE_LINE
+           END-EXEC
+           MOVE &#x27;OPEN&#x27; TO WS-PHASE
+           EXEC SQL OPEN INPUT_SAMPLES END-EXEC
+           IF SQLCODE = ZERO AND SQLWARN0 = SPACE
+               DISPLAY &#x27;SOURCE_LINE|TXN_ID|AMOUNT&#x27;
+               PERFORM UNTIL WS-END = &#x27;Y&#x27; OR WS-FAILED = &#x27;Y&#x27;
+                   PERFORM READ-ROW
+               END-PERFORM
+               PERFORM CLOSE-CURSOR
+           ELSE
+               PERFORM REPORT-SQL-ERROR
+           END-IF
+           IF WS-FAILED = &#x27;Y&#x27;
+               MOVE 12 TO RETURN-CODE
+           ELSE
+               PERFORM WRITE-SUMMARY
+               MOVE ZERO TO RETURN-CODE
+           END-IF
+           GOBACK.
+       READ-ROW.
+           MOVE &#x27;FETCH&#x27; TO WS-PHASE
+           EXEC SQL
+               FETCH INPUT_SAMPLES
+                   INTO :HV-SOURCE-LINE, :HV-TXN-ID,
+                        :HV-AMOUNT :HV-AMOUNT-IND
+           END-EXEC
+           EVALUATE TRUE
+               WHEN SQLCODE = 100
+                   MOVE &#x27;Y&#x27; TO WS-END
+               WHEN SQLCODE = ZERO AND SQLWARN0 = SPACE
+                   PERFORM PROCESS-ROW
+               WHEN OTHER
+                   PERFORM REPORT-SQL-ERROR
+           END-EVALUATE.
+       PROCESS-ROW.
+           MOVE HV-SOURCE-LINE TO OUT-SOURCE-LINE
+           EVALUATE HV-AMOUNT-IND
+               WHEN -1
+                   ADD 1 TO OUT-NULLS
+                   ADD 1 TO OUT-ROWS
+                   DISPLAY OUT-SOURCE-LINE &#x27;|&#x27; HV-TXN-ID &#x27;|NULL&#x27;
+               WHEN ZERO
+                   ADD 1 TO OUT-ROWS
+                   MOVE HV-AMOUNT TO OUT-AMOUNT
+                   DISPLAY OUT-SOURCE-LINE &#x27;|&#x27; HV-TXN-ID &#x27;|&#x27;
+                       FUNCTION TRIM(OUT-AMOUNT)
+               WHEN OTHER
+                   DISPLAY &#x27;INVALID-INDICATOR|&#x27; OUT-SOURCE-LINE
+                   MOVE &#x27;Y&#x27; TO WS-FAILED
+           END-EVALUATE.
+       WRITE-SUMMARY.
+           DISPLAY &#x27;END|&#x27; OUT-ROWS &#x27;|&#x27; OUT-NULLS.
+       CLOSE-CURSOR.
+           MOVE &#x27;CLOSE&#x27; TO WS-PHASE
+           EXEC SQL CLOSE INPUT_SAMPLES END-EXEC
+           IF SQLCODE NOT = ZERO OR SQLWARN0 NOT = SPACE
+               PERFORM REPORT-SQL-ERROR
+           END-IF.
+       REPORT-SQL-ERROR.
+           MOVE SQLCODE TO OUT-SQLCODE
+           DISPLAY &#x27;SQL-ERROR|&#x27; FUNCTION TRIM(WS-PHASE)
+               &#x27;|&#x27; OUT-SQLCODE &#x27;|&#x27; SQLSTATE &#x27;|&#x27; SQLWARN0
+           MOVE &#x27;Y&#x27; TO WS-FAILED.
+       END PROGRAM DB09L02.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB09L02.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Begin the program identity.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. DB09L02.</td><td>Name the external COBOL program and load member.</td></tr><tr><td>3</td><td class="source-line">      *PRESERVE RAW SOURCE IDENTITY AND NULL AMOUNT.</td><td>State the exercise purpose in column-7 comment format.</td></tr><tr><td>4</td><td class="source-line">       DATA DIVISION.</td><td>Introduce application storage and the SQL diagnostics area.</td></tr><tr><td>5</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Declare storage retained across all paragraph calls in this run.</td></tr><tr><td>6</td><td class="source-line">           EXEC SQL INCLUDE SQLCA END-EXEC.</td><td>Request the Db2 SQL communication area in the native preparation step.</td></tr><tr><td>7</td><td class="source-line">       01  WS-END                   PIC X VALUE &#x27;N&#x27;.</td><td>Keep the EOF state separate from failed SQL or batch checks.</td></tr><tr><td>8</td><td class="source-line">       01  WS-FAILED                PIC X VALUE &#x27;N&#x27;.</td><td>Retain any failure across a later cursor close.</td></tr><tr><td>9</td><td class="source-line">       01  WS-PHASE                 PIC X(5).</td><td>Label the last lifecycle operation for the diagnostic display.</td></tr><tr><td>10</td><td class="source-line">       01  OUT-SQLCODE              PIC +9(10).</td><td>Edit signed SQLCODE for readable output in failure cases.</td></tr><tr><td>11</td><td class="source-line">       01  HV-SOURCE-LINE           PIC S9(9) COMP-5.</td><td>Receive a Db2 INTEGER as a signed four-byte native binary value.</td></tr><tr><td>12</td><td class="source-line">       01  HV-TXN-ID                PIC X(8).</td><td>Receive a character transaction ID; repeated values remain valid evidence.</td></tr><tr><td>13</td><td class="source-line">       01  HV-AMOUNT                PIC S9(7)V99 COMP-3.</td><td>Receive a packed decimal amount when its indicator permits use.</td></tr><tr><td>14</td><td class="source-line">       01  HV-AMOUNT-IND            PIC S9(4) COMP-5.</td><td>Receive the signed halfword output indicator for the amount.</td></tr><tr><td>15</td><td class="source-line">       01  OUT-SOURCE-LINE          PIC 9(7).</td><td>Edit the source ordinal to seven digits like the COBOL record evidence.</td></tr><tr><td>16</td><td class="source-line">       01  OUT-AMOUNT               PIC -(7)9.99.</td><td>Edit present values to a sign when needed and exactly two decimal places.</td></tr><tr><td>17</td><td class="source-line">       01  OUT-ROWS                 PIC 9(5) VALUE ZERO.</td><td>Count successfully displayed physical arrivals.</td></tr><tr><td>18</td><td class="source-line">       01  OUT-NULLS                PIC 9(5) VALUE ZERO.</td><td>Count displayed missing amounts separately from numeric zeroes.</td></tr><tr><td>19</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Begin the executable COBOL instructions.</td></tr><tr><td>20</td><td class="source-line">       MAIN.</td><td>Define the single application entry and setup paragraph.</td></tr><tr><td>21</td><td class="source-line">           EXEC SQL</td><td>Begin the static cursor declaration for the SQL processor.</td></tr><tr><td>22</td><td class="source-line">               DECLARE INPUT_SAMPLES CURSOR FOR</td><td>Name a row cursor and associate its read query.</td></tr><tr><td>23</td><td class="source-line">                   SELECT SOURCE_LINE, TXN_ID, AMOUNT</td><td>Fetch physical identity, business ID and the parsed amount.</td></tr><tr><td>24</td><td class="source-line">                   FROM BANK_TXN</td><td>Use the staged raw input which preserves rejects and duplicate IDs.</td></tr><tr><td>25</td><td class="source-line">                   WHERE SOURCE_LINE IN (7, 8, 9, 12)</td><td>Isolate one zero, two duplicate-ID rows and one malformed amount.</td></tr><tr><td>26</td><td class="source-line">                   ORDER BY SOURCE_LINE</td><td>Make input evidence deterministic by the unique arrival ordinal.</td></tr><tr><td>27</td><td class="source-line">           END-EXEC</td><td>End the declaration without ending the COBOL paragraph.</td></tr><tr><td>28</td><td class="source-line">           MOVE &#x27;OPEN&#x27; TO WS-PHASE</td><td>Save the operation name before executing its SQL statement.</td></tr><tr><td>29</td><td class="source-line">           EXEC SQL OPEN INPUT_SAMPLES END-EXEC</td><td>Open the declared result and position before its first fetched row.</td></tr><tr><td>30</td><td class="source-line">           IF SQLCODE = ZERO AND SQLWARN0 = SPACE</td><td>Enter the normal loop only after a clean OPEN.</td></tr><tr><td>31</td><td class="source-line">               DISPLAY &#x27;SOURCE_LINE|TXN_ID|AMOUNT&#x27;</td><td>Print the application column headings after a clean OPEN.</td></tr><tr><td>32</td><td class="source-line">               PERFORM UNTIL WS-END = &#x27;Y&#x27; OR WS-FAILED = &#x27;Y&#x27;</td><td>Stop the loop at EOF or at the first observed failure.</td></tr><tr><td>33</td><td class="source-line">                   PERFORM READ-ROW</td><td>Fetch and handle one result at a time.</td></tr><tr><td>34</td><td class="source-line">               END-PERFORM</td><td>Complete the active cursor loop.</td></tr><tr><td>35</td><td class="source-line">               PERFORM CLOSE-CURSOR</td><td>Close the cursor opened on this branch, even after a failed fetch.</td></tr><tr><td>36</td><td class="source-line">           ELSE</td><td>Handle the OPEN diagnostic before any other SQL call.</td></tr><tr><td>37</td><td class="source-line">               PERFORM REPORT-SQL-ERROR</td><td>Mark the failure and leave the fetch loop unused.</td></tr><tr><td>38</td><td class="source-line">           END-IF</td><td>End the branch that owns the open cursor.</td></tr><tr><td>39</td><td class="source-line">           IF WS-FAILED = &#x27;Y&#x27;</td><td>Make a flagged SQL or business failure visible to the caller.</td></tr><tr><td>40</td><td class="source-line">               MOVE 12 TO RETURN-CODE</td><td>Return the lab&#x27;s application error condition code.</td></tr><tr><td>41</td><td class="source-line">           ELSE</td><td>Terminate normally only after clean EOF and close.</td></tr><tr><td>42</td><td class="source-line">               PERFORM WRITE-SUMMARY</td><td>Emit final application evidence after the entire scan.</td></tr><tr><td>43</td><td class="source-line">               MOVE ZERO TO RETURN-CODE</td><td>Set the intended successful condition code.</td></tr><tr><td>44</td><td class="source-line">           END-IF</td><td>Finish the return-code decision.</td></tr><tr><td>45</td><td class="source-line">           GOBACK.</td><td>Return to the caller and end the main paragraph.</td></tr><tr><td>46</td><td class="source-line">       READ-ROW.</td><td>Begin one FETCH and decision for its immediate result.</td></tr><tr><td>47</td><td class="source-line">           MOVE &#x27;FETCH&#x27; TO WS-PHASE</td><td>Mark the next native statement for diagnostics.</td></tr><tr><td>48</td><td class="source-line">           EXEC SQL</td><td>Begin the embedded single-row fetch.</td></tr><tr><td>49</td><td class="source-line">               FETCH INPUT_SAMPLES</td><td>Request the next result from the open cursor.</td></tr><tr><td>50</td><td class="source-line">                   INTO :HV-SOURCE-LINE, :HV-TXN-ID,</td><td>Receive the ordinal and transaction identifier in select order.</td></tr><tr><td>51</td><td class="source-line">                        :HV-AMOUNT :HV-AMOUNT-IND</td><td>Pair the nullable result column with its separate output indicator.</td></tr><tr><td>52</td><td class="source-line">           END-EXEC</td><td>End the native fetch and inspect its SQLCA before any output use.</td></tr><tr><td>53</td><td class="source-line">           EVALUATE TRUE</td><td>Give end of data, success and failure distinct branches.</td></tr><tr><td>54</td><td class="source-line">               WHEN SQLCODE = 100</td><td>Db2 signals no new row for normal forward exhaustion.</td></tr><tr><td>55</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO WS-END</td><td>Stop the main loop before reading host data again.</td></tr><tr><td>56</td><td class="source-line">               WHEN SQLCODE = ZERO AND SQLWARN0 = SPACE</td><td>Count or display a row after a clean delivery.</td></tr><tr><td>57</td><td class="source-line">                   PERFORM PROCESS-ROW</td><td>Consume the current successful row only.</td></tr><tr><td>58</td><td class="source-line">               WHEN OTHER</td><td>Any other code or warning flag fails this strict training run.</td></tr><tr><td>59</td><td class="source-line">                   PERFORM REPORT-SQL-ERROR</td><td>Preserve diagnostics before CLOSE can change them.</td></tr><tr><td>60</td><td class="source-line">           END-EVALUATE.</td><td>Finish decision for this fetch request.</td></tr><tr><td>61</td><td class="source-line">       PROCESS-ROW.</td><td>Read one fetched transaction and its indicator.</td></tr><tr><td>62</td><td class="source-line">           MOVE HV-SOURCE-LINE TO OUT-SOURCE-LINE</td><td>Format the original ordinal for the report.</td></tr><tr><td>63</td><td class="source-line">           EVALUATE HV-AMOUNT-IND</td><td>Dispatch on the SQL output indicator before using the amount.</td></tr><tr><td>64</td><td class="source-line">               WHEN -1</td><td>The amount is NULL, regardless of old numeric buffer contents.</td></tr><tr><td>65</td><td class="source-line">                   ADD 1 TO OUT-NULLS</td><td>Count one source row with a missing parsed amount.</td></tr><tr><td>66</td><td class="source-line">                   ADD 1 TO OUT-ROWS</td><td>Retain the original source row even without a usable amount.</td></tr><tr><td>67</td><td class="source-line">                   DISPLAY OUT-SOURCE-LINE &#x27;|&#x27; HV-TXN-ID &#x27;|NULL&#x27;</td><td>Emit the physical record identity and explicit NULL marker.</td></tr><tr><td>68</td><td class="source-line">               WHEN ZERO</td><td>A present value may equal zero and is safe to read on this branch.</td></tr><tr><td>69</td><td class="source-line">                   ADD 1 TO OUT-ROWS</td><td>Count another displayed source row.</td></tr><tr><td>70</td><td class="source-line">                   MOVE HV-AMOUNT TO OUT-AMOUNT</td><td>Edit the actual numeric field only after the indicator check.</td></tr><tr><td>71</td><td class="source-line">                   DISPLAY OUT-SOURCE-LINE &#x27;|&#x27; HV-TXN-ID &#x27;|&#x27;</td><td>Begin the output with the source and business identifiers.</td></tr><tr><td>72</td><td class="source-line">                       FUNCTION TRIM(OUT-AMOUNT)</td><td>Append a normalized money value with two decimals.</td></tr><tr><td>73</td><td class="source-line">               WHEN OTHER</td><td>Treat conversion or other unexpected indicator conditions as failure.</td></tr><tr><td>74</td><td class="source-line">                   DISPLAY &#x27;INVALID-INDICATOR|&#x27; OUT-SOURCE-LINE</td><td>Identify which fetched source line requires diagnosis.</td></tr><tr><td>75</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO WS-FAILED</td><td>Stop the loop and suppress a successful summary.</td></tr><tr><td>76</td><td class="source-line">           END-EVALUATE.</td><td>Finish the per-row nullability decision.</td></tr><tr><td>77</td><td class="source-line">       WRITE-SUMMARY.</td><td>Emit final row and null counts once fetch and close completed.</td></tr><tr><td>78</td><td class="source-line">           DISPLAY &#x27;END|&#x27; OUT-ROWS &#x27;|&#x27; OUT-NULLS.</td><td>Confirm four physical rows and one SQL NULL.</td></tr><tr><td>79</td><td class="source-line">       CLOSE-CURSOR.</td><td>Complete the cursor lifecycle on the successful-open path.</td></tr><tr><td>80</td><td class="source-line">           MOVE &#x27;CLOSE&#x27; TO WS-PHASE</td><td>Identify the SQL operation in a later log entry.</td></tr><tr><td>81</td><td class="source-line">           EXEC SQL CLOSE INPUT_SAMPLES END-EXEC</td><td>Release the open cursor and its row position.</td></tr><tr><td>82</td><td class="source-line">           IF SQLCODE NOT = ZERO OR SQLWARN0 NOT = SPACE</td><td>Check that CLOSE itself completed cleanly.</td></tr><tr><td>83</td><td class="source-line">               PERFORM REPORT-SQL-ERROR</td><td>Record CLOSE failure without clearing any earlier failure.</td></tr><tr><td>84</td><td class="source-line">           END-IF.</td><td>Finish the cleanup paragraph.</td></tr><tr><td>85</td><td class="source-line">       REPORT-SQL-ERROR.</td><td>Record statement status immediately, while SQLCA describes it.</td></tr><tr><td>86</td><td class="source-line">           MOVE SQLCODE TO OUT-SQLCODE</td><td>Edit the most recent signed Db2 code.</td></tr><tr><td>87</td><td class="source-line">           DISPLAY &#x27;SQL-ERROR|&#x27; FUNCTION TRIM(WS-PHASE)</td><td>Print the operation that produced the SQL condition.</td></tr><tr><td>88</td><td class="source-line">               &#x27;|&#x27; OUT-SQLCODE &#x27;|&#x27; SQLSTATE &#x27;|&#x27; SQLWARN0</td><td>Preserve the code, SQLSTATE and warning summary.</td></tr><tr><td>89</td><td class="source-line">           MOVE &#x27;Y&#x27; TO WS-FAILED.</td><td>Latch failure so a clean CLOSE can never hide it.</td></tr><tr><td>90</td><td class="source-line">       END PROGRAM DB09L02.</td><td>Close this COBOL source member.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Source lines 7, 8, 9 and 12 appear in arrival order. The two 00000008 rows remain separate, and line 12 has NULL. END reports four rows and one null.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-02.txt</span></div>
+  <pre data-expected="expected-02.txt">SOURCE_LINE|TXN_ID|AMOUNT
+0000007|00000007|0.00
+0000008|00000008|1.00
+0000009|00000008|1.00
+0000012|00000011|NULL
+END|00004|00001
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module09/expected-02.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>The cursor key is SOURCE_LINE, so the two repeated business IDs appear at ordinals 8 and 9.</li><li>A zero amount has indicator zero. The malformed amount is stored as SQL NULL and yields indicator -1 on the clean single-row fetch.</li><li>If a nullable amount leaves its host buffer unchanged, the indicator branch still prints NULL and bypasses formatting that buffer.</li></ul>
+</article>
+<article class="job-section" id="DB09L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Reconcile the held batch through a cursor</h3>
+  <p class="job-goal">Use a read-only cursor and one COBOL unit of work to count held input and sum accepted movements without changing any bank balance.</p>
+  <h4>Before you run</h4>
+  <ul><li>Translate the downloaded fixed-format COBOL to the approved FB 80 source data set with the site’s text transfer settings. Keep source through column 72.</li><li>Use the authorized training build, bind and run route from Module 08. Use a distinct DBRM, load member and private package for this program. Bind the unqualified table references to the schema containing the shared banking fixture.</li><li>Retain the build and run identifiers and compare the ordered DISPLAY rows separately from Db2 command messages and JES step completion.</li><li>Read the held COBOL summary and ensure the training input has all twelve rows and their original outcomes.</li><li>Use a stable, dedicated training snapshot for the full read. Leave committing and posting to later modules.</li></ul>
+  <div class="download-row"><a download href="../labs/module09/DB09L03.cbl">Download DB09L03.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB09L03.cbl</span></div>
+  <pre data-source="DB09L03.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. DB09L03.
+      *SCAN HELD INPUT AND RECONCILE ACCEPTED CONTROLS.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
+       01  WS-END                   PIC X VALUE &#x27;N&#x27;.
+       01  WS-FAILED                PIC X VALUE &#x27;N&#x27;.
+       01  WS-PHASE                 PIC X(5).
+       01  OUT-SQLCODE              PIC +9(10).
+       01  HV-SOURCE-LINE           PIC S9(9) COMP-5.
+       01  HV-OPERATION             PIC X.
+       01  HV-STATUS                PIC X.
+       01  HV-AMOUNT                PIC S9(7)V99 COMP-3.
+       01  HV-AMOUNT-IND            PIC S9(4) COMP-5.
+       01  WS-ROWS                  PIC 9(5) VALUE ZERO.
+       01  WS-ACCEPTED              PIC 9(5) VALUE ZERO.
+       01  WS-REJECTED              PIC 9(5) VALUE ZERO.
+       01  WS-DEPOSITS              PIC S9(11)V99 COMP-3 VALUE ZERO.
+       01  WS-WITHDRAWALS           PIC S9(11)V99 COMP-3 VALUE ZERO.
+       01  WS-TRANSFERS             PIC S9(11)V99 COMP-3 VALUE ZERO.
+       01  WS-NET                   PIC S9(11)V99 COMP-3.
+       01  OUT-LINE                 PIC 9(7).
+       01  OUT-DEPOSITS             PIC -(11)9.99.
+       01  OUT-WITHDRAWALS          PIC -(11)9.99.
+       01  OUT-TRANSFERS            PIC -(11)9.99.
+       01  OUT-NET                  PIC -(11)9.99.
+       PROCEDURE DIVISION.
+       MAIN.
+           EXEC SQL
+               DECLARE CONTROL_ROWS CURSOR FOR
+                   SELECT T.SOURCE_LINE, T.OPERATION,
+                          COALESCE(O.STATUS, &#x27;?&#x27;), T.AMOUNT
+                   FROM BANK_TXN AS T
+                   LEFT OUTER JOIN BANK_OUTCOME AS O
+                       ON O.SOURCE_LINE = T.SOURCE_LINE
+                   ORDER BY T.SOURCE_LINE
+           END-EXEC
+           MOVE &#x27;OPEN&#x27; TO WS-PHASE
+           EXEC SQL OPEN CONTROL_ROWS END-EXEC
+           IF SQLCODE = ZERO AND SQLWARN0 = SPACE
+               PERFORM UNTIL WS-END = &#x27;Y&#x27; OR WS-FAILED = &#x27;Y&#x27;
+                   PERFORM READ-ROW
+               END-PERFORM
+               PERFORM CLOSE-CURSOR
+           ELSE
+               PERFORM REPORT-SQL-ERROR
+           END-IF
+           IF WS-FAILED = &#x27;Y&#x27;
+               MOVE 12 TO RETURN-CODE
+           ELSE
+               PERFORM WRITE-SUMMARY
+               MOVE ZERO TO RETURN-CODE
+           END-IF
+           GOBACK.
+       READ-ROW.
+           MOVE &#x27;FETCH&#x27; TO WS-PHASE
+           EXEC SQL
+               FETCH CONTROL_ROWS
+                   INTO :HV-SOURCE-LINE, :HV-OPERATION, :HV-STATUS,
+                        :HV-AMOUNT :HV-AMOUNT-IND
+           END-EXEC
+           EVALUATE TRUE
+               WHEN SQLCODE = 100
+                   MOVE &#x27;Y&#x27; TO WS-END
+               WHEN SQLCODE = ZERO AND SQLWARN0 = SPACE
+                   PERFORM PROCESS-ROW
+               WHEN OTHER
+                   PERFORM REPORT-SQL-ERROR
+           END-EVALUATE.
+       PROCESS-ROW.
+           ADD 1 TO WS-ROWS
+           EVALUATE HV-STATUS
+               WHEN &#x27;A&#x27;
+                   PERFORM ADD-ACCEPTED
+               WHEN &#x27;R&#x27;
+                   IF HV-AMOUNT-IND = ZERO OR HV-AMOUNT-IND = -1
+                       ADD 1 TO WS-REJECTED
+                   ELSE
+                       PERFORM REPORT-BAD-ROW
+                   END-IF
+               WHEN OTHER
+                   PERFORM REPORT-BAD-ROW
+           END-EVALUATE.
+       ADD-ACCEPTED.
+           IF HV-AMOUNT-IND NOT = ZERO
+               PERFORM REPORT-BAD-ROW
+               EXIT PARAGRAPH
+           END-IF
+           IF HV-AMOUNT &lt;= ZERO
+               PERFORM REPORT-BAD-ROW
+               EXIT PARAGRAPH
+           END-IF
+           EVALUATE HV-OPERATION
+               WHEN &#x27;D&#x27;
+                   ADD HV-AMOUNT TO WS-DEPOSITS
+               WHEN &#x27;W&#x27;
+                   ADD HV-AMOUNT TO WS-WITHDRAWALS
+               WHEN &#x27;T&#x27;
+                   ADD HV-AMOUNT TO WS-TRANSFERS
+               WHEN OTHER
+                   PERFORM REPORT-BAD-ROW
+                   EXIT PARAGRAPH
+           END-EVALUATE
+           ADD 1 TO WS-ACCEPTED.
+       REPORT-BAD-ROW.
+           MOVE HV-SOURCE-LINE TO OUT-LINE
+           DISPLAY &#x27;DATA-ERROR|&#x27; OUT-LINE &#x27;|&#x27; HV-STATUS
+               &#x27;|&#x27; HV-OPERATION
+           MOVE &#x27;Y&#x27; TO WS-FAILED.
+       WRITE-SUMMARY.
+           COMPUTE WS-NET = WS-DEPOSITS - WS-WITHDRAWALS
+           MOVE WS-DEPOSITS TO OUT-DEPOSITS
+           MOVE WS-WITHDRAWALS TO OUT-WITHDRAWALS
+           MOVE WS-TRANSFERS TO OUT-TRANSFERS
+           MOVE WS-NET TO OUT-NET
+           DISPLAY &#x27;READ|ACCEPTED|REJECTED|DEPOSITS|WITHDRAWALS|&#x27;
+               &#x27;TRANSFERS|NET&#x27;
+           DISPLAY WS-ROWS &#x27;|&#x27; WS-ACCEPTED &#x27;|&#x27; WS-REJECTED
+               &#x27;|&#x27; FUNCTION TRIM(OUT-DEPOSITS)
+               &#x27;|&#x27; FUNCTION TRIM(OUT-WITHDRAWALS)
+               &#x27;|&#x27; FUNCTION TRIM(OUT-TRANSFERS)
+               &#x27;|&#x27; FUNCTION TRIM(OUT-NET).
+       CLOSE-CURSOR.
+           MOVE &#x27;CLOSE&#x27; TO WS-PHASE
+           EXEC SQL CLOSE CONTROL_ROWS END-EXEC
+           IF SQLCODE NOT = ZERO OR SQLWARN0 NOT = SPACE
+               PERFORM REPORT-SQL-ERROR
+           END-IF.
+       REPORT-SQL-ERROR.
+           MOVE SQLCODE TO OUT-SQLCODE
+           DISPLAY &#x27;SQL-ERROR|&#x27; FUNCTION TRIM(WS-PHASE)
+               &#x27;|&#x27; OUT-SQLCODE &#x27;|&#x27; SQLSTATE &#x27;|&#x27; SQLWARN0
+           MOVE &#x27;Y&#x27; TO WS-FAILED.
+       END PROGRAM DB09L03.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB09L03.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Begin the program identity.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. DB09L03.</td><td>Name the external COBOL program and load member.</td></tr><tr><td>3</td><td class="source-line">      *SCAN HELD INPUT AND RECONCILE ACCEPTED CONTROLS.</td><td>State the exercise purpose in column-7 comment format.</td></tr><tr><td>4</td><td class="source-line">       DATA DIVISION.</td><td>Introduce application storage and the SQL diagnostics area.</td></tr><tr><td>5</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Declare storage retained across all paragraph calls in this run.</td></tr><tr><td>6</td><td class="source-line">           EXEC SQL INCLUDE SQLCA END-EXEC.</td><td>Request the Db2 SQL communication area in the native preparation step.</td></tr><tr><td>7</td><td class="source-line">       01  WS-END                   PIC X VALUE &#x27;N&#x27;.</td><td>Keep the EOF state separate from failed SQL or batch checks.</td></tr><tr><td>8</td><td class="source-line">       01  WS-FAILED                PIC X VALUE &#x27;N&#x27;.</td><td>Retain any failure across a later cursor close.</td></tr><tr><td>9</td><td class="source-line">       01  WS-PHASE                 PIC X(5).</td><td>Label the last lifecycle operation for the diagnostic display.</td></tr><tr><td>10</td><td class="source-line">       01  OUT-SQLCODE              PIC +9(10).</td><td>Edit signed SQLCODE for readable output in failure cases.</td></tr><tr><td>11</td><td class="source-line">       01  HV-SOURCE-LINE           PIC S9(9) COMP-5.</td><td>Receive the original input ordinal for failure evidence.</td></tr><tr><td>12</td><td class="source-line">       01  HV-OPERATION             PIC X.</td><td>Receive the one-character original operation.</td></tr><tr><td>13</td><td class="source-line">       01  HV-STATUS                PIC X.</td><td>Receive acceptance, rejection or the missing-outcome marker.</td></tr><tr><td>14</td><td class="source-line">       01  HV-AMOUNT                PIC S9(7)V99 COMP-3.</td><td>Receive the persisted parsed amount for qualifying activity.</td></tr><tr><td>15</td><td class="source-line">       01  HV-AMOUNT-IND            PIC S9(4) COMP-5.</td><td>Indicate whether the selected amount is safe to consume.</td></tr><tr><td>16</td><td class="source-line">       01  WS-ROWS                  PIC 9(5) VALUE ZERO.</td><td>Count fetched input rows including rejected ones.</td></tr><tr><td>17</td><td class="source-line">       01  WS-ACCEPTED              PIC 9(5) VALUE ZERO.</td><td>Count rows carrying the recorded acceptance status.</td></tr><tr><td>18</td><td class="source-line">       01  WS-REJECTED              PIC 9(5) VALUE ZERO.</td><td>Count rows carrying the recorded rejection status.</td></tr><tr><td>19</td><td class="source-line">       01  WS-DEPOSITS              PIC S9(11)V99 COMP-3 VALUE ZERO.</td><td>Accumulate accepted deposits with more precision than one input.</td></tr><tr><td>20</td><td class="source-line">       01  WS-WITHDRAWALS           PIC S9(11)V99 COMP-3 VALUE ZERO.</td><td>Accumulate positive accepted withdrawal magnitudes.</td></tr><tr><td>21</td><td class="source-line">       01  WS-TRANSFERS             PIC S9(11)V99 COMP-3 VALUE ZERO.</td><td>Accumulate accepted internal transfer volume once per input.</td></tr><tr><td>22</td><td class="source-line">       01  WS-NET                   PIC S9(11)V99 COMP-3.</td><td>Hold external net activity for the control report.</td></tr><tr><td>23</td><td class="source-line">       01  OUT-LINE                 PIC 9(7).</td><td>Edit the original source line for a data failure message.</td></tr><tr><td>24</td><td class="source-line">       01  OUT-DEPOSITS             PIC -(11)9.99.</td><td>Edit cumulative deposit money for text output.</td></tr><tr><td>25</td><td class="source-line">       01  OUT-WITHDRAWALS          PIC -(11)9.99.</td><td>Edit cumulative withdrawal money for text output.</td></tr><tr><td>26</td><td class="source-line">       01  OUT-TRANSFERS            PIC -(11)9.99.</td><td>Edit cumulative transfer money for text output.</td></tr><tr><td>27</td><td class="source-line">       01  OUT-NET                  PIC -(11)9.99.</td><td>Edit signed net change for text output.</td></tr><tr><td>28</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Begin the executable COBOL instructions.</td></tr><tr><td>29</td><td class="source-line">       MAIN.</td><td>Define the single application entry and setup paragraph.</td></tr><tr><td>30</td><td class="source-line">           EXEC SQL</td><td>Begin the static cursor declaration for the SQL processor.</td></tr><tr><td>31</td><td class="source-line">               DECLARE CONTROL_ROWS CURSOR FOR</td><td>Name a row cursor and associate its read query.</td></tr><tr><td>32</td><td class="source-line">                   SELECT T.SOURCE_LINE, T.OPERATION,</td><td>Retrieve physical source identity and operation first.</td></tr><tr><td>33</td><td class="source-line">                          COALESCE(O.STATUS, &#x27;?&#x27;), T.AMOUNT</td><td>Mark missing outcomes explicitly and return the nullable amount.</td></tr><tr><td>34</td><td class="source-line">                   FROM BANK_TXN AS T</td><td>Start with every input row in the held batch.</td></tr><tr><td>35</td><td class="source-line">                   LEFT OUTER JOIN BANK_OUTCOME AS O</td><td>Retain an input even when its recorded outcome is absent.</td></tr><tr><td>36</td><td class="source-line">                       ON O.SOURCE_LINE = T.SOURCE_LINE</td><td>Match outcomes by unique physical identity rather than by repeated ID.</td></tr><tr><td>37</td><td class="source-line">                   ORDER BY T.SOURCE_LINE</td><td>Process the fixed batch in original arrival order.</td></tr><tr><td>38</td><td class="source-line">           END-EXEC</td><td>End the declaration without ending the COBOL paragraph.</td></tr><tr><td>39</td><td class="source-line">           MOVE &#x27;OPEN&#x27; TO WS-PHASE</td><td>Save the operation name before executing its SQL statement.</td></tr><tr><td>40</td><td class="source-line">           EXEC SQL OPEN CONTROL_ROWS END-EXEC</td><td>Open the declared result and position before its first fetched row.</td></tr><tr><td>41</td><td class="source-line">           IF SQLCODE = ZERO AND SQLWARN0 = SPACE</td><td>Enter the normal loop only after a clean OPEN.</td></tr><tr><td>42</td><td class="source-line">               PERFORM UNTIL WS-END = &#x27;Y&#x27; OR WS-FAILED = &#x27;Y&#x27;</td><td>Stop the loop at EOF or at the first observed failure.</td></tr><tr><td>43</td><td class="source-line">                   PERFORM READ-ROW</td><td>Fetch and handle one result at a time.</td></tr><tr><td>44</td><td class="source-line">               END-PERFORM</td><td>Complete the active cursor loop.</td></tr><tr><td>45</td><td class="source-line">               PERFORM CLOSE-CURSOR</td><td>Close the cursor opened on this branch, even after a failed fetch.</td></tr><tr><td>46</td><td class="source-line">           ELSE</td><td>Handle the OPEN diagnostic before any other SQL call.</td></tr><tr><td>47</td><td class="source-line">               PERFORM REPORT-SQL-ERROR</td><td>Mark the failure and leave the fetch loop unused.</td></tr><tr><td>48</td><td class="source-line">           END-IF</td><td>End the branch that owns the open cursor.</td></tr><tr><td>49</td><td class="source-line">           IF WS-FAILED = &#x27;Y&#x27;</td><td>Make a flagged SQL or business failure visible to the caller.</td></tr><tr><td>50</td><td class="source-line">               MOVE 12 TO RETURN-CODE</td><td>Return the lab&#x27;s application error condition code.</td></tr><tr><td>51</td><td class="source-line">           ELSE</td><td>Terminate normally only after clean EOF and close.</td></tr><tr><td>52</td><td class="source-line">               PERFORM WRITE-SUMMARY</td><td>Emit final application evidence after the entire scan.</td></tr><tr><td>53</td><td class="source-line">               MOVE ZERO TO RETURN-CODE</td><td>Set the intended successful condition code.</td></tr><tr><td>54</td><td class="source-line">           END-IF</td><td>Finish the return-code decision.</td></tr><tr><td>55</td><td class="source-line">           GOBACK.</td><td>Return to the caller and end the main paragraph.</td></tr><tr><td>56</td><td class="source-line">       READ-ROW.</td><td>Begin one FETCH and decision for its immediate result.</td></tr><tr><td>57</td><td class="source-line">           MOVE &#x27;FETCH&#x27; TO WS-PHASE</td><td>Mark the next native statement for diagnostics.</td></tr><tr><td>58</td><td class="source-line">           EXEC SQL</td><td>Begin the embedded single-row fetch.</td></tr><tr><td>59</td><td class="source-line">               FETCH CONTROL_ROWS</td><td>Request the next result from the open cursor.</td></tr><tr><td>60</td><td class="source-line">                   INTO :HV-SOURCE-LINE, :HV-OPERATION, :HV-STATUS,</td><td>Map the key, operation and normalized status in select order.</td></tr><tr><td>61</td><td class="source-line">                        :HV-AMOUNT :HV-AMOUNT-IND</td><td>Receive numeric amount and nullability information as a pair.</td></tr><tr><td>62</td><td class="source-line">           END-EXEC</td><td>End the native fetch and inspect its SQLCA before any output use.</td></tr><tr><td>63</td><td class="source-line">           EVALUATE TRUE</td><td>Give end of data, success and failure distinct branches.</td></tr><tr><td>64</td><td class="source-line">               WHEN SQLCODE = 100</td><td>Db2 signals no new row for normal forward exhaustion.</td></tr><tr><td>65</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO WS-END</td><td>Stop the main loop before reading host data again.</td></tr><tr><td>66</td><td class="source-line">               WHEN SQLCODE = ZERO AND SQLWARN0 = SPACE</td><td>Count or display a row after a clean delivery.</td></tr><tr><td>67</td><td class="source-line">                   PERFORM PROCESS-ROW</td><td>Consume the current successful row only.</td></tr><tr><td>68</td><td class="source-line">               WHEN OTHER</td><td>Any other code or warning flag fails this strict training run.</td></tr><tr><td>69</td><td class="source-line">                   PERFORM REPORT-SQL-ERROR</td><td>Preserve diagnostics before CLOSE can change them.</td></tr><tr><td>70</td><td class="source-line">           END-EVALUATE.</td><td>Finish decision for this fetch request.</td></tr><tr><td>71</td><td class="source-line">       PROCESS-ROW.</td><td>Collect either one accepted movement or one reject count.</td></tr><tr><td>72</td><td class="source-line">           ADD 1 TO WS-ROWS</td><td>Count every successful fetch regardless of outcome.</td></tr><tr><td>73</td><td class="source-line">           EVALUATE HV-STATUS</td><td>Separate historical acceptance, rejection and broken coverage.</td></tr><tr><td>74</td><td class="source-line">               WHEN &#x27;A&#x27;</td><td>Only saved accepted rows are eligible to contribute money.</td></tr><tr><td>75</td><td class="source-line">                   PERFORM ADD-ACCEPTED</td><td>Validate amount and operation before accumulating.</td></tr><tr><td>76</td><td class="source-line">               WHEN &#x27;R&#x27;</td><td>The original malformed row still contributes one reject.</td></tr><tr><td>77</td><td class="source-line">                   IF HV-AMOUNT-IND = ZERO OR HV-AMOUNT-IND = -1</td><td>Accept a present value or expected SQL NULL on the reject path.</td></tr><tr><td>78</td><td class="source-line">                       ADD 1 TO WS-REJECTED</td><td>Count this rejected line without reading its monetary buffer.</td></tr><tr><td>79</td><td class="source-line">                   ELSE</td><td>Conversion and other indicator conditions are not fixture nulls.</td></tr><tr><td>80</td><td class="source-line">                       PERFORM REPORT-BAD-ROW</td><td>Report the problem and stop scanning.</td></tr><tr><td>81</td><td class="source-line">                   END-IF</td><td>Close the rejected row validation.</td></tr><tr><td>82</td><td class="source-line">               WHEN OTHER</td><td>A missing or unrecognized outcome leaves the held batch unreconciled.</td></tr><tr><td>83</td><td class="source-line">                   PERFORM REPORT-BAD-ROW</td><td>Mark the input line as a batch evidence failure.</td></tr><tr><td>84</td><td class="source-line">           END-EVALUATE.</td><td>Finish historical status handling.</td></tr><tr><td>85</td><td class="source-line">       ADD-ACCEPTED.</td><td>Only this paragraph uses a monetary input value.</td></tr><tr><td>86</td><td class="source-line">           IF HV-AMOUNT-IND NOT = ZERO</td><td>Check the indicator before looking at the numeric buffer.</td></tr><tr><td>87</td><td class="source-line">               PERFORM REPORT-BAD-ROW</td><td>Accepted rows in this fixture must have a present amount.</td></tr><tr><td>88</td><td class="source-line">               EXIT PARAGRAPH</td><td>Avoid using an undefined or stale value on failure.</td></tr><tr><td>89</td><td class="source-line">           END-IF</td><td>Complete the indicator gate.</td></tr><tr><td>90</td><td class="source-line">           IF HV-AMOUNT &lt;= ZERO</td><td>All accepted movements in the fixture carry positive magnitudes.</td></tr><tr><td>91</td><td class="source-line">               PERFORM REPORT-BAD-ROW</td><td>Stop on an inconsistent accepted amount.</td></tr><tr><td>92</td><td class="source-line">               EXIT PARAGRAPH</td><td>Avoid updating totals after a failed business check.</td></tr><tr><td>93</td><td class="source-line">           END-IF</td><td>Complete the amount gate.</td></tr><tr><td>94</td><td class="source-line">           EVALUATE HV-OPERATION</td><td>Add the positive magnitude to its separate control.</td></tr><tr><td>95</td><td class="source-line">               WHEN &#x27;D&#x27;</td><td>A deposit increases external funds.</td></tr><tr><td>96</td><td class="source-line">                   ADD HV-AMOUNT TO WS-DEPOSITS</td><td>Accumulate accepted deposit volume.</td></tr><tr><td>97</td><td class="source-line">               WHEN &#x27;W&#x27;</td><td>A withdrawal decreases external funds.</td></tr><tr><td>98</td><td class="source-line">                   ADD HV-AMOUNT TO WS-WITHDRAWALS</td><td>Keep withdrawal magnitude positive for the later formula.</td></tr><tr><td>99</td><td class="source-line">               WHEN &#x27;T&#x27;</td><td>A transfer moves money within the tracked accounts.</td></tr><tr><td>100</td><td class="source-line">                   ADD HV-AMOUNT TO WS-TRANSFERS</td><td>Accumulate transfer volume without changing external net.</td></tr><tr><td>101</td><td class="source-line">               WHEN OTHER</td><td>The operation is outside the supported accepted movement types.</td></tr><tr><td>102</td><td class="source-line">                   PERFORM REPORT-BAD-ROW</td><td>Flag a data failure.</td></tr><tr><td>103</td><td class="source-line">                   EXIT PARAGRAPH</td><td>Keep an invalid operation out of the accepted count.</td></tr><tr><td>104</td><td class="source-line">           END-EVALUATE</td><td>Finish operation handling.</td></tr><tr><td>105</td><td class="source-line">           ADD 1 TO WS-ACCEPTED.</td><td>Count this accepted row after all checks succeed.</td></tr><tr><td>106</td><td class="source-line">       REPORT-BAD-ROW.</td><td>Report failed input evidence separately from SQL status.</td></tr><tr><td>107</td><td class="source-line">           MOVE HV-SOURCE-LINE TO OUT-LINE</td><td>Format the exact original source ordinal.</td></tr><tr><td>108</td><td class="source-line">           DISPLAY &#x27;DATA-ERROR|&#x27; OUT-LINE &#x27;|&#x27; HV-STATUS</td><td>Show the source line and observed outcome marker.</td></tr><tr><td>109</td><td class="source-line">               &#x27;|&#x27; HV-OPERATION</td><td>Append the original transaction operation.</td></tr><tr><td>110</td><td class="source-line">           MOVE &#x27;Y&#x27; TO WS-FAILED.</td><td>Latch failure and suppress publication of partial controls.</td></tr><tr><td>111</td><td class="source-line">       WRITE-SUMMARY.</td><td>Publish the controls after a clean scan and successful close.</td></tr><tr><td>112</td><td class="source-line">           COMPUTE WS-NET = WS-DEPOSITS - WS-WITHDRAWALS</td><td>Derive external net; neither side of an internal transfer changes it.</td></tr><tr><td>113</td><td class="source-line">           MOVE WS-DEPOSITS TO OUT-DEPOSITS</td><td>Prepare the deposit display column.</td></tr><tr><td>114</td><td class="source-line">           MOVE WS-WITHDRAWALS TO OUT-WITHDRAWALS</td><td>Prepare the withdrawal display column.</td></tr><tr><td>115</td><td class="source-line">           MOVE WS-TRANSFERS TO OUT-TRANSFERS</td><td>Prepare the transfer display column.</td></tr><tr><td>116</td><td class="source-line">           MOVE WS-NET TO OUT-NET</td><td>Prepare the signed net change display column.</td></tr><tr><td>117</td><td class="source-line">           DISPLAY &#x27;READ|ACCEPTED|REJECTED|DEPOSITS|WITHDRAWALS|&#x27;</td><td>Print the initial report headings.</td></tr><tr><td>118</td><td class="source-line">               &#x27;TRANSFERS|NET&#x27;</td><td>Finish the header in the same DISPLAY record.</td></tr><tr><td>119</td><td class="source-line">           DISPLAY WS-ROWS &#x27;|&#x27; WS-ACCEPTED &#x27;|&#x27; WS-REJECTED</td><td>Begin the result line with the counted source dispositions.</td></tr><tr><td>120</td><td class="source-line">               &#x27;|&#x27; FUNCTION TRIM(OUT-DEPOSITS)</td><td>Append normalized deposit volume.</td></tr><tr><td>121</td><td class="source-line">               &#x27;|&#x27; FUNCTION TRIM(OUT-WITHDRAWALS)</td><td>Append normalized withdrawal volume.</td></tr><tr><td>122</td><td class="source-line">               &#x27;|&#x27; FUNCTION TRIM(OUT-TRANSFERS)</td><td>Append normalized internal transfer volume.</td></tr><tr><td>123</td><td class="source-line">               &#x27;|&#x27; FUNCTION TRIM(OUT-NET).</td><td>End the final result with the external net change.</td></tr><tr><td>124</td><td class="source-line">       CLOSE-CURSOR.</td><td>Complete the cursor lifecycle on the successful-open path.</td></tr><tr><td>125</td><td class="source-line">           MOVE &#x27;CLOSE&#x27; TO WS-PHASE</td><td>Identify the SQL operation in a later log entry.</td></tr><tr><td>126</td><td class="source-line">           EXEC SQL CLOSE CONTROL_ROWS END-EXEC</td><td>Release the open cursor and its row position.</td></tr><tr><td>127</td><td class="source-line">           IF SQLCODE NOT = ZERO OR SQLWARN0 NOT = SPACE</td><td>Check that CLOSE itself completed cleanly.</td></tr><tr><td>128</td><td class="source-line">               PERFORM REPORT-SQL-ERROR</td><td>Record CLOSE failure without clearing any earlier failure.</td></tr><tr><td>129</td><td class="source-line">           END-IF.</td><td>Finish the cleanup paragraph.</td></tr><tr><td>130</td><td class="source-line">       REPORT-SQL-ERROR.</td><td>Record statement status immediately, while SQLCA describes it.</td></tr><tr><td>131</td><td class="source-line">           MOVE SQLCODE TO OUT-SQLCODE</td><td>Edit the most recent signed Db2 code.</td></tr><tr><td>132</td><td class="source-line">           DISPLAY &#x27;SQL-ERROR|&#x27; FUNCTION TRIM(WS-PHASE)</td><td>Print the operation that produced the SQL condition.</td></tr><tr><td>133</td><td class="source-line">               &#x27;|&#x27; OUT-SQLCODE &#x27;|&#x27; SQLSTATE &#x27;|&#x27; SQLWARN0</td><td>Preserve the code, SQLSTATE and warning summary.</td></tr><tr><td>134</td><td class="source-line">           MOVE &#x27;Y&#x27; TO WS-FAILED.</td><td>Latch failure so a clean CLOSE can never hide it.</td></tr><tr><td>135</td><td class="source-line">       END PROGRAM DB09L03.</td><td>Close this COBOL source member.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>One control line reports 12 arrivals, 4 accepted, 8 rejected, 223.45 deposits, 50.00 withdrawals, 200.00 internal transfers and net +173.45. Normal output contains no SQL-ERROR or DATA-ERROR line.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-03.txt</span></div>
+  <pre data-expected="expected-03.txt">READ|ACCEPTED|REJECTED|DEPOSITS|WITHDRAWALS|TRANSFERS|NET
+00012|00004|00008|223.45|50.00|200.00|173.45
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module09/expected-03.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>A left join preserves physical arrivals. A missing outcome would receive ? and cause a controlled failure with the original source line.</li><li>Only accepted D, W and T records contribute money. Raw rejected line 12 carries NULL and increments only the reject count.</li><li>The controls match Module 06 and prior COBOL reports. Add net 173.45 to opening total 1500.00 for the proposal 1673.45. The SQL program emits no balance changes.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Try each task with the banking fixture or on paper before opening its self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Match a result shape to its query</h3>
+  <p>Choose singleton SELECT INTO or a cursor for three questions. Look up account 10001, list all opening accounts, and emit one row per held input in original arrival order.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The one known account fits singleton SELECT INTO. An embedded program that consumes the roster or the raw input as a sequence needs a cursor with the appropriate projection and stable unique ordering.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Mark the lifecycle in one original run</h3>
+  <p>Trace DECLARE, OPEN, FETCH and CLOSE for DB09L01. List the successful account IDs, the count of FETCH calls, and the observed control at the last call.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>DECLARE defines the cursor without running it. After OPEN, FETCH returns 10001, 20002 and 30003, then +100 at the fourth call. No row is processed on the fourth call. CLOSE succeeds and END reports 00003.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Predict an immediate empty result</h3>
+  <p>In a training copy of Lab 1, use WHERE ACCOUNT_ID = &#x27;99999&#x27; before ORDER BY. Predict the first FETCH, the application end count and the checks needed to decide whether the empty result is expected.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The first FETCH reaches +100 if the cursor opened normally. The program prints the header and END|00000, and closes normally. Verify the intended predicate and the qualified training table before concluding that empty output demonstrates the correct behavior.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Catch a stale-buffer EOF bug</h3>
+  <p>Move the roster&#x27;s PROCESS-ROW before its FETCH decision in a thought experiment. State how its last output and count could change on the original fixture.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The fourth call supplies no new row, but working storage can still contain account 30003. Premature processing can repeat the last account and produce a count of four. Consume the row and increment its count only on the clean fetch path.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Trace an input host-variable change</h3>
+  <p>Suppose you adapt Lab 1 to use WHERE ACCOUNT_ID = :HV-FILTER. Start with 10001, change the buffer to 30003 after OPEN and describe what should happen before the next OPEN.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The active cursor is established with the value used at its OPEN. End and close it, set 30003, open again and check that OPEN succeeded before fetching the new account.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Read two indicators and two amounts</h3>
+  <p>Write the amount indicator and reporting value for original source lines 7 and 12. Explain why a 1.00 value from source line 9 cannot be reused.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Line 7 has indicator zero and reports 0.00. Line 12 has indicator -1 and reports NULL. The indicator prevents the program from consuming any retained contents in the numeric host item.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Map SELECT fields to hosts</h3>
+  <p>For Lab 2, match SOURCE_LINE, TXN_ID and AMOUNT to the COBOL format and length. Predict which kind of evidence a numeric transaction ID would damage.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The ordinal is an INTEGER in signed four-byte binary. The ID needs eight characters and leading zeroes; converting it to a number can change report identity. The sampled amount is signed packed DECIMAL(9,2) with a separate signed halfword indicator.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Preserve both instances of a duplicate</h3>
+  <p>List the matching result rows for TXN_ID 00000008 and explain how an ORDER BY TXN_ID alone or a DISTINCT TXN_ID report changes what you can verify.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Source lines 8 and 9 both remain separate. Ordering by the repeated ID alone leaves their relative order unspecified. DISTINCT TXN_ID collapses their visible identities. SOURCE_LINE ordering and display show both original arrivals.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Protect the first SQL condition</h3>
+  <p>If FETCH fails and CLOSE returns zero, say what to record immediately, what can follow it, and what the learner should expect for the normal terminal record.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Capture the FETCH phase and its SQLCODE, SQLSTATE and warning indicator before CLOSE. Record the CLOSE result separately. Keep the failure flag set and withhold the normal completion record even when cleanup succeeds.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Detect a missing outcome</h3>
+  <p>Assume a separately approved teaching copy omits the outcome for source line 5. Compare the logical behavior of Lab 3&#x27;s left join with an inner join, and predict whether the program should publish counts.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The left join preserves source line 5 and the selected outcome marker is &#x27;?&#x27;, producing DATA-ERROR. An inner join could drop that input and mask broken coverage. Lab 3 stops and omits its successful summary.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Explain the five money controls</h3>
+  <p>Identify the D, W and T contributions from the accepted held rows. Calculate external net change and proposed aggregate balance.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Deposits 100.00 and 123.45 sum to 223.45. Withdrawal volume is 50.00 and transfer volume is 200.00. Net external change is 173.45. Adding opening total 1500.00 gives the original proposed total 1673.45.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Compare two cursor lifetime choices</h3>
+  <p>Describe what happens if a change commits before EOF with the default declaration, then outline what WITH HOLD addresses if the job must take authorized commit boundaries.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The default non-held cursor closes at COMMIT in the ordinary Db2 case. WITH HOLD can keep the cursor open over commit using Db2&#x27;s post-commit position rules. It does not provide a durable restart marker or avoid other possible cursor closures.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Separate warnings from end of data</h3>
+  <p>On paper replace a successful FETCH with SQLCODE 0 and SQLWARN0 W. Show how each lab reacts and explain which additional evidence you would ask for.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The strict laboratory decision treats that combination as failure and does not use the row. Capture SQLCODE, SQLSTATE and the warning flags before a new SQL call, then compare the actual SQLCA details and host types with the relevant Db2 warning.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Decide whether to use a partial batch report</h3>
+  <p>A run produced three of four expected detail rows, later printed SQL-ERROR and ended without an END marker. Describe the next safe verification and the input identities to preserve.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Keep the partial output with its run ID for diagnosis and require a clean repeat for comparison. Inspect the first failing SQL operation, source version, schema, package, plan, and stable fixture IDs. Rerun with distinct output and verify four detail rows, one NULL and the END marker.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module09/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module09/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>DB09L03 uses the same source-line key, accepted and rejected outcomes, and original amounts as the COBOL Module 15 held proposal and the JCL Module 17 held run. Its cursor reproduces the batch-level monetary controls, then provides a read-only comparison point for Module 06 per-account reconstruction and the later Db2 capstones.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Trace a static cursor through DECLARE, OPEN, FETCH, end of data, and CLOSE.</li><li>Preserve repeated transaction IDs by reporting the original source ordinal.</li><li>Explain why a NULL indicator and SQLCODE +100 govern different decisions.</li><li>Reconcile twelve inputs, four accepted, eight rejected and a net increase of 173.45.</li></ul><h3>Boundaries to remember</h3><ul><li>The examples do not issue COMMIT during their read or verify host attachment behavior locally.</li><li>Their five-digit row-count fields and precision are scoped to the fixed training fixture.</li><li>A native run is needed to capture real Db2 messages and validate your package and plan settings.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Specifies how OPEN executes a static cursor query and uses inputs. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=invoked-static-invocation-select-statement">IBM Db2 for z/OS · Static invocation of a SELECT statement</a></li><li>Defines cursor name, attributes, select options and scope. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-declare-cursor">IBM Db2 for z/OS · DECLARE CURSOR statement</a></li><li>Documents cursor state and where execution errors can appear. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-open">IBM Db2 for z/OS · OPEN statement</a></li><li>Documents row fetch syntax, host targets and positioning. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch">IBM Db2 for z/OS · FETCH statement</a></li><li>Walks the row cursor execution lifecycle. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cursor-executing-sql-statements-by-using-row">IBM Db2 for z/OS · Executing SQL statements by using a row cursor</a></li><li>Describes SQLCODE +100 and SQLSTATE 02000 for end of data. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=adburpc-specifying-action-that-row-cursor-is-take-when-it-reaches-end-data">IBM Db2 for z/OS · Specifying the action at the end of the data</a></li><li>Defines how to end an open cursor. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-close">IBM Db2 for z/OS · CLOSE statement</a></li><li>Explains SQLCODE and the warning field used in the loops. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=programming-handling-sql-error-codes">IBM Db2 for z/OS · Handling SQL error codes</a></li><li>Explains native preparation options and diagnostics storage. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol">IBM Db2 for z/OS · Defining SQLCA, SQLSTATE and SQLCODE in COBOL</a></li><li>Explains indicator pairing, nulls and warning cases. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=v-host-variables">IBM Db2 for z/OS · Host variables</a></li><li>Covers supported host and indicator declarations for COBOL. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-declaring-host-variables-indicator-variables-in-cobol">IBM Db2 for z/OS · Declaring host and indicator variables in COBOL</a></li><li>Documents NULL assigned without an output indicator. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-305">IBM Db2 for z/OS · SQLCODE -305</a></li><li>Describes commit cursor state, positioning and exceptions. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cursors-held-non-held">IBM Db2 for z/OS · Held and non-held cursors</a></li><li>Connects read-only result tables, isolation settings and locking. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statement-isolation-clause">IBM Db2 for z/OS · Isolation clause</a></li><li>Explains preserving the left input when the right match is missing. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=table-outer-joins">IBM Db2 for z/OS · Outer joins</a></li><li>Explains ORDER BY and result order. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=table-ordering-result-rows">IBM Db2 for z/OS · Ordering the result rows</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-08-compile-bind-run.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 08 · Compile, Bind &amp; Run</span></a><a class="next" href="module-10-sqlcode.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 10 · SQLCODE Diagnostics</span></a></nav>
+<footer><p>Mainframe Mastery · Db2 Module 09 · Cursors &amp; Batch Processing</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

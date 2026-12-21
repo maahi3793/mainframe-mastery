@@ -1,0 +1,735 @@
+{
+  "execution": "transaction",
+  "jobs": [
+    {
+      "id": "DB15L01",
+      "member": "DB15L01",
+      "filename": "DB15L01_EXPAND.sql",
+      "title": "Add a nullable column and compare both reader generations",
+      "purpose": "Deploy an additive table shape to a private account copy and verify the legacy projection remains valid while the new attribute begins as NULL.",
+      "expected": "The three original accounts and opening balances remain unchanged. The legacy and expanded rows agree on their common fields, and RELEASE_TAG is NULL for all three rows.",
+      "output_file": "expected-expand.txt",
+      "decimal_columns": [
+        "OPENING_BALANCE"
+      ],
+      "preparation": [
+        "Use a fresh approved training schema, one manual-commit connection, and private M15_A tables. Keep the original BANK_ACCOUNT available as your baseline.",
+        "Use the same seed as Modules 01–12. Verify the three account IDs and opening total of 1500.00 before beginning.",
+        "Submit individual statements and preserve diagnostics. Allow a COMMIT only when the stated counts and prerequisite checks match."
+      ],
+      "observations": [
+        "Expect three rows inserted in the private copy and three captured in the original projection before the first COMMIT.",
+        "Inspect the actual ALTER result and relevant Db2 object availability before continuing. On failure of any uncommitted phase, stop and roll back that phase.",
+        "The expected table checks a named, three-column legacy projection and the fourth nullable attribute on each original account."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Require a fresh lab namespace and explicit boundaries."
+        },
+        {
+          "line": 2,
+          "text": "Create an isolated copy with the original three-column contract."
+        },
+        {
+          "line": 3,
+          "text": "Use the five-character original account identifier as the key."
+        },
+        {
+          "line": 4,
+          "text": "Preserve the master name and its variable-width type."
+        },
+        {
+          "line": 5,
+          "text": "Preserve exact opening-balance scale."
+        },
+        {
+          "line": 6,
+          "text": "Finish the copy definition."
+        },
+        {
+          "line": 7,
+          "text": "Create the baseline result captured before the shape change."
+        },
+        {
+          "line": 8,
+          "text": "Capture a single legacy row per original account."
+        },
+        {
+          "line": 9,
+          "text": "Keep the same account-name contract for comparison."
+        },
+        {
+          "line": 10,
+          "text": "Use the same scale for an exact money comparison."
+        },
+        {
+          "line": 11,
+          "text": "Finish the baseline table."
+        },
+        {
+          "line": 12,
+          "text": "Name the target columns, as an old contract would."
+        },
+        {
+          "line": 13,
+          "text": "Populate the private table with the three original rows."
+        },
+        {
+          "line": 14,
+          "text": "Write the legacy-view result into the independent baseline."
+        },
+        {
+          "line": 15,
+          "text": "Capture exactly the columns the old reader consumes."
+        },
+        {
+          "line": 16,
+          "text": "Gate setup on two independent three-row insert counts."
+        },
+        {
+          "line": 17,
+          "text": "Make the original projection evidence durable."
+        },
+        {
+          "line": 18,
+          "text": "Expand the private schema with a nullable attribute. Existing rows have a null value for it."
+        },
+        {
+          "line": 19,
+          "text": "Check the native Db2 statement outcome and verify readiness before use."
+        },
+        {
+          "line": 20,
+          "text": "End the unit that contains the training schema change."
+        },
+        {
+          "line": 21,
+          "text": "Fetch keys from the saved legacy projection and read the current projected values plus the new column."
+        },
+        {
+          "line": 22,
+          "text": "Require that the expanded table still has the baseline account."
+        },
+        {
+          "line": 23,
+          "text": "Compare the legacy account name exactly."
+        },
+        {
+          "line": 24,
+          "text": "Compare the previous balance to the expanded row's opening balance."
+        },
+        {
+          "line": 25,
+          "text": "Emit a clear per-row result for the old projection."
+        },
+        {
+          "line": 26,
+          "text": "Drive the comparison from the full saved legacy result."
+        },
+        {
+          "line": 27,
+          "text": "Keep a missing new row visible as a failed comparison."
+        },
+        {
+          "line": 28,
+          "text": "Make expected-row order independent of the access path."
+        }
+      ]
+    },
+    {
+      "id": "DB15L02",
+      "member": "DB15L02",
+      "filename": "DB15L02_BACKFILL.sql",
+      "title": "Backfill a new outcome label and verify a safe repeat",
+      "purpose": "Classify the original held evidence inside a private 12-row copy using an additive outcome tag. Observe the first backfill and a repeat that changes zero rows.",
+      "expected": "ACCEPTED has 4 numeric rows and 0 duplicate-ID occurrences. REJECTED has 8 rows, 7 numeric amounts and 2 duplicate-ID occurrences. Both original source comparisons are clear.",
+      "output_file": "expected-backfill.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Use a fresh private M15_B table in the approved training schema. Use only one runner with autocommit disabled.",
+        "Verify the reference population is the held batch. It has 12 source occurrences, four A decisions and eight R decisions, with an outcome on every source line.",
+        "Execute each statement separately. Stop, preserve SQL diagnostics and roll back the pending unit whenever a count differs."
+      ],
+      "observations": [
+        "Expect 12 inserts, 12 first-pass updates, and zero updates in the repeat. Verify only expected diagnostics for zero qualifying rows on the repeat.",
+        "The original snapshot includes both occurrences of ID 00000008 under REJECTED. Source line 12 has an SQL NULL amount, which lowers the count of numeric values without lowering the row count.",
+        "The four accepted occurrences correspond to the clean-input evidence used in the earlier capstone. The expected table classifies the complete held input."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Require a controlled deployment rehearsal and visible diagnostics."
+        },
+        {
+          "line": 2,
+          "text": "Create a private version of the input/outcome evidence."
+        },
+        {
+          "line": 3,
+          "text": "Key the copy by physical occurrence within the held fixture."
+        },
+        {
+          "line": 4,
+          "text": "Preserve the business ID including leading zeroes."
+        },
+        {
+          "line": 5,
+          "text": "Preserve the exact input record for per-row verification."
+        },
+        {
+          "line": 6,
+          "text": "Keep SQL NULL for the malformed original amount."
+        },
+        {
+          "line": 7,
+          "text": "Retain the original A or R decision."
+        },
+        {
+          "line": 8,
+          "text": "Finish the original table shape."
+        },
+        {
+          "line": 9,
+          "text": "Name the first part of the existing writer contract."
+        },
+        {
+          "line": 10,
+          "text": "Complete the explicit target column list."
+        },
+        {
+          "line": 11,
+          "text": "Select the stored raw record, amount, and original reference decision."
+        },
+        {
+          "line": 12,
+          "text": "Read from the original held input."
+        },
+        {
+          "line": 13,
+          "text": "Join at physical occurrence grain so repeated IDs survive."
+        },
+        {
+          "line": 14,
+          "text": "Use the original count to catch a missing outcome or fixture mismatch."
+        },
+        {
+          "line": 15,
+          "text": "Keep the original working copy as the committed baseline."
+        },
+        {
+          "line": 16,
+          "text": "Add an optional attribute without overwriting the original decision."
+        },
+        {
+          "line": 17,
+          "text": "Confirm the native DDL succeeded and the object can be used."
+        },
+        {
+          "line": 18,
+          "text": "Make the expanded shape available before filling it."
+        },
+        {
+          "line": 19,
+          "text": "Begin the first fill in the private table."
+        },
+        {
+          "line": 20,
+          "text": "Derive the new descriptive label from the old preserved decision."
+        },
+        {
+          "line": 21,
+          "text": "Provide the two allowed labels for the verified decision codes."
+        },
+        {
+          "line": 22,
+          "text": "Fill only untouched rows with a known source decision."
+        },
+        {
+          "line": 23,
+          "text": "Compare the actual qualifying count with the registered held population."
+        },
+        {
+          "line": 24,
+          "text": "Make the successful first pass durable before the repeat."
+        },
+        {
+          "line": 25,
+          "text": "Start a second attempt of the same fill."
+        },
+        {
+          "line": 26,
+          "text": "Use the same translation rule on the repeat."
+        },
+        {
+          "line": 27,
+          "text": "Keep label mapping identical between the two runs."
+        },
+        {
+          "line": 28,
+          "text": "Qualify only unstamped rows again. All fixture rows are already stamped."
+        },
+        {
+          "line": 29,
+          "text": "Verify no qualifying work remains while retaining proof of the first pass."
+        },
+        {
+          "line": 30,
+          "text": "End the repeat unit without adding any fixture effects."
+        },
+        {
+          "line": 31,
+          "text": "Group results by the persisted new label and count all physical rows."
+        },
+        {
+          "line": 32,
+          "text": "Count just the rows with a numeric amount."
+        },
+        {
+          "line": 33,
+          "text": "Count each occurrence of the original duplicate business ID."
+        },
+        {
+          "line": 34,
+          "text": "Publish a distinct label for the occurrence count."
+        },
+        {
+          "line": 35,
+          "text": "Count a target row as suspect when its reference input or decision is missing."
+        },
+        {
+          "line": 36,
+          "text": "Check for raw-record changes relative to the input fixture."
+        },
+        {
+          "line": 37,
+          "text": "Check the original identifier and status independently of the label."
+        },
+        {
+          "line": 38,
+          "text": "Catch a stored null where the original holds a numeric value."
+        },
+        {
+          "line": 39,
+          "text": "Catch a stored numeric value where the original is null."
+        },
+        {
+          "line": 40,
+          "text": "Compare numeric amounts when both exist."
+        },
+        {
+          "line": 41,
+          "text": "Flag a missing new label after the fill."
+        },
+        {
+          "line": 42,
+          "text": "Validate the persisted new label against the independent status."
+        },
+        {
+          "line": 43,
+          "text": "Map the reference code to the expected release label."
+        },
+        {
+          "line": 44,
+          "text": "Publish the per-group count of evidence disagreements."
+        },
+        {
+          "line": 45,
+          "text": "Report from the committed private backfill."
+        },
+        {
+          "line": 46,
+          "text": "Look up the unchanged original input by occurrence."
+        },
+        {
+          "line": 47,
+          "text": "Look up the original reference decision by the same occurrence."
+        },
+        {
+          "line": 48,
+          "text": "Keep accepted and rejected evidence separate."
+        },
+        {
+          "line": 49,
+          "text": "Return the expected fixed order for comparison."
+        }
+      ]
+    },
+    {
+      "id": "DB15L03",
+      "member": "DB15L03",
+      "filename": "DB15L03_BACKOUT.sql",
+      "title": "Activate a verified training release and record its backout",
+      "purpose": "Commit a guarded release-pointer change with an event, simulate a failed smoke-test decision, then commit a separate compensating pointer change and event.",
+      "expected": "Event 1 records R01 to R02; event 2 records R02 to R01. The final active release is R01. Both event rows retain the HELD001 control values of three accounts, 1500.00 opening, 12 inputs, four accepted and eight rejected.",
+      "output_file": "expected-backout.txt",
+      "decimal_columns": [
+        "OPENING_TOTAL"
+      ],
+      "preparation": [
+        "Use a fresh approved private M15_C schema footprint and a single authorized manual-commit connection. The control pointer and events model a training release decision.",
+        "Use HELD001 only for the original held fixture. Require the expected account and input checks before moving the pointer.",
+        "Execute statement-by-statement. Before the two transition commits, verify one guarded update and one event insert; roll back the current unit on any other result. Issue the backout unit only after recording the scripted smoke-test failure."
+      ],
+      "observations": [
+        "Baseline inserts one evidence row and one release pointer. The guarded activation and its event commit together; the logical pointer becomes R02.",
+        "The exercise then chooses the rehearsed smoke-test failure. The second committed unit returns the pointer to R01 and appends a BACKOUT event. Both event sequence numbers persist.",
+        "The observation proves private control-state compensation and retained input evidence. A production rollback also requires checking package/load matching, schema/data compatibility and delivery state."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Keep the exercise bounded to a disposable release rehearsal."
+        },
+        {
+          "line": 2,
+          "text": "Define the recorded banking controls used by the go gate."
+        },
+        {
+          "line": 3,
+          "text": "Assign one row to the original HELD001 input identity."
+        },
+        {
+          "line": 4,
+          "text": "Retain the number of original accounts inspected."
+        },
+        {
+          "line": 5,
+          "text": "Retain the opening total at cents precision."
+        },
+        {
+          "line": 6,
+          "text": "Record the original held input count."
+        },
+        {
+          "line": 7,
+          "text": "Record how many original inputs have reference outcomes."
+        },
+        {
+          "line": 8,
+          "text": "Record how many outcomes are accepted."
+        },
+        {
+          "line": 9,
+          "text": "Record how many outcomes are rejected."
+        },
+        {
+          "line": 10,
+          "text": "Finish the go-gate evidence definition."
+        },
+        {
+          "line": 11,
+          "text": "Define the live pointer for this release simulation."
+        },
+        {
+          "line": 12,
+          "text": "Keep one pointer row for the training banking application."
+        },
+        {
+          "line": 13,
+          "text": "Link the pointer to its verified data set identity."
+        },
+        {
+          "line": 14,
+          "text": "Keep the active version identity as a three-character value."
+        },
+        {
+          "line": 15,
+          "text": "Track the last completed transition sequence."
+        },
+        {
+          "line": 16,
+          "text": "Finish the pointer definition."
+        },
+        {
+          "line": 17,
+          "text": "Define independent evidence of each committed transition."
+        },
+        {
+          "line": 18,
+          "text": "Record the training application that was transitioned."
+        },
+        {
+          "line": 19,
+          "text": "Use the transition number as part of the event identity."
+        },
+        {
+          "line": 20,
+          "text": "Record ACTIVATE or BACKOUT in explicit text."
+        },
+        {
+          "line": 21,
+          "text": "Record the version expected before this transition."
+        },
+        {
+          "line": 22,
+          "text": "Record the version selected by this transition."
+        },
+        {
+          "line": 23,
+          "text": "Connect the event to the same retained banking evidence."
+        },
+        {
+          "line": 24,
+          "text": "Protect the sequence against a duplicate event insert."
+        },
+        {
+          "line": 25,
+          "text": "Finish the event table."
+        },
+        {
+          "line": 26,
+          "text": "Begin the go-gate evidence capture from the original dataset."
+        },
+        {
+          "line": 27,
+          "text": "Name the batch and account control target fields."
+        },
+        {
+          "line": 28,
+          "text": "Name the outcome control target fields."
+        },
+        {
+          "line": 29,
+          "text": "Retain the immutable input ID and count the original accounts."
+        },
+        {
+          "line": 30,
+          "text": "Measure the exact opening total and count all input occurrences."
+        },
+        {
+          "line": 31,
+          "text": "Count only the input rows that found a matching reference outcome."
+        },
+        {
+          "line": 32,
+          "text": "Count accepted outcomes across the matched input population."
+        },
+        {
+          "line": 33,
+          "text": "Count rejected outcomes across that same population."
+        },
+        {
+          "line": 34,
+          "text": "Anchor the control calculation to delivered records."
+        },
+        {
+          "line": 35,
+          "text": "Keep an unmatched occurrence visible as a control discrepancy."
+        },
+        {
+          "line": 36,
+          "text": "Create the initial version pointer after collecting evidence."
+        },
+        {
+          "line": 37,
+          "text": "Record the previous release and the unmodified transition counter."
+        },
+        {
+          "line": 38,
+          "text": "Require the intended baseline keys and size before making setup durable."
+        },
+        {
+          "line": 39,
+          "text": "Make baseline pointer and banking controls durable."
+        },
+        {
+          "line": 40,
+          "text": "Start the guarded activation unit."
+        },
+        {
+          "line": 41,
+          "text": "Select the candidate release and advance its transition number."
+        },
+        {
+          "line": 42,
+          "text": "Check the application and fixture identity."
+        },
+        {
+          "line": 43,
+          "text": "Require the precise starting version and transition sequence."
+        },
+        {
+          "line": 44,
+          "text": "Require a passing evidence record before promotion."
+        },
+        {
+          "line": 45,
+          "text": "Read the evidence created from the unchanged fixture."
+        },
+        {
+          "line": 46,
+          "text": "Require the correct batch and opening-account population."
+        },
+        {
+          "line": 47,
+          "text": "Require the exact starting money and held input population."
+        },
+        {
+          "line": 48,
+          "text": "Require complete outcome coverage and the proper accepted count."
+        },
+        {
+          "line": 49,
+          "text": "Require the original held reject count."
+        },
+        {
+          "line": 50,
+          "text": "Complete the conditional go gate."
+        },
+        {
+          "line": 51,
+          "text": "Check the affected-row count before appending the event."
+        },
+        {
+          "line": 52,
+          "text": "Start the activation evidence write in the same unit."
+        },
+        {
+          "line": 53,
+          "text": "Name the transition identity and old version fields."
+        },
+        {
+          "line": 54,
+          "text": "Name the new version and captured source identity."
+        },
+        {
+          "line": 55,
+          "text": "Record the verified R01-to-R02 pointer movement."
+        },
+        {
+          "line": 56,
+          "text": "Get the actual in-unit pointer values."
+        },
+        {
+          "line": 57,
+          "text": "Qualify only the intended post-activation state."
+        },
+        {
+          "line": 58,
+          "text": "Treat a missing event or bad pointer transition as a failed unit."
+        },
+        {
+          "line": 59,
+          "text": "Make activation and its event durable together."
+        },
+        {
+          "line": 60,
+          "text": "Choose the scripted operational decision after activation is committed."
+        },
+        {
+          "line": 61,
+          "text": "Start a separate compensating transaction."
+        },
+        {
+          "line": 62,
+          "text": "Return to the previous version using a newer transition number."
+        },
+        {
+          "line": 63,
+          "text": "Keep the backout scoped to the same application and dataset."
+        },
+        {
+          "line": 64,
+          "text": "Require the precise active version and transition sequence before backout."
+        },
+        {
+          "line": 65,
+          "text": "Require the recorded activation before compensating for it."
+        },
+        {
+          "line": 66,
+          "text": "Inspect preserved transition evidence."
+        },
+        {
+          "line": 67,
+          "text": "Match the application and first event identity."
+        },
+        {
+          "line": 68,
+          "text": "Require a matching recorded decision and old version."
+        },
+        {
+          "line": 69,
+          "text": "Check the recorded candidate and original held identity."
+        },
+        {
+          "line": 70,
+          "text": "Finish the backout guard."
+        },
+        {
+          "line": 71,
+          "text": "Verify the guarded version inside the compensating unit."
+        },
+        {
+          "line": 72,
+          "text": "Write durable evidence of the compensating change."
+        },
+        {
+          "line": 73,
+          "text": "Name the transition identity and old state fields."
+        },
+        {
+          "line": 74,
+          "text": "Name the new state and original fixture fields."
+        },
+        {
+          "line": 75,
+          "text": "Record the R02-to-R01 transition as a new event."
+        },
+        {
+          "line": 76,
+          "text": "Read the actual state before committing."
+        },
+        {
+          "line": 77,
+          "text": "Qualify only the intended post-backout state."
+        },
+        {
+          "line": 78,
+          "text": "Keep the pointer and event in one durable unit of work."
+        },
+        {
+          "line": 79,
+          "text": "Make the compensating transition durable."
+        },
+        {
+          "line": 80,
+          "text": "Display the original activation and backout as separate events."
+        },
+        {
+          "line": 81,
+          "text": "Display the current pointer and the evidence identity on each row."
+        },
+        {
+          "line": 82,
+          "text": "Show the account and delivered-input controls that justified activation."
+        },
+        {
+          "line": 83,
+          "text": "Keep the held batch outcomes visible even after the pointer change."
+        },
+        {
+          "line": 84,
+          "text": "Start with the durable deployment journal."
+        },
+        {
+          "line": 85,
+          "text": "Show the active release once for each preserved event."
+        },
+        {
+          "line": 86,
+          "text": "Join each event to its original evidence version."
+        },
+        {
+          "line": 87,
+          "text": "Return only this private banking rehearsal."
+        },
+        {
+          "line": 88,
+          "text": "Show activation before the newer compensating event."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Module 15 — Mainframe Integration &amp; Interview Prep · Mainframe Mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css">
+<style>
+  .section-nav { display:flex; flex-wrap:wrap; gap:.6rem; }
+  .section-nav a { color:#00d4ff; text-decoration:none; border:1px solid rgba(0,212,255,.25); border-radius:20px; padding:.4rem .8rem; font-size:.9rem; }
+  .section-nav a:hover, .section-nav a:focus-visible { background:rgba(0,212,255,.12); }
+  .download-row a, .source-note a, section p a, section li a { color:#7fffd4; }
+  .file-flow { display:grid; grid-template-columns:1fr auto 1fr auto 1fr; align-items:stretch; gap:.75rem; margin:1.5rem 0; }
+  .file-node { background:#0d0220; border:1px solid rgba(0,212,255,.35); border-radius:10px; padding:1.1rem; }
+  .file-node h4 { color:#00d4ff; margin-bottom:.5rem; font-family:'JetBrains Mono',monospace; }
+  .file-node p { margin:0; font-size:.9rem; }
+  .file-arrow { align-self:center; color:#ffaa00; font-size:1.8rem; }
+  .table-wrap { overflow-x:auto; margin:1.2rem 0; }
+  .table-wrap .tbl { margin:0; min-width:580px; }
+  .source-note { font-size:.82rem; opacity:.8; line-height:1.6; }
+  .source-note a { text-decoration:underline; text-underline-offset:3px; }
+  .record-strip { font-family:'JetBrains Mono',monospace; display:flex; flex-wrap:wrap; margin:1rem 0; gap:.4rem; }
+  .record-part { padding:.75rem; background:rgba(0,212,255,.08); border:1px solid rgba(0,212,255,.4); border-radius:6px; color:#00d4ff; }
+  .record-part.name { color:#ff66b3; border-color:rgba(255,102,179,.5); background:rgba(255,102,179,.08); }
+  .record-part.money { color:#ffaa00; border-color:rgba(255,170,0,.5); background:rgba(255,170,0,.08); }
+  .record-part small { display:block; color:#e0d4ff; font-size:.75rem; margin-top:.3rem; }
+  .lab-steps { padding-left:1.4rem; }
+  .lab-steps li { margin:.7rem 0; }
+  .download-row { display:flex; flex-wrap:wrap; gap:.6rem; margin:1rem 0; }
+  .download-row a { border:1px solid rgba(255,170,0,.4); border-radius:7px; padding:.45rem .7rem; font-size:.9rem; }
+  .source-listing summary { cursor:pointer; color:#00d4ff; padding:.8rem 0; font-family:'JetBrains Mono',monospace; }
+  .file-checklist { padding-left:1.4rem; }
+  .file-checklist li { margin:.55rem 0; }
+  .code-block pre { overflow-x:auto; }
+  .module-nav { max-width:1100px; margin:3rem auto 2rem; padding:0 2rem; }
+  section[id] { scroll-margin-top:105px; }
+  @media (max-width:760px) {
+    .file-flow { grid-template-columns:1fr; }
+    .file-arrow { text-align:center; transform:rotate(90deg); }
+    .record-part { flex:1 1 100%; }
+    .code-title { overflow-wrap:anywhere; }
+    section[id] { scroll-margin-top:230px; }
+  }
+  @media (max-width:400px) {
+    h1.main-title { font-size:clamp(1.9rem,8.5vw,2.5rem); }
+    section[id] { scroll-margin-top:280px; }
+  }
+</style>
+</head>
+<body><div class="bg-glow"></div><nav class="top-nav"><div class="nav-inner"><a href="../index.html" class="logo">⚡ Mainframe Mastery</a><div class="nav-links"><a href="../index.html">Home</a><a href="module-01-intro.html">M01</a><a href="module-02-structure.html">M02</a><a href="module-03-divisions.html">M03</a><a href="module-04-data.html">M04</a><a href="module-05-picture.html">M05</a><a href="module-06-usage.html">M06</a><a href="module-07-statements.html">M07</a><a href="module-08-arith.html">M08</a><a href="module-09-perform.html">M09</a><a href="module-10-tables.html">M10</a><a href="module-11-memory.html">M11</a><a href="module-12-files.html">M12</a><a href="module-13-sort.html">M13</a><a href="module-14-subprograms.html">M14</a><a href="module-15-integration.html">M15</a><a href="module-16-interviews.html">M16</a><a href="../index.html#roadmap">All</a><a href="../interview-prep/questions.html">Interview</a></div></div><div class="progress-bar"><div class="progress-fill" id="progress"></div></div></nav>
+<header class="hero"><div class="badge">🏦 Module 15 of 15 · Capstone</div><h1 class="main-title">Mainframe<br>Integration</h1><p class="subtitle">Connect COBOL's file, sort, table and subprogram skills to the execution environment. Build a banking proposal, account for every record, and explain the transaction and recovery decisions a senior interview will probe.</p></header>
+<section class="reveal"><div class="section-nav"><a href="#integration-map">Integration Map</a><a href="#batch">JCL &amp; Batch</a><a href="#bindings">Bindings &amp; Codes</a><a href="#build">Build Boundaries</a><a href="#encoding">Records &amp; Encoding</a><a href="#storage">VSAM / Db2 / IMS</a><a href="#sql-build">SQL Build</a><a href="#sql-contract">SQL Results</a><a href="#sql-data">DDL / DML</a><a href="#sql-recovery">SQL Recovery</a><a href="#cics">CICS</a><a href="#ims">IMS</a><a href="#composition">Composition &amp; APIs</a><a href="#capstone">Banking Design</a><a href="#restart">Restart &amp; Evidence</a><a href="#programs">Programs</a><a href="#run">Run the Lab</a><a href="#interview">Interview</a><a href="#scenarios">Scenario Drills</a><a href="#summary">Course Complete</a></div></section>
+
+<!-- ============= 1. INTEGRATION MAP ============= -->
+<section class="reveal" id="integration-map"><span class="section-tag">// 1. BRING THE CONTRACTS TOGETHER</span><h2>The <span class="highlight">Integration Map</span></h2>
+<p>A COBOL program is one part of an application. The job or transaction environment supplies resources, a data system owns persistence, and operational controls decide what a downstream consumer may use. Correct arithmetic alone does not establish that the whole application committed correctly.</p>
+<div class="file-flow" aria-label="Inputs pass through COBOL processing to controlled outcomes"><div class="file-node"><h4>External contract</h4><p>Record layout, key order, encoding, input completeness and resource binding.</p></div><div class="file-arrow" aria-hidden="true">→</div><div class="file-node"><h4>COBOL processing</h4><p>Validate, sequence, look up, call a posting helper and classify the result.</p></div><div class="file-arrow" aria-hidden="true">→</div><div class="file-node"><h4>Outcome contract</h4><p>Return code, audit, reconciliation, proposed data and publication decision.</p></div></div>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Material</th><th>Where it runs</th><th>What it establishes</th></tr></thead><tbody><tr><td>Three COBOL exercises and fixtures</td><td>Local GnuCOBOL</td><td>Processing and proposal behavior checked by the local regression runner</td></tr><tr><td>JCL, Db2, CICS and IMS references</td><td>Require the corresponding target environment</td><td>Build/resource/transaction questions; these templates are unexecuted</td></tr><tr><td>Interview drills</td><td>Your explanation and evidence</td><td>Ability to separate calculation correctness from operational and durable guarantees</td></tr></tbody></table></div>
+<div class="callout info"><strong>Progression:</strong> reconcile an H/D/T batch; handle found and absent account lookups; then build a bank proposal with deterministic posting order, rejected duplicates, transfer checks, audit evidence and reconciled closing balances.</div></section>
+
+<!-- ============= 2. BATCH EXECUTION ============= -->
+<section class="reveal" id="batch"><span class="section-tag">// 2. EXECUTION IS A JOB CONTRACT</span><h2><span class="highlight">JCL</span> &amp; Batch Execution</h2>
+<p>Distinguish the program from the job that invokes it. JOB identifies the job, EXEC selects a program or procedure, and DD statements describe resources. Library names, allocation rules and scheduling conventions are site decisions.</p>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Item</th><th>Responsibility</th><th>Interview question</th></tr></thead><tbody><tr><td>JOB</td><td>Job identity and execution attributes</td><td>Which job ran, under which context?</td></tr><tr><td>EXEC</td><td>Program/procedure invocation</td><td>Which step returned the completion code?</td></tr><tr><td>DD</td><td>Resource binding and allocation</td><td>Which data set was connected to the logical file?</td></tr><tr><td>Job output</td><td>Messages and completion evidence</td><td>Did the program execute, abend, or fail before execution?</td></tr></tbody></table></div>
+<div class="code-block"><div class="code-header"><span class="code-title">REFERENCE JCL — // STARTS IN COLUMN 1</span></div><pre>//BANK     EXEC PGM=BANKDEMO
+//ACCTIN   DD DSN=YOURHLQ.BANK.ACCOUNTS(0),DISP=SHR
+//TXNIN    DD DSN=YOURHLQ.BANK.TRANSACTIONS(0),DISP=SHR
+//IFCLEAN  IF (BANK.RC = 0) THEN
+//NEXT     EXEC PGM=YOURNEXT
+//ENDCLEAN ENDIF</pre></div>
+<p>The <a href="../Practice/module15/mainframe-reference/bank-batch.jcl" download>complete JCL template</a> needs a target build, adapted file assignments, actual resource names and an implemented downstream program. It was not submitted. A DD name does not automatically turn a local executable into a z/OS application.</p>
+<p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=language-using-jcl">IBM — using JCL</a>.</p></section>
+
+<!-- ============= 3. BINDINGS AND CODES ============= -->
+<section class="reveal" id="bindings"><span class="section-tag">// 3. NAME THE RESOURCE AND OUTCOME</span><h2>Bindings &amp; <span class="highlight">Return Codes</span></h2>
+<p>P1 obtains its local input path from the required BATCHIN environment variable and uses a dynamic assignment. This makes an external binding visible without pretending the environment variable is a DD allocation. Record the operation and binding when OPEN fails.</p>
+<div class="code-block"><div class="code-header"><span class="code-title">LOCAL SHELL — RUN FROM Practice/module15</span></div><pre>export BATCHIN="$PWD/control-batch.txt"
+./M15P01_CONTROL
+echo $?</pre></div>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>M15 code</th><th>Meaning here</th><th>Action</th></tr></thead><tbody><tr><td>0</td><td>Clean, validated outcome</td><td>Eligible for the documented next step</td></tr><tr><td>4</td><td>Business rejection or lookup not found</td><td>Inspect misses/rejects; a bank proposal is incomplete</td></tr><tr><td>8</td><td>Invalid controls/master, capacity or integrity failure</td><td>Correct the violated contract</td></tr><tr><td>12</td><td>I/O, SORT/CALL availability or CLI failure</td><td>Diagnose the technical operation</td></tr></tbody></table></div>
+<p>This is the <strong>Module 15 policy</strong>, not a universal mainframe standard. Earlier modules retain their policies. A process code is different from FILE STATUS, SORT-RETURN, SQLCODE, CICS RESP or an IMS PCB status.</p>
+<div class="callout warn"><strong>Normal completion is not approval:</strong> a step can return normally with code 4 and leave a proposal containing rejected rows. Allocation disposition and a return code do not make several outputs an atomic publication.</div></section>
+
+<!-- ============= 4. BUILD BOUNDARIES ============= -->
+<section class="reveal" id="build"><span class="section-tag">// 4. SOURCE IS NOT DEPLOYMENT</span><h2>Separate the <span class="highlight">Build Boundaries</span></h2>
+<p>Explain artifacts, not only a compiler command. Ordinary COBOL is compiled and linked into an executable form for its target runtime. A local GnuCOBOL executable is not a z/OS program object. Other environments need their own preparation and installed resources.</p>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Path</th><th>Preparation</th><th>Not interchangeable with</th></tr></thead><tbody><tr><td>Local GnuCOBOL</td><td>Installed compiler/runtime and compatible paths</td><td>A z/OS load library member</td></tr><tr><td>Enterprise COBOL batch</td><td>Target compile, link-edit/binder and execution setup</td><td>Db2 BIND PACKAGE</td></tr><tr><td>Embedded Db2 SQL</td><td>SQL processing and DBRM/package preparation</td><td>Plain COPY expansion</td></tr><tr><td>CICS application</td><td>Command translation/build and defined resources</td><td>A local CALL to a helper</td></tr><tr><td>IMS application</td><td>Scheduled PSB/PCBs and compatible definitions</td><td>A flat-file table search</td></tr></tbody></table></div>
+<p>The <a href="../Practice/module15/mainframe-reference/README.md">reference guide</a> records what remains environment-specific. The local runner builds the three local exercises; it does not certify these other paths.</p>
+<p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=preparation-processing-sql-statements-by-using-db2-precompiler">IBM — Db2 program preparation</a>.</p></section>
+
+<!-- ============= 5. RECORDS AND ENCODING ============= -->
+<section class="reveal" id="encoding"><span class="section-tag">// 5. BYTES MUST MATCH THE DESCRIPTION</span><h2>Records, Encoding &amp; <span class="highlight">Numeric Storage</span></h2>
+<p>The fixtures use ASCII-compatible text digits and newline delimiters. Mainframe data sets can have fixed/variable record formats and different encodings. A transfer must preserve the intended contract; an FD does not prove arbitrary bytes already match it.</p>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Representation</th><th>Agree on</th><th>Common mistake</th></tr></thead><tbody><tr><td>DISPLAY text/digits</td><td>Code page, length, sign and implied decimal</td><td>Treating EBCDIC digits as already-valid local text</td></tr><tr><td>COMP / native binary</td><td>Size, signedness, options and byte representation</td><td>Assuming identical bytes across every ABI</td></tr><tr><td>COMP-3</td><td>Digits, sign nibble and field boundaries</td><td>Applying whole-record text conversion to packed fields</td></tr><tr><td>Text versus FB/VB data</td><td>Delimiters, logical length and record metadata</td><td>Adding/stripping newlines indiscriminately</td></tr></tbody></table></div>
+<div class="callout warn"><strong>Validate before interpretation:</strong> READ success proves retrieval, not numeric validity. Retain raw bytes for validation and rejection evidence. A conversion MOVE into numeric storage can change the evidence you meant to test.</div>
+<p>Fixture amounts are display digits with implied cents. Internal totals use decimal storage; the proposed master returns to the same documented display layout.</p>
+<p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=arithmetic-formats-numeric-data">IBM — numeric storage formats</a>.</p></section>
+
+<!-- ============= 6. PERSISTENCE CHOICES ============= -->
+<section class="reveal" id="storage"><span class="section-tag">// 6. PERSISTENCE IS A SEPARATE CHOICE</span><h2>VSAM, Db2 &amp; <span class="highlight">IMS</span></h2>
+<p>Choose the data system from its access and integrity requirements. COBOL can participate in each environment, but the language does not turn one storage model into another.</p>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Boundary</th><th>Application-facing model</th><th>Questions</th></tr></thead><tbody><tr><td>VSAM KSDS</td><td>Records identified through an embedded key</td><td>Keys, access mode, locking, sharing and recovery</td></tr><tr><td>ESDS / RRDS</td><td>Entry sequence / relative record number</td><td>Which organization and verbs fit?</td></tr><tr><td>Db2</td><td>Tables, predicates, constraints and transaction services</td><td>SQL outcome, access path, isolation and UOW</td></tr><tr><td>IMS database</td><td>Segments, hierarchy, PCBs and SSAs</td><td>Position, status and update/checkpoint protocol</td></tr><tr><td>Local lookup exercise</td><td>Validated table loaded from a flat file</td><td>Where will the real repository adapter replace this boundary?</td></tr></tbody></table></div>
+<p>A KSDS key is not a relational join or a complete transfer transaction. A local indexed-file backend is not a VSAM cluster. P2's found/not-found result is an application outcome: no SQLCA, database or IMS PCB is involved.</p>
+<p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=files-defining-vsam-file-organization-records">IBM — VSAM organizations and records</a>.</p></section>
+
+<!-- ============= 7. DB2 BUILD ============= -->
+<section class="reveal" id="sql-build"><span class="section-tag">// 7. SQL AND LANGUAGE ARTIFACTS</span><h2>The <span class="highlight">Db2 Build</span> Path</h2>
+<p>In the traditional precompiler path, SQL processing extracts SQL and host-variable information into a DBRM and returns modified source for compilation and link-editing. The DBRM is bound into a package. A supported SQL coprocessor workflow integrates SQL processing with compilation; use the target environment's build procedure.</p>
+<div class="file-flow" aria-label="SQL source produces language and database artifacts"><div class="file-node"><h4>COBOL + SQL</h4><p>Host variables, statements and the database schema contract.</p></div><div class="file-arrow" aria-hidden="true">→</div><div class="file-node"><h4>Preparation</h4><p>The executable path and SQL/DBRM path have distinct responsibilities.</p></div><div class="file-arrow" aria-hidden="true">→</div><div class="file-node"><h4>Execution</h4><p>Matching program/package, authorization, attachment and resources.</p></div></div>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Artifact/action</th><th>Purpose</th><th>Trap</th></tr></thead><tbody><tr><td>Compile/link-edit</td><td>Build language executable form</td><td>Calling this BIND PACKAGE</td></tr><tr><td>DBRM</td><td>SQL and host information for binding</td><td>Calling it the executable</td></tr><tr><td>BIND PACKAGE</td><td>Prepare database execution metadata</td><td>Assuming a successful link means the package exists</td></tr><tr><td>Plan/collection/package selection</td><td>Resolve the intended database execution path</td><td>Ignoring deployment/version compatibility</td></tr></tbody></table></div>
+<p>The <a href="../Practice/module15/mainframe-reference/db2-account-example.sqb" download>embedded SQL reference</a> has not been precompiled, bound or executed. Its presence does not create database artifacts.</p>
+<p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_introbook.pdf#page=260">IBM — DBRM and preparation outputs</a>.</p></section>
+
+<!-- ============= 8. SQL RESULTS ============= -->
+<section class="reveal" id="sql-contract"><span class="section-tag">// 8. HANDLE THIS STATEMENT'S RESULT</span><h2>Host Variables, NULL &amp; <span class="highlight">SQL Results</span></h2>
+<p>Use compatible host variables and check the SQL outcome before consuming returned values. A null indicator distinguishes database NULL from an ordinary value: spaces, zero and NULL are different states.</p>
+<div class="code-block"><div class="code-header"><span class="code-title">MAINFRAME SQL REFERENCE — NOT A LOCAL GNUCOBOL BUILD</span></div><pre>       EXEC SQL
+           SELECT ACCOUNT_NAME, BALANCE
+             INTO :HV-NAME :HV-NAME-IND, :HV-BALANCE
+             FROM TRAINING.BANK_ACCOUNT
+            WHERE ACCOUNT_ID = :HV-ACCOUNT
+       END-EXEC
+       EVALUATE SQLCODE
+           WHEN 0
+               PERFORM PROCESS-RETURNED-ACCOUNT
+           WHEN 100
+               PERFORM ACCOUNT-NOT-FOUND
+           WHEN OTHER
+               PERFORM CAPTURE-SQL-DIAGNOSTICS
+       END-EVALUATE</pre></div>
+<p>For this SELECT INTO, an empty result sets +100 and does not assign a new row to the host targets. FETCH has its own end-of-result handling. Interpret SQLCODE/SQLSTATE with the statement and environment in view. Do not assume stale target bytes are a newly returned row.</p>
+<p class="source-note">References: <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select-into">IBM — SELECT INTO and indicators</a>; <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol">IBM — SQLCA, SQLSTATE and SQLCODE</a>.</p></section>
+
+<!-- ============= 9. DDL AND DML ============= -->
+<section class="reveal" id="sql-data"><span class="section-tag">// 9. DDL DOES NOT IMPLEMENT THE WORKFLOW</span><h2>DDL, DML &amp; <span class="highlight">Ledger Identity</span></h2>
+<p>DDL defines structures and constraints; DML reads or changes their data. The <a href="../Practice/module15/mainframe-reference/account-schema.sql" download>schema sketch</a> supplies account and event-table ideas, not a completed posting workflow.</p>
+<div class="code-block"><div class="code-header"><span class="code-title">REFERENCE DESIGN — CHOOSE THE EVENT KEY SCOPE</span></div><pre>CREATE TABLE TRAINING.BANK_EVENT
+(
+    BATCH_ID CHAR(8) NOT NULL,
+    TXN_ID   CHAR(8) NOT NULL,
+    AMOUNT   DECIMAL(9,2) NOT NULL,
+    PRIMARY KEY (BATCH_ID, TXN_ID),
+    CHECK (AMOUNT &gt; 0)
+);</pre></div>
+<p>A uniqueness constraint can enforce the chosen identity, but the application still coordinates event insertion and account updates. Decide whether identity is global, batch-scoped or supplied by another trusted producer. Define the response to a retried completed request.</p>
+<div class="callout info"><strong>Capstone contrast:</strong> repeated IDs are rejected within the current feed. The local program has no durable event table and remembers no IDs from prior runs. Repeatable demonstration output is not persistent idempotent posting.</div>
+<p>For multiple SQL rows, explain the cursor's declaration/open/fetch/close lifecycle, result handling, owner and behavior across commit or rollback under the actual configuration.</p></section>
+
+<!-- ============= 10. SQL RECOVERY ============= -->
+<section class="reveal" id="sql-recovery"><span class="section-tag">// 10. RESPECT THE UNIT OF WORK</span><h2>Deadlocks, Rollback &amp; <span class="highlight">Retry Scope</span></h2>
+<p>Preserve the diagnostic, reason and attachment context. Db2 -911 and -913 both need deadlock/timeout handling, but rollback behavior depends on the environment. In CICS, attachment configuration and syncpoint coordination matter; a numeric code alone is not a universal retry recipe.</p>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Question</th><th>Evidence</th><th>Reasoning</th></tr></thead><tbody><tr><td>What was backed out?</td><td>SQLCODE/reason and attachment/UOW diagnostics</td><td>Establish the actual boundary first</td></tr><tr><td>What is retried?</td><td>Event key, prior completion and recovery point</td><td>Retry the defined business unit, not one half of a transfer</td></tr><tr><td>Can the second update fail?</td><td>Locks, constraints and resource outcomes</td><td>Both changes and the ledger need coordinated recovery</td></tr><tr><td>How are retries bounded?</td><td>Retry limit and escalation policy</td><td>Avoid an unlimited contention-hiding loop</td></tr></tbody></table></div>
+<p>Where a -913 outcome has not caused rollback, follow the attachment's documented recovery path rather than treating one failed statement as the whole transaction. Confirmed rollback still does not establish that a retry is safe without an event-identity contract.</p>
+<p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=locks-lock-contention-suspension-deadlock-timeout">IBM — environment-dependent contention and rollback</a>.</p></section>
+
+<!-- ============= 11. CICS ============= -->
+<section class="reveal" id="cics"><span class="section-tag">// 11. TASK CONTROL AND RESOURCES</span><h2>CICS: Calls, Data &amp; <span class="highlight">Syncpoints</span></h2>
+<p>LINK can return to the caller's logical level; XCTL transfers control; RETURN at the highest level relinquishes the task. A local CALL/GOBACK demonstration does not substitute for these CICS protocols.</p>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Concern</th><th>CICS boundary</th><th>Application responsibility</th></tr></thead><tbody><tr><td>Data</td><td>COMMAREA or channels/containers</td><td>Compatible layout, valid length and meaning</td></tr><tr><td>Command outcome</td><td>RESP and relevant RESP2</td><td>Classify the command-specific condition before using data</td></tr><tr><td>UOW</td><td>SYNCPOINT/rollback and recoverable resources</td><td>Choose owner, update scope, identity and recovery</td></tr><tr><td>Pseudo-conversation</td><td>A later task resumes from explicit state</td><td>Do not assume local WS is a durable session</td></tr></tbody></table></div>
+<p>A COMMAREA is bytes with a contract: check supplied length before fields. Named containers still need agreed content and encoding. The <a href="../Practice/module15/mainframe-reference/cics-transfer-example.cbl" download>CICS skeleton</a> has an illustrative wrapper and unimplemented BANKPOST service, distinct from the local M15POST helper.</p>
+<p>SYNCPOINT applies to recoverable resources in the UOW. It does not make an arbitrary text report recoverable. The reference wrapper illustrates one owner for commit/rollback, not an implemented two-account update.</p>
+<p class="source-note">References: <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=transaction-commarea-in-link-xctl-commands">IBM — COMMAREA sharing</a>; <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-dealing-exception-conditions">IBM — RESP/RESP2</a>; <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-syncpoint">IBM — SYNCPOINT</a>; <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-sharing-data-in-cics">IBM — channels</a>.</p></section>
+
+<!-- ============= 12. IMS ============= -->
+<section class="reveal" id="ims"><span class="section-tag">// 12. INTERPRET STATUS WITH THE CALL</span><h2>IMS: PCB, SSA &amp; <span class="highlight">DL/I</span></h2>
+<p>An IMS application uses its scheduled environment and PCBs to access the intended database. An SSA expresses segment selection. The segment layout, PCB mask and options must come from the actual definition, not a generic flat-file layout.</p>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Concept</th><th>Role</th><th>Trap</th></tr></thead><tbody><tr><td>PCB</td><td>Scheduled interface and status</td><td>Inventing a mask unrelated to the PSB</td></tr><tr><td>SSA</td><td>Segment selection/qualification</td><td>Assuming identical SQL predicate semantics</td></tr><tr><td>GU</td><td>Get-unique request</td><td>Assuming automatic forward progression</td></tr><tr><td>GN/GNP</td><td>Forward processing with position/context</td><td>Ignoring hierarchy and selection state</td></tr><tr><td>PCB status</td><td>Call-specific outcome</td><td>Treating every nonblank code as EOF</td></tr></tbody></table></div>
+<p>GE can represent a requested segment not found for an applicable call; GB is an end condition in appropriate GN processing. Other outcomes depend on call and selection/hierarchy context. The <a href="../Practice/module15/mainframe-reference/ims-call-flow.txt">IMS call flow</a> intentionally supplies no fictitious runnable database.</p>
+<p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/ims/15.6.0?topic=codes-database-calls-dli-status">IBM — possible DL/I statuses by call</a>.</p></section>
+
+<!-- ============= 13. COMPOSITION ============= -->
+<section class="reveal" id="composition"><span class="section-tag">// 13. CHANGE THE BOUNDARY DELIBERATELY</span><h2>Composition, Services &amp; <span class="highlight">Modernization</span></h2>
+<p>Composition arranges responsibilities behind explicit interfaces. It is a design technique, not an alternative language feature called “composition versus COBOL.” The course's drivers, posting helper and shared copybook provide a small example.</p>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Boundary</th><th>Keep explicit</th><th>Evidence</th></tr></thead><tbody><tr><td>Producer → batch</td><td>Layout, order, complete-feed controls and identity</td><td>Contract and valid/invalid fixtures</td></tr><tr><td>Driver → helper</td><td>Arguments, ownership, status and arithmetic rules</td><td>Shared copybook and interface tests</td></tr><tr><td>API → transaction</td><td>Authority, event identity, decimal representation and errors</td><td>Versioned schema plus retry/authorization tests</td></tr><tr><td>Service → persistence</td><td>Locks, constraints, UOW and event record</td><td>Transaction and recovery design</td></tr><tr><td>Processing → consumer</td><td>Approval rule, publication and restart policy</td><td>Distinguish proposal from posted result</td></tr></tbody></table></div>
+<p>A JSON wrapper does not remove transaction obligations. Choose decimal and identifier representations deliberately; do not silently change leading zeroes, cents, signedness or duplicate-key meaning. Keep useful diagnostics without making internal database details the entire external API contract.</p></section>
+
+<!-- ============= 14. CAPSTONE DESIGN ============= -->
+<section class="reveal" id="capstone"><span class="section-tag">// 14. THE COMPLETE BANKING PROPOSAL</span><h2>Capstone <span class="highlight">Banking Design</span></h2>
+<p>The master holds up to 100 sorted, unique accounts. A transaction has an eight-digit ID, operation, two account fields and amount. D/W use the primary account with destination 00000; T needs two existing, distinct accounts.</p>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Stage</th><th>Rule</th><th>Purpose</th></tr></thead><tbody><tr><td>Master load</td><td>Validate length, digits, positive/unique order and capacity</td><td>Reject an ambiguous opening state</td></tr><tr><td>Sequencing</td><td>Transaction ID then original source line</td><td>Posting order is a business contract</td></tr><tr><td>Duplicate group</td><td>Reject every occurrence of a repeated ID</td><td>Do not select an arbitrary first interpretation</td></tr><tr><td>Validation/lookup</td><td>Check fields, accounts, amount and operation rules</td><td>No arithmetic on bad bytes or missing entries</td></tr><tr><td>Candidates</td><td>Check funds and both balance capacities before applying</td><td>Rejected transfers change neither account</td></tr><tr><td>Evidence</td><td>Proposal, audit, rejects and reconciled summary</td><td>Account for every input record</td></tr></tbody></table></div>
+<div class="callout info"><strong>Malformed payloads still count for duplicate identity:</strong> a correctly sized row with a valid ID participates in that ID group even when its business fields are bad. Otherwise a malformed duplicate could hide an ambiguous request.</div>
+<p>The bundled M15POST program returns candidates through the <a href="../programs/copybooks/M15-POST.cpy" download>posting copybook</a>. The main checks success before applying both changes. Helper GOBACK returns to its CALL; the driver's SORT procedure returns naturally to SORT.</p>
+<p><strong>Status namespaces matter:</strong> M15POST's <code class="inline">PS-STATUS = "12"</code> denotes insufficient funds, a business rejection that contributes process code 4. Process code 12 denotes a technical I/O/SORT/CALL/usage failure. Equal-looking values in different interfaces are not interchangeable meanings.</p>
+<div class="code-block"><div class="code-header"><span class="code-title">RECONCILIATION — ACCEPTED TRANSACTIONS ONLY</span></div><pre>read = accepted + rejected
+closing = opening + deposits - withdrawals
+transfers have zero net effect on total bank balance</pre></div>
+<p>The supplied mixed fixture has <strong>12 read, 4 accepted, 8 rejected</strong>. Opening total 1,500.00 plus deposits 223.45 minus withdrawals 50.00 gives closing total <strong>1,673.45</strong>; accepted transfers total 200.00 without changing total bank value. Proposed balances are 900.00 for 10001, 650.00 for 20002 and 123.45 for 30003.</p>
+<p>The original master remains unchanged. The four outputs are a report, individual rejects, accepted audit entries and a proposed master. Code 4 is a <strong>PROPOSAL WITH REJECTS</strong>, not approval to replace a real master.</p>
+<p>Use the same posting logic in a build job and two z/OS training runs. The mixed fixture demonstrates a held proposal and a separate clean fixture demonstrates a proposal eligible for review. <a href="../JCL/modules/module-17-bank.html">Open the JCL banking capstone</a>.</p></section>
+
+<!-- ============= 15. RESTART ============= -->
+<section class="reveal" id="restart"><span class="section-tag">// 15. REPEATABILITY IS NOT DURABLE POSTING</span><h2>Restart, Idempotency &amp; <span class="highlight">Operational Evidence</span></h2>
+<p>Rerunning from the unchanged original master can produce the same proposal. Durable idempotency instead needs remembered event identity and a defined response to prior completed work. The local capstone has no cross-run event store.</p>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Failure point</th><th>Production question</th><th>Local boundary</th></tr></thead><tbody><tr><td>After one output is written</td><td>Which generation is safe for consumers?</td><td>Ordinary outputs are not a crash-atomic group</td></tr><tr><td>During a transfer</td><td>Are both updates and ledger in one recoverable UOW?</td><td>Candidates protect in-memory application only</td></tr><tr><td>After commit, before response</td><td>How does retry find a completed event?</td><td>No durable cross-run duplicate ledger</td></tr><tr><td>Concurrent update</td><td>What prevents lost changes?</td><td>No multi-process locking protocol</td></tr><tr><td>Rejected subset</td><td>May accepted work be published?</td><td>Code 4 proposals are explicitly incomplete</td></tr></tbody></table></div>
+<p>Keep the input snapshot, batch identity, source line, counts, diagnostics and output lineage. A checkpoint must identify a consistent recovery point across the resources it covers. A report copy or remembered row count is not automatically a checkpoint.</p>
+<div class="callout warn"><strong>State the property precisely:</strong> “the rejected transfer changed neither local account” is a tested calculation property. “the bank committed exactly once through a crash” requires a different persistence and recovery implementation.</div></section>
+
+<!-- ============= 16. PROGRAMS ============= -->
+<section id="programs"><span class="section-tag">// 16. THREE PROGRAMS AND THE CAPSTONE</span><h2>Three Programs to <span class="highlight">Bring It Together</span></h2>
+<div class="program-list"><div class="prog"><div class="prog-name">📘 M15P01_CONTROL.cbl</div><div class="prog-desc">Reconcile H/D/T input through an external binding. Check records, order, count, amount and outcome.</div></div><div class="prog"><div class="prog-name">📗 M15P02_LOOKUP.cbl</div><div class="prog-desc">Use a validated file-backed account table to classify found, absent, invalid and I/O results.</div></div><div class="prog"><div class="prog-name">🏆 M15C01_BANK.cbl</div><div class="prog-desc">Sort banking requests, reject ambiguous IDs, validate and call a posting helper, then produce audit, rejects and a reconciled master proposal.</div></div></div>
+<div class="download-row"><a href="../programs/M15P01_CONTROL.cbl" download>↓ Control source</a><a href="../programs/M15P02_LOOKUP.cbl" download>↓ Lookup source</a><a href="../programs/M15C01_BANK.cbl" download>↓ Banking capstone</a><a href="../programs/copybooks/M15-POST.cpy" download>↓ Posting copybook</a><a href="../Practice/module15/README.md">Fixture and run guide</a></div>
+<h3>📘 Program 1: complete batch controls</h3>
+<p>Input: <a href="../Practice/module15/control-batch.txt" download>control-batch.txt</a> through BATCHIN. Three details total 3,000.00 and match the trailer. The fixture returns 0; missing binding/input returns 12 and control violations return 8.</p>
+<details class="source-listing" open><summary>Full source · M15P01_CONTROL.cbl</summary><div class="code-block"><div class="code-header"><span class="code-title">M15P01_CONTROL.cbl · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="M15P01_CONTROL.cbl">      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module 15: local batch-control and external-binding lab.</span>
+      <span class="com">*&gt; BATCHIN is a REQUIRED environment path, not a z/OS DD.</span>
+      <span class="com">*&gt; H + batch8; D + id5 + cents9; T + count5 + cents11.</span>
+      <span class="com">*&gt; Return 0 clean, 8 invalid controls, 12 I/O/CLI/binding.</span>
+      <span class="com">*&gt; Missing input preserves control-report.txt. Ordinary input</span>
+      <span class="com">*&gt; basename control-report.txt is reserved; avoid file aliases.</span>
+      <span class="com">*&gt; Compile fixed format: cobc -x -Wall -debug source.cbl</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M15P01-CONTROL.
+       <span class="kw">ENVIRONMENT</span> <span class="kw">DIVISION</span>.
+       <span class="kw">INPUT-OUTPUT</span> <span class="kw">SECTION</span>.
+       <span class="kw">FILE-CONTROL</span>.
+           <span class="kw">SELECT</span> BATCH-INPUT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="kw">DYNAMIC</span> WS-INPUT-PATH
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-IN-STATUS.
+           <span class="kw">SELECT</span> CONTROL-REPORT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;control-report.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-OUT-STATUS.
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">FILE</span> <span class="kw">SECTION</span>.
+       <span class="kw">FD</span>  BATCH-INPUT
+           <span class="kw">RECORD</span> <span class="kw">IS</span> <span class="kw">VARYING</span> <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">TO</span> <span class="num">256</span>
+               <span class="kw">DEPENDING</span> <span class="kw">ON</span> WS-INPUT-LENGTH.
+       <span class="num">01</span>  BATCH-RECORD <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="kw">FD</span>  CONTROL-REPORT.
+       <span class="num">01</span>  REPORT-RECORD <span class="kw">PIC</span> X(<span class="num">132</span>).
+       <span class="kw">WORKING-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  WS-INPUT-PATH <span class="kw">PIC</span> X(<span class="num">256</span>) <span class="kw">VALUE</span> <span class="kw">SPACES</span>.
+       <span class="num">01</span>  WS-BASENAME <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="num">01</span>  WS-PATH-INDEX <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-NAME-START <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="num">1</span>.
+       <span class="num">01</span>  WS-ARG-COUNT <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-INPUT-LENGTH <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-IN-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-OUT-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-IN-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-OUT-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-EOF <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-HEADER <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-TRAILER <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-TRAILER-VALID <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-RC <span class="kw">PIC</span> <span class="num">99</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-LINE-NUMBER <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-DETAIL-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-ERROR-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-EXPECTED-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-TOTAL <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">15</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-EXPECTED-TOTAL <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">9</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-BATCH-ID <span class="kw">PIC</span> X(<span class="num">8</span>) <span class="kw">VALUE</span> <span class="kw">SPACES</span>.
+       <span class="num">01</span>  WS-REASON <span class="kw">PIC</span> X(<span class="num">60</span>) <span class="kw">VALUE</span> <span class="kw">SPACES</span>.
+       <span class="num">01</span>  WS-LINE <span class="kw">PIC</span> X(<span class="num">132</span>).
+       <span class="num">01</span>  WS-MONEY <span class="kw">PIC</span> $$$,$$$,$$$,$$$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-COUNT-EDIT <span class="kw">PIC</span> ZZZZZZ9.
+      <span class="com">*&gt; Group MOVE retains input bytes; no numeric conversion occurs.</span>
+       <span class="num">01</span>  WS-BUFFER <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="num">01</span>  WS-DETAIL <span class="kw">REDEFINES</span> WS-BUFFER.
+           <span class="num">05</span> DTL-TYPE <span class="kw">PIC</span> X.
+           <span class="num">05</span> DTL-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span> DTL-AMOUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99.
+           <span class="num">05</span> FILLER <span class="kw">PIC</span> X(<span class="num">241</span>).
+       <span class="num">01</span>  WS-TRAILER-VIEW <span class="kw">REDEFINES</span> WS-BUFFER.
+           <span class="num">05</span> TRL-TYPE <span class="kw">PIC</span> X.
+           <span class="num">05</span> TRL-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span> TRL-TOTAL <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">9</span>)V99.
+           <span class="num">05</span> FILLER <span class="kw">PIC</span> X(<span class="num">239</span>).
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span>.
+       <span class="num">0000</span>-MAIN.
+           <span class="kw">ACCEPT</span> WS-ARG-COUNT <span class="kw">FROM</span> <span class="kw">ARGUMENT-NUMBER</span>
+           <span class="kw">IF</span> WS-ARG-COUNT <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;Usage: M15P01_CONTROL (no arguments)&quot;</span>
+               <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+               <span class="kw">GOBACK</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">ACCEPT</span> WS-INPUT-PATH <span class="kw">FROM</span> <span class="kw">ENVIRONMENT</span> <span class="str">&quot;BATCHIN&quot;</span>
+               <span class="kw">ON</span> <span class="kw">EXCEPTION</span> <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-INPUT-PATH
+           END-ACCEPT
+           <span class="kw">IF</span> WS-INPUT-PATH = <span class="kw">SPACES</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;BATCHIN environment path is required&quot;</span>
+               <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+               <span class="kw">GOBACK</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">1000</span>-CHECK-RESERVED-NAME
+           <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+               <span class="kw">OPEN</span> <span class="kw">INPUT</span> BATCH-INPUT
+               <span class="kw">IF</span> WS-IN-STATUS = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-IN-OPEN
+                   <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> CONTROL-REPORT
+                   <span class="kw">IF</span> WS-OUT-STATUS = <span class="str">&quot;00&quot;</span>
+                       <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-OUT-OPEN
+                       <span class="kw">MOVE</span> <span class="str">&quot;BATCH CONTROL REPORT&quot;</span> <span class="kw">TO</span> WS-LINE
+                       <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+                       <span class="kw">PERFORM</span> <span class="num">2000</span>-READ-RECORD
+                           <span class="kw">UNTIL</span> WS-EOF = <span class="str">&quot;Y&quot;</span> <span class="kw">OR</span> WS-RC = <span class="num">12</span>
+                       <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">12</span>
+                           <span class="kw">PERFORM</span> <span class="num">6000</span>-RECONCILE
+                           <span class="kw">PERFORM</span> <span class="num">7000</span>-SUMMARY
+                       <span class="kw">END-IF</span>
+                   <span class="kw">ELSE</span>
+                       <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT OPEN failed &quot;</span> WS-OUT-STATUS
+                       <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+                   <span class="kw">END-IF</span>
+               <span class="kw">ELSE</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT OPEN failed &quot;</span> WS-IN-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">9000</span>-CLOSE-FILES
+           <span class="kw">MOVE</span> WS-RC <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+       <span class="num">1000</span>-CHECK-RESERVED-NAME.
+           <span class="kw">PERFORM</span> <span class="kw">VARYING</span> WS-PATH-INDEX <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span>
+               <span class="kw">UNTIL</span> WS-PATH-INDEX &gt; <span class="num">256</span>
+               <span class="kw">IF</span> WS-INPUT-PATH(WS-PATH-INDEX:<span class="num">1</span>) = <span class="str">&quot;/&quot;</span>
+                   <span class="kw">OR</span> WS-INPUT-PATH(WS-PATH-INDEX:<span class="num">1</span>) = X<span class="str">&quot;5C&quot;</span>
+                   <span class="kw">COMPUTE</span> WS-NAME-START = WS-PATH-INDEX + <span class="num">1</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-PERFORM</span>
+           <span class="kw">IF</span> WS-NAME-START &lt;= <span class="num">256</span>
+               <span class="kw">MOVE</span> <span class="kw">FUNCTION</span> UPPER-CASE(
+                   WS-INPUT-PATH(WS-NAME-START:)) <span class="kw">TO</span> WS-BASENAME
+               <span class="kw">IF</span> WS-BASENAME = <span class="str">&quot;CONTROL-REPORT.TXT&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;Reserved input basename&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       <span class="num">2000</span>-READ-RECORD.
+           <span class="kw">READ</span> BATCH-INPUT
+           <span class="kw">EVALUATE</span> WS-IN-STATUS
+               <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-LINE-NUMBER
+                   <span class="kw">MOVE</span> BATCH-RECORD <span class="kw">TO</span> WS-BUFFER
+                   <span class="kw">IF</span> WS-TRAILER = <span class="str">&quot;Y&quot;</span>
+                       <span class="kw">MOVE</span> <span class="str">&quot;DATA AFTER TRAILER&quot;</span> <span class="kw">TO</span> WS-REASON
+                       <span class="kw">PERFORM</span> <span class="num">5000</span>-CONTROL-ERROR
+                   <span class="kw">ELSE</span>
+                       <span class="kw">EVALUATE</span> WS-BUFFER(<span class="num">1</span>:<span class="num">1</span>)
+                           <span class="kw">WHEN</span> <span class="str">&quot;H&quot;</span> <span class="kw">PERFORM</span> <span class="num">3000</span>-HEADER
+                           <span class="kw">WHEN</span> <span class="str">&quot;D&quot;</span> <span class="kw">PERFORM</span> <span class="num">4000</span>-DETAIL
+                           <span class="kw">WHEN</span> <span class="str">&quot;T&quot;</span> <span class="kw">PERFORM</span> <span class="num">4500</span>-TRAILER
+                           <span class="kw">WHEN</span> OTHER
+                               <span class="kw">MOVE</span> <span class="str">&quot;UNKNOWN RECORD TYPE&quot;</span>
+                                   <span class="kw">TO</span> WS-REASON
+                               <span class="kw">PERFORM</span> <span class="num">5000</span>-CONTROL-ERROR
+                       <span class="kw">END-EVALUATE</span>
+                   <span class="kw">END-IF</span>
+               <span class="kw">WHEN</span> <span class="str">&quot;04&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-LINE-NUMBER
+                   <span class="kw">MOVE</span> <span class="str">&quot;INVALID PHYSICAL LENGTH&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">5000</span>-CONTROL-ERROR
+               <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span> <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-EOF
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT READ failed &quot;</span> WS-IN-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">END-EVALUATE</span>.
+       <span class="num">3000</span>-HEADER.
+           <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> WS-HEADER = <span class="str">&quot;Y&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;DUPLICATE HEADER&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> WS-LINE-NUMBER <span class="kw">NOT</span> = <span class="num">1</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;HEADER MUST BE FIRST&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> WS-INPUT-LENGTH <span class="kw">NOT</span> = <span class="num">9</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;HEADER MUST HAVE NINE CHARACTERS&quot;</span>
+                       <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> WS-BUFFER(<span class="num">2</span>:<span class="num">8</span>) <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC BATCH ID&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-HEADER
+                   <span class="kw">MOVE</span> WS-BUFFER(<span class="num">2</span>:<span class="num">8</span>) <span class="kw">TO</span> WS-BATCH-ID
+                   <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REASON
+           <span class="kw">END-EVALUATE</span>
+           <span class="kw">IF</span> WS-REASON <span class="kw">NOT</span> = <span class="kw">SPACES</span>
+               <span class="kw">PERFORM</span> <span class="num">5000</span>-CONTROL-ERROR
+           <span class="kw">END-IF</span>.
+       <span class="num">4000</span>-DETAIL.
+           <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> WS-HEADER <span class="kw">NOT</span> = <span class="str">&quot;Y&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;DETAIL BEFORE HEADER&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> WS-INPUT-LENGTH <span class="kw">NOT</span> = <span class="num">15</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;DETAIL MUST HAVE FIFTEEN CHARACTERS&quot;</span>
+                       <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> DTL-ID <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC DETAIL ID&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> DTL-AMOUNT <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC DETAIL AMOUNT&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-DETAIL-COUNT
+                   <span class="kw">ADD</span> DTL-AMOUNT <span class="kw">TO</span> WS-TOTAL
+                   <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REASON
+           <span class="kw">END-EVALUATE</span>
+           <span class="kw">IF</span> WS-REASON <span class="kw">NOT</span> = <span class="kw">SPACES</span>
+               <span class="kw">PERFORM</span> <span class="num">5000</span>-CONTROL-ERROR
+           <span class="kw">END-IF</span>.
+       <span class="num">4500</span>-TRAILER.
+           <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-TRAILER
+           <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> WS-HEADER <span class="kw">NOT</span> = <span class="str">&quot;Y&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;TRAILER BEFORE HEADER&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> WS-INPUT-LENGTH <span class="kw">NOT</span> = <span class="num">17</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;TRAILER MUST HAVE SEVENTEEN CHARACTERS&quot;</span>
+                       <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> TRL-COUNT <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC TRAILER COUNT&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> TRL-TOTAL <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC TRAILER TOTAL&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-TRAILER-VALID
+                   <span class="kw">MOVE</span> TRL-COUNT <span class="kw">TO</span> WS-EXPECTED-COUNT
+                   <span class="kw">MOVE</span> TRL-TOTAL <span class="kw">TO</span> WS-EXPECTED-TOTAL
+                   <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REASON
+           <span class="kw">END-EVALUATE</span>
+           <span class="kw">IF</span> WS-REASON <span class="kw">NOT</span> = <span class="kw">SPACES</span>
+               <span class="kw">PERFORM</span> <span class="num">5000</span>-CONTROL-ERROR
+           <span class="kw">END-IF</span>.
+       <span class="num">5000</span>-CONTROL-ERROR.
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">12</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-ERROR-COUNT
+               <span class="kw">MOVE</span> <span class="num">8</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+               <span class="kw">STRING</span> <span class="str">&quot;LINE &quot;</span> WS-LINE-NUMBER <span class="str">&quot; &quot;</span>
+                   <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-REASON) <span class="kw">INTO</span> WS-LINE
+               <span class="kw">END-STRING</span>
+               <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">END-IF</span>.
+       <span class="num">6000</span>-RECONCILE.
+           <span class="kw">IF</span> WS-HEADER <span class="kw">NOT</span> = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;MISSING VALID HEADER&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">PERFORM</span> <span class="num">5000</span>-CONTROL-ERROR
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-TRAILER <span class="kw">NOT</span> = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;MISSING TRAILER&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">PERFORM</span> <span class="num">5000</span>-CONTROL-ERROR
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-TRAILER-VALID = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">IF</span> WS-DETAIL-COUNT <span class="kw">NOT</span> = WS-EXPECTED-COUNT
+                   <span class="kw">MOVE</span> <span class="str">&quot;TRAILER COUNT MISMATCH&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">5000</span>-CONTROL-ERROR
+               <span class="kw">END-IF</span>
+               <span class="kw">IF</span> WS-TOTAL <span class="kw">NOT</span> = WS-EXPECTED-TOTAL
+                   <span class="kw">MOVE</span> <span class="str">&quot;TRAILER TOTAL MISMATCH&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">5000</span>-CONTROL-ERROR
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       <span class="num">7000</span>-SUMMARY.
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;BATCH ID: &quot;</span> WS-BATCH-ID <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">MOVE</span> WS-DETAIL-COUNT <span class="kw">TO</span> WS-COUNT-EDIT
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;DETAIL COUNT: &quot;</span> WS-COUNT-EDIT <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">MOVE</span> WS-TOTAL <span class="kw">TO</span> WS-MONEY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;COMPUTED TOTAL: &quot;</span> WS-MONEY <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">MOVE</span> WS-EXPECTED-COUNT <span class="kw">TO</span> WS-COUNT-EDIT
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;TRAILER COUNT: &quot;</span> WS-COUNT-EDIT <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">MOVE</span> WS-EXPECTED-TOTAL <span class="kw">TO</span> WS-MONEY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;TRAILER TOTAL: &quot;</span> WS-MONEY <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">MOVE</span> WS-ERROR-COUNT <span class="kw">TO</span> WS-COUNT-EDIT
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;CONTROL ERRORS: &quot;</span> WS-COUNT-EDIT <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;VALIDATED OK&quot;</span> <span class="kw">TO</span> WS-LINE
+               <span class="kw">DISPLAY</span> <span class="str">&quot;CONTROL VALIDATED OK&quot;</span>
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;CONTROL VALIDATION FAILED&quot;</span> <span class="kw">TO</span> WS-LINE
+               <span class="kw">DISPLAY</span> <span class="str">&quot;CONTROL VALIDATION FAILED&quot;</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE.
+       <span class="num">8000</span>-WRITE-LINE.
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">12</span>
+               <span class="kw">MOVE</span> WS-LINE <span class="kw">TO</span> REPORT-RECORD
+               <span class="kw">WRITE</span> REPORT-RECORD
+               <span class="kw">IF</span> WS-OUT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT WRITE failed &quot;</span> WS-OUT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       <span class="num">9000</span>-CLOSE-FILES.
+           <span class="kw">IF</span> WS-IN-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> BATCH-INPUT
+               <span class="kw">IF</span> WS-IN-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span> <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-OUT-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> CONTROL-REPORT
+               <span class="kw">IF</span> WS-OUT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span> <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       END PROGRAM M15P01-CONTROL.
+</pre></div></details>
+<h4>Captured control result</h4><div class="code-block"><div class="code-header"><span class="code-title">Captured with GnuCOBOL 3.1.2 · supplied fixtures</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre>Console
+CONTROL VALIDATED OK
+
+control-report.txt
+BATCH CONTROL REPORT
+BATCH ID: 20261212
+DETAIL COUNT:       3
+COMPUTED TOTAL:                  $3,000.00
+TRAILER COUNT:       3
+TRAILER TOTAL:                  $3,000.00
+CONTROL ERRORS:       0
+VALIDATED OK
+
+Exit code: 0
+</pre></div>
+<h3>📗 Program 2: the lookup boundary</h3>
+<p>Inputs: <a href="../Practice/module15/lookup-accounts.txt" download>lookup-accounts.txt</a> and <a href="../Practice/module15/lookup-requests.txt" download>lookup-requests.txt</a>. Two found results and one absent account make the expected process code 4.</p>
+<details class="source-listing" open><summary>Full source · M15P02_LOOKUP.cbl</summary><div class="code-block"><div class="code-header"><span class="code-title">M15P02_LOOKUP.cbl · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="M15P02_LOOKUP.cbl">      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module 15: local file-backed account lookup boundary.</span>
+      <span class="com">*&gt; This is NOT Db2, SQLCA, embedded SQL, or a database driver.</span>
+      <span class="com">*&gt; Master: id5 + name20 + balance9 implied cents = 34 bytes.</span>
+      <span class="com">*&gt; Requests: one five-digit account ID per physical line.</span>
+      <span class="com">*&gt; Return 0 clean, 4 not found, 8 invalid data, 12 I/O/CLI.</span>
+      <span class="com">*&gt; Sorted unique nonempty master, at most 100 accounts.</span>
+      <span class="com">*&gt; Validate master and open requests before replacing output.</span>
+      <span class="com">*&gt; Compile: cobc -x -Wall -debug M15P02_LOOKUP.cbl</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M15P02-LOOKUP.
+       <span class="kw">ENVIRONMENT</span> <span class="kw">DIVISION</span>.
+       <span class="kw">INPUT-OUTPUT</span> <span class="kw">SECTION</span>.
+       <span class="kw">FILE-CONTROL</span>.
+           <span class="kw">SELECT</span> ACCOUNT-INPUT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;lookup-accounts.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-ACCOUNT-STATUS.
+           <span class="kw">SELECT</span> REQUEST-INPUT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;lookup-requests.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-REQUEST-STATUS.
+           <span class="kw">SELECT</span> LOOKUP-REPORT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;lookup-report.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-REPORT-STATUS.
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">FILE</span> <span class="kw">SECTION</span>.
+       <span class="kw">FD</span>  ACCOUNT-INPUT
+           <span class="kw">RECORD</span> <span class="kw">IS</span> <span class="kw">VARYING</span> <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">TO</span> <span class="num">256</span>
+               <span class="kw">DEPENDING</span> <span class="kw">ON</span> WS-ACCOUNT-LENGTH.
+       <span class="num">01</span>  ACCOUNT-RECORD <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="kw">FD</span>  REQUEST-INPUT
+           <span class="kw">RECORD</span> <span class="kw">IS</span> <span class="kw">VARYING</span> <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">TO</span> <span class="num">256</span>
+               <span class="kw">DEPENDING</span> <span class="kw">ON</span> WS-REQUEST-LENGTH.
+       <span class="num">01</span>  REQUEST-RECORD <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="kw">FD</span>  LOOKUP-REPORT.
+       <span class="num">01</span>  REPORT-RECORD <span class="kw">PIC</span> X(<span class="num">132</span>).
+       <span class="kw">WORKING-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  WS-ARG-COUNT <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-ACCOUNT-LENGTH <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-REQUEST-LENGTH <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-ACCOUNT-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-REQUEST-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-REPORT-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-ACCOUNT-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-REQUEST-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-REPORT-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-ACCOUNT-END <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-REQUEST-END <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-RC <span class="kw">PIC</span> <span class="num">99</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-ACCOUNT-COUNT <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-PREVIOUS-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-INDEX <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-FOUND-INDEX <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-REQUEST-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+       <span class="num">01</span>  WS-REQUEST-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-FOUND-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-NOTFOUND-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-INVALID-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-COUNT-EDIT <span class="kw">PIC</span> ZZZZZZ9.
+       <span class="num">01</span>  WS-MONEY <span class="kw">PIC</span> $$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-LINE <span class="kw">PIC</span> X(<span class="num">132</span>).
+       <span class="num">01</span>  WS-REASON <span class="kw">PIC</span> X(<span class="num">60</span>) <span class="kw">VALUE</span> <span class="kw">SPACES</span>.
+      <span class="com">*&gt; Whole-record MOVE preserves untrusted numeric bytes.</span>
+       <span class="num">01</span>  WS-ACCOUNT-BUFFER <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="num">01</span>  WS-ACCOUNT-VIEW <span class="kw">REDEFINES</span> WS-ACCOUNT-BUFFER.
+           <span class="num">05</span> IN-ACCOUNT-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span> IN-ACCOUNT-NAME <span class="kw">PIC</span> X(<span class="num">20</span>).
+           <span class="num">05</span> IN-BALANCE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99.
+           <span class="num">05</span> FILLER <span class="kw">PIC</span> X(<span class="num">222</span>).
+       <span class="num">01</span>  WS-ACCOUNTS.
+           <span class="num">05</span> WS-ACCOUNT OCCURS <span class="num">100</span> <span class="kw">TIMES</span>.
+               <span class="num">10</span> TABLE-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+               <span class="num">10</span> TABLE-NAME <span class="kw">PIC</span> X(<span class="num">20</span>).
+               <span class="num">10</span> TABLE-BALANCE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99 <span class="kw">COMP-3</span>.
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span>.
+       <span class="num">0000</span>-MAIN.
+           <span class="kw">ACCEPT</span> WS-ARG-COUNT <span class="kw">FROM</span> <span class="kw">ARGUMENT-NUMBER</span>
+           <span class="kw">IF</span> WS-ARG-COUNT <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;Usage: M15P02_LOOKUP (no arguments)&quot;</span>
+               <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+               <span class="kw">GOBACK</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">OPEN</span> <span class="kw">INPUT</span> ACCOUNT-INPUT
+           <span class="kw">IF</span> WS-ACCOUNT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;ACCOUNT OPEN failed &quot;</span> WS-ACCOUNT-STATUS
+               <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-ACCOUNT-OPEN
+               <span class="kw">PERFORM</span> <span class="num">1000</span>-READ-ACCOUNT
+                   <span class="kw">UNTIL</span> WS-ACCOUNT-END = <span class="str">&quot;Y&quot;</span> <span class="kw">OR</span> WS-RC &gt;= <span class="num">8</span>
+               <span class="kw">PERFORM</span> <span class="num">9100</span>-CLOSE-ACCOUNTS
+               <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span> <span class="kw">AND</span> WS-ACCOUNT-COUNT = <span class="kw">ZERO</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;ACCOUNT MASTER MUST NOT BE EMPTY&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">8</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+               <span class="kw">OPEN</span> <span class="kw">INPUT</span> REQUEST-INPUT
+               <span class="kw">IF</span> WS-REQUEST-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REQUEST OPEN failed &quot;</span> WS-REQUEST-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">ELSE</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-REQUEST-OPEN
+                   <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> LOOKUP-REPORT
+                   <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                       <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT OPEN failed &quot;</span> WS-REPORT-STATUS
+                       <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+                   <span class="kw">ELSE</span>
+                       <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-REPORT-OPEN
+                       <span class="kw">MOVE</span> <span class="str">&quot;LOCAL ACCOUNT LOOKUP REPORT&quot;</span>
+                           <span class="kw">TO</span> WS-LINE
+                       <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+                       <span class="kw">PERFORM</span> <span class="num">3000</span>-READ-REQUEST
+                           <span class="kw">UNTIL</span> WS-REQUEST-END = <span class="str">&quot;Y&quot;</span> <span class="kw">OR</span> WS-RC = <span class="num">12</span>
+                       <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">12</span>
+                           <span class="kw">PERFORM</span> <span class="num">7000</span>-SUMMARY
+                       <span class="kw">END-IF</span>
+                   <span class="kw">END-IF</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">9000</span>-CLOSE-FILES
+           <span class="kw">MOVE</span> WS-RC <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+       <span class="num">1000</span>-READ-ACCOUNT.
+           <span class="kw">READ</span> ACCOUNT-INPUT
+           <span class="kw">EVALUATE</span> WS-ACCOUNT-STATUS
+               <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span>
+                   <span class="kw">MOVE</span> ACCOUNT-RECORD <span class="kw">TO</span> WS-ACCOUNT-BUFFER
+                   <span class="kw">PERFORM</span> <span class="num">2000</span>-VALIDATE-ACCOUNT
+               <span class="kw">WHEN</span> <span class="str">&quot;04&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;ACCOUNT PHYSICAL LENGTH INVALID&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">8</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span> <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-ACCOUNT-END
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;ACCOUNT READ failed &quot;</span> WS-ACCOUNT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">END-EVALUATE</span>.
+       <span class="num">2000</span>-VALIDATE-ACCOUNT.
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REASON
+           <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> WS-ACCOUNT-LENGTH <span class="kw">NOT</span> = <span class="num">34</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;ACCOUNT MUST HAVE 34 CHARACTERS&quot;</span>
+                       <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> IN-ACCOUNT-ID <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;ACCOUNT ID MUST BE NUMERIC&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> IN-ACCOUNT-ID = <span class="kw">ZERO</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;ACCOUNT ID MUST BE POSITIVE&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> IN-BALANCE <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;ACCOUNT BALANCE MUST BE DIGITS&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> IN-ACCOUNT-NAME = <span class="kw">SPACES</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;ACCOUNT NAME MUST NOT BE BLANK&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> WS-ACCOUNT-COUNT &gt;= <span class="num">100</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;ACCOUNT TABLE LIMIT IS 100&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> IN-ACCOUNT-ID &lt;= WS-PREVIOUS-ID
+                   <span class="kw">MOVE</span> <span class="str">&quot;ACCOUNT IDS MUST INCREASE UNIQUELY&quot;</span>
+                       <span class="kw">TO</span> WS-REASON
+           <span class="kw">END-EVALUATE</span>
+           <span class="kw">IF</span> WS-REASON <span class="kw">NOT</span> = <span class="kw">SPACES</span>
+               <span class="kw">DISPLAY</span> <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-REASON)
+               <span class="kw">MOVE</span> <span class="num">8</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-ACCOUNT-COUNT
+               <span class="kw">MOVE</span> IN-ACCOUNT-ID <span class="kw">TO</span> TABLE-ID(WS-ACCOUNT-COUNT)
+               <span class="kw">MOVE</span> IN-ACCOUNT-NAME <span class="kw">TO</span> TABLE-NAME(WS-ACCOUNT-COUNT)
+               <span class="kw">MOVE</span> IN-BALANCE <span class="kw">TO</span> TABLE-BALANCE(WS-ACCOUNT-COUNT)
+               <span class="kw">MOVE</span> IN-ACCOUNT-ID <span class="kw">TO</span> WS-PREVIOUS-ID
+           <span class="kw">END-IF</span>.
+       <span class="num">3000</span>-READ-REQUEST.
+           <span class="kw">READ</span> REQUEST-INPUT
+           <span class="kw">EVALUATE</span> WS-REQUEST-STATUS
+               <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-REQUEST-COUNT
+                   <span class="kw">IF</span> WS-REQUEST-LENGTH = <span class="num">5</span>
+                       <span class="kw">AND</span> REQUEST-RECORD(<span class="num">1</span>:<span class="num">5</span>) <span class="kw">IS</span> NUMERIC
+                       <span class="kw">MOVE</span> REQUEST-RECORD(<span class="num">1</span>:<span class="num">5</span>) <span class="kw">TO</span> WS-REQUEST-ID
+                       <span class="kw">PERFORM</span> <span class="num">4000</span>-LOOKUP
+                   <span class="kw">ELSE</span>
+                       <span class="kw">PERFORM</span> <span class="num">5000</span>-INVALID-REQUEST
+                   <span class="kw">END-IF</span>
+               <span class="kw">WHEN</span> <span class="str">&quot;04&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-REQUEST-COUNT
+                   <span class="kw">PERFORM</span> <span class="num">5000</span>-INVALID-REQUEST
+               <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span> <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-REQUEST-END
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REQUEST READ failed &quot;</span> WS-REQUEST-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">END-EVALUATE</span>.
+       <span class="num">4000</span>-LOOKUP.
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> WS-FOUND-INDEX
+           <span class="kw">PERFORM</span> <span class="kw">VARYING</span> WS-INDEX <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span>
+               <span class="kw">UNTIL</span> WS-INDEX &gt; WS-ACCOUNT-COUNT
+                   <span class="kw">OR</span> WS-FOUND-INDEX <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">IF</span> TABLE-ID(WS-INDEX) = WS-REQUEST-ID
+                   <span class="kw">MOVE</span> WS-INDEX <span class="kw">TO</span> WS-FOUND-INDEX
+               <span class="kw">END-IF</span>
+           <span class="kw">END-PERFORM</span>
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">IF</span> WS-FOUND-INDEX = <span class="kw">ZERO</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-NOTFOUND-COUNT
+               <span class="kw">IF</span> WS-RC &lt; <span class="num">4</span> <span class="kw">MOVE</span> <span class="num">4</span> <span class="kw">TO</span> WS-RC <span class="kw">END-IF</span>
+               <span class="kw">STRING</span> <span class="str">&quot;REQUEST &quot;</span> WS-REQUEST-ID <span class="str">&quot; STATUS NOT-FOUND&quot;</span>
+                   <span class="kw">INTO</span> WS-LINE
+               <span class="kw">END-STRING</span>
+           <span class="kw">ELSE</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-FOUND-COUNT
+               <span class="kw">MOVE</span> TABLE-BALANCE(WS-FOUND-INDEX) <span class="kw">TO</span> WS-MONEY
+               <span class="kw">STRING</span> <span class="str">&quot;REQUEST &quot;</span> WS-REQUEST-ID
+                   <span class="str">&quot; STATUS FOUND BALANCE &quot;</span> WS-MONEY <span class="kw">INTO</span> WS-LINE
+               <span class="kw">END-STRING</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE.
+       <span class="num">5000</span>-INVALID-REQUEST.
+           <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-INVALID-COUNT
+           <span class="kw">IF</span> WS-RC &lt; <span class="num">8</span> <span class="kw">MOVE</span> <span class="num">8</span> <span class="kw">TO</span> WS-RC <span class="kw">END-IF</span>
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;REQUEST LINE &quot;</span> WS-REQUEST-COUNT
+               <span class="str">&quot; STATUS INVALID | &quot;</span>
+               <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(REQUEST-RECORD TRAILING) <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE.
+       <span class="num">7000</span>-SUMMARY.
+           <span class="kw">MOVE</span> WS-REQUEST-COUNT <span class="kw">TO</span> WS-COUNT-EDIT
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;REQUESTS: &quot;</span> WS-COUNT-EDIT <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">MOVE</span> WS-FOUND-COUNT <span class="kw">TO</span> WS-COUNT-EDIT
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;FOUND: &quot;</span> WS-COUNT-EDIT <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">MOVE</span> WS-NOTFOUND-COUNT <span class="kw">TO</span> WS-COUNT-EDIT
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;NOT FOUND: &quot;</span> WS-COUNT-EDIT <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">MOVE</span> WS-INVALID-COUNT <span class="kw">TO</span> WS-COUNT-EDIT
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;INVALID: &quot;</span> WS-COUNT-EDIT <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;RETURN CODE: &quot;</span> WS-RC <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">DISPLAY</span> <span class="str">&quot;LOOKUP COMPLETE: REQUESTS=&quot;</span> WS-REQUEST-COUNT
+               <span class="str">&quot; FOUND=&quot;</span> WS-FOUND-COUNT
+               <span class="str">&quot; NOT-FOUND=&quot;</span> WS-NOTFOUND-COUNT
+               <span class="str">&quot; INVALID=&quot;</span> WS-INVALID-COUNT.
+       <span class="num">8000</span>-WRITE-LINE.
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">12</span>
+               <span class="kw">MOVE</span> WS-LINE <span class="kw">TO</span> REPORT-RECORD
+               <span class="kw">WRITE</span> REPORT-RECORD
+               <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT WRITE failed &quot;</span> WS-REPORT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       <span class="num">9000</span>-CLOSE-FILES.
+           <span class="kw">PERFORM</span> <span class="num">9100</span>-CLOSE-ACCOUNTS
+           <span class="kw">IF</span> WS-REQUEST-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> REQUEST-INPUT
+               <span class="kw">IF</span> WS-REQUEST-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-REPORT-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> LOOKUP-REPORT
+               <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       <span class="num">9100</span>-CLOSE-ACCOUNTS.
+           <span class="kw">IF</span> WS-ACCOUNT-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> ACCOUNT-INPUT
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-ACCOUNT-OPEN
+               <span class="kw">IF</span> WS-ACCOUNT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       END PROGRAM M15P02-LOOKUP.
+</pre></div></details>
+<h4>Captured lookup result</h4><div class="code-block"><div class="code-header"><span class="code-title">Captured with GnuCOBOL 3.1.2 · supplied fixtures</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre>Console
+LOOKUP COMPLETE: REQUESTS=0000003 FOUND=0000002 NOT-FOUND=0000001 INVALID=0000000
+
+lookup-report.txt
+LOCAL ACCOUNT LOOKUP REPORT
+REQUEST 10001 STATUS FOUND BALANCE     $1,250.75
+REQUEST 99999 STATUS NOT-FOUND
+REQUEST 30003 STATUS FOUND BALANCE     $2,500.50
+REQUESTS:       3
+FOUND:       2
+NOT FOUND:       1
+INVALID:       0
+RETURN CODE: 04
+
+Exit code: 4
+</pre></div>
+<h3>🏆 Cumulative: the banking capstone</h3>
+<p>Inputs: <a href="../Practice/module15/bank-accounts.txt" download>bank-accounts.txt</a> and <a href="../Practice/module15/bank-transactions.txt" download>bank-transactions.txt</a>. The mixed fixture intentionally has rejects. Compare the proposal with the original master and account for each audit/reject record.</p>
+<details class="source-listing" open><summary>Full source · M15C01_BANK.cbl</summary><div class="code-block"><div class="code-header"><span class="code-title">M15C01_BANK.cbl · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="M15C01_BANK.cbl">      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module 15 capstone: checked, single-process banking proposals.</span>
+      <span class="com">*&gt; Build: cobc -x -Wall -debug -I programs/copybooks</span>
+      <span class="com">*&gt;        -o M15C01_BANK programs/M15C01_BANK.cbl</span>
+      <span class="com">*&gt; Input: bank-accounts.txt (34), bank-transactions.txt (28).</span>
+      <span class="com">*&gt; Master: account5 + name20 + balance9 implied cents.</span>
+      <span class="com">*&gt; Txn: ID8 + type1 + from5 + to5 + amount9 implied cents.</span>
+      <span class="com">*&gt; D/W use FROM and require TO=00000. T uses distinct accounts.</span>
+      <span class="com">*&gt; Return: 0 clean, 4 rejects, 8 integrity, 12 I/O/SORT/CALL/CLI.</span>
+      <span class="com">*&gt; Original files are never rewritten. Output is a PROPOSAL.</span>
+      <span class="com">*&gt; No durable commit, crash recovery or cross-run idempotency.</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M15C01-BANK.
+       <span class="kw">ENVIRONMENT</span> <span class="kw">DIVISION</span>.
+       <span class="kw">INPUT-OUTPUT</span> <span class="kw">SECTION</span>.
+       <span class="kw">FILE-CONTROL</span>.
+           <span class="kw">SELECT</span> MASTER-IN <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;bank-accounts.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-MASTER-STATUS.
+           <span class="kw">SELECT</span> TXN-IN <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;bank-transactions.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-TXN-STATUS.
+           <span class="kw">SELECT</span> REPORT-OUT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;bank-report.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-REPORT-STATUS.
+           <span class="kw">SELECT</span> REJECT-OUT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;bank-rejects.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-REJECT-STATUS.
+           <span class="kw">SELECT</span> AUDIT-OUT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;bank-audit.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-AUDIT-STATUS.
+           <span class="kw">SELECT</span> MASTER-OUT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;bank-accounts-proposed.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-PROPOSED-STATUS.
+           <span class="kw">SELECT</span> TXN-SORT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;bank-sort-work&quot;</span>.
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">FILE</span> <span class="kw">SECTION</span>.
+       <span class="kw">FD</span>  MASTER-IN
+           <span class="kw">RECORD</span> <span class="kw">VARYING</span> <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">TO</span> <span class="num">256</span>
+               <span class="kw">DEPENDING</span> <span class="kw">ON</span> WS-MASTER-LENGTH.
+       <span class="num">01</span>  MASTER-IN-RECORD <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="kw">FD</span>  TXN-IN
+           <span class="kw">RECORD</span> <span class="kw">VARYING</span> <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">TO</span> <span class="num">256</span>
+               <span class="kw">DEPENDING</span> <span class="kw">ON</span> WS-TXN-LENGTH.
+       <span class="num">01</span>  TXN-IN-RECORD <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="kw">FD</span>  REPORT-OUT.
+       <span class="num">01</span>  REPORT-RECORD <span class="kw">PIC</span> X(<span class="num">132</span>).
+       <span class="kw">FD</span>  REJECT-OUT.
+       <span class="num">01</span>  REJECT-RECORD <span class="kw">PIC</span> X(<span class="num">400</span>).
+       <span class="kw">FD</span>  AUDIT-OUT.
+       <span class="num">01</span>  AUDIT-RECORD <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="kw">FD</span>  MASTER-OUT.
+       <span class="num">01</span>  PROPOSED-RECORD <span class="kw">PIC</span> X(<span class="num">34</span>).
+       <span class="kw">SD</span>  TXN-SORT.
+       <span class="num">01</span>  SORT-RECORD.
+           <span class="num">05</span>  SORT-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">8</span>).
+           <span class="num">05</span>  SORT-LINE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>).
+           <span class="num">05</span>  SORT-RAW <span class="kw">PIC</span> X(<span class="num">28</span>).
+       <span class="kw">WORKING-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  WS-ARGUMENTS <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-RC <span class="kw">PIC</span> <span class="num">99</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-MASTER-LENGTH <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-TXN-LENGTH <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-MASTER-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-TXN-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-REPORT-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-REJECT-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-AUDIT-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-PROPOSED-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-MASTER-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-TXN-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-REPORT-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-REJECT-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-AUDIT-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-PROPOSED-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-MASTER-END <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-TXN-END <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-SORT-END <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-ACCOUNT-COUNT <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-I <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-FOUND <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-FROM-INDEX <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-TO-INDEX <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-SEARCH-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+       <span class="num">01</span>  WS-PREVIOUS-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-ACCOUNTS.
+           <span class="num">05</span>  WS-ACCOUNT OCCURS <span class="num">100</span> <span class="kw">TIMES</span>.
+               <span class="num">10</span>  AC-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+               <span class="num">10</span>  AC-NAME <span class="kw">PIC</span> X(<span class="num">20</span>).
+               <span class="num">10</span>  AC-BALANCE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99 <span class="kw">COMP-3</span>.
+       <span class="num">01</span>  WS-MASTER-BUFFER <span class="kw">PIC</span> X(<span class="num">34</span>).
+       <span class="num">01</span>  WS-MASTER-VIEW <span class="kw">REDEFINES</span> WS-MASTER-BUFFER.
+           <span class="num">05</span>  IN-ACCOUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  IN-NAME <span class="kw">PIC</span> X(<span class="num">20</span>).
+           <span class="num">05</span>  IN-BALANCE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99.
+       <span class="num">01</span>  WS-PENDING.
+           <span class="num">05</span>  PENDING-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">8</span>).
+           <span class="num">05</span>  PENDING-LINE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>).
+           <span class="num">05</span>  PENDING-RAW <span class="kw">PIC</span> X(<span class="num">28</span>).
+       <span class="num">01</span>  WS-HAVE-PENDING <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-DUPLICATE <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-TXN-BUFFER <span class="kw">PIC</span> X(<span class="num">28</span>).
+       <span class="num">01</span>  WS-TXN-VIEW <span class="kw">REDEFINES</span> WS-TXN-BUFFER.
+           <span class="num">05</span>  TX-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">8</span>).
+           <span class="num">05</span>  TX-TYPE <span class="kw">PIC</span> X.
+           <span class="num">05</span>  TX-FROM <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  TX-TO <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  TX-AMOUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99.
+       <span class="num">01</span>  WS-VALID <span class="kw">PIC</span> X.
+       <span class="num">01</span>  WS-RESPONSE-VALID <span class="kw">PIC</span> X.
+       <span class="num">01</span>  WS-READ-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-RELEASED <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-RETURNED <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-ACCEPTED <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-REJECTED <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-SOURCE-LINE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>).
+       <span class="num">01</span>  WS-SOURCE-RAW <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="num">01</span>  WS-REASON <span class="kw">PIC</span> X(<span class="num">80</span>).
+       <span class="num">01</span>  WS-OPENING <span class="kw">PIC</span> S9(<span class="num">15</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-CLOSING <span class="kw">PIC</span> S9(<span class="num">15</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-DEPOSITS <span class="kw">PIC</span> S9(<span class="num">15</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-WITHDRAWALS <span class="kw">PIC</span> S9(<span class="num">15</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-TRANSFERS <span class="kw">PIC</span> S9(<span class="num">15</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-COUNT-DISPLAY <span class="kw">PIC</span> ZZZZZZ9.
+       <span class="num">01</span>  WS-TOTAL-DISPLAY <span class="kw">PIC</span> $$$,$$$,$$$,$$$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-MONEY <span class="kw">PIC</span> $$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-BEFORE-MONEY <span class="kw">PIC</span> $$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-AFTER-MONEY <span class="kw">PIC</span> $$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-REPORT-LINE <span class="kw">PIC</span> X(<span class="num">132</span>).
+       <span class="num">01</span>  WS-PROPOSED.
+           <span class="num">05</span>  OUT-ACCOUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  OUT-NAME <span class="kw">PIC</span> X(<span class="num">20</span>).
+           <span class="num">05</span>  OUT-BALANCE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99.
+           <span class="kw">COPY</span> <span class="str">&quot;M15-POST.cpy&quot;</span>
+               <span class="kw">REPLACING</span> ==POST-REQUEST== <span class="kw">BY</span> ==WS-POST-REQUEST==
+                         ==POST-RESPONSE== <span class="kw">BY</span> ==WS-POST-RESPONSE==.
+       <span class="num">01</span>  WS-CALL-STATUS <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-CALL-FAILED <span class="kw">PIC</span> X.
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span>.
+       <span class="num">0000</span>-MAIN.
+           <span class="kw">ACCEPT</span> WS-ARGUMENTS <span class="kw">FROM</span> <span class="kw">ARGUMENT-NUMBER</span>
+           <span class="kw">IF</span> WS-ARGUMENTS <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;Usage: M15C01_BANK (no arguments)&quot;</span>
+               <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+               <span class="kw">GOBACK</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">1000</span>-LOAD-MASTER
+           <span class="kw">IF</span> WS-RC &lt; <span class="num">8</span>
+               <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> SORT-RETURN
+               <span class="kw">SORT</span> TXN-SORT
+                   <span class="kw">ON</span> <span class="kw">ASCENDING</span> <span class="kw">KEY</span> SORT-ID SORT-LINE
+                   <span class="kw">INPUT</span> <span class="kw">PROCEDURE</span> <span class="num">2000</span>-INPUT-PROCEDURE
+                   <span class="kw">OUTPUT</span> <span class="kw">PROCEDURE</span> <span class="num">5000</span>-OUTPUT-PROCEDURE
+               <span class="kw">IF</span> SORT-RETURN <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;SORT failed: &quot;</span> SORT-RETURN
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">9000</span>-CLOSE-FILES
+           <span class="kw">MOVE</span> WS-RC <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+
+       <span class="num">1000</span>-LOAD-MASTER.
+           <span class="kw">OPEN</span> <span class="kw">INPUT</span> MASTER-IN
+           <span class="kw">IF</span> WS-MASTER-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;MASTER OPEN failed: &quot;</span> WS-MASTER-STATUS
+               <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-MASTER-OPEN
+               <span class="kw">PERFORM</span> <span class="kw">UNTIL</span> WS-MASTER-END = <span class="str">&quot;Y&quot;</span> <span class="kw">OR</span> WS-RC &gt;= <span class="num">8</span>
+                   <span class="kw">READ</span> MASTER-IN
+                   <span class="kw">EVALUATE</span> WS-MASTER-STATUS
+                       <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span> <span class="kw">PERFORM</span> <span class="num">1100</span>-CHECK-MASTER
+                       <span class="kw">WHEN</span> <span class="str">&quot;04&quot;</span> <span class="kw">PERFORM</span> <span class="num">1190</span>-BAD-MASTER
+                       <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span> <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-MASTER-END
+                       <span class="kw">WHEN</span> OTHER
+                           <span class="kw">DISPLAY</span> <span class="str">&quot;MASTER READ failed: &quot;</span>
+                               WS-MASTER-STATUS
+                           <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+                   <span class="kw">END-EVALUATE</span>
+               <span class="kw">END-PERFORM</span>
+               <span class="kw">CLOSE</span> MASTER-IN
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-MASTER-OPEN
+               <span class="kw">IF</span> WS-MASTER-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;MASTER CLOSE failed: &quot;</span> WS-MASTER-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+               <span class="kw">IF</span> WS-RC &lt; <span class="num">8</span> <span class="kw">AND</span> WS-ACCOUNT-COUNT = <span class="kw">ZERO</span>
+                   <span class="kw">PERFORM</span> <span class="num">1190</span>-BAD-MASTER
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">1100</span>-CHECK-MASTER.
+           <span class="kw">IF</span> WS-MASTER-LENGTH <span class="kw">NOT</span> = <span class="num">34</span>
+               <span class="kw">PERFORM</span> <span class="num">1190</span>-BAD-MASTER
+           <span class="kw">ELSE</span>
+      <span class="com">*&gt; Group move preserves bytes; validate before numeric use.</span>
+               <span class="kw">MOVE</span> MASTER-IN-RECORD(<span class="num">1</span>:<span class="num">34</span>) <span class="kw">TO</span> WS-MASTER-BUFFER
+               <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+                   <span class="kw">WHEN</span> IN-ACCOUNT <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">WHEN</span> IN-BALANCE <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                       <span class="kw">PERFORM</span> <span class="num">1190</span>-BAD-MASTER
+                   <span class="kw">WHEN</span> IN-ACCOUNT = <span class="kw">ZERO</span>
+                   <span class="kw">WHEN</span> IN-ACCOUNT &lt;= WS-PREVIOUS-ID
+                   <span class="kw">WHEN</span> WS-ACCOUNT-COUNT &gt;= <span class="num">100</span>
+                       <span class="kw">PERFORM</span> <span class="num">1190</span>-BAD-MASTER
+                   <span class="kw">WHEN</span> OTHER
+                       <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-ACCOUNT-COUNT
+                       <span class="kw">MOVE</span> IN-ACCOUNT <span class="kw">TO</span> AC-ID(WS-ACCOUNT-COUNT)
+                       <span class="kw">MOVE</span> IN-NAME <span class="kw">TO</span> AC-NAME(WS-ACCOUNT-COUNT)
+                       <span class="kw">MOVE</span> IN-BALANCE
+                           <span class="kw">TO</span> AC-BALANCE(WS-ACCOUNT-COUNT)
+                       <span class="kw">ADD</span> IN-BALANCE <span class="kw">TO</span> WS-OPENING
+                       <span class="kw">MOVE</span> IN-ACCOUNT <span class="kw">TO</span> WS-PREVIOUS-ID
+               <span class="kw">END-EVALUATE</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">1190</span>-BAD-MASTER.
+           <span class="kw">DISPLAY</span> <span class="str">&quot;INVALID MASTER: length/digits/order/capacity&quot;</span>
+           <span class="kw">MOVE</span> <span class="num">8</span> <span class="kw">TO</span> WS-RC.
+
+       <span class="num">2000</span>-INPUT-PROCEDURE.
+      <span class="com">*&gt; SORT owns its SD. Application owns the external FD files.</span>
+           <span class="kw">OPEN</span> <span class="kw">INPUT</span> TXN-IN
+           <span class="kw">IF</span> WS-TXN-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;TRANSACTION OPEN failed: &quot;</span> WS-TXN-STATUS
+               <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-TXN-OPEN
+               <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> REJECT-OUT
+               <span class="kw">IF</span> WS-REJECT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REJECT OPEN failed: &quot;</span> WS-REJECT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">ELSE</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-REJECT-OPEN
+                   <span class="kw">PERFORM</span> <span class="kw">UNTIL</span> WS-TXN-END = <span class="str">&quot;Y&quot;</span> <span class="kw">OR</span> WS-RC &gt;= <span class="num">8</span>
+                       <span class="kw">READ</span> TXN-IN
+                       <span class="kw">EVALUATE</span> WS-TXN-STATUS
+                           <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span>
+                           <span class="kw">WHEN</span> <span class="str">&quot;04&quot;</span>
+                               <span class="kw">IF</span> WS-READ-COUNT &gt;= <span class="num">9999999</span>
+                                   <span class="kw">DISPLAY</span> <span class="str">&quot;TRANSACTION LIMIT&quot;</span>
+                                   <span class="kw">MOVE</span> <span class="num">8</span> <span class="kw">TO</span> WS-RC
+                               <span class="kw">ELSE</span>
+                                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-READ-COUNT
+                                   <span class="kw">PERFORM</span> <span class="num">2100</span>-CHECK-INPUT
+                               <span class="kw">END-IF</span>
+                           <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span> <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-TXN-END
+                           <span class="kw">WHEN</span> OTHER
+                               <span class="kw">DISPLAY</span> <span class="str">&quot;TRANSACTION READ failed: &quot;</span>
+                                   WS-TXN-STATUS
+                               <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+                       <span class="kw">END-EVALUATE</span>
+                   <span class="kw">END-PERFORM</span>
+               <span class="kw">END-IF</span>
+               <span class="kw">CLOSE</span> TXN-IN
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-TXN-OPEN
+               <span class="kw">IF</span> WS-TXN-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;TRANSACTION CLOSE failed: &quot;</span>
+                       WS-TXN-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">2100</span>-CHECK-INPUT.
+           <span class="kw">MOVE</span> WS-READ-COUNT <span class="kw">TO</span> WS-SOURCE-LINE
+           <span class="kw">MOVE</span> TXN-IN-RECORD <span class="kw">TO</span> WS-SOURCE-RAW
+           <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> WS-TXN-STATUS = <span class="str">&quot;04&quot;</span>
+               <span class="kw">WHEN</span> WS-TXN-LENGTH <span class="kw">NOT</span> = <span class="num">28</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;INVALID TRANSACTION LENGTH&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">8000</span>-REJECT
+               <span class="kw">WHEN</span> TXN-IN-RECORD(<span class="num">1</span>:<span class="num">8</span>) <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC TRANSACTION ID&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">8000</span>-REJECT
+               <span class="kw">WHEN</span> TXN-IN-RECORD(<span class="num">1</span>:<span class="num">8</span>) = <span class="str">&quot;00000000&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;ZERO TRANSACTION ID&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">8000</span>-REJECT
+               <span class="kw">WHEN</span> OTHER
+      <span class="com">*&gt; Only ID is used as a numeric key. Other raw bytes stay raw</span>
+      <span class="com">*&gt; until AFTER grouping, so malformed duplicates are ambiguous.</span>
+                   <span class="kw">MOVE</span> TXN-IN-RECORD(<span class="num">1</span>:<span class="num">8</span>) <span class="kw">TO</span> SORT-ID
+                   <span class="kw">MOVE</span> WS-READ-COUNT <span class="kw">TO</span> SORT-LINE
+                   <span class="kw">MOVE</span> TXN-IN-RECORD(<span class="num">1</span>:<span class="num">28</span>) <span class="kw">TO</span> SORT-RAW
+                   <span class="kw">RELEASE</span> SORT-RECORD
+                   <span class="kw">IF</span> SORT-RETURN = <span class="kw">ZERO</span>
+                       <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-RELEASED
+                   <span class="kw">ELSE</span>
+                       <span class="kw">DISPLAY</span> <span class="str">&quot;RELEASE failed&quot;</span>
+                       <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+                   <span class="kw">END-IF</span>
+           <span class="kw">END-EVALUATE</span>.
+
+       <span class="num">5000</span>-OUTPUT-PROCEDURE.
+           <span class="kw">IF</span> SORT-RETURN <span class="kw">NOT</span> = <span class="kw">ZERO</span> <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-RC &lt; <span class="num">8</span>
+               <span class="kw">PERFORM</span> <span class="num">5100</span>-OPEN-OUTPUTS
+               <span class="kw">IF</span> WS-RC &lt; <span class="num">8</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;BANKING ACCOUNT PROPOSAL&quot;</span> <span class="kw">TO</span> WS-REPORT-LINE
+                   <span class="kw">PERFORM</span> <span class="num">8500</span>-WRITE-REPORT
+                   <span class="kw">PERFORM</span> <span class="kw">UNTIL</span> WS-SORT-END = <span class="str">&quot;Y&quot;</span> <span class="kw">OR</span> WS-RC &gt;= <span class="num">8</span>
+                       <span class="kw">RETURN</span> TXN-SORT
+                           AT END <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-SORT-END
+                           <span class="kw">NOT</span> AT END
+                               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-RETURNED
+                               <span class="kw">PERFORM</span> <span class="num">5200</span>-GROUP-TRANSACTIONS
+                       END-RETURN
+                       <span class="kw">IF</span> SORT-RETURN <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+                           <span class="kw">DISPLAY</span> <span class="str">&quot;RETURN failed: &quot;</span> SORT-RETURN
+                           <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+                       <span class="kw">END-IF</span>
+                   <span class="kw">END-PERFORM</span>
+                   <span class="kw">IF</span> WS-RC &lt; <span class="num">8</span> <span class="kw">AND</span> WS-HAVE-PENDING = <span class="str">&quot;Y&quot;</span>
+                       <span class="kw">AND</span> WS-DUPLICATE = <span class="str">&quot;N&quot;</span>
+                       <span class="kw">PERFORM</span> <span class="num">6000</span>-POST-PENDING
+                   <span class="kw">END-IF</span>
+                   <span class="kw">IF</span> WS-RC &lt; <span class="num">8</span> <span class="kw">PERFORM</span> <span class="num">7000</span>-RECONCILE <span class="kw">END-IF</span>
+                   <span class="kw">IF</span> WS-RC &lt; <span class="num">8</span>
+                       <span class="kw">PERFORM</span> <span class="num">7200</span>-WRITE-PROPOSED
+                       <span class="kw">IF</span> WS-RC &lt; <span class="num">8</span> <span class="kw">PERFORM</span> <span class="num">7300</span>-SUMMARY <span class="kw">END-IF</span>
+                   <span class="kw">END-IF</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">5100</span>-OPEN-OUTPUTS.
+           <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> REPORT-OUT
+           <span class="kw">IF</span> WS-REPORT-STATUS = <span class="str">&quot;00&quot;</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-REPORT-OPEN
+           <span class="kw">ELSE</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT OPEN failed: &quot;</span> WS-REPORT-STATUS
+               <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-RC &lt; <span class="num">8</span>
+               <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> AUDIT-OUT
+               <span class="kw">IF</span> WS-AUDIT-STATUS = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-AUDIT-OPEN
+               <span class="kw">ELSE</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;AUDIT OPEN failed: &quot;</span> WS-AUDIT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-RC &lt; <span class="num">8</span>
+               <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> MASTER-OUT
+               <span class="kw">IF</span> WS-PROPOSED-STATUS = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-PROPOSED-OPEN
+               <span class="kw">ELSE</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;PROPOSED OPEN failed: &quot;</span>
+                       WS-PROPOSED-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">5200</span>-GROUP-TRANSACTIONS.
+      <span class="com">*&gt; Hold one unique candidate until its whole ID group is known.</span>
+      <span class="com">*&gt; On the second equal ID reject both, then reject each extra.</span>
+           <span class="kw">IF</span> WS-HAVE-PENDING = <span class="str">&quot;N&quot;</span>
+               <span class="kw">MOVE</span> SORT-RECORD <span class="kw">TO</span> WS-PENDING
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-HAVE-PENDING
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-DUPLICATE
+           <span class="kw">ELSE</span>
+               <span class="kw">IF</span> SORT-ID = PENDING-ID
+                   <span class="kw">MOVE</span> <span class="str">&quot;DUPLICATE TRANSACTION ID&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">IF</span> WS-DUPLICATE = <span class="str">&quot;N&quot;</span>
+                       <span class="kw">MOVE</span> PENDING-LINE <span class="kw">TO</span> WS-SOURCE-LINE
+                       <span class="kw">MOVE</span> PENDING-RAW <span class="kw">TO</span> WS-SOURCE-RAW
+                       <span class="kw">PERFORM</span> <span class="num">8000</span>-REJECT
+                   <span class="kw">END-IF</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-DUPLICATE
+                   <span class="kw">MOVE</span> SORT-LINE <span class="kw">TO</span> WS-SOURCE-LINE
+                   <span class="kw">MOVE</span> SORT-RAW <span class="kw">TO</span> WS-SOURCE-RAW
+                   <span class="kw">PERFORM</span> <span class="num">8000</span>-REJECT
+               <span class="kw">ELSE</span>
+                   <span class="kw">IF</span> WS-DUPLICATE = <span class="str">&quot;N&quot;</span>
+                       <span class="kw">PERFORM</span> <span class="num">6000</span>-POST-PENDING
+                   <span class="kw">END-IF</span>
+                   <span class="kw">MOVE</span> SORT-RECORD <span class="kw">TO</span> WS-PENDING
+                   <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-DUPLICATE
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">6000</span>-POST-PENDING.
+           <span class="kw">IF</span> WS-RC &lt; <span class="num">8</span>
+               <span class="kw">MOVE</span> PENDING-RAW <span class="kw">TO</span> WS-TXN-BUFFER
+               <span class="kw">MOVE</span> PENDING-LINE <span class="kw">TO</span> WS-SOURCE-LINE
+               <span class="kw">MOVE</span> PENDING-RAW <span class="kw">TO</span> WS-SOURCE-RAW
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-VALID
+               <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+                   <span class="kw">WHEN</span> TX-FROM <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">WHEN</span> TX-TO <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">WHEN</span> TX-AMOUNT <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                       <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC TRANSACTION DATA&quot;</span>
+                           <span class="kw">TO</span> WS-REASON
+                       <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-VALID
+                   <span class="kw">WHEN</span> TX-TYPE <span class="kw">NOT</span> = <span class="str">&quot;D&quot;</span> <span class="kw">AND</span> <span class="kw">NOT</span> = <span class="str">&quot;W&quot;</span>
+                       <span class="kw">AND</span> <span class="kw">NOT</span> = <span class="str">&quot;T&quot;</span>
+                       <span class="kw">MOVE</span> <span class="str">&quot;UNKNOWN OPERATION&quot;</span> <span class="kw">TO</span> WS-REASON
+                       <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-VALID
+                   <span class="kw">WHEN</span> TX-TYPE <span class="kw">NOT</span> = <span class="str">&quot;T&quot;</span> <span class="kw">AND</span> TX-TO <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+                       <span class="kw">MOVE</span> <span class="str">&quot;DEPOSIT/WITHDRAWAL TO MUST BE ZERO&quot;</span>
+                           <span class="kw">TO</span> WS-REASON
+                       <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-VALID
+                   <span class="kw">WHEN</span> TX-TYPE = <span class="str">&quot;T&quot;</span> <span class="kw">AND</span> TX-FROM = TX-TO
+                       <span class="kw">MOVE</span> <span class="str">&quot;TRANSFER ACCOUNTS MUST DIFFER&quot;</span>
+                           <span class="kw">TO</span> WS-REASON
+                       <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-VALID
+               <span class="kw">END-EVALUATE</span>
+               <span class="kw">IF</span> WS-VALID = <span class="str">&quot;Y&quot;</span> <span class="kw">PERFORM</span> <span class="num">6100</span>-LOCATE <span class="kw">END-IF</span>
+               <span class="kw">IF</span> WS-VALID = <span class="str">&quot;Y&quot;</span>
+                   <span class="kw">PERFORM</span> <span class="num">6300</span>-CALL-POSTER
+               <span class="kw">ELSE</span>
+                   <span class="kw">PERFORM</span> <span class="num">8000</span>-REJECT
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">6100</span>-LOCATE.
+           <span class="kw">MOVE</span> TX-FROM <span class="kw">TO</span> WS-SEARCH-ID
+           <span class="kw">PERFORM</span> <span class="num">6200</span>-SEARCH
+           <span class="kw">MOVE</span> WS-FOUND <span class="kw">TO</span> WS-FROM-INDEX
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> WS-TO-INDEX
+           <span class="kw">IF</span> WS-FROM-INDEX = <span class="kw">ZERO</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;PRIMARY ACCOUNT NOT FOUND&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-VALID
+           <span class="kw">ELSE</span>
+               <span class="kw">IF</span> TX-TYPE = <span class="str">&quot;T&quot;</span>
+                   <span class="kw">MOVE</span> TX-TO <span class="kw">TO</span> WS-SEARCH-ID
+                   <span class="kw">PERFORM</span> <span class="num">6200</span>-SEARCH
+                   <span class="kw">MOVE</span> WS-FOUND <span class="kw">TO</span> WS-TO-INDEX
+                   <span class="kw">IF</span> WS-TO-INDEX = <span class="kw">ZERO</span>
+                       <span class="kw">MOVE</span> <span class="str">&quot;DESTINATION ACCOUNT NOT FOUND&quot;</span>
+                           <span class="kw">TO</span> WS-REASON
+                       <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-VALID
+                   <span class="kw">END-IF</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">6200</span>-SEARCH.
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> WS-FOUND
+           <span class="kw">PERFORM</span> <span class="kw">VARYING</span> WS-I <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span>
+               <span class="kw">UNTIL</span> WS-I &gt; WS-ACCOUNT-COUNT <span class="kw">OR</span> WS-FOUND <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">IF</span> AC-ID(WS-I) = WS-SEARCH-ID
+                   <span class="kw">MOVE</span> WS-I <span class="kw">TO</span> WS-FOUND
+               <span class="kw">END-IF</span>
+           <span class="kw">END-PERFORM</span>.
+
+       <span class="num">6300</span>-CALL-POSTER.
+           INITIALIZE WS-POST-REQUEST WS-POST-RESPONSE
+           <span class="kw">MOVE</span> TX-TYPE <span class="kw">TO</span> PR-TYPE
+           <span class="kw">MOVE</span> TX-AMOUNT <span class="kw">TO</span> PR-AMOUNT
+           <span class="kw">MOVE</span> AC-BALANCE(WS-FROM-INDEX) <span class="kw">TO</span> PR-FROM-BALANCE
+           <span class="kw">IF</span> TX-TYPE = <span class="str">&quot;T&quot;</span>
+               <span class="kw">MOVE</span> AC-BALANCE(WS-TO-INDEX) <span class="kw">TO</span> PR-TO-BALANCE
+           <span class="kw">END-IF</span>
+           <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-CALL-FAILED
+           <span class="kw">CALL</span> <span class="str">&quot;M15POST&quot;</span> <span class="kw">USING</span> <span class="kw">BY</span> <span class="kw">CONTENT</span> WS-POST-REQUEST
+               <span class="kw">BY</span> <span class="kw">REFERENCE</span> WS-POST-RESPONSE
+               <span class="kw">RETURNING</span> WS-CALL-STATUS
+               <span class="kw">ON</span> <span class="kw">EXCEPTION</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;POSTING CALL failed&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-CALL-FAILED
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">END-CALL</span>
+           <span class="kw">IF</span> WS-CALL-FAILED <span class="kw">NOT</span> = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+                   <span class="kw">WHEN</span> WS-CALL-STATUS = <span class="kw">ZERO</span>
+                       <span class="kw">AND</span> PS-STATUS = <span class="str">&quot;00&quot;</span>
+                       <span class="kw">PERFORM</span> <span class="num">6400</span>-CHECK-CANDIDATES
+                       <span class="kw">IF</span> WS-RESPONSE-VALID = <span class="str">&quot;Y&quot;</span>
+                           <span class="kw">PERFORM</span> <span class="num">6500</span>-APPLY-AND-AUDIT
+                       <span class="kw">ELSE</span>
+                           <span class="kw">DISPLAY</span> <span class="str">&quot;POSTING RESPONSE INCONSISTENT&quot;</span>
+                           <span class="kw">MOVE</span> <span class="num">8</span> <span class="kw">TO</span> WS-RC
+                       <span class="kw">END-IF</span>
+                   <span class="kw">WHEN</span> WS-CALL-STATUS = <span class="num">1</span>
+                       <span class="kw">EVALUATE</span> PS-STATUS
+                           <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span> <span class="kw">WHEN</span> <span class="str">&quot;11&quot;</span> <span class="kw">WHEN</span> <span class="str">&quot;12&quot;</span>
+                           <span class="kw">WHEN</span> <span class="str">&quot;13&quot;</span> <span class="kw">WHEN</span> <span class="str">&quot;14&quot;</span>
+                               <span class="kw">MOVE</span> PS-MESSAGE <span class="kw">TO</span> WS-REASON
+                               <span class="kw">PERFORM</span> <span class="num">8000</span>-REJECT
+                           <span class="kw">WHEN</span> OTHER
+                               <span class="kw">MOVE</span> <span class="num">8</span> <span class="kw">TO</span> WS-RC
+                       <span class="kw">END-EVALUATE</span>
+                   <span class="kw">WHEN</span> OTHER <span class="kw">MOVE</span> <span class="num">8</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-EVALUATE</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">6400</span>-CHECK-CANDIDATES.
+           <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-RESPONSE-VALID
+           <span class="kw">IF</span> PS-FROM-AFTER <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+               <span class="kw">OR</span> PS-TO-AFTER <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-RESPONSE-VALID
+           <span class="kw">ELSE</span>
+               <span class="kw">EVALUATE</span> PR-TYPE
+                   <span class="kw">WHEN</span> <span class="str">&quot;D&quot;</span>
+                       <span class="kw">IF</span> PS-FROM-AFTER <span class="kw">NOT</span> =
+                           PR-FROM-BALANCE + PR-AMOUNT
+                           <span class="kw">OR</span> PS-TO-AFTER <span class="kw">NOT</span> = PR-TO-BALANCE
+                           <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-RESPONSE-VALID
+                       <span class="kw">END-IF</span>
+                   <span class="kw">WHEN</span> <span class="str">&quot;W&quot;</span>
+                       <span class="kw">IF</span> PS-FROM-AFTER <span class="kw">NOT</span> =
+                           PR-FROM-BALANCE - PR-AMOUNT
+                           <span class="kw">OR</span> PS-TO-AFTER <span class="kw">NOT</span> = PR-TO-BALANCE
+                           <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-RESPONSE-VALID
+                       <span class="kw">END-IF</span>
+                   <span class="kw">WHEN</span> <span class="str">&quot;T&quot;</span>
+                       <span class="kw">IF</span> PS-FROM-AFTER <span class="kw">NOT</span> =
+                           PR-FROM-BALANCE - PR-AMOUNT
+                           <span class="kw">OR</span> PS-TO-AFTER <span class="kw">NOT</span> =
+                           PR-TO-BALANCE + PR-AMOUNT
+                           <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-RESPONSE-VALID
+                       <span class="kw">END-IF</span>
+               <span class="kw">END-EVALUATE</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">6500</span>-APPLY-AND-AUDIT.
+      <span class="com">*&gt; Both candidates were checked before either table item changes.</span>
+           <span class="kw">MOVE</span> PS-FROM-AFTER <span class="kw">TO</span> AC-BALANCE(WS-FROM-INDEX)
+           <span class="kw">IF</span> TX-TYPE = <span class="str">&quot;T&quot;</span>
+               <span class="kw">MOVE</span> PS-TO-AFTER <span class="kw">TO</span> AC-BALANCE(WS-TO-INDEX)
+           <span class="kw">END-IF</span>
+           <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-ACCEPTED
+           <span class="kw">EVALUATE</span> TX-TYPE
+               <span class="kw">WHEN</span> <span class="str">&quot;D&quot;</span> <span class="kw">ADD</span> TX-AMOUNT <span class="kw">TO</span> WS-DEPOSITS
+               <span class="kw">WHEN</span> <span class="str">&quot;W&quot;</span> <span class="kw">ADD</span> TX-AMOUNT <span class="kw">TO</span> WS-WITHDRAWALS
+               <span class="kw">WHEN</span> <span class="str">&quot;T&quot;</span> <span class="kw">ADD</span> TX-AMOUNT <span class="kw">TO</span> WS-TRANSFERS
+           <span class="kw">END-EVALUATE</span>
+           <span class="kw">MOVE</span> TX-AMOUNT <span class="kw">TO</span> WS-MONEY
+           <span class="kw">MOVE</span> PR-FROM-BALANCE <span class="kw">TO</span> WS-BEFORE-MONEY
+           <span class="kw">MOVE</span> PS-FROM-AFTER <span class="kw">TO</span> WS-AFTER-MONEY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> AUDIT-RECORD
+           <span class="kw">STRING</span> <span class="str">&quot;TXN=&quot;</span> TX-ID <span class="str">&quot; TYPE=&quot;</span> TX-TYPE
+               <span class="str">&quot; FROM=&quot;</span> TX-FROM <span class="str">&quot; TO=&quot;</span> TX-TO
+               <span class="str">&quot; AMOUNT=&quot;</span> WS-MONEY
+               <span class="str">&quot; FROM-BEFORE=&quot;</span> WS-BEFORE-MONEY
+               <span class="str">&quot; FROM-AFTER=&quot;</span> WS-AFTER-MONEY
+               <span class="kw">INTO</span> AUDIT-RECORD
+           <span class="kw">END-STRING</span>
+           <span class="kw">WRITE</span> AUDIT-RECORD
+           <span class="kw">IF</span> WS-AUDIT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;AUDIT WRITE failed: &quot;</span> WS-AUDIT-STATUS
+               <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">END-IF</span>.
+
+       <span class="num">7000</span>-RECONCILE.
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> WS-CLOSING
+           <span class="kw">PERFORM</span> <span class="kw">VARYING</span> WS-I <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span>
+               <span class="kw">UNTIL</span> WS-I &gt; WS-ACCOUNT-COUNT
+               <span class="kw">ADD</span> AC-BALANCE(WS-I) <span class="kw">TO</span> WS-CLOSING
+           <span class="kw">END-PERFORM</span>
+           <span class="kw">IF</span> WS-RETURNED <span class="kw">NOT</span> = WS-RELEASED
+               <span class="kw">OR</span> WS-READ-COUNT <span class="kw">NOT</span> = WS-ACCEPTED + WS-REJECTED
+               <span class="kw">OR</span> WS-CLOSING <span class="kw">NOT</span> =
+                   WS-OPENING + WS-DEPOSITS - WS-WITHDRAWALS
+               <span class="kw">DISPLAY</span> <span class="str">&quot;BANK RECONCILIATION FAILED&quot;</span>
+               <span class="kw">MOVE</span> <span class="num">8</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">END-IF</span>.
+
+       <span class="num">7200</span>-WRITE-PROPOSED.
+           <span class="kw">PERFORM</span> <span class="kw">VARYING</span> WS-I <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span>
+               <span class="kw">UNTIL</span> WS-I &gt; WS-ACCOUNT-COUNT <span class="kw">OR</span> WS-RC &gt;= <span class="num">8</span>
+               <span class="kw">MOVE</span> AC-ID(WS-I) <span class="kw">TO</span> OUT-ACCOUNT
+               <span class="kw">MOVE</span> AC-NAME(WS-I) <span class="kw">TO</span> OUT-NAME
+               <span class="kw">MOVE</span> AC-BALANCE(WS-I) <span class="kw">TO</span> OUT-BALANCE
+               <span class="kw">MOVE</span> WS-PROPOSED <span class="kw">TO</span> PROPOSED-RECORD
+               <span class="kw">WRITE</span> PROPOSED-RECORD
+               <span class="kw">IF</span> WS-PROPOSED-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;PROPOSED WRITE failed: &quot;</span>
+                       WS-PROPOSED-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-PERFORM</span>.
+
+       <span class="num">7300</span>-SUMMARY.
+           <span class="kw">MOVE</span> WS-READ-COUNT <span class="kw">TO</span> WS-COUNT-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;READ RECORDS: &quot;</span> WS-COUNT-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8500</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-ACCEPTED <span class="kw">TO</span> WS-COUNT-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;ACCEPTED RECORDS: &quot;</span> WS-COUNT-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8500</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-REJECTED <span class="kw">TO</span> WS-COUNT-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;REJECTED RECORDS: &quot;</span> WS-COUNT-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8500</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-OPENING <span class="kw">TO</span> WS-TOTAL-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;OPENING TOTAL: &quot;</span> WS-TOTAL-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8500</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-DEPOSITS <span class="kw">TO</span> WS-TOTAL-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;DEPOSIT TOTAL: &quot;</span> WS-TOTAL-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8500</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-WITHDRAWALS <span class="kw">TO</span> WS-TOTAL-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;WITHDRAWAL TOTAL: &quot;</span> WS-TOTAL-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8500</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-TRANSFERS <span class="kw">TO</span> WS-TOTAL-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;TRANSFER TOTAL: &quot;</span> WS-TOTAL-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8500</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-CLOSING <span class="kw">TO</span> WS-TOTAL-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;CLOSING TOTAL: &quot;</span> WS-TOTAL-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8500</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> <span class="str">&quot;RECONCILIATION: OK&quot;</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">PERFORM</span> <span class="num">8500</span>-WRITE-REPORT
+           <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;VALIDATED OK&quot;</span> <span class="kw">TO</span> WS-REPORT-LINE
+               <span class="kw">DISPLAY</span> <span class="str">&quot;BANK VALIDATED OK&quot;</span>
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;PROPOSAL WITH REJECTS&quot;</span> <span class="kw">TO</span> WS-REPORT-LINE
+               <span class="kw">DISPLAY</span> <span class="str">&quot;BANK PROPOSAL WITH REJECTS&quot;</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">8500</span>-WRITE-REPORT.
+
+       <span class="num">8000</span>-REJECT.
+           <span class="kw">IF</span> WS-RC &lt; <span class="num">8</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-REJECTED
+               <span class="kw">MOVE</span> <span class="num">4</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> REJECT-RECORD
+               <span class="kw">STRING</span> <span class="str">&quot;LINE &quot;</span> WS-SOURCE-LINE <span class="str">&quot; &quot;</span>
+                   <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-REASON) <span class="str">&quot; | &quot;</span>
+                   <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-SOURCE-RAW TRAILING)
+                   <span class="kw">INTO</span> REJECT-RECORD <span class="kw">END-STRING</span>
+               <span class="kw">WRITE</span> REJECT-RECORD
+               <span class="kw">IF</span> WS-REJECT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REJECT WRITE failed: &quot;</span> WS-REJECT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">8500</span>-WRITE-REPORT.
+           <span class="kw">IF</span> WS-RC &lt; <span class="num">8</span>
+               <span class="kw">MOVE</span> WS-REPORT-LINE <span class="kw">TO</span> REPORT-RECORD
+               <span class="kw">WRITE</span> REPORT-RECORD
+               <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT WRITE failed: &quot;</span> WS-REPORT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">9000</span>-CLOSE-FILES.
+           <span class="kw">IF</span> WS-MASTER-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> MASTER-IN
+               <span class="kw">IF</span> WS-MASTER-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-TXN-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> TXN-IN
+               <span class="kw">IF</span> WS-TXN-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span> <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-REJECT-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> REJECT-OUT
+               <span class="kw">IF</span> WS-REJECT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-REPORT-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> REPORT-OUT
+               <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-AUDIT-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> AUDIT-OUT
+               <span class="kw">IF</span> WS-AUDIT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-PROPOSED-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> MASTER-OUT
+               <span class="kw">IF</span> WS-PROPOSED-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">12</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       END PROGRAM M15C01-BANK.
+
+      <span class="com">*&gt; Separate helper in the same source, not a contained program.</span>
+      <span class="com">*&gt; No caller balance is changed here: return BOTH candidates.</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M15POST.
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">WORKING-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  WS-FROM-CANDIDATE <span class="kw">PIC</span> S9(<span class="num">11</span>)V99 <span class="kw">COMP-3</span>.
+       <span class="num">01</span>  WS-TO-CANDIDATE <span class="kw">PIC</span> S9(<span class="num">11</span>)V99 <span class="kw">COMP-3</span>.
+       <span class="kw">LINKAGE</span> <span class="kw">SECTION</span>.
+           <span class="kw">COPY</span> <span class="str">&quot;M15-POST.cpy&quot;</span>
+               <span class="kw">REPLACING</span> ==POST-REQUEST== <span class="kw">BY</span> ==LK-POST-REQUEST==
+                         ==POST-RESPONSE== <span class="kw">BY</span> ==LK-POST-RESPONSE==.
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span> <span class="kw">USING</span> LK-POST-REQUEST LK-POST-RESPONSE.
+       <span class="num">0000</span>-POST-CANDIDATES.
+           INITIALIZE LK-POST-RESPONSE
+           <span class="kw">MOVE</span> <span class="str">&quot;00&quot;</span> <span class="kw">TO</span> PS-STATUS
+           <span class="kw">MOVE</span> <span class="str">&quot;OK&quot;</span> <span class="kw">TO</span> PS-MESSAGE
+           <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> PR-AMOUNT <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+               <span class="kw">WHEN</span> PR-FROM-BALANCE <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+               <span class="kw">WHEN</span> PR-TO-BALANCE <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;14&quot;</span> <span class="kw">TO</span> PS-STATUS
+                   <span class="kw">MOVE</span> <span class="str">&quot;INVALID PACKED INPUT&quot;</span> <span class="kw">TO</span> PS-MESSAGE
+               <span class="kw">WHEN</span> PR-AMOUNT = <span class="kw">ZERO</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;11&quot;</span> <span class="kw">TO</span> PS-STATUS
+                   <span class="kw">MOVE</span> <span class="str">&quot;AMOUNT MUST BE POSITIVE&quot;</span> <span class="kw">TO</span> PS-MESSAGE
+               <span class="kw">WHEN</span> PR-TYPE <span class="kw">NOT</span> = <span class="str">&quot;D&quot;</span> <span class="kw">AND</span> <span class="kw">NOT</span> = <span class="str">&quot;W&quot;</span> <span class="kw">AND</span> <span class="kw">NOT</span> = <span class="str">&quot;T&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;10&quot;</span> <span class="kw">TO</span> PS-STATUS
+                   <span class="kw">MOVE</span> <span class="str">&quot;UNKNOWN OPERATION&quot;</span> <span class="kw">TO</span> PS-MESSAGE
+           <span class="kw">END-EVALUATE</span>
+           <span class="kw">IF</span> PS-STATUS = <span class="str">&quot;00&quot;</span>
+               <span class="kw">MOVE</span> PR-FROM-BALANCE <span class="kw">TO</span> WS-FROM-CANDIDATE
+               <span class="kw">MOVE</span> PR-TO-BALANCE <span class="kw">TO</span> WS-TO-CANDIDATE
+               <span class="kw">EVALUATE</span> PR-TYPE
+                   <span class="kw">WHEN</span> <span class="str">&quot;D&quot;</span>
+                       <span class="kw">ADD</span> PR-AMOUNT <span class="kw">TO</span> WS-FROM-CANDIDATE
+                   <span class="kw">WHEN</span> <span class="str">&quot;W&quot;</span>
+                       <span class="kw">SUBTRACT</span> PR-AMOUNT <span class="kw">FROM</span> WS-FROM-CANDIDATE
+                   <span class="kw">WHEN</span> <span class="str">&quot;T&quot;</span>
+                       <span class="kw">SUBTRACT</span> PR-AMOUNT <span class="kw">FROM</span> WS-FROM-CANDIDATE
+                       <span class="kw">ADD</span> PR-AMOUNT <span class="kw">TO</span> WS-TO-CANDIDATE
+               <span class="kw">END-EVALUATE</span>
+               <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+                   <span class="kw">WHEN</span> WS-FROM-CANDIDATE &lt; <span class="kw">ZERO</span>
+                       <span class="kw">MOVE</span> <span class="str">&quot;12&quot;</span> <span class="kw">TO</span> PS-STATUS
+                       <span class="kw">MOVE</span> <span class="str">&quot;INSUFFICIENT FUNDS&quot;</span> <span class="kw">TO</span> PS-MESSAGE
+                   <span class="kw">WHEN</span> WS-FROM-CANDIDATE &gt; <span class="num">9999999.99</span>
+                   <span class="kw">WHEN</span> WS-TO-CANDIDATE &gt; <span class="num">9999999.99</span>
+                       <span class="kw">MOVE</span> <span class="str">&quot;13&quot;</span> <span class="kw">TO</span> PS-STATUS
+                       <span class="kw">MOVE</span> <span class="str">&quot;BALANCE CAPACITY EXCEEDED&quot;</span> <span class="kw">TO</span> PS-MESSAGE
+                   <span class="kw">WHEN</span> OTHER
+                       <span class="kw">MOVE</span> WS-FROM-CANDIDATE <span class="kw">TO</span> PS-FROM-AFTER
+                       <span class="kw">MOVE</span> WS-TO-CANDIDATE <span class="kw">TO</span> PS-TO-AFTER
+               <span class="kw">END-EVALUATE</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> PS-STATUS = <span class="str">&quot;00&quot;</span>
+               <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">GOBACK</span>.
+       END PROGRAM M15POST.
+</pre></div></details>
+<details class="source-listing" open><summary>Shared interface · copybooks/M15-POST.cpy</summary><div class="code-block"><div class="code-header"><span class="code-title">copybooks/M15-POST.cpy · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="copybooks/M15-POST.cpy">      <span class="com">*&gt; Internal posting contract shared by main and bundled helper.</span>
+      <span class="com">*&gt; A success returns BOTH candidates; the caller applies both.</span>
+       <span class="num">01</span>  POST-REQUEST.
+           <span class="num">05</span>  PR-TYPE <span class="kw">PIC</span> X.
+           <span class="num">05</span>  PR-AMOUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99 <span class="kw">COMP-3</span>.
+           <span class="num">05</span>  PR-FROM-BALANCE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99 <span class="kw">COMP-3</span>.
+           <span class="num">05</span>  PR-TO-BALANCE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99 <span class="kw">COMP-3</span>.
+       <span class="num">01</span>  POST-RESPONSE.
+           <span class="num">05</span>  PS-STATUS <span class="kw">PIC</span> XX.
+           <span class="num">05</span>  PS-MESSAGE <span class="kw">PIC</span> X(<span class="num">40</span>).
+           <span class="num">05</span>  PS-FROM-AFTER <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99 <span class="kw">COMP-3</span>.
+           <span class="num">05</span>  PS-TO-AFTER <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99 <span class="kw">COMP-3</span>.
+</pre></div></details>
+<h4>Captured banking result · supplied sample intentionally has rejects</h4><div class="code-block"><div class="code-header"><span class="code-title">Captured with GnuCOBOL 3.1.2 · supplied fixtures</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre>Console
+BANK PROPOSAL WITH REJECTS
+
+bank-report.txt
+BANKING ACCOUNT PROPOSAL
+READ RECORDS:      12
+ACCEPTED RECORDS:       4
+REJECTED RECORDS:       8
+OPENING TOTAL:                  $1,500.00
+DEPOSIT TOTAL:                    $223.45
+WITHDRAWAL TOTAL:                     $50.00
+TRANSFER TOTAL:                    $200.00
+CLOSING TOTAL:                  $1,673.45
+RECONCILIATION: OK
+PROPOSAL WITH REJECTS
+
+bank-rejects.txt
+LINE 0000004 INSUFFICIENT FUNDS | 00000004W3000300000000000100
+LINE 0000005 DESTINATION ACCOUNT NOT FOUND | 00000005T1000199999000000100
+LINE 0000006 TRANSFER ACCOUNTS MUST DIFFER | 00000006T1000110001000000100
+LINE 0000007 AMOUNT MUST BE POSITIVE | 00000007D1000100000000000000
+LINE 0000008 DUPLICATE TRANSACTION ID | 00000008D1000100000000000100
+LINE 0000009 DUPLICATE TRANSACTION ID | 00000008W1000100000000000100
+LINE 0000010 UNKNOWN OPERATION | 00000009X1000100000000000100
+LINE 0000012 NONNUMERIC TRANSACTION DATA | 00000011D100010000000000010X
+
+bank-audit.txt
+TXN=00000001 TYPE=D FROM=10001 TO=00000 AMOUNT=      $100.00 FROM-BEFORE=    $1,000.00 FROM-AFTER=    $1,100.00
+TXN=00000002 TYPE=W FROM=20002 TO=00000 AMOUNT=       $50.00 FROM-BEFORE=      $500.00 FROM-AFTER=      $450.00
+TXN=00000003 TYPE=T FROM=10001 TO=20002 AMOUNT=      $200.00 FROM-BEFORE=    $1,100.00 FROM-AFTER=      $900.00
+TXN=00000010 TYPE=D FROM=30003 TO=00000 AMOUNT=      $123.45 FROM-BEFORE=        $0.00 FROM-AFTER=      $123.45
+
+bank-accounts-proposed.txt
+10001Grace Hopper        000090000
+20002Alan Turing         000065000
+30003Ada Lovelace        000012345
+
+Exit code: 4
+</pre></div>
+</section>
+
+<!-- ============= 17. RUN LAB ============= -->
+<section class="reveal" id="run"><span class="section-tag">// 17. COMPILE RUN AND INSPECT</span><h2>Run the <span class="highlight">Final Lab</span></h2>
+<p>From the project root, build into the fixture directory. The capstone includes the separately delimited M15POST helper in the same source and needs the copybook include path; it needs no external runtime module.</p>
+<div class="code-block"><div class="code-header"><span class="code-title">LINUX / WSL — FROM THE PROJECT ROOT</span></div><pre>cobc -x -Wall -debug -o Practice/module15/M15P01_CONTROL programs/M15P01_CONTROL.cbl
+cobc -x -Wall -debug -o Practice/module15/M15P02_LOOKUP programs/M15P02_LOOKUP.cbl
+cobc -x -Wall -debug -I programs/copybooks -o Practice/module15/M15C01_BANK programs/M15C01_BANK.cbl
+cd Practice/module15
+export BATCHIN="$PWD/control-batch.txt"
+./M15P01_CONTROL
+echo $?
+./M15P02_LOOKUP
+echo $?
+./M15C01_BANK
+echo $?
+cat bank-report.txt
+cat bank-rejects.txt
+cat bank-audit.txt
+cat bank-accounts-proposed.txt
+cd ../..
+python3 Practice/module15/verify.py</pre></div>
+<p>Use fixed format, without <code class="inline">-free</code>. Native Windows builds need .exe output names and a matching toolchain. From the practice directory, run .\M15P01_CONTROL.exe, .\M15P02_LOOKUP.exe and .\M15C01_BANK.exe; set <code class="inline">$env:BATCHIN = (Resolve-Path ./control-batch.txt).Path</code> and check <code class="inline">$LASTEXITCODE</code> immediately. Use <code class="inline">python</code> where appropriate.</p>
+<p>The <a href="../Practice/module15/README.md">run guide</a> documents widths, replacement behavior and the isolated runner. Input-open/fatal master failures preserve existing outputs; later I/O failures can leave partial output. Keep report and return code together.</p>
+<h3>Mainframe reference artifacts</h3>
+<div class="table-wrap"><table class="tbl"><thead><tr><th>Artifact</th><th>Purpose</th><th>Execution status</th></tr></thead><tbody><tr><td><a href="../Practice/module15/mainframe-reference/bank-batch.jcl">bank-batch.jcl</a></td><td>DD allocation and RC0-only downstream gate</td><td>Unsubmitted; site adaptation required</td></tr><tr><td><a href="../Practice/module15/mainframe-reference/account-schema.sql">account-schema.sql</a></td><td>Account/event schema sketch</td><td>Not executed against Db2</td></tr><tr><td><a href="../Practice/module15/mainframe-reference/db2-account-example.sqb">db2-account-example.sqb</a></td><td>Host variables, indicator, SQLCA and SELECT INTO</td><td>Not precompiled, bound or run</td></tr><tr><td><a href="../Practice/module15/mainframe-reference/cics-transfer-example.cbl">cics-transfer-example.cbl</a></td><td>Illustrative LINK/COMMAREA and syncpoint owner</td><td>Untranslated; BANKPOST is a placeholder</td></tr><tr><td><a href="../Practice/module15/mainframe-reference/ims-call-flow.txt">ims-call-flow.txt</a></td><td>PCB/SSA and call-specific result reasoning</td><td>Conceptual; no invented database</td></tr></tbody></table></div>
+<p>These files are separate from local compiler verification. Read the <a href="../Practice/module15/mainframe-reference/README.md">reference guide</a> before adapting them to a target environment.</p></section>
+
+<!-- ============= 18. INTERVIEW QUESTIONS ============= -->
+<section class="reveal" id="interview">
+  <span class="section-tag">// 18. SENIOR INTERVIEW DRILL</span>
+  <h2>Module 15 <span class="highlight">Interview Questions</span></h2>
+  <p>Answer with a concrete trigger, the responsible component, the state that changes, and the evidence that proves the outcome. Use the capstone files when illustrating the local behavior.</p>
+  <div class="card-grid">
+    <div class="card" style="--accent:#ff0080;">
+      <h4>Q1. Compile, link-edit, and Db2 bind: what differs?</h4>
+      <p><strong>A:</strong> Compilation produces language object code; link-edit resolves the executable's language/runtime references. Db2 SQL processing and package binding produce database artifacts. The precise build path depends on precompiler or coprocessor use. A successful link does not prove a usable Db2 package exists.</p>
+    </div>
+    <div class="card" style="--accent:#00d4ff;">
+      <h4>Q2. Is BATCHIN the same as a JCL DD?</h4>
+      <p><strong>A:</strong> In P1, BATCHIN is a required environment variable containing a local path. A DD supplies a z/OS resource allocation. Both are bindings, but the source assignments, runtime, executable, and record representation must be adapted for the target environment.</p>
+    </div>
+    <div class="card" style="--accent:#ffaa00;">
+      <h4>Q3. Why can a transferred file fail with a correct PIC?</h4>
+      <p><strong>A:</strong> PIC describes fields, not transport conversion. Check physical record boundaries, LRECL, encoding, signs, decimal representation, and packed fields. Newline-delimited local text and mainframe fixed records are different contracts; blanket text conversion can damage nontext bytes.</p>
+    </div>
+    <div class="card" style="--accent:#7928ca;">
+      <h4>Q4. Which status should an operator inspect?</h4>
+      <p><strong>A:</strong> Name the operation and status namespace: file status, SQLCODE/SQLSTATE, CICS RESP/RESP2, helper response, and process return code serve different purposes. M15POST status 12 means insufficient funds; process code 12 means a technical or usage failure in this module.</p>
+    </div>
+    <div class="card" style="--accent:#27c93f;">
+      <h4>Q5. Does SQLCODE +100 always mean the same action?</h4>
+      <p><strong>A:</strong> Interpret it for the statement. The reference SELECT INTO has no matching row; a cursor FETCH can signal no next row. Neither result authorizes processing a previous host-variable buffer as a newly retrieved record.</p>
+    </div>
+    <div class="card" style="--accent:#ff5f56;">
+      <h4>Q6. How does NULL differ from zero or spaces?</h4>
+      <p><strong>A:</strong> NULL is a database state represented through the agreed indicator mechanism, not a business value stored in the host field. Test the indicator before interpreting that value. Keep VARCHAR length, text, and nullable status distinct.</p>
+    </div>
+    <div class="card" style="--accent:#ff0080;">
+      <h4>Q7. What would you do after -911 or -913?</h4>
+      <p><strong>A:</strong> Identify the attachment, reason, and unit-of-work state. Rollback behavior differs by environment and settings. Establish which work was backed out, then follow a bounded recovery policy for the whole business operation rather than retrying one half of a transfer blindly.</p>
+    </div>
+    <div class="card" style="--accent:#00d4ff;">
+      <h4>Q8. Does CICS SYNCPOINT protect every output?</h4>
+      <p><strong>A:</strong> It coordinates resources participating in the recoverable unit of work. A local text file or nonrecoverable resource does not acquire rollback semantics merely because a syncpoint exists. Define resource configuration and the component that owns commit or backout.</p>
+    </div>
+    <div class="card" style="--accent:#ffaa00;">
+      <h4>Q9. How do LINK, XCTL, and RETURN differ?</h4>
+      <p><strong>A:</strong> LINK invokes another program at a new logical level and can return to its caller. XCTL transfers control at the same logical level. RETURN exits the current level; its task-level effect depends on where it executes and the command options.</p>
+    </div>
+    <div class="card" style="--accent:#7928ca;">
+      <h4>Q10. Can IMS statuses be handled like SQLCODE?</h4>
+      <p><strong>A:</strong> They belong to different interfaces. Inspect the correct PCB and interpret its status for the specific DL/I call and selection context. GE and GB are not universal interchangeable end conditions. The PSB, PCB mask, SSA and segment layout must agree.</p>
+    </div>
+    <div class="card" style="--accent:#27c93f;">
+      <h4>Q11. Why reject every repeated transaction ID?</h4>
+      <p><strong>A:</strong> Posting the first occurrence makes an ambiguous feed affect balances before the conflict is known. This capstone holds a record until its ID group is resolved, rejects the whole repeated group, and retains each original source line as evidence.</p>
+    </div>
+    <div class="card" style="--accent:#ff5f56;">
+      <h4>Q12. Why sort by transaction ID instead of account?</h4>
+      <p><strong>A:</strong> This exercise explicitly defines ID order as posting order. Reordering by account could change the availability of funds. A production contract must define a trustworthy business sequence; arbitrary identifiers should not silently become chronological order.</p>
+    </div>
+    <div class="card" style="--accent:#ff0080;">
+      <h4>Q13. What makes a rejected transfer change neither account?</h4>
+      <p><strong>A:</strong> Validate both accounts, distinct identity, amount, available funds and destination capacity. Compute both candidates in wider fields, validate the response, and then apply both in memory only after success. That is separate from durable database atomicity.</p>
+    </div>
+    <div class="card" style="--accent:#00d4ff;">
+      <h4>Q14. Is a repeatable rerun idempotent posting?</h4>
+      <p><strong>A:</strong> Reusing the unchanged original master can reproduce a proposal. Durable idempotency needs an authoritative record of previously applied events and a defined key scope. The capstone's within-batch duplicate check does not provide that history.</p>
+    </div>
+    <div class="card" style="--accent:#ffaa00;">
+      <h4>Q15. Totals reconcile; why is the bank sample still code 4?</h4>
+      <p><strong>A:</strong> The totals account for accepted records only. Eight rejected source records make the supplied proposal incomplete even though the accepted movements balance. Keep rejection counts, reconciliation, and approval to publish as separate decisions.</p>
+    </div>
+    <div class="card" style="--accent:#7928ca;">
+      <h4>Q16. How would you expose a banking service through an API?</h4>
+      <p><strong>A:</strong> Preserve the business contract while defining authentication, authorization, representation, duplicate keys, timeouts and transaction ownership at the boundary. Explain how an uncertain response is reconciled before retry. A REST wrapper alone does not solve those decisions.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 19. SCENARIO DRILLS ============= -->
+<section class="reveal" id="scenarios">
+  <span class="section-tag">// 19. EXPLAIN THE FAILURE WITH EVIDENCE</span>
+  <h2>Production-Style <span class="highlight">Scenario Drills</span></h2>
+  <div class="table-wrap"><table class="tbl">
+    <thead><tr><th>Trigger</th><th>Trace the decision</th><th>Evidence / expected outcome</th></tr></thead>
+    <tbody>
+      <tr><td>Transaction ID 00000008 appears twice</td><td>Resolve the complete sorted ID group before posting</td><td>Both source rows are rejected; neither appears in the accepted audit</td></tr>
+      <tr><td>Transfer into an account already at capacity</td><td>Check both candidate balances before mutation</td><td>Both account balances remain unchanged; business rejection, process code 4</td></tr>
+      <tr><td>Physical input lists withdrawal ID 2 before deposit ID 1</td><td>Apply the declared global ID-order contract</td><td>The sort returns ID 1 first; explain the resulting funds decision from the audit</td></tr>
+      <tr><td>The proposed-master output cannot be opened</td><td>Trace the failing OPEN and final process result</td><td>Code 12; no completed proposal footer; other partial outputs may exist</td></tr>
+      <tr><td>Db2 reports a deadlock after earlier business updates</td><td>Identify attachment, rollback scope and retry unit</td><td>Use actual SQL diagnostics and UOW state; do not treat the local lookup adapter as Db2 evidence</td></tr>
+      <tr><td>Process fails between two output-file writes</td><td>Distinguish a complete step from partial artifacts</td><td>The prototype has no crash-atomic publication or restart log; do not infer approval from file existence</td></tr>
+    </tbody>
+  </table></div>
+  <h3>A five-minute capstone walkthrough</h3>
+  <ol class="lab-steps">
+    <li>Draw the master, transaction stream, sort, posting helper and four outputs.</li>
+    <li>Trace an accepted deposit, withdrawal and transfer using actual IDs and balances.</li>
+    <li>Trace a duplicate group and a rejected transfer, identifying the original source lines.</li>
+    <li>Prove read = accepted + rejected and opening + deposits − withdrawals = closing.</li>
+    <li>Explain which guarantees would need a real ledger, recoverable unit of work, locks and restart protocol.</li>
+  </ol>
+  <div class="callout info"><strong>Interview evidence:</strong> use the captured reports and independently checked balances. State what ran locally and what remains a target-environment design. This is stronger than claiming that a file-backed exercise executed Db2 or CICS.</div>
+</section>
+
+<!-- ============= 20. COURSE COMPLETE ============= -->
+<section class="reveal" id="summary">
+  <span class="section-tag">// 20. COBOL TRACK COMPLETE</span>
+  <h2>What You Can Now <span class="highlight">Explain and Demonstrate</span></h2>
+  <div class="card-grid">
+    <div class="card" style="--accent:#ff0080;"><h4>Validated records</h4><p>Physical lengths, numeric classes, decimal representation, record structure and rejected-source evidence.</p></div>
+    <div class="card" style="--accent:#00d4ff;"><h4>Controlled processing</h4><p>Tables, file statuses, sort order, duplicate groups, parameter ownership and explicit program outcomes.</p></div>
+    <div class="card" style="--accent:#ffaa00;"><h4>Reconciled proposals</h4><p>Candidate balances, failed-transfer isolation, accepted audit entries, rejection counts and cash totals.</p></div>
+    <div class="card" style="--accent:#7928ca;"><h4>Mainframe boundaries</h4><p>JCL allocation, Db2 artifacts, CICS/IMS status and recovery contracts, and deliberate modernization interfaces.</p></div>
+  </div>
+  <p>The practical COBOL track contains 15 core modules and 45 exercises. Continue with <a href="module-16-interviews.html">Module 16: the role interview workshop for 2–12 years</a>. Use the <a href="../interview-prep/questions.html">central interview bank</a>, each lesson's interview section, and the capstone to rehearse complete explanations.</p>
+  <p>The next curricula shown on the home page—JCL, Db2, VSAM and CICS—are separate study tracks. Their target environments and deployment practices deserve dedicated exercises.</p>
+  <a class="btn" href="../Practice/module15/README.md">Open the final run guide</a>
+  <a class="btn secondary" href="../index.html#roadmap">Review the complete roadmap</a>
+</section>
+
+<div class="module-nav">
+  <a href="module-14-subprograms.html"><span class="nav-label">← Previous</span><span class="nav-title">Module 14: Subprograms &amp; Communication</span></a>
+  <a href="module-16-interviews.html" class="next"><span class="nav-label">Next · Interview Workshop</span><span class="nav-title">Module 16: COBOL Interviews · 2–12 Years</span></a>
+</div>
+<footer><p>🏆 Module 15 complete · Mainframe Mastery · COBOL Track Complete</p></footer>
+<script src="../js/main.js"></script>
+</body>
+</html>

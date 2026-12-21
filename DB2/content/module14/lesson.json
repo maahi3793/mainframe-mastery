@@ -1,0 +1,526 @@
+{
+  "module": 14,
+  "slug": "module-14-utilities.html",
+  "title": "Utilities & Recovery",
+  "hero_title": [
+    "Utilities",
+    "& Recovery"
+  ],
+  "subtitle": "Extract the original account fixture, inspect catalog statistics, and restore a verified private image copy.",
+  "objectives": [
+    "Choose the necessary utility and scope from the requested operational outcome.",
+    "Relate utility-step diagnostics to the exact subsystem, object, utility controls and persisted outputs.",
+    "Compare an unsampled catalog cardinality with live business rows.",
+    "Record a full image copy, recover a private table space to that exact point and verify its index and rows.",
+    "Design training checks for a small utility and recovery sequence with preserved evidence."
+  ],
+  "preparation": [
+    "Provision the original bank fixture, a fresh logged 4K UTS, and private SQL and utility authority. Use a single ordinary account table in the training space.",
+    "Confirm the intended subsystem, data set naming, catalog and utility evidence access with your instructor. Use fresh utility IDs and output data sets.",
+    "Work with exclusive control of the disposable target for the recovery rehearsal. Confirm whether host sorting is dynamically allocated or site-managed."
+  ],
+  "sections": [
+    {
+      "id": "physical-and-logical",
+      "title": "Connect logical rows to physical utility targets",
+      "source_ids": [
+        "invoke",
+        "before"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The original banking course already supplies three opening accounts and a twelve-record transaction run. Account 10001 opens at 1000.00, account 20002 at 500.00 and account 30003 at 0.00. This module takes those opening balances as a stable reference and places a separate working copy in a private table space. Use the same IDs and values throughout the lesson. The fixed business fixture makes it possible to explain a change in evidence without wondering whether the starting data changed."
+        },
+        {
+          "type": "p",
+          "text": "Read the object label at the level the operation uses. SQL SELECT or UPDATE names a qualified table, such as Z14OWN.M14_ACCOUNT. COPY and RECOVER name a database and table space, such as Z14BANK.ACCTTS. The training owner assigns an empty logged space to hold only this private table and its unique index. The size of the real scope follows the physical definition even if your SELECT only displays one customer."
+        },
+        {
+          "type": "p",
+          "text": "Record the schema and table, database and space, planned utility and owner together before running the first deck. Review the physical mapping with the instructor if the catalog data differs. A small number of rows is a property of this exercise. The size and dependency of a host object come from its definition and actual contents."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Evidence",
+            "Example identity",
+            "Primary use"
+          ],
+          "rows": [
+            [
+              "Table",
+              "Z14OWN.M14_ACCOUNT",
+              "SQL rows and keys"
+            ],
+            [
+              "Table space",
+              "Z14BANK.ACCTTS",
+              "Utility and recovery scope"
+            ],
+            [
+              "Source fixture",
+              "ZTRAIN.BANK_ACCOUNT",
+              "Read-only opening reference"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "utility-roles",
+      "title": "Choose a utility from the desired result",
+      "source_ids": [
+        "unloadfiles",
+        "load",
+        "stats",
+        "reorg",
+        "copy",
+        "recover"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start with a result statement you could check. To deliver logical rows outside Db2, extract them with UNLOAD and retain their format. To ingest compatible external rows into a private destination, use a reviewed LOAD mapping. To change the catalog statistics used in access-path costing, run RUNSTATS with the appropriate scope. To reorganize page and index structures or materialize an eligible pending definition change, use the applicable REORG and review its consequences."
+        },
+        {
+          "type": "p",
+          "text": "COPY creates a recovery artifact at the page-set level. RECOVER uses the registered recovery history and the selected target point to restore object data. Index synchronization and downstream data validation belong in the recovery plan. A COPY reference name says where the binary artifact went, while the matching SYSCOPY row describes why Db2 can use that copy for this object."
+        },
+        {
+          "type": "p",
+          "text": "For each request, write down one technical result and one business invariant. A statistics report and row count provide different checks. A successful COPY and unchanged opening balances make another pair. A recovered data page, a usable index and all three exact balances together form stronger evidence than a spool status alone."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Need",
+            "Utility",
+            "Evidence"
+          ],
+          "rows": [
+            [
+              "Extract logical rows",
+              "UNLOAD",
+              "Row count, SYSREC and reload map"
+            ],
+            [
+              "Reuse an external record stream",
+              "LOAD",
+              "Target scope, rejected rows and post-load status"
+            ],
+            [
+              "Refresh optimizer inputs",
+              "RUNSTATS",
+              "Statistics report and matching catalog row"
+            ],
+            [
+              "Reorganize physical layout",
+              "REORG",
+              "Phases, space status and checks"
+            ],
+            [
+              "Prepare or restore a recovery point",
+              "COPY or RECOVER",
+              "Copy registration or restored object and data"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "batch-invocation",
+      "title": "Trace a utility from JCL to object evidence",
+      "source_ids": [
+        "invoke",
+        "unloadfiles"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Each deck calls DSNUTILB directly and passes the training subsystem plus a unique utility identifier. Many shops use DSNUPROC or a controlled site procedure to supply equivalent values and DD statements. Replace the sample DBT1 subsystem, installed load libraries, job card and classes with values from your site. Keep the assigned utility ID in the run notes so the same attempt can be found in utility status and spool diagnostics."
+        },
+        {
+          "type": "p",
+          "text": "SYSIN carries control statements, SYSPRINT carries utility messages, and UTPRINT is available for sort-related messages. In Lab 1, SYSREC and SYSPUNCH receive the logical extract and generated LOAD records. In Lab 3, SYSCOPY receives the image copy. The name assigned to the DD and the cataloged data set named on that DD are separate identities and both deserve a check at handoff."
+        },
+        {
+          "type": "p",
+          "text": "Read the job and utility messages before consuming any output. Allocation can succeed even when a later phase rejects the operands. A normal step completion can catalog a file that must still be checked for its utility return code and record count. To repeat a lab use fresh output names and confirm whether a previous utility ID is still active or stopped. Follow the site process for that precise attempt."
+        }
+      ]
+    },
+    {
+      "id": "unload-output",
+      "title": "Extract the logical opening snapshot",
+      "source_ids": [
+        "unload",
+        "unloadfiles"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Lab 1 starts with a controlled INSERT SELECT from the original account fixture to the private table. It preserves keys as CHAR(5), account names as VARCHAR(20) and balances in DECIMAL(9,2). Confirm one row for each account and retain the exact sorted pre-run result. A mistaken qualifier can give a plausible row count and still select the wrong object, so check both logical and physical identifiers."
+        },
+        {
+          "type": "p",
+          "text": "UNLOAD points at the qualified private table and uses SHRLEVEL REFERENCE for this short extract. The supervisor for the exercise keeps concurrent writes out of the approved window. The command routes native row records and generated LOAD controls to different files. Db2 can emit byte-oriented layouts that include packed numbers or other internal field representations. Inspect output with the site tool and compare decoded fields, not raw spool text."
+        },
+        {
+          "type": "p",
+          "text": "The control example does not prescribe data set byte layout, sort order or a specific response message. Capture the generated mapping, output DCB, copied data set identity and actual row count. Compare the sorted values by account key once decoded. Leading zeroes remain part of an account key. Use the exact pair of output data and mapping so a later loader exercise sees the same encoding and positions."
+        }
+      ]
+    },
+    {
+      "id": "load-mapping",
+      "title": "Review a generated LOAD handoff",
+      "source_ids": [
+        "unload",
+        "load"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The generated controls describe how Db2 can read the format it unloaded. Inspect each position and data type before issuing a LOAD. A numeric field that looks abbreviated in a printed report can be packed in the data set. A variable field can carry a length prefix. A nullable field can use an indicator in the record. Keep the unload run's data, controls and source column definition together so the person reviewing a load can reconstruct what the bytes represent."
+        },
+        {
+          "type": "p",
+          "text": "If performing a separately approved load rehearsal, provision an empty compatible private table with equivalent data layout and approved table space. Change the generated target to that private object and map the data set through the matching INDDN. Review RESUME or REPLACE, logging, copy options, index and constraint effects and pending states before submission. The course source table and its opening rows remain the comparison reference throughout. The Lab 1 job completes at export."
+        },
+        {
+          "type": "p",
+          "text": "After a load, verify actual input and accepted counts, rejected records, table state and the business keys and amounts. Compare the entire decoded set rather than counting a received file header. A three-row result with one duplicate account and a missing key fails the control even if the data set record count remains three."
+        }
+      ]
+    },
+    {
+      "id": "statistics-collection",
+      "title": "Collect statistics with a stated scope",
+      "source_ids": [
+        "stats",
+        "statsout",
+        "statscat"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Lab 2 points RUNSTATS at the private opening-account table space. TABLE(ALL) and INDEX(ALL) name table and associated index collection. TABLESAMPLE SYSTEM NONE makes the collection unsampled for this supported universal table space. SHRLEVEL REFERENCE keeps the tiny exercise stable by restricting updates. UPDATE ALL asks for both access-path and space statistics updates. REPORT YES keeps the collection report in evidence."
+        },
+        {
+          "type": "p",
+          "text": "Compare the correct catalog row before and after. Use both the SQL creator and table name and the database and table space printed in the utility listing. Capture CARDF and STATSTIME. In this controlled full collection with three unchanged rows, CARDF should correspond to three. Its data type and client formatting can yield a decimal or exponential representation. STATSTIME belongs to the actual run, so the expected file leaves it variable."
+        },
+        {
+          "type": "p",
+          "text": "A live SELECT COUNT(*) and SUM(OPENING_BALANCE) verify the unchanged three-row population and 1500.00 opening total. Check that the results come from the same private table and that the report identifies the intended collection. A catalog record can exist from an earlier run and state an older cardinality. Include the actual utility ID and timestamp when deciding whether statistics changed."
+        }
+      ]
+    },
+    {
+      "id": "stats-and-reorg",
+      "title": "Connect catalog evidence with the physical work",
+      "source_ids": [
+        "statscat",
+        "reorg"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Db2 considers catalog information when selecting an access path. The index keys, table sizes and distributions matter relative to the predicates and alternative access paths. A cost-based choice on just three rows can favor a simple scan. If comparing plans, retain the original SQL, qualifier, collected statistics, program or statement context and actual EXPLAIN output from the same environment. Consider whether the tested rows represent the distribution for the real job before drawing performance conclusions."
+        },
+        {
+          "type": "p",
+          "text": "REORG TABLESPACE is a different intervention. It can rebuild physical layout, improve fragmentation and materialize pending changes when the particular operation supports them. Check the chosen share level, space for work and copies, drain and switch behavior, allowed access and client workload. Inline statistics and inline image copies depend on chosen options. Confirm every expected artifact and restrictive state before returning the object to use."
+        },
+        {
+          "type": "p",
+          "text": "The lesson has a naming and classification exercise for REORG. Check the site's sort-work and image-copy requirements before turning a one-line control statement into a job. If a DBA adds a REORG after recovery to initialize real-time statistics, retain that job's status and verify unchanged balances again."
+        },
+        {
+          "type": "code",
+          "title": "REORG scope example for review",
+          "text": "REORG TABLESPACE Z14BANK.ACCTTS SHRLEVEL REFERENCE"
+        }
+      ]
+    },
+    {
+      "id": "copy-baseline",
+      "title": "Capture the full reference image while the rows are known",
+      "source_ids": [
+        "copy",
+        "syscopy"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start Lab 3 only with the original private snapshot. Capture the sorted balances before COPY, end the read unit and confirm no other transactional or utility work is in flight on the disposable space. COPY with FULL YES and SHRLEVEL REFERENCE takes the whole private space with changes restricted during the copy. COPYDDN(SYSCOPY) points to the cataloged local primary output named in the first deck."
+        },
+        {
+          "type": "p",
+          "text": "After execution verify RC, SYSPRINT, the cataloged data set and one matching SYSIBM.SYSCOPY registration. Match DBNAME, TSNAME, DSNUM, ICTYPE, SHRLEVEL and DSNAME from the companion query. For this full reference copy of the entire table space, expect DSNUM zero, ICTYPE F and SHRLEVEL R. Record the returned copy point and timestamp and the actual attempt identity. The second deck must name this exact unique data set."
+        },
+        {
+          "type": "p",
+          "text": "Copy generation occurs before the deliberate private update. The recorded recovery point represents the original 1000.00, 500.00 and 0.00 balances. Capture it in an evidence record tied to the original logical baseline. An older cataloged copy with the same table name can represent a different recoverable state and must be checked before any recovery."
+        }
+      ]
+    },
+    {
+      "id": "recovery-point",
+      "title": "Choose the recovery point and define the lost work",
+      "source_ids": [
+        "recover",
+        "pit",
+        "before"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "RECOVER may rebuild to current state or stop at a selected historical point. Recovery to current usually involves an image copy followed by required log application. Recovery to the named full reference copy in this lesson is deliberately earlier than a known committed private change. Use the precise cataloged TOCOPY data set in the approved deck. The target is the recoverable image of the whole table space."
+        },
+        {
+          "type": "p",
+          "text": "Identify exactly which changes would be absent at the intended target time. The sample change raises only account 10001 from 1000.00 to 1025.00. It must be committed before recovery so that the exercise proves restoration to the earlier target. The other two balances remain at 500.00 and 0.00 throughout. A run that merely changes a row in an open SQL unit and backs it out exercises transactional rollback instead."
+        },
+        {
+          "type": "p",
+          "text": "Larger applications can share relationships across table spaces, indexes, related LOB or XML objects and external files. Define an approved consistent recovery point for the complete set and involve application and DBA owners when agreeing which committed work can be discarded or reprocessed. The confined single-table exercise has one deliberate post-copy change whose disappearance can be verified without affecting other users."
+        }
+      ]
+    },
+    {
+      "id": "simulate-change",
+      "title": "Separate the copy, committed test change and recovery submission",
+      "source_ids": [
+        "syscopy",
+        "recover"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use the four SQL sections as explicit time gates. Run section A before COPY to capture the private baseline. After the host reports successful COPY and the image is cataloged, run B and confirm one full reference copy for the exact database, space and unique data set. End any read unit before the next utility as instructed by the training owner. Save the result and copy identity before altering the data."
+        },
+        {
+          "type": "p",
+          "text": "Run section C in a manual-commit SQL session. Issue the guarded update on account 10001 and require exactly one affected row. Roll back and stop if the statement fails, the count differs or a warning obscures which change ran. Commit the verified private update and compare the new 1025.00 balance while the other two amounts remain unchanged. End that SQL read unit before submitting the reviewed recovery deck."
+        },
+        {
+          "type": "p",
+          "text": "The gate makes the follow-up comparison meaningful. If the wrong copy was used or the initial update never committed, identical final rows alone would not prove the planned exercise. Keep the before, changed and restored snapshots attributed to the same object, and preserve the job identity and collection time for every step."
+        }
+      ]
+    },
+    {
+      "id": "indexes-and-state",
+      "title": "Read the recovery result with its index and object status",
+      "source_ids": [
+        "rebuild",
+        "related",
+        "states",
+        "pit"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "After successful RECOVER, the data pages and the pre-existing index can represent different points in time. The deck starts a gated REBUILD INDEX (ALL) only when RECUP completed with normal RC zero. The single-table training scope limits ALL to the approved private table space. This stage reads the recovered base rows to align the index with the restored data. Use the installed sort policy for device and work allocation."
+        },
+        {
+          "type": "p",
+          "text": "Examine both utility listings and the final service state. Restrictive conditions such as REBUILD-pending and RECOVER-pending require explicit disposition. Use the approved object status display or DBA report to identify any pending dependency, and establish whether additional checks or utility work are required before reopening the object. A bypassed rebuild or unresolved state is an incomplete exercise."
+        },
+        {
+          "type": "p",
+          "text": "Point-in-time recovery can invalidate useful real-time statistics. Review the documented REORG TABLESPACE and REBUILD INDEX considerations and follow the site's recovery checklist for a return to normal use. The lab stops at verified private baseline data after the planned recovery and index steps. Section D compares the three restored rows in a fresh read unit with the original evidence."
+        }
+      ]
+    },
+    {
+      "id": "diagnostics",
+      "title": "Read the first meaningful utility diagnostic",
+      "source_ids": [
+        "invoke",
+        "before",
+        "states"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start a problem record with the subsystem, object, timestamp, JES identity, utility ID and step. Keep the first meaningful diagnostic and the control statement that was actually read. Inspect the relevant utility phase and data set allocations. A later message about cleanup can describe a symptom of an earlier authorization failure, unavailable resource or incorrectly matched copy rather than the cause of the original failure."
+        },
+        {
+          "type": "p",
+          "text": "Identify which useful artifacts exist after the failure. A SYSREC with no confirmed utility count or mapping belongs to an unresolved attempt. A SYSCOPY DD entry in JCL is an intention to allocate a copy. It takes an actual successful acquisition and a matching recovery registration to turn it into a documented training recovery point. Check for stopped utilities and pending objects before choosing a new utility ID or resubmitting."
+        },
+        {
+          "type": "p",
+          "text": "For this lesson, treat every nonzero or bypassed utility stage as incomplete until the actual diagnostic and site policy are reviewed. Keep all evidence attached to the same private run. Restart, terminate and resubmit have different implications for the controlled object and output files. Bring the captured state to the training instructor instead of issuing broad commands against the subsystem."
+        }
+      ]
+    },
+    {
+      "id": "capstone-controls",
+      "title": "Reconcile utility work against banking controls",
+      "source_ids": [
+        "statsout",
+        "recover"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The opening snapshot uses only the three original account rows and totals 1500.00. Later capstone processing reconciles all twelve received transactions and their four accepted and eight rejected outcomes, and should yield the known proposed total of 1673.45. These are different states. Label every extraction and image copy with the actual point in the batch so that a later restoration to a valid image still meets the intended business cut."
+        },
+        {
+          "type": "p",
+          "text": "Check the shape and the values at each handoff. After UNLOAD verify the extract count, mapping and all three opening balances. After RUNSTATS verify a refreshed scoped catalog observation and unchanged live data. After RECOVER compare all three restored rows, confirm the deliberate change is absent and check utility and index completion. Control totals help you spot an initial mismatch quickly and detailed rows locate it."
+        },
+        {
+          "type": "p",
+          "text": "The sample SQL explicitly protects the shared fixture. Keep that habit in subsequent labs by writing to a named private copy and binding each output to its originating action. A robust note carries the source snapshot, artifact identity, target object, attempted operation, outcome, count, money total and the chosen consistency point where relevant."
+        }
+      ]
+    },
+    {
+      "id": "practice-order",
+      "title": "Plan and hand off a repeatable recovery rehearsal",
+      "source_ids": [
+        "unloadfiles",
+        "statsout",
+        "syscopy",
+        "related"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use the Lab 1 setup and check the three-row initial state. Collect the paired UNLOAD outputs and decode the expected balances. Run the Lab 2 verification and utility in the agreed order with matching names. Keep CARDF separate from the live calculation. This sequence establishes a visible source and a stable baseline before the recovery experiment."
+        },
+        {
+          "type": "p",
+          "text": "Record the Lab 3 COPY registration while the verified original rows are still present. Make and verify the one committed change only after that point is confirmed. Review the private table-space scope and named copy with the training owner before submitting recovery. Retain the separate RECUP and RBLD outcomes and validate the actual service state. Capture the sorted balances again after ending the utility activity."
+        },
+        {
+          "type": "p",
+          "text": "A teammate should be able to repeat the exercise using a new private target, fresh utility IDs and new file names, and obtain the same logical values. The supplied expectations describe rows and scope. Leave the run-specific timing, identifiers, error codes and resource behavior to the real environment. If a prerequisite or observed state changes, pause at the gate and preserve the actual result."
+        }
+      ]
+    }
+  ],
+  "run_steps": [
+    "Run the Lab 1 SQL preparation one statement at a time and commit only after comparing the three rows. Run UNLOAD and cross-check SYSREC and SYSPUNCH.",
+    "Capture Lab 2 SQL evidence before and after RUNSTATS, then compare catalog metadata and the live count and total.",
+    "For Lab 3 use the four SQL sections and two JCL decks in the stated order. Verify the cataloged full copy, the committed private update, both recovery-step results and the restored rows."
+  ],
+  "notes": [
+    "For a repeated exercise choose a fresh private target, utility IDs and output dataset names, or use the cleanup procedure approved by the training instructor.",
+    "The private UTS and source table names are examples. Apply substitutions consistently in DDL, JCL, catalog filters and notes."
+  ],
+  "recap": [
+    "You can connect a later LOAD mapping to the UNLOAD output that produced it.",
+    "You can compare registered catalog statistics with an exact live count.",
+    "You can connect a registered full copy to a chosen recovery point, index step and original business rows.",
+    "You can diagnose the utility phase and preserve evidence before deciding whether another attempt is safe."
+  ],
+  "limitations": [
+    "The reference outputs are logical fixture evidence. Actual data set lengths, allocation, copy timestamps, utility messages, return codes and runtime effects require the authorized training host.",
+    "The 25.00 recovery change is confined to the isolated training table. Use the full site recovery design for related objects and post-recovery return to service."
+  ],
+  "capstone_connection": "The lessons use the original 1500.00 banking opening state. Keep its recovery identity separate from the processed totals in the COBOL and JCL capstone before comparing a later run, unload or restored object.",
+  "sources": [
+    {
+      "id": "invoke",
+      "title": "IBM Db2 13 for z/OS · Invoking an online utility with DSNUPROC",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=idou-supplied-jcl-procedure-dsnuproc-invoking-db2-online-utility",
+      "context": "Shows Db2 invocation through DSNUTILB and the standard printed output DDs."
+    },
+    {
+      "id": "unload",
+      "title": "IBM Db2 13 for z/OS · UNLOAD control statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=unload-syntax-options-control-statement",
+      "context": "Defines the scope, file mapping, selection fields and share level."
+    },
+    {
+      "id": "unloadfiles",
+      "title": "IBM Db2 13 for z/OS · UNLOAD utility data sets",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=utilities-unload",
+      "context": "Explains SYSIN, SYSPRINT, unload data and generated LOAD statements."
+    },
+    {
+      "id": "load",
+      "title": "IBM Db2 13 for z/OS · LOAD control statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=load-syntax-options-control-statement",
+      "context": "Describes input format, target options, state and logging choices."
+    },
+    {
+      "id": "stats",
+      "title": "IBM Db2 13 for z/OS · RUNSTATS TABLESPACE syntax and options",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=runstats-tablespace-syntax-options",
+      "context": "Describes table and index scope, unsampled collection and update options."
+    },
+    {
+      "id": "statsout",
+      "title": "IBM Db2 13 for z/OS · Review of RUNSTATS output",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=runstats-review-output",
+      "context": "Maps utility statistics to the updated catalog columns."
+    },
+    {
+      "id": "statscat",
+      "title": "IBM Db2 13 for z/OS · Statistics Db2 uses for access-path selection",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statistics-used-access-path-selection",
+      "context": "Explains the use of catalog and real-time statistics."
+    },
+    {
+      "id": "reorg",
+      "title": "IBM Db2 13 for z/OS · REORG TABLESPACE control statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tablespace-syntax-options-reorg-control-statement",
+      "context": "Describes share levels, work phases and inline image-copy options."
+    },
+    {
+      "id": "copy",
+      "title": "IBM Db2 13 for z/OS · Sample COPY control statements",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=copy-sample-control-statements",
+      "context": "Shows full versus incremental copies and local copy DD options."
+    },
+    {
+      "id": "syscopy",
+      "title": "IBM Db2 13 for z/OS · SYSIBM.SYSCOPY catalog table",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-syscopy",
+      "context": "Describes registered copy types, scope, share level and log identifiers."
+    },
+    {
+      "id": "recover",
+      "title": "IBM Db2 13 for z/OS · RECOVER control statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-syntax-options-control-statement",
+      "context": "Defines TOCOPY, common point choices and valid recovery scope."
+    },
+    {
+      "id": "pit",
+      "title": "IBM Db2 13 for z/OS · Point-in-time recovery",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-point-in-time-recovery",
+      "context": "Connects recovery-point selection, restrictive state and post-recovery activity."
+    },
+    {
+      "id": "rebuild",
+      "title": "IBM Db2 13 for z/OS · Sample REBUILD INDEX control statements",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=index-sample-rebuild-control-statements",
+      "context": "Shows rebuilding all indexes on a table space and dynamic sort-work options."
+    },
+    {
+      "id": "related",
+      "title": "IBM Db2 13 for z/OS · Recovering a table space and all of its indexes",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=data-recovering-table-space-all-its-indexes",
+      "context": "Explains consistent recovery and synchronizing indexes."
+    },
+    {
+      "id": "states",
+      "title": "IBM Db2 13 for z/OS · Effects of running RECOVER",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-effects-running",
+      "context": "Explains restrictive states and why real-time statistics require attention."
+    },
+    {
+      "id": "before",
+      "title": "IBM Db2 13 for z/OS · Before running RECOVER",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-before-running",
+      "context": "Summarizes the need to consider related objects, allocation and recovery scope."
+    }
+  ]
+}

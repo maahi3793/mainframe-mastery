@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Db2 Module 01 · Introduction to Db2 for z/OS · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · Db2</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All Db2 Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">Db2 Module 01</div>
+  <h1 class="main-title">Introduction to Db2<br>for z/OS</h1>
+  <p class="subtitle">Identify the training environment, read the shared banking seed, and retain SQL execution evidence.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#db2-work">Follow a request from the learner to the rows</a><a href="#metadata">Use the catalog to check object identity</a><a href="#select-shape">Predict the columns and rows of a simple SELECT</a><a href="#batch-run">Trace the controlled batch SQL route</a><a href="#comparison">Normalize report formatting for exact comparison</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Training setup</strong>
+    <p>Use the shared banking fixture before running any SQL in the lab. The supplied tables show the expected logical results.</p>
+    <a href="../Practice/bank-fixture/README.md">Banking fixture guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Distinguish a Db2 subsystem or location from a schema, table, database and table space.</li><li>Describe what the Db2 catalog can confirm about a training table.</li><li>Predict the result shape and order of a small read-only SELECT.</li><li>Identify the evidence from SPUFI and a site-approved batch SQL route.</li><li>Verify the known account and raw transaction populations against the COBOL input fixture.</li></ul></section>
+<section id="db2-work"><h2>Follow a request from the learner to the rows</h2><p>Db2 for z/OS is IBM&#x27;s relational database management system on z/OS. A query describes the data the result should contain. Db2 resolves the referenced objects, checks authority, and uses an access path to retrieve the result. For this module the unit of work you can observe directly is a small read-only statement. Its evidence includes the submitted SQL, target connection, actual result rows, and any diagnostic messages.</p><p>The same training bank has already appeared as fixed-width input in COBOL Module 15 and in the JCL Module 17 capstone. Those programs read files and apply banking rules. Here the relational tables give you named columns and typed values to query. An account ID is a value in a column, and the relation between an account and an incoming transaction is expressed by values that can be compared. Querying the rows lets you inspect the inputs before any new logic is introduced.</p><p>Start by deciding precisely what one result row means. An account roster has one row per account. A raw transaction list has one row per submitted transaction. A total count has a single row with a summary value. The three labs move through these shapes independently so that a missing account, an unexpected transaction and an incorrect count leave different evidence.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=concepts-db2-database-objects-overview">IBM Db2 13 for z/OS - Database objects overview</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select">IBM Db2 13 for z/OS - SELECT statement</a></p></section>
+<section id="connection"><h2>Confirm the training connection</h2><p>A Db2 subsystem is the z/OS runtime environment that processes Db2 requests. Sites can maintain separate environments for training, development and production. A data sharing installation may expose a group or subgroup attachment name, and a remote SQL client usually shows a Db2 location or a connection profile. Record what your host documentation calls the target. The name is supplied by the site, and the identifier shown in your own session is essential evidence.</p><p>Before you select from a table, check the target in the tool that actually executes SQL. In DB2I, verify the subsystem selected for that session. In batch, check the actual expanded attachment statement and any named procedure. In an approved remote client, check the active connection for the SQL editor or worksheet. A site can use similar display names for two connections, so include the server or location as approved by the site.</p><p>A connection and an SQL qualifier solve different parts of the lookup. The connection identifies the execution environment. The schema in a two-part table name identifies which object name to resolve within that environment. These labs use single-part table names with the current training schema in a dynamic SQL session that uses run behavior. Check the active schema before using the result. If your site uses different name resolution, use explicit qualification in your lab copies. The same schema and table names can also exist on two independent targets. Record the actual target and resolved schema together.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=sharing-naming-db2-data">IBM Db2 13 for z/OS - Naming in Db2 data sharing</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=zos-executing-sql-by-using-spufi">IBM Db2 13 for z/OS - Executing SQL by using SPUFI</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-unqualified-object-name-resolution">IBM Db2 13 for z/OS - Unqualified object name resolution</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-set-schema">IBM Db2 13 for z/OS - SET SCHEMA statement</a></p></section>
+<section id="object-map"><h2>Map a table name to its storage context</h2><p>A table presents rows and named columns. A schema qualifies its name and can group many objects under a naming convention. A Db2 database groups related Db2 objects, including table spaces and their associated index structures. A table space is a logical storage structure in a Db2 database. For ordinary queries you name tables or views. A database administrator may identify the table&#x27;s database and table space for a utility operation or to diagnose resource availability.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Name in the workflow</th><th>What it identifies</th><th>Where you use it</th></tr></thead><tbody><tr><td>Subsystem or location</td><td>The execution target for the SQL request</td><td>Connection profile, DB2I settings or batch attachment</td></tr><tr><td>Schema and table</td><td>The qualified SQL object to query</td><td>FROM clause</td></tr><tr><td>Database and table space</td><td>Administrative grouping and table storage context</td><td>Catalog investigation and utility targeting</td></tr><tr><td>Index and index space</td><td>A key-based access structure and its storage</td><td>Access-path and administrative work</td></tr></tbody></table></div><p>Reading a table through an index is a choice Db2 can make when an index is available and suitable. SQL result order still comes from the statement. A table space or an underlying data set is useful for infrastructure work, while the two-part table name is the piece to record in a query review. Read each name in the context where it is used.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=concepts-db2-database-objects-overview">IBM Db2 13 for z/OS - Database objects overview</a></p></section>
+<section id="metadata"><h2>Use the catalog to check object identity</h2><p>Db2 maintains catalog metadata describing defined objects, including tables, columns and indexes. In Db2 for z/OS, IBM documents the catalog database as DSNDB06 and its catalog table qualifier as SYSIBM. With appropriate access, a catalog inquiry can confirm the type and definition of an object. An administrator can also inspect the object metadata when direct catalog access is unavailable to the learner.</p><p>For instance, an authorized inquiry into SYSIBM.SYSTABLES can identify a table by the catalog&#x27;s CREATOR and NAME fields and reveal its associated database and table-space names. Those metadata rows describe a table. The account IDs and balances are business rows retrieved by querying the training table itself. Keep those two results separate when presenting your evidence. A catalog row can confirm that the definition exists even when the table has never been loaded.</p><p>The supplied labs use only the seeded business tables. Follow your site&#x27;s existing authorized route if you need metadata after a missing-object error. Ask for the name of the expected object and any site-approved metadata view. Catalog contents are managed by Db2. Treat catalog queries as diagnostic input to decisions about names, privilege and setup.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=concepts-db2-database-objects-overview">IBM Db2 13 for z/OS - Database objects overview</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-catalog-table-spaces">IBM Db2 13 for z/OS - Catalog tables and table spaces</a></p></section>
+<section id="cohort"><h2>Keep each row population identifiable</h2><p>The shared banking fixture starts with three account records in ZTRAIN.BANK_ACCOUNT and twelve incoming transactions in ZTRAIN.BANK_TXN. Some submitted transactions contain intentionally invalid values or refer to an account that does not exist. Those transactions are evidence of what arrived. Preserving the original input population lets later lessons demonstrate which checks identify each rejected row and how to reconcile a rejected item with a source record.</p><p>The corresponding COBOL run provides a useful paired comparison. It approves four incoming transactions and rejects eight. The mixed-run workflow ends with a held proposal. The initial balance values in this Db2 module come from the master input snapshot. Compare them with that input, and use the raw transaction count to confirm that invalid items survived the import into the training representation.</p><p>Before comparing numbers, name the population in your explanation. Three is the account roster size. Twelve is the raw incoming transaction count. Four is the accepted count for the original mixed run. Eight is its rejected count. A distinct later clean run can also contain four inputs, so a number alone cannot identify a run. Record the fixture or run identifier alongside every comparison, and retain the selected fields that connect each row to that population.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=concepts-db2-database-objects-overview">IBM Db2 13 for z/OS - Database objects overview</a></p></section>
+<section id="typed-columns"><h2>Read values through the banking column definitions</h2><p>COBOL file layouts tell a program how wide a field is and whether its bytes carry display data or an implied decimal. A relational table exposes character, numeric, and other defined SQL types. The lab roster keeps account IDs such as 10001 as characters. The transaction identifier 00000003 has meaningful leading zeroes. Opening balances use a fixed numeric scale, so the reporting comparison retains two decimal positions.</p><p>Inspect what each column represents before predicting a result. FROM_ACCOUNT and TO_ACCOUNT let you identify the parties in a submission. The character field RAW_AMOUNT preserves the original amount characters. SOURCE_LINE tells you the physical occurrence in the raw fixture. A sequence becomes especially useful when two submissions share a transaction ID. Keep SOURCE_LINE available when you reconcile query rows to the file, and display the fields required for the question you are answering.</p><p>A business constraint and its implementation belong to a particular table. A well-formed account roster can enforce unique account identifiers while a raw feed retains unknown account references sent by a source. Destination 00000 in the original file is a sentinel represented by SQL NULL in TO_ACCOUNT. Destination 99999 remains visible as a submitted destination. The raw record preserves the source characters for both values. At this point, use the read-only probes to confirm which values arrived and which fields you would need to classify them.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=concepts-db2-database-objects-overview">IBM Db2 13 for z/OS - Database objects overview</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select">IBM Db2 13 for z/OS - SELECT statement</a></p></section>
+<section id="select-shape"><h2>Predict the columns and rows of a simple SELECT</h2><p>The SELECT list decides the result columns. Name the fields in the order you intend to explain or compare them. The FROM clause names the source, which Db2 resolves under the applicable name resolution rule. A WHERE clause, when supplied, keeps rows whose condition is true. For the first lab, the displayed fields are an account roster rather than a copy of the file layout. The subsequent raw-transaction probe shows source line, transaction ID, operation, both account references, and the raw amount so that you can trace the rows in input order.</p><p>Construct your prediction by reading the source first, then the filter if there is one, then the returned columns. This is a way to reason about the logical result. Db2 may evaluate the work using an access path that reorganizes individual operations while preserving the result. Comparing a saved output therefore tests a statement&#x27;s meaning more directly than guessing how many physical reads it performed.</p><p>The count lab uses COUNT(*) to ask how many rows qualify in the selected input. It returns an aggregate row even if that input has zero matching rows. Give the expression an AS alias so that an output comparison has a stable, readable label. That count is one check on the source. A full list with explicit identifiers can reveal a replacement or duplicate that leaves the count unchanged.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select">IBM Db2 13 for z/OS - SELECT statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count">IBM Db2 13 for z/OS - COUNT aggregate function</a></p></section>
+<section id="row-order"><h2>Make a result reproducible with an explicit order</h2><p>SQL tables present rows as a collection. Ask for an order when the result feeds a report, is inspected alongside a source file, or serves as a normalized comparison. The lab roster asks Db2 to order by account identifier. The raw transaction list orders by its unique input sequence to recreate the supplied record order. Both use simple ordering keys whose values you can verify directly.</p><p>A query with tied sort keys gives Db2 freedom to return tied rows in either relative order. If you adapt the transaction probe to sort first by account, keep the input sequence as a second sort key. This makes the ordering reproducible and reconstructs the submission sequence within each account. Check the complete ORDER BY list when an output has correct rows in different positions.</p><p>The visible order in an earlier run is weak evidence of a query guarantee. A plan or data change can produce another valid order when no top-level ORDER BY was supplied. When a statement returns exactly one count row, there is no second row to order. Record the expected key for each multirow result before editing a statement or comparing results across execution paths.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select">IBM Db2 13 for z/OS - SELECT statement</a></p></section>
+<section id="spufi-run"><h2>Run a statement interactively through SPUFI</h2><p>DB2I is an interactive Db2 facility that runs under TSO with ISPF services. SPUFI, SQL Processor Using File Input, reads SQL from an input data set and writes the resulting report to an output data set. A training site can have its own entry panel or navigation shortcut. Use the course or site instructions to open DB2I, then verify the selected target before using SPUFI.</p><p>Place one supplied statement in the authorized input member, confirm the statement terminator and verify how your editor transfers source text to the host. In the SPUFI panel, identify that input and supply the approved scratch output data set. Use a fresh output target if you need to preserve the results of earlier runs. Review the edit and execution choices to make sure the statement you intend to run is the member content.</p><p>After a run, keep the output reference and look at the report for the submitted statement, rows and Db2 diagnostic information. A screen may show one page of a longer report. Check the complete output before counting rows. Repeat with the second and third lab statements under the same target and record the separate output evidence for each. A controlled environment may give you a different approved client using the same SQL.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=zos-executing-sql-by-using-spufi">IBM Db2 13 for z/OS - Executing SQL by using SPUFI</a></p></section>
+<section id="batch-run"><h2>Trace the controlled batch SQL route</h2><p>On a site that provides it, DSNTEP2 is an IBM sample program for dynamic SQL. A typical TSO batch wrapper establishes a Db2 attachment and invokes the installed program under a site-selected plan. The site supplies the job card, subsystem name, libraries, plan and authorization details. Use the installation&#x27;s approved sample or procedure. Module 01 supplies SQL statements for that environment.</p><p>For DSNTEP2, SYSIN carries the SQL statements and SYSPRINT is the report destination. The host job can also provide a TSO message stream, commonly SYSTSPRT with a standard TSO-in-batch wrapper. If the job fails before you see SQL, use the job log and attachment messages to trace the earlier step. When DSNTEP2 runs the query, its report is the place to look for statement-level messages and displayed rows.</p><p>Trace the wrapper, attachment, dynamic SQL execution and output collection as distinct checkpoints. Use job ID and step name to associate statements with their spool output. Compare the normalized report rows with the interactive result for the same target and schema, then look at each tool&#x27;s diagnostic messages in its original format. This connects the skills from the JCL lessons to a SQL investigation that has an independent result.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=dpasp-dsntep2-dsntep4-sample-programs">IBM Db2 13 for z/OS - DSNTEP2 and DSNTEP4 sample programs</a></p></section>
+<section id="access"><h2>Check access before diagnosing a data issue</h2><p>For the labs you need a connection to the intended training Db2 environment and effective authority to read the relevant training tables. Interactive and batch routes can use different authorization contexts. The account used to sign on, the authorization context effective for a statement and the identity named in an error should be correlated using the site&#x27;s normal support process.</p><p>When an object fails to resolve, first record the actual connection and the exact object spelling from the statement that ran. Use the site&#x27;s authorized metadata or ask the owner to confirm the current training schema. When the message instead names insufficient privilege, record the operation, object and reported identity for the owner. The lab requires SELECT access to specific objects, which makes the access request concrete and easy to check.</p><p>Lab results establish a baseline only when the named tables are populated from the intended fixture at the expected point in time. If you can connect but the data is empty, be prepared to verify who loaded the seed and which target was used. A run with borrowed data or an unrecorded schema substitution creates a new baseline. Record the verified current schema or explicit source names and rerun the related probes together.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-catalog-table-spaces">IBM Db2 13 for z/OS - Catalog tables and table spaces</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sqlstate-values-common-error">IBM Db2 13 for z/OS - SQLSTATE values and common error codes</a></p></section>
+<section id="diagnostics"><h2>Read status and result evidence together</h2><p>SQLCODE and SQLSTATE describe a statement condition. A client can also present its own connection or scripting failures. Batch adds step and job completion evidence. Capture the layer where a failure occurred, along with the statement or operation that reached that layer. A tool&#x27;s successful launch tells you that execution started. The SQL message and returned rows tell you what happened to the particular request.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Evidence</th><th>Initial interpretation</th><th>First follow-up</th></tr></thead><tbody><tr><td>SQLSTATE 02000 or SQLCODE +100</td><td>No applicable row or end of fetching, depending on context</td><td>Check whether the result should be empty and how many rows were fetched</td></tr><tr><td>SQLSTATE 42704 for the named table</td><td>Object reference is unresolved</td><td>Verify the target and qualified object name</td></tr><tr><td>SQLSTATE 42501 for SELECT</td><td>The effective authorization context lacks required privilege</td><td>Capture the identity, operation and object for the owner</td></tr><tr><td>Expected rows plus a completion message</td><td>The tool reports completion with visible data</td><td>Compare row values, order and the fixture identity</td></tr></tbody></table></div><p>A count of zero and an empty detail report are distinct observations. COUNT(*) normally produces a result row with zero for an empty input. An empty detail report can reflect a valid filter that found no matching transaction. Keep the query text that produced each outcome. A useful incident note contains enough evidence for another analyst to repeat the test safely.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sqlstate-values-common-error">IBM Db2 13 for z/OS - SQLSTATE values and common error codes</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-100">IBM Db2 13 for z/OS - SQLCODE +100</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=dpasp-dsntep2-dsntep4-sample-programs">IBM Db2 13 for z/OS - DSNTEP2 and DSNTEP4 sample programs</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count">IBM Db2 13 for z/OS - COUNT aggregate function</a></p></section>
+<section id="comparison"><h2>Normalize report formatting for exact comparison</h2><p>The expected files are pipe-delimited representations of result tables. The first line is the list of uppercase result labels, and subsequent lines appear in query order. Host reports can include pagination, right-padding and decimal formatting chosen by the tool. Decode the report as requested by the site, then extract the logical result cells while preserving significant spaces, identifier zeroes, negative signs, decimal values, and row order.</p><p>For numeric columns use ordinary decimal text in the expected comparison. A scale-two value uses two fractional digits. A count or integer sequence has no fractional part. RAW_AMOUNT is a nine-character field, so its leading zeroes and any invalid character remain part of the output. Interpret a null according to the tool&#x27;s display and render it as NULL. NULL is distinct from blank text, a zero monetary value and a string whose contents happen to spell NULL.</p><p>After comparing the first mismatch, inspect the rest of the report. A truncated final page can leave the first rows looking correct. A different account identifier beside a familiar balance is a content mismatch. A leading zero omitted from a transaction ID is also a mismatch because it changes how the identifier is represented. The normalized comparison supplements the intact output and its diagnostic trail.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select">IBM Db2 13 for z/OS - SELECT statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=zos-executing-sql-by-using-spufi">IBM Db2 13 for z/OS - Executing SQL by using SPUFI</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=dpasp-dsntep2-dsntep4-sample-programs">IBM Db2 13 for z/OS - DSNTEP2 and DSNTEP4 sample programs</a></p></section>
+<section id="handoff"><h2>Write a repeatable account of the baseline</h2><p>For each lab save the SQL file name or member, target identifier, schema, seed identity, execution route, timestamp, statement outcome and result counts. Add job ID and step for batch, or the saved output reference for an interactive execution. Attach a small normalized output or list the first mismatched cell and its row key. This lets the next analyst reproduce the same read against the intended copy.</p><p>Consider a query that returns three account rows but lists a different balance for one of them. Identify the row by account, record the actual and expected balances, then compare with the input fixture for the same run. A connection with fresh postings might still contain three accounts. The transaction list and count are useful companion evidence, and a confirmed target and fixture can decide whether the discrepancy belongs to the lab or its setup.</p><p>Carry the baseline forward into the next lessons. Once the table names, input order and populations are clear, you can use filters and typed comparisons to ask narrower questions. The final training workflow will connect those SQL results to records from the COBOL application and the JCL batch. Record the observed query results before relating them to application checks or release decisions.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select">IBM Db2 13 for z/OS - SELECT statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sqlstate-values-common-error">IBM Db2 13 for z/OS - SQLSTATE values and common error codes</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <p>Predict the result, then trace the source and compare each row. The first two labs isolate concepts and the third brings them together.</p>
+  <div class="download-row">
+    <a href="../Practice/module01/README.md">Module practice guide</a>
+    <a download href="../Practice/bank-fixture/setup.sql">Download shared setup SQL</a>
+  </div>
+  <article class="job-section" id="DB01L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Check the opening-account roster</h3>
+  <p class="job-goal">Read the three rows of BANK_ACCOUNT in the approved training schema. Verify identity and opening balance against the source master.</p>
+  <h4>Before you run</h4>
+  <ul><li>Verify the training connection, current schema and read authority for BANK_ACCOUNT. Confirm that the original account master is the seed.</li><li>Before execution, predict which field distinguishes two accounts that happen to have the same name or balance.</li></ul>
+  <div class="download-row"><a download href="../labs/module01/DB01L01_ACCOUNTS.sql">Download DB01L01_ACCOUNTS.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB01L01_ACCOUNTS.sql</span></div>
+  <pre data-source="DB01L01_ACCOUNTS.sql">SELECT ACCOUNT_ID,
+       ACCOUNT_NAME,
+       OPENING_BALANCE
+FROM BANK_ACCOUNT
+ORDER BY ACCOUNT_ID;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB01L01_ACCOUNTS.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">SELECT ACCOUNT_ID,</td><td>Begin the projection with the five-character account identifier. The comma keeps the select list open.</td></tr><tr><td>2</td><td class="source-line">       ACCOUNT_NAME,</td><td>Return the readable account name alongside the identifier. The comma separates it from the next expression.</td></tr><tr><td>3</td><td class="source-line">       OPENING_BALANCE</td><td>Return the stored scale-two opening balance. This finishes the select list.</td></tr><tr><td>4</td><td class="source-line">FROM BANK_ACCOUNT</td><td>Read all rows from BANK_ACCOUNT. Under dynamic SQL run behavior this single-part name resolves using CURRENT SCHEMA.</td></tr><tr><td>5</td><td class="source-line">ORDER BY ACCOUNT_ID;</td><td>Sort the result by its unique account identifier in ascending order, then terminate the statement.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Three rows. The ordered accounts are 10001, 20002 and 30003, with opening balances 1000.00, 500.00 and 0.00.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-accounts.txt</span></div>
+  <pre data-expected="expected-accounts.txt">ACCOUNT_ID|ACCOUNT_NAME|OPENING_BALANCE
+10001|Grace Hopper|1000.00
+20002|Alan Turing|500.00
+30003|Ada Lovelace|0.00
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module01/expected-accounts.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Account 30003 is present with 0.00. A zero balance is a stored value.</li><li>Normalize cents to two decimal places. Preserve any significant spaces in account names.</li><li>Record the SQL outcome and check names and balances as well as the three-row count.</li></ul>
+</article>
+<article class="job-section" id="DB01L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Read the incoming transactions in source order</h3>
+  <p class="job-goal">Inspect all twelve rows of BANK_TXN in the approved training schema. Use physical source sequence to identify each occurrence.</p>
+  <h4>Before you run</h4>
+  <ul><li>Verify the current training schema and the shared mixed seed of twelve transactions. Check that source sequence starts at 1 before sorting.</li><li>Open the fixed-width COBOL source input beside the query result. Compare character IDs and the nine amount characters.</li></ul>
+  <div class="download-row"><a download href="../labs/module01/DB01L02_RAW_TXNS.sql">Download DB01L02_RAW_TXNS.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB01L02_RAW_TXNS.sql</span></div>
+  <pre data-source="DB01L02_RAW_TXNS.sql">SELECT SOURCE_LINE,
+       TXN_ID,
+       OPERATION,
+       FROM_ACCOUNT,
+       TO_ACCOUNT,
+       RAW_AMOUNT
+FROM BANK_TXN
+ORDER BY SOURCE_LINE;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB01L02_RAW_TXNS.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">SELECT SOURCE_LINE,</td><td>Start with the unique physical input sequence assigned during fixture loading.</td></tr><tr><td>2</td><td class="source-line">       TXN_ID,</td><td>Display the submitted eight-character transaction ID with its leading zeroes.</td></tr><tr><td>3</td><td class="source-line">       OPERATION,</td><td>Display the incoming operation character, including any value the application later rejects.</td></tr><tr><td>4</td><td class="source-line">       FROM_ACCOUNT,</td><td>Display the account sent as the source of the operation.</td></tr><tr><td>5</td><td class="source-line">       TO_ACCOUNT,</td><td>Display the submitted destination, represented by SQL NULL where the input used the 00000 sentinel.</td></tr><tr><td>6</td><td class="source-line">       RAW_AMOUNT</td><td>Return the original nine-character amount field. Its characters survive even when parsing fails.</td></tr><tr><td>7</td><td class="source-line">FROM BANK_TXN</td><td>Read the raw BANK_TXN table resolved in the session&#x27;s training schema without filtering or removing duplicates.</td></tr><tr><td>8</td><td class="source-line">ORDER BY SOURCE_LINE;</td><td>Sort by physical input sequence so each row can be compared with the matching original input record.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Twelve rows. Line 1 contains transaction 00000003. Lines 8 and 9 share transaction 00000008, and line 12 preserves amount 00000010X.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-raw-txns.txt</span></div>
+  <pre data-expected="expected-raw-txns.txt">SOURCE_LINE|TXN_ID|OPERATION|FROM_ACCOUNT|TO_ACCOUNT|RAW_AMOUNT
+1|00000003|T|10001|20002|000020000
+2|00000001|D|10001|NULL|000010000
+3|00000002|W|20002|NULL|000005000
+4|00000004|W|30003|NULL|000000100
+5|00000005|T|10001|99999|000000100
+6|00000006|T|10001|10001|000000100
+7|00000007|D|10001|NULL|000000000
+8|00000008|D|10001|NULL|000000100
+9|00000008|W|10001|NULL|000000100
+10|00000009|X|10001|NULL|000000100
+11|00000010|D|30003|NULL|000012345
+12|00000011|D|10001|NULL|00000010X
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module01/expected-raw-txns.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>The first transaction ID is 00000003 even though SOURCE_LINE is 1. Sorting by TXN_ID would change the received order.</li><li>NULL in TO_ACCOUNT reflects the 00000 sentinel in the file. The submitted 99999 remains visible.</li><li>The duplicate transaction ID and the amount ending in X are expected. Both point to rows that would be lost by treating the raw feed as an accepted-only transaction table.</li></ul>
+</article>
+<article class="job-section" id="DB01L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Count the full raw input population</h3>
+  <p class="job-goal">Establish the twelve-row BANK_TXN baseline independently of the account roster, posting decisions, or detail report pagination.</p>
+  <h4>Before you run</h4>
+  <ul><li>Count the detail rows from the second lab and predict the one-cell aggregate result.</li><li>Use the same training target, verified current schema and unchanged fixture as the raw detail lab.</li></ul>
+  <div class="download-row"><a download href="../labs/module01/DB01L03_TXN_COUNT.sql">Download DB01L03_TXN_COUNT.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB01L03_TXN_COUNT.sql</span></div>
+  <pre data-source="DB01L03_TXN_COUNT.sql">SELECT COUNT(*) AS RAW_TXN_COUNT
+FROM BANK_TXN;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB01L03_TXN_COUNT.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">SELECT COUNT(*) AS RAW_TXN_COUNT</td><td>Count the qualifying input rows regardless of any column&#x27;s nullability. Give the single result column a stable alias.</td></tr><tr><td>2</td><td class="source-line">FROM BANK_TXN;</td><td>Use the complete BANK_TXN table in the training schema as the input population, then terminate the statement.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>One result row with RAW_TXN_COUNT equal to 12. Both submissions with ID 00000008 count, and invalid amounts remain in the input population.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-txn-count.txt</span></div>
+  <pre data-expected="expected-txn-count.txt">RAW_TXN_COUNT
+12
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module01/expected-txn-count.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>A single aggregate result row can declare a population of twelve. Distinguish the number of rows shown from the value in the count cell.</li><li>Only four incoming transactions were accepted by the COBOL application. The raw COUNT(*) still equals twelve.</li><li>An explicit ORDER BY is unnecessary for this statement&#x27;s single aggregate row.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Try each task with the banking fixture or on paper before opening its self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Separate the connection and table name</h3>
+  <p>Your approved training session shows subsystem TDB1 and your statement reads ZTRAIN.BANK_ACCOUNT. Another session shows TDB2 and reads the same two-part name. Name the connection evidence and naming evidence in each result and decide whether comparison is meaningful yet.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Record TDB1 or TDB2 as the target and ZTRAIN.BANK_ACCOUNT as the SQL object in each run. Ask whether both targets hold the same fixture and whether both environments are authorized for this exercise. Matching names and row counts alone leave those questions open.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Classify four names in an incident note</h3>
+  <p>An operations note says TDB1, ZTRAIN.BANK_TXN, TRNDB and TRNTS. It identifies TRNDB and TRNTS as database and table space. Write which name you would put in FROM and which names you would trace with an administrator.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>FROM ZTRAIN.BANK_TXN names the SQL source. TDB1 belongs to the connection. The database TRNDB and table space TRNTS describe storage and utility context and can be checked against approved catalog information.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Choose data or metadata for each question</h3>
+  <p>Decide how you would answer three requests. Identify the table-space name, show every submitted transaction ID, and verify the third account&#x27;s opening balance.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Use authorized catalog metadata such as SYSIBM.SYSTABLES for the storage name. Read ZTRAIN.BANK_TXN for the submitted IDs and ZTRAIN.BANK_ACCOUNT for the balance. The expected result for account 30003 is 0.00.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Trace a SPUFI run from input to evidence</h3>
+  <p>Describe what you would verify before running the account roster through SPUFI, what you would save, and how you would avoid a partial comparison when the report spans screens.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Confirm the DB2I target, input member and statement delimiter, then direct the report to an approved scratch output data set. Save the member and output references and read the entire output, including statement diagnostics and all rows.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Locate the batch reports</h3>
+  <p>The site&#x27;s TSO batch wrapper is approved for DSNTEP2. Identify which DD carries the supplied SQL, which DD holds the formatted result, and where you would check an attachment failure that occurred before SQL execution.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>SYSIN carries each lab statement and DSNTEP2 writes results to SYSPRINT. Check the job and step logs and the TSO message DD used by the site, commonly SYSTSPRT, for an earlier attachment failure. Record the job ID and step.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Read the roster without losing cents</h3>
+  <p>Run the first lab, or predict from its expected output. Record the names and balances, then write a two-column SELECT that would show just the ordered account identifier and opening balance.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Rows are 10001 Grace Hopper 1000.00, 20002 Alan Turing 500.00 and 30003 Ada Lovelace 0.00. Select ACCOUNT_ID and OPENING_BALANCE from the qualified account table and ORDER BY ACCOUNT_ID. Retain 0.00 in the third row.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Compare input sequence with transaction ID</h3>
+  <p>Identify SOURCE_LINE and TXN_ID for the first two detail rows, then predict which row is first if ORDER BY SOURCE_LINE is changed to ORDER BY TXN_ID, SOURCE_LINE.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Source line 1 has TXN_ID 00000003 and source line 2 has TXN_ID 00000001. With ascending ID order, source line 2 appears first. The SOURCE_LINE tie-breaker makes the order of duplicate IDs reproducible.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Find the duplicate in the evidence</h3>
+  <p>Locate both occurrences of TXN_ID 00000008. Compare their operations and destination values, then identify the field that preserves their separate raw occurrences.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Line 8 is a deposit (D) and line 9 is a withdrawal (W). Both have NULL destinations. SOURCE_LINE distinguishes the records and ties each occurrence to the exact original file position.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Keep character amounts intact</h3>
+  <p>Find the raw amount for source line 12 and compare its format with that of source line 1. Explain what those two result cells prove about the raw seed.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Line 12 displays 00000010X and line 1 displays 000020000. Their nine-character representation shows that both the zero padding and the invalid X were retained. These are input character values, with amount parsing left to later checks.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Recover the meaning of two destinations</h3>
+  <p>Compare TO_ACCOUNT on lines 2 and 5 of the detail result and verify both values against the fixed-width input. Describe how you would render the cells in a plain-text comparison.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Line 2 has source sentinel 00000 and SQL NULL. Write NULL for that result cell. Line 5 has source 99999 and the query shows 99999. Keep the unknown account reference visible as the sender supplied it.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Compare a result row with its count value</h3>
+  <p>Run the count lab and reconcile it to the detail output. Predict the count result and detail result if an approved test schema had an empty raw table.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The seeded query returns one row whose count value is 12. An empty raw table still produces one COUNT(*) row whose value is 0. The detail query on the empty copy produces zero rows.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Triage three statement outcomes</h3>
+  <p>Describe what you check first for a table lookup with SQLSTATE 42704, a SELECT with SQLSTATE 42501 and a restricted detail filter with SQLSTATE 02000.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>For 42704, capture the target and check the qualified object name. For 42501, capture the operation, qualified object and effective authorization identity. For 02000, compare the filter with fixture data and verify the actual number of returned rows.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Test the sufficiency of a count</h3>
+  <p>Suppose a copied dataset replaces the source line 12 transaction with another submission, leaving a total of twelve. Say which supplied lab can still show the changed content and give the exact row key you would use to lead a comparison.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The transaction count remains 12. The ordered detail lab can show changed values if the replacement affects any displayed field. Check SOURCE_LINE 12 for the original TXN_ID 00000011 and RAW_AMOUNT 00000010X. If only an undisplayed field could differ, compare that field or RAW_RECORD directly.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Write a baseline handoff</h3>
+  <p>Write a short handoff for a reviewer who sees three accounts, twelve raw transactions and four accepted items in the earlier mixed run. Include enough execution evidence for the reviewer to reproduce the SQL checks and explain the status of the mixed-run proposal.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Record target, qualified schema, seed identity, SQL file or member, execution route, statement outcome and output reference. Label 3 as account count, 12 as raw input, and 4 accepted plus 8 rejected as COBOL classification. JCL held the mixed-run proposal at application RC 4.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module01/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module01/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>The lesson reads the original three-account master and twelve mixed incoming transactions used in COBOL Module 15 and JCL Module 17. COBOL accepted four and rejected eight in the mixed fixture, and JCL held the proposed master at application RC 4. The twelve Db2 raw rows preserve the source evidence for later checks. Their presence in the training schema records the input snapshot and does not authorize or execute a posting.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Describe the connection, qualified object name and storage names in one Db2 query investigation.</li><li>Identify which files or DD streams carry a SPUFI or DSNTEP2 statement and its result.</li><li>Explain why raw detail, source counts and COBOL outcomes each carry different evidence.</li><li>Report an unresolved object, insufficient privilege or empty result using the relevant identifiers and statements.</li></ul><h3>Boundaries to remember</h3><ul><li>These expected results describe the supplied fixture. A host run requires the site&#x27;s connection, privileges, client setup and preloaded training data.</li><li>The lab outputs use normalized text and omit tool-specific messages, page decoration and numeric padding.</li><li>The module introduces environment and SELECT evidence. Setup policy, application posting, and later query topics are handled separately.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Relationships among databases, tables, table spaces, indexes, and storage. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=concepts-db2-database-objects-overview">IBM Db2 13 for z/OS - Database objects overview</a></li><li>Catalog ownership, qualification, and metadata descriptions. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-catalog-table-spaces">IBM Db2 13 for z/OS - Catalog tables and table spaces</a></li><li>Interactive setup, input data sets, and output handling. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=zos-executing-sql-by-using-spufi">IBM Db2 13 for z/OS - Executing SQL by using SPUFI</a></li><li>Dynamic SQL, input and output DDs, and installation-specific parameters. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=dpasp-dsntep2-dsntep4-sample-programs">IBM Db2 13 for z/OS - DSNTEP2 and DSNTEP4 sample programs</a></li><li>Result tables, expressions, and top-level result ordering. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select">IBM Db2 13 for z/OS - SELECT statement</a></li><li>Common no-data, authorization, and unresolved-object states. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sqlstate-values-common-error">IBM Db2 13 for z/OS - SQLSTATE values and common error codes</a></li><li>Context for an empty result and end of data. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-100">IBM Db2 13 for z/OS - SQLCODE +100</a></li><li>Distinguishes location, subsystem member, and attachment names. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=sharing-naming-db2-data">IBM Db2 13 for z/OS - Naming in Db2 data sharing</a></li><li>How COUNT(*) counts rows, including rows containing NULL. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count">IBM Db2 13 for z/OS - COUNT aggregate function</a></li><li>Sets the CURRENT SCHEMA special register for the session. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-set-schema">IBM Db2 13 for z/OS - SET SCHEMA statement</a></li><li>Explains which schema resolves unqualified table names under dynamic SQL. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-unqualified-object-name-resolution">IBM Db2 13 for z/OS - Unqualified object name resolution</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="../index.html#roadmap"><span class="nav-label">← Track home</span><span class="nav-title">Db2 Roadmap</span></a><a class="next" href="module-02-select.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 02 · SELECT, Filters &amp; Data Types</span></a></nav>
+<footer><p>Mainframe Mastery · Db2 Module 01 · Introduction to Db2 for z/OS</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

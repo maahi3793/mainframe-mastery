@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Module 11 — Memory Management · Mainframe Mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css">
+<style>
+  /* Memory layout visualization */
+  .mem-block {
+    background: #0d0220;
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 10px;
+    padding: 1.25rem;
+    margin: 1rem 0;
+  }
+  .mem-row {
+    display: flex;
+    gap: 4px;
+    margin: 0.5rem 0;
+    font-family: 'JetBrains Mono', monospace;
+    align-items: center;
+  }
+  .mem-label {
+    min-width: 200px;
+    color: #ff66b3;
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+  .mem-byte {
+    background: rgba(0,212,255,0.12);
+    border: 1px solid rgba(0,212,255,0.35);
+    color: #00d4ff;
+    padding: 8px 4px;
+    text-align: center;
+    min-width: 36px;
+    font-size: 0.8rem;
+    border-radius: 4px;
+  }
+  .mem-byte.alt {
+    background: rgba(255,170,0,0.12);
+    border-color: rgba(255,170,0,0.4);
+    color: #ffaa00;
+  }
+  .mem-byte.alt2 {
+    background: rgba(255,102,179,0.12);
+    border-color: rgba(255,102,179,0.4);
+    color: #ff66b3;
+  }
+  .mem-byte.span2 { min-width: 76px; }
+  .mem-byte.span3 { min-width: 116px; }
+  .mem-byte.span5 { min-width: 196px; }
+
+  /* Section comparison */
+  .section-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    margin: 1.5rem 0;
+  }
+  .section-card {
+    background: linear-gradient(135deg, rgba(0,212,255,0.06), rgba(121,40,202,0.06));
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 10px;
+    padding: 1.1rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .section-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent);
+  }
+  .section-card h4 {
+    color: var(--accent);
+    font-family: 'JetBrains Mono', monospace;
+    margin: 0 0 0.5rem 0;
+    font-size: 1rem;
+  }
+  .section-card .lifetime {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    opacity: 0.7;
+    margin-bottom: 0.3rem;
+  }
+  .section-card p { font-size: 0.88rem; opacity: 0.9; margin: 0.4rem 0; }
+
+  /* Pointer diagram */
+  .ptr-diagram {
+    background: #0d0220;
+    border: 1px solid rgba(255,170,0,0.3);
+    border-radius: 10px;
+    padding: 1.5rem;
+    margin: 1rem 0;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .ptr-row {
+    display: grid;
+    grid-template-columns: 200px 80px 1fr;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid rgba(0,212,255,0.1);
+    font-size: 0.85rem;
+  }
+  .ptr-name { color: #ff66b3; font-weight: 700; }
+  .ptr-arrow { color: #ffaa00; text-align: center; font-size: 1.3rem; }
+  .ptr-target {
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.3);
+    color: #00d4ff;
+    padding: 6px 10px;
+    border-radius: 6px;
+  }
+
+  /* Danger callout for typed memory */
+  .danger-box {
+    background: linear-gradient(135deg, rgba(255,95,86,0.15), rgba(255,0,128,0.08));
+    border: 2px solid #ff5f56;
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 1.5rem 0;
+    position: relative;
+  }
+  .danger-box::before {
+    content: '🚨 STORAGE TRAP';
+    position: absolute;
+    top: -14px;
+    left: 1rem;
+    background: #ff5f56;
+    color: white;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-weight: 700;
+    font-size: 0.78rem;
+    letter-spacing: 1.5px;
+  }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<nav class="top-nav">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">⚡ Mainframe Mastery</a>
+    <div class="nav-links">
+      <a href="../index.html">Home</a>
+      <a href="module-01-intro.html">M01</a>
+      <a href="module-02-structure.html">M02</a>
+      <a href="module-03-divisions.html">M03</a>
+      <a href="module-04-data.html">M04</a>
+      <a href="module-05-picture.html">M05</a>
+      <a href="module-06-usage.html">M06</a>
+      <a href="module-07-statements.html">M07</a>
+      <a href="module-08-arith.html">M08</a>
+      <a href="module-09-perform.html">M09</a>
+      <a href="module-10-tables.html">M10</a>
+      <a href="module-11-memory.html">M11</a>
+      <a href="module-12-files.html">M12</a>
+      <a href="../index.html#roadmap">All</a>
+      <a href="../interview-prep/questions.html">Interview</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+
+<header class="hero">
+  <div class="badge">🧠 Module 11 of 15</div>
+  <h1 class="main-title">Memory<br>Management</h1>
+  <p class="subtitle">REDEFINES for layout overlays, the LINKAGE SECTION for caller-passed data, POINTERS and ADDRESS OF, EXTERNAL/GLOBAL for cross-program sharing. The storage architecture under COBOL.</p>
+</header>
+
+<section class="reveal">
+  <div class="section-nav">
+    <a href="#sections">Memory Sections</a>
+    <a href="#redefines">REDEFINES</a>
+    <a href="#redef-uses">REDEFINES Uses</a>
+    <a href="#renames">RENAMES</a>
+    <a href="#linkage">LINKAGE</a>
+    <a href="#pointers">POINTERS</a>
+    <a href="#external">EXTERNAL</a>
+    <a href="#global">GLOBAL</a>
+    <a href="#programs">Programs</a>
+    <a href="#interview">Interview</a>
+  </div>
+</section>
+
+<!-- ============= 1. MEMORY SECTIONS ============= -->
+<section class="reveal" id="sections">
+  <span class="section-tag">// 1. MEMORY SECTIONS</span>
+  <h2>The Four <span class="highlight">Memory Sections</span></h2>
+
+  <p>Before we manipulate memory, let's recap where data <em>lives</em>. The DATA DIVISION has multiple sections, each with different lifetime and visibility characteristics:</p>
+
+  <div class="section-cards">
+    <div class="section-card" style="--accent: #ff0080;">
+      <span class="lifetime">Program duration</span>
+      <h4>WORKING-STORAGE</h4>
+      <p>Static memory. Allocated when program loads, persists until program ends. Initialized once with VALUE clauses.</p>
+    </div>
+    <div class="section-card" style="--accent: #00d4ff;">
+      <span class="lifetime">Per-call</span>
+      <h4>LOCAL-STORAGE</h4>
+      <p>Reset on each program invocation. Used for recursive or reentrant programs. <strong>Newer COBOL</strong> (2002+).</p>
+    </div>
+    <div class="section-card" style="--accent: #ffaa00;">
+      <span class="lifetime">From caller</span>
+      <h4>LINKAGE SECTION</h4>
+      <p>Describes data passed FROM the calling program. No storage allocated here — just a layout map for someone else's memory.</p>
+    </div>
+    <div class="section-card" style="--accent: #7928ca;">
+      <span class="lifetime">File-tied</span>
+      <h4>FILE SECTION</h4>
+      <p>Record buffers for files. Storage allocated on OPEN, released on CLOSE. Module 12 dives in.</p>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <strong>The key distinction:</strong> WORKING-STORAGE is your private heap. LINKAGE SECTION is your <em>view</em> of someone else's memory — the caller passes you a pointer to their data, and your LINKAGE definition tells the compiler how to interpret those bytes. <strong>You can't store data in LINKAGE SECTION fields independently</strong> — they're aliases for caller memory.
+  </div>
+</section>
+
+<!-- ============= 2. REDEFINES ============= -->
+<section class="reveal" id="redefines">
+  <span class="section-tag">// 2. THE REDEFINES CLAUSE</span>
+  <h2>The <span class="highlight">REDEFINES</span> Clause</h2>
+
+  <p>REDEFINES creates an <em>alternate layout</em> over existing storage. Same bytes, different interpretation. It's COBOL's union type — the storage isn't doubled, it's reused.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Basic REDEFINES syntax</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="lvl">01</span>  WS-DATE-FIELD       <span class="kw">PIC</span> 9(<span class="num">8</span>) <span class="kw">VALUE</span> <span class="num">20260509</span>.
+
+       <span class="lvl">01</span>  WS-DATE-PARTS <span class="kw">REDEFINES</span> WS-DATE-FIELD.
+           <span class="lvl">05</span>  WS-YEAR    <span class="kw">PIC</span> 9(<span class="num">4</span>).
+           <span class="lvl">05</span>  WS-MONTH   <span class="kw">PIC</span> 9(<span class="num">2</span>).
+           <span class="lvl">05</span>  WS-DAY     <span class="kw">PIC</span> 9(<span class="num">2</span>).
+
+      <span class="com">*&gt; WS-DATE-FIELD = "20260509"</span>
+      <span class="com">*&gt; WS-YEAR  is the same 8 bytes, viewed as positions 1-4 = "2026"</span>
+      <span class="com">*&gt; WS-MONTH is positions 5-6 = "05"</span>
+      <span class="com">*&gt; WS-DAY   is positions 7-8 = "09"</span>
+      <span class="com">*&gt; Total storage: 8 bytes (NOT 16!)</span></pre>
+  </div>
+
+  <h3>🔬 Memory View</h3>
+
+  <div class="mem-block">
+    <div class="mem-row">
+      <span class="mem-label">WS-DATE-FIELD<br/>(8 bytes)</span>
+      <div class="mem-byte">2</div>
+      <div class="mem-byte">0</div>
+      <div class="mem-byte">2</div>
+      <div class="mem-byte">6</div>
+      <div class="mem-byte">0</div>
+      <div class="mem-byte">5</div>
+      <div class="mem-byte">0</div>
+      <div class="mem-byte">9</div>
+    </div>
+    <div class="mem-row">
+      <span class="mem-label">WS-DATE-PARTS<br/>(REDEFINES, same 8 bytes)</span>
+      <div class="mem-byte alt span5">WS-YEAR (4 bytes)</div>
+      <div class="mem-byte alt2 span2">MO</div>
+      <div class="mem-byte alt2 span2">DY</div>
+    </div>
+    <p style="font-size:0.82rem; opacity:0.8; margin-top:0.6rem;">↑ One physical 8-byte storage area. Two logical views.</p>
+  </div>
+
+  <h3>📋 REDEFINES Rules</h3>
+
+  <ul>
+    <li><strong>Same level number</strong> — both items must be at the same level (e.g. both 01, both 05).</li>
+    <li><strong>Same length</strong> — REDEFINES area must equal length of redefined area (newer COBOL relaxes this slightly).</li>
+    <li><strong>Cannot have VALUE</strong> — the REDEFINES item can't have its own VALUE; it inherits the underlying bytes.</li>
+    <li><strong>Cannot redefine 01 in FILE SECTION</strong> — file records have specific multi-record-format rules.</li>
+    <li><strong>No level 66/77/88</strong> on the REDEFINES item itself.</li>
+  </ul>
+</section>
+
+<!-- ============= 3. REDEFINES USE CASES ============= -->
+<section class="reveal" id="redef-uses">
+  <span class="section-tag">// 3. WHY REDEFINES MATTERS</span>
+  <h2>REDEFINES <span class="highlight">Use Cases</span></h2>
+
+  <h3>📜 Use Case 1: Multi-Format Records</h3>
+
+  <p>One file, multiple record types. A common pattern: header + detail + trailer records all in the same file. REDEFINES lets you describe each type:</p>
+
+  <div class="code-block">
+<pre>       <span class="lvl">01</span>  WS-RECORD.
+           <span class="lvl">05</span>  REC-TYPE     <span class="kw">PIC</span> X.
+           <span class="lvl">05</span>  REC-DATA     <span class="kw">PIC</span> X(<span class="num">79</span>).
+
+       <span class="lvl">01</span>  WS-HEADER-REC <span class="kw">REDEFINES</span> WS-RECORD.
+           <span class="lvl">05</span>  HDR-TYPE     <span class="kw">PIC</span> X.        <span class="com">*&gt; "H"</span>
+           <span class="lvl">05</span>  HDR-RUN-DATE <span class="kw">PIC</span> 9(<span class="num">8</span>).
+           <span class="lvl">05</span>  HDR-BATCH-ID <span class="kw">PIC</span> X(<span class="num">10</span>).
+           <span class="lvl">05</span>  HDR-FILLER   <span class="kw">PIC</span> X(<span class="num">61</span>).
+
+       <span class="lvl">01</span>  WS-DETAIL-REC <span class="kw">REDEFINES</span> WS-RECORD.
+           <span class="lvl">05</span>  DTL-TYPE     <span class="kw">PIC</span> X.        <span class="com">*&gt; "D"</span>
+           <span class="lvl">05</span>  DTL-CUST-ID  <span class="kw">PIC</span> 9(<span class="num">9</span>).
+           <span class="lvl">05</span>  DTL-AMOUNT   <span class="kw">PIC</span> S9(<span class="num">9</span>)V99.
+           <span class="lvl">05</span>  DTL-FILLER   <span class="kw">PIC</span> X(<span class="num">59</span>).
+
+      <span class="com">*&gt; Read into WS-RECORD. Inspect REC-TYPE. Use the right alias.</span>
+       <span class="kw">EVALUATE</span> REC-TYPE
+           <span class="kw">WHEN</span> <span class="str">"H"</span>  <span class="kw">PERFORM</span> 1000-PROCESS-HEADER
+           <span class="kw">WHEN</span> <span class="str">"D"</span>  <span class="kw">PERFORM</span> 2000-PROCESS-DETAIL
+       <span class="kw">END-EVALUATE</span>.</pre>
+  </div>
+
+  <h3>🎨 Use Case 2: Type Conversion / Inspection</h3>
+
+  <p>REDEFINES lets you view the same bytes as different types. Useful for parsing or low-level data inspection:</p>
+
+  <div class="code-block">
+<pre>       <span class="lvl">01</span>  WS-NUM-AS-CHAR  <span class="kw">PIC</span> 9(<span class="num">5</span>) <span class="kw">VALUE</span> <span class="num">12345</span>.
+       <span class="lvl">01</span>  WS-CHAR-VIEW <span class="kw">REDEFINES</span> WS-NUM-AS-CHAR
+                                  <span class="kw">PIC</span> X(<span class="num">5</span>).
+
+       <span class="kw">DISPLAY</span> <span class="str">"As number: "</span> WS-NUM-AS-CHAR.
+       <span class="kw">DISPLAY</span> <span class="str">"As text:   ["</span> WS-CHAR-VIEW <span class="str">"]"</span>.
+       <span class="com">*&gt; Both DISPLAY the same bytes "12345"</span>
+
+      <span class="com">*&gt; Allows character-level inspection of numeric data:</span>
+       <span class="kw">DISPLAY</span> <span class="str">"First digit char: "</span> WS-CHAR-VIEW(<span class="num">1</span>:<span class="num">1</span>).</pre>
+  </div>
+
+  <h3>🗂️ Use Case 3: Lookup Tables (Module 10 recap)</h3>
+
+  <p>The classic "FILLER VALUES + REDEFINES + OCCURS" pattern. You saw this in Module 10 for the months table:</p>
+
+  <div class="code-block">
+<pre>       <span class="lvl">01</span>  WS-MONTH-NAMES.
+           <span class="lvl">05</span>  <span class="kw">FILLER</span> <span class="kw">PIC</span> X(<span class="num">9</span>) <span class="kw">VALUE</span> <span class="str">"January"</span>.
+           <span class="lvl">05</span>  <span class="kw">FILLER</span> <span class="kw">PIC</span> X(<span class="num">9</span>) <span class="kw">VALUE</span> <span class="str">"February"</span>.
+           <span class="com">*&gt; ...10 more...</span>
+
+       <span class="lvl">01</span>  WS-MONTHS <span class="kw">REDEFINES</span> WS-MONTH-NAMES.
+           <span class="lvl">05</span>  WS-MONTH <span class="kw">PIC</span> X(<span class="num">9</span>) <span class="kw">OCCURS</span> <span class="num">12</span>.</pre>
+  </div>
+
+  <div class="callout warn">
+    <strong>The senior debate:</strong> REDEFINES is powerful but can confuse readers. Modern code prefers <em>distinct fields</em> when possible. Use REDEFINES when (1) you genuinely need multi-format records, (2) you're parsing fixed-format data, or (3) you're using the FILLER+VALUE+OCCURS pattern. <strong>Don't use it as a substitute for clean field design.</strong>
+  </div>
+</section>
+
+<!-- ============= 4. RENAMES RECAP ============= -->
+<section class="reveal" id="renames">
+  <span class="section-tag">// 4. RENAMES — DEEPER LOOK</span>
+  <h2>RENAMES vs REDEFINES — <span class="highlight">Different Tools</span></h2>
+
+  <p>You met RENAMES in Module 4. Now let's see how it differs from REDEFINES — they're often confused.</p>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Aspect</th><th>REDEFINES</th><th>RENAMES (66-level)</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Purpose</td>
+          <td>Alternate <em>layout</em> on existing area</td>
+          <td>Re-grouping of <em>contiguous fields</em></td>
+        </tr>
+        <tr>
+          <td>Same level?</td>
+          <td>Yes — must match level number</td>
+          <td>No — always level 66</td>
+        </tr>
+        <tr>
+          <td>Can split fields?</td>
+          <td>Yes — completely different breakdown</td>
+          <td>No — must follow existing field boundaries</td>
+        </tr>
+        <tr>
+          <td>Typical use</td>
+          <td>Multi-format records, type conversion</td>
+          <td>Alternate names for adjacent groups</td>
+        </tr>
+        <tr>
+          <td>Defined where?</td>
+          <td>Anywhere with matching level</td>
+          <td>Always at the END of its parent group</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Side-by-side example</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="lvl">01</span>  WS-EMPLOYEE.
+           <span class="lvl">05</span>  WS-EMP-ID      <span class="kw">PIC</span> 9(<span class="num">5</span>).
+           <span class="lvl">05</span>  WS-EMP-FIRST   <span class="kw">PIC</span> X(<span class="num">10</span>).
+           <span class="lvl">05</span>  WS-EMP-LAST    <span class="kw">PIC</span> X(<span class="num">15</span>).
+           <span class="lvl">05</span>  WS-EMP-DEPT    <span class="kw">PIC</span> X(<span class="num">10</span>).
+
+      <span class="com">*&gt; --- RENAMES: regroup contiguous fields ---</span>
+       <span class="lvl">66</span>  WS-EMP-FULL-NAME <span class="kw">RENAMES</span>
+                                WS-EMP-FIRST <span class="kw">THRU</span> WS-EMP-LAST.
+
+      <span class="com">*&gt; --- REDEFINES: completely different layout ---</span>
+       <span class="lvl">01</span>  WS-EMP-RAW <span class="kw">REDEFINES</span> WS-EMPLOYEE.
+           <span class="lvl">05</span>  EMP-CHAR-1   <span class="kw">PIC</span> X.
+           <span class="lvl">05</span>  EMP-CHAR-N   <span class="kw">PIC</span> X(<span class="num">39</span>).
+      <span class="com">*&gt;     ↑ split into 1+39 instead of 5+10+15+10</span></pre>
+  </div>
+</section>
+
+<!-- ============= 5. LINKAGE SECTION ============= -->
+<section class="reveal" id="linkage">
+  <span class="section-tag">// 5. THE LINKAGE SECTION</span>
+  <h2>The <span class="highlight">LINKAGE SECTION</span></h2>
+
+  <p>The bridge to subprograms. When program A calls program B, they share data through B's LINKAGE SECTION. The LINKAGE definition is a <em>map</em> — it tells the compiler how to interpret bytes the caller passed in.</p>
+
+  <h3>📐 Anatomy of a Subprogram</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Subprogram with LINKAGE SECTION</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">IDENTIFICATION DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>.    SUBPROG.
+
+       <span class="kw">DATA DIVISION</span>.
+
+       <span class="kw">WORKING-STORAGE SECTION</span>.
+       <span class="lvl">01</span>  WS-INTERNAL    <span class="kw">PIC</span> 9(<span class="num">5</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+
+       <span class="kw">LINKAGE SECTION</span>.
+       <span class="lvl">01</span>  LK-INPUT-NUM   <span class="kw">PIC</span> 9(<span class="num">5</span>).        <span class="com">*&gt; passed in</span>
+       <span class="lvl">01</span>  LK-RESULT      <span class="kw">PIC</span> 9(<span class="num">7</span>)V99.     <span class="com">*&gt; passed out</span>
+
+      <span class="com">*&gt; --- USING clause names which LINKAGE items receive params ---</span>
+       <span class="kw">PROCEDURE DIVISION USING</span> LK-INPUT-NUM
+                                LK-RESULT.
+
+       0000-MAIN.
+           <span class="kw">COMPUTE</span> LK-RESULT = LK-INPUT-NUM * <span class="num">1.5</span>.
+           <span class="kw">GOBACK</span>.</pre>
+  </div>
+
+  <p>And the caller:</p>
+
+  <div class="code-block">
+<pre>       <span class="kw">CALL</span> <span class="str">"SUBPROG"</span> <span class="kw">USING</span> WS-INPUT WS-OUTPUT.
+       <span class="com">*&gt; WS-INPUT  ⇄ LK-INPUT-NUM (same bytes, two names)</span>
+       <span class="com">*&gt; WS-OUTPUT ⇄ LK-RESULT</span></pre>
+  </div>
+
+  <h3>🎯 The LINKAGE Mental Model</h3>
+
+  <div class="callout info">
+    <strong>LINKAGE is a window, not storage.</strong> When the subprogram is called, the LINKAGE items don't have their own bytes — they alias the caller's data. Modifying <code class="inline">LK-RESULT</code> in the subprogram <em>directly modifies</em> <code class="inline">WS-OUTPUT</code> in the caller. Pass-by-reference is the default.
+  </div>
+
+  <h3>📋 LINKAGE Rules</h3>
+
+  <ul>
+    <li><strong>No VALUE clause</strong> on LINKAGE items — they don't own their storage.</li>
+    <li><strong>Order matters</strong> — USING clause matches positionally with caller's CALL USING.</li>
+    <li><strong>Compatible layouts required</strong> — caller and callee must agree on field types/lengths.</li>
+    <li><strong>BY REFERENCE (default)</strong> — modifications visible to caller.</li>
+    <li><strong>BY CONTENT</strong> — copy passed; caller's data not modified.</li>
+    <li><strong>BY VALUE</strong> — for COMP/COMP-5 numerics; passed as a register value (rare).</li>
+  </ul>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Pass-mode variants in CALL</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">CALL</span> <span class="str">"SUBPROG"</span> <span class="kw">USING</span>
+            <span class="kw">BY REFERENCE</span> WS-A          <span class="com">*&gt; default; modifications return</span>
+            <span class="kw">BY CONTENT</span>   WS-B          <span class="com">*&gt; copy; caller protected</span>
+            <span class="kw">BY VALUE</span>     WS-C          <span class="com">*&gt; register value (numeric only)</span></pre>
+  </div>
+
+  <p>Module 14 (Subprograms & Communication) goes deep on CALL — this is just the storage side. Together, REDEFINES + LINKAGE form the foundation of all COBOL inter-program communication.</p>
+</section>
+
+<!-- ============= 6. POINTERS ============= -->
+<section class="reveal" id="pointers">
+  <span class="section-tag">// 6. POINTERS</span>
+  <h2><span class="highlight">POINTERS</span> &amp; ADDRESS OF</h2>
+
+  <p>Most COBOL programs never use pointers. They show up in two scenarios: <strong>passing dynamically-sized data between programs</strong>, and <strong>interfacing with C/Java</strong>. But every senior should understand them — they're an interview topic.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">USAGE POINTER syntax</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">WORKING-STORAGE SECTION</span>.
+       <span class="lvl">01</span>  WS-DATA           <span class="kw">PIC</span> X(<span class="num">100</span>).
+       <span class="lvl">01</span>  WS-PTR            <span class="kw">USAGE POINTER</span>.
+
+       <span class="kw">LINKAGE SECTION</span>.
+       <span class="lvl">01</span>  LK-VIEW           <span class="kw">PIC</span> X(<span class="num">100</span>).
+
+       <span class="kw">PROCEDURE DIVISION</span>.
+      <span class="com">*&gt; --- Capture an address ---</span>
+           <span class="kw">SET</span> WS-PTR <span class="kw">TO ADDRESS OF</span> WS-DATA.
+
+      <span class="com">*&gt; --- Point a LINKAGE item at it (via SET ADDRESS) ---</span>
+           <span class="kw">SET ADDRESS OF</span> LK-VIEW <span class="kw">TO</span> WS-PTR.
+
+      <span class="com">*&gt; --- Now LK-VIEW aliases WS-DATA's bytes ---</span>
+           <span class="kw">DISPLAY</span> LK-VIEW.</pre>
+  </div>
+
+  <h3>🎯 Visual: Pointer Indirection</h3>
+
+  <div class="ptr-diagram">
+    <div class="ptr-row">
+      <span class="ptr-name">WS-DATA</span>
+      <span class="ptr-arrow">→</span>
+      <span class="ptr-target">addr 0x1000: "Hello, world..."</span>
+    </div>
+    <div class="ptr-row">
+      <span class="ptr-name">WS-PTR (POINTER)</span>
+      <span class="ptr-arrow">→</span>
+      <span class="ptr-target">value: 0x1000  (just an address)</span>
+    </div>
+    <div class="ptr-row">
+      <span class="ptr-name">LK-VIEW (after SET)</span>
+      <span class="ptr-arrow">⇒</span>
+      <span class="ptr-target">aliases addr 0x1000 → "Hello, world..."</span>
+    </div>
+  </div>
+
+  <h3>📋 POINTER Rules</h3>
+
+  <ul>
+    <li><strong>SET only</strong> — like INDEX, can't MOVE to/from a POINTER.</li>
+    <li><strong>SET P TO ADDRESS OF X</strong> captures the address of X into P.</li>
+    <li><strong>SET ADDRESS OF Y TO P</strong> makes the LINKAGE item Y refer to address P.</li>
+    <li><strong>NULL pointer</strong> — <code class="inline">SET P TO NULL</code> or compare with NULL.</li>
+    <li><strong>Pointer arithmetic</strong> — limited; use <code class="inline">SET P UP BY n</code> on some compilers.</li>
+  </ul>
+
+  <h3>🎯 The Real Use Case: Variable-Length Linkage</h3>
+
+  <p>You can't predict the size of every record at compile time. Pointers let a caller pass a variable-length area, and the callee uses ADDRESS OF on a LINKAGE item to "rebind" it as needed:</p>
+
+  <div class="code-block">
+<pre>      <span class="com">*&gt; In a callee that processes a list of records of unknown size:</span>
+       <span class="kw">SET ADDRESS OF</span> LK-CURRENT-REC <span class="kw">TO</span> LK-PTR-TO-LIST.
+       <span class="com">*&gt; Process LK-CURRENT-REC...</span>
+       <span class="kw">SET</span> LK-PTR-TO-LIST <span class="kw">UP BY</span> <span class="num">256</span>.   <span class="com">*&gt; advance by record size</span>
+       <span class="kw">SET ADDRESS OF</span> LK-CURRENT-REC <span class="kw">TO</span> LK-PTR-TO-LIST.
+       <span class="com">*&gt; Now LK-CURRENT-REC is the next record</span></pre>
+  </div>
+
+  <div class="danger-box">
+    <strong>Dangling pointer trap:</strong> If you SET a pointer to a LOCAL-STORAGE or stack item and the program returns, the pointer becomes <strong>invalid</strong>. Subsequent dereferences get garbage or storage exceptions. <strong>Pointers should reference WORKING-STORAGE or caller-passed data — never local items.</strong> This bug is rare but always painful when it strikes.
+  </div>
+</section>
+
+<!-- ============= 7. EXTERNAL ============= -->
+<section class="reveal" id="external">
+  <span class="section-tag">// 7. THE EXTERNAL CLAUSE</span>
+  <h2>The <span class="highlight">EXTERNAL</span> Clause</h2>
+
+  <p>EXTERNAL marks a data item as <strong>shared across all programs in the run unit</strong>. Multiple programs can reference the same physical storage by declaring it EXTERNAL with the same name in WORKING-STORAGE.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">EXTERNAL example - shared counter</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- In MAIN-PROG ---</span>
+       <span class="kw">WORKING-STORAGE SECTION</span>.
+       <span class="lvl">01</span>  SHARED-COUNTERS <span class="kw">EXTERNAL</span>.
+           <span class="lvl">05</span>  TOTAL-RECORDS  <span class="kw">PIC</span> 9(<span class="num">9</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+           <span class="lvl">05</span>  ERROR-COUNT    <span class="kw">PIC</span> 9(<span class="num">9</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+
+      <span class="com">*&gt; --- In SUB-PROG (called by MAIN-PROG) ---</span>
+       <span class="kw">WORKING-STORAGE SECTION</span>.
+       <span class="lvl">01</span>  SHARED-COUNTERS <span class="kw">EXTERNAL</span>.
+           <span class="lvl">05</span>  TOTAL-RECORDS  <span class="kw">PIC</span> 9(<span class="num">9</span>).
+           <span class="lvl">05</span>  ERROR-COUNT    <span class="kw">PIC</span> 9(<span class="num">9</span>).
+
+      <span class="com">*&gt; Both programs reference the SAME storage.</span>
+      <span class="com">*&gt; SUB-PROG: ADD 1 TO TOTAL-RECORDS  ← MAIN sees the increment</span></pre>
+  </div>
+
+  <h3>📋 EXTERNAL Rules</h3>
+
+  <ul>
+    <li><strong>Both programs declare EXTERNAL</strong> with matching name and structure.</li>
+    <li><strong>One physical area</strong> — modifications visible across all sharing programs.</li>
+    <li><strong>Initialized once</strong> — VALUE clauses ignored on second-and-later programs that declare it.</li>
+    <li><strong>Per-run-unit lifetime</strong> — exists for the duration of the entire job, not just one program.</li>
+  </ul>
+
+  <div class="callout warn">
+    <strong>EXTERNAL vs LINKAGE:</strong> LINKAGE = data passed via CALL (one-shot, scoped to the call). EXTERNAL = persistent shared globals (lifetime of the run unit, no parameter passing). EXTERNAL is heavier — use sparingly. Most modern shops prefer explicit CALL USING for clarity.
+  </div>
+</section>
+
+<!-- ============= 8. GLOBAL ============= -->
+<section class="reveal" id="global">
+  <span class="section-tag">// 8. THE GLOBAL CLAUSE</span>
+  <h2>The <span class="highlight">GLOBAL</span> Clause</h2>
+
+  <p>Closer to nested-program scope than EXTERNAL. GLOBAL marks a data item in an outer program as visible to <strong>nested (contained) inner programs</strong>. Different from EXTERNAL — works only with nested programs, doesn't span CALL boundaries.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">GLOBAL with nested programs</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">IDENTIFICATION DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. OUTER.
+
+       <span class="kw">DATA DIVISION</span>.
+       <span class="kw">WORKING-STORAGE SECTION</span>.
+       <span class="lvl">01</span>  WS-VISIBLE-EVERYWHERE  <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">GLOBAL</span>
+                                       <span class="kw">VALUE</span> <span class="str">"Hello"</span>.
+       <span class="lvl">01</span>  WS-OUTER-ONLY          <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="str">"Private"</span>.
+
+       <span class="kw">PROCEDURE DIVISION</span>.
+           <span class="kw">CALL</span> <span class="str">"INNER"</span>.
+           <span class="kw">GOBACK</span>.
+
+      <span class="com">*&gt; --- Nested INNER program ---</span>
+       <span class="kw">IDENTIFICATION DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. INNER.
+       <span class="kw">PROCEDURE DIVISION</span>.
+           <span class="kw">DISPLAY</span> WS-VISIBLE-EVERYWHERE.   <span class="com">*&gt; ✓ works</span>
+           <span class="com">*&gt; DISPLAY WS-OUTER-ONLY.       ← compile error: not visible</span>
+           <span class="kw">EXIT PROGRAM</span>.
+       <span class="kw">END PROGRAM</span> INNER.
+
+       <span class="kw">END PROGRAM</span> OUTER.</pre>
+  </div>
+
+  <div class="callout">
+    <strong>EXTERNAL vs GLOBAL recap:</strong>
+    <ul style="margin: 0.5rem 0 0 1.5rem;">
+      <li><strong>EXTERNAL</strong> = shared across <em>separate</em> programs in a run unit (CALLed programs)</li>
+      <li><strong>GLOBAL</strong> = visible to <em>nested</em> programs inside the same source unit</li>
+      <li><strong>(neither)</strong> = local to the program where declared</li>
+    </ul>
+    Most programs need neither — pass data explicitly via CALL USING / LINKAGE SECTION.
+  </div>
+</section>
+
+<!-- ============= 9. PROGRAMS ============= -->
+<section class="reveal" id="programs">
+  <span class="section-tag">// 9. PROGRAMS FOR THIS MODULE</span>
+  <h2>Three Programs to <span class="highlight">Lock It In</span></h2>
+
+  <div class="program-list">
+    <div class="prog">
+      <div class="prog-name">📘 M11P01_REDEFINES.cbl</div>
+      <div class="prog-desc">Topic Program 1 — REDEFINES in three patterns: simple type-conversion view, multi-format records (Header/Detail/Trailer), and the FILLER+VALUE+OCCURS+REDEFINES lookup table pattern. Verifies same bytes seen multiple ways.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">📗 M11P02_LINKAGE.cbl</div>
+      <div class="prog-desc">Topic Program 2 — A self-calling program with LINKAGE SECTION. Defines a sub-program (SUB-CALC) inside the same source that takes USING parameters, modifies them, returns. Caller shows BY REFERENCE modifications visible.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">🏆 M11C01_RECPROC.cbl</div>
+      <div class="prog-desc">Cumulative — A multi-record-type file processor combining M1-M11. Reads transactions where each record begins with a type code (H/D/T) and uses REDEFINES to interpret each type's payload. Header has a date, Detail has amounts, Trailer has totals. Full mainframe variable-format-record pattern.</div>
+    </div>
+  </div>
+
+  <h3>🖥️ Verified Output</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M11P01_REDEFINES OUTPUT (verified GnuCOBOL 3.1.2)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>--- 1. Date as one number, redefined as parts ---
+WS-DATE-FIELD: 20260509
+Same bytes, viewed via REDEFINES:
+  WS-YEAR  : 2026
+  WS-MONTH : 05
+  WS-DAY   : 09
+Combined  : 05/09/2026
+
+--- 2. Multi-format records ---
+  HEADER:  date=20260509 batch=BATCH-001
+  DETAIL:  cust=12345 amount=   $15,000.75
+  DETAIL:  cust=67890 amount=      $999.00
+  TRAILER: count=00002 total=     $159,974.00
+
+--- 3. Day-name lookup table ---
+Day 1: Sunday
+Day 4: Wednesday
+Day 7: Saturday</pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M11P02_LINKAGE OUTPUT (verified)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>--- Before CALL ---
+  Principal:        $10,000.00
+  Rate     : .0500
+  Years    : 05
+  Result   :             $0.00  (initial)
+
+  [SUBPROG] CALL #001: computing P*(1+r)^t with
+  [SUBPROG]   P=0010000.00  r=.0500  t=05
+  [SUBPROG]   Returning result via LK-RESULT
+  [SUBPROG]   (modifying caller's WS-RESULT)
+--- After CALL (subprogram modified WS-RESULT) ---
+  Principal:        $10,000.00  (unchanged)
+  Result   :        $12,762.82  (returned!)
+
+--- Second call ---
+  Principal:        $50,000.00
+  Rate     : .0700
+  Years    : 10
+  Result   :        $98,357.57</pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M11C01_RECPROC OUTPUT (verified)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>**********************************************************************
+======================================================================
+    MULTI-FORMAT RECORD PROCESSOR - M11
+       Run Date: 2026/05/10    File records: 06
+======================================================================
+
+  HEADER : Run date 20260509  Batch 'MAY-BATCH      '
+----------------------------------------------------------------------
+  DETAIL : Customer 12345   Amount    $15,000.75
+  DETAIL : Customer 67890   Amount       $999.00
+  DETAIL : Customer 11111   Amount    $25,000.00
+  DETAIL : Customer 22222   Amount     $7,500.50
+----------------------------------------------------------------------
+  TRAILER: Count 00004  Total    $48,500.25 (claimed)
+----------------------------------------------------------------------
+
+  PROCESSING SUMMARY
+----------------------------------------------------------------------
+  Total records read    :     6
+  Detail records        :     4
+  Computed total        :     $48,500.25
+
+  Trailer validation: VALIDATED OK
+======================================================================
+  REDEFINES used to view 1 buffer 3 ways:
+    Header layout : H + 8 date + 15 batch + 26 fill
+    Detail layout : D + 5 cust + 9 amt + 35 fill
+    Trailer layout: T + 5 cnt + 10 tot + 34 fill
+======================================================================</pre>
+  </div>
+
+  <p style="font-size:0.9rem; opacity:0.8; margin-top:1rem">↑ The cumulative demonstrates the classic mainframe multi-format file pattern: one 50-byte buffer, three REDEFINES aliases (Header/Detail/Trailer), dispatch via EVALUATE on the type byte, running total validated against the trailer record — <strong>computed $48,500.25 = claimed $48,500.25 → VALIDATED OK</strong>.</p>
+</section>
+
+<!-- ============= 10. INTERVIEW QUESTIONS ============= -->
+<section class="reveal" id="interview">
+  <span class="section-tag">// 10. INTERVIEW DRILL</span>
+  <h2>Module 11 <span class="highlight">Interview Questions</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q1. REDEFINES vs RENAMES?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> REDEFINES creates an alternate layout (different breakdown) over the same bytes. Same level. RENAMES (66) regroups existing contiguous fields into one logical name. Always level 66, must follow existing field boundaries.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q2. Does REDEFINES double the storage?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> No. Both items share the same bytes. <code class="inline">PIC X(8)</code> redefined as 4 PIC X(2)s = still 8 bytes total, just two views.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q3. Why no VALUE on LINKAGE items?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> LINKAGE items don't have their own storage. They alias caller-passed bytes. VALUE would imply initialization, but there's nothing to initialize — the caller controls the data.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>Q4. BY REFERENCE vs BY CONTENT vs BY VALUE?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> REFERENCE (default) = pass address; modifications visible to caller. CONTENT = pass a copy; caller protected. VALUE = pass register value (numeric COMP only, rare).</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>Q5. EXTERNAL vs GLOBAL?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> EXTERNAL = shared across separate compiled programs in the run unit. GLOBAL = visible to nested (contained) programs in the same source. Different scopes, different use cases.</p>
+    </div>
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>Q6. SET vs MOVE for POINTER?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> SET only. Use SET P TO ADDRESS OF X to capture an address. SET ADDRESS OF Y TO P to make Y alias the address. MOVE doesn't work — POINTER is a special type.</p>
+    </div>
+    <div class="card" style="--accent: #ff66b3;">
+      <h4>Q7. Can you redefine an OCCURS DEPENDING ON?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> No. ODO has variable size at runtime — REDEFINES requires fixed length. Workaround: redefine the maximum-bound fixed group, then put ODO in the redefined view (or just populate at runtime).</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q8. Multi-format file records — how?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> One generic record buffer. Multiple REDEFINES describing each format. Read into the generic buffer, inspect a discriminator field (often byte 1), use the matching alias.</p>
+    </div>
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q9. Dangling pointer — how does it happen?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> SET pointer to a LOCAL-STORAGE or stack item; that item goes out of scope; pointer references freed memory. Avoid by pointing only to WORKING-STORAGE or caller-owned data.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q10. LINKAGE SECTION storage allocation?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> None! It's a <em>map</em>, not storage. The compiler uses LINKAGE definitions to interpret bytes the caller passed. Modifying a LINKAGE field directly modifies caller memory.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 11. SUMMARY ============= -->
+<section class="reveal" id="summary">
+  <span class="section-tag">// 11. MODULE SUMMARY</span>
+  <h2>What You <span class="highlight">Locked In</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>🧠 4 Memory Sections</h4>
+      <p>WORKING-STORAGE (static), LOCAL-STORAGE (per-call), LINKAGE (caller-passed), FILE (record buffers).</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>🔄 REDEFINES</h4>
+      <p>Alternate layout on same bytes. Multi-format records, type conversion, FILLER+OCCURS lookup tables.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>🌉 LINKAGE SECTION</h4>
+      <p>The bridge to subprograms. Map for caller's bytes. No own storage. PROCEDURE DIVISION USING wires the parameters.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>👉 POINTERS</h4>
+      <p>USAGE POINTER. SET only. Variable-length linkage, C interop. Watch for dangling references.</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>🌐 EXTERNAL</h4>
+      <p>Shared across separate programs in run unit. Both declare EXTERNAL; same physical bytes.</p>
+    </div>
+    <div class="card" style="--accent: #ff66b3;">
+      <h4>🪆 GLOBAL</h4>
+      <p>Visible to nested inner programs. Different from EXTERNAL — same source, not cross-program CALL.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Coming up — Module 12:</strong> File Handling. The FILE-CONTROL clause, ASSIGN, ORGANIZATION (Sequential, Indexed, Relative), ACCESS MODE, OPEN/CLOSE, READ/WRITE/REWRITE/DELETE, file status codes (the legendary 35/37/39 family), the prime-read pattern revisited with real files, and VSAM concepts.
+  </div>
+</section>
+
+<div style="max-width:1100px; margin:0 auto; padding: 0 2rem;">
+  <div class="module-nav">
+    <a href="module-10-tables.html">
+      <span class="nav-label">← Previous</span>
+      <span class="nav-title">Module 10: Tables</span>
+    </a>
+    <a href="module-12-files.html" class="next">
+      <span class="nav-label">Next →</span>
+      <span class="nav-title">Module 12: File Handling</span>
+    </a>
+  </div>
+</div>
+
+<footer>
+  <p>🧠 Module 11 complete · Mainframe Mastery · Senior Track</p>
+</footer>
+
+<script src="../js/main.js"></script>
+</body>
+</html>

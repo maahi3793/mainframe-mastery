@@ -1,0 +1,564 @@
+{
+  "module": 5,
+  "slug": "module-05-transactions.html",
+  "title": "Data Changes & Transactions",
+  "hero_title": [
+    "Data Changes",
+    "& Transactions"
+  ],
+  "subtitle": "Use scoped writes on private banking tables, test commit and rollback, and reconcile one paired transfer.",
+  "objectives": [
+    "Predict the source and target rows for a scoped INSERT, UPDATE or DELETE.",
+    "Record affected counts beside the exact target keys and SQL diagnostics.",
+    "Use manual-commit mode, COMMIT and ROLLBACK to control a unit of work.",
+    "Trace a guarded transfer through paired balance updates and a linked evidence row.",
+    "Distinguish the original held banking batch from a private exercise that reuses its data."
+  ],
+  "preparation": [
+    "Load the same shared banking fixture used in Modules 01–03. Verify three original accounts, twelve staged transactions and their original outcomes.",
+    "Choose an approved training schema with the named M05 targets absent. Use an authorized connection with manual transaction control and a way to inspect affected counts.",
+    "Keep one connection per lab. Execute through each named checkpoint, then decide which statement runs next."
+  ],
+  "sections": [
+    {
+      "id": "write-boundary",
+      "title": "Choose the data you intend to change",
+      "source_ids": [
+        "work"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Modules 01–03 used SELECT to inspect a bank master of three accounts, twelve staged input records and twelve reference outcomes. This lesson keeps those three tables available as a read-only input. It creates four private target tables across three labs. A review queue represents an analyst's follow-up work. The two balance copies represent independent rehearsals starting from the same opening master. The transfer log attaches evidence to one reviewed source line."
+        },
+        {
+          "type": "p",
+          "text": "State the target grain, starting population and intended result before typing a write. For the queue, a target row represents one original source line eligible for follow-up. For a balance copy, a target row represents one account. For the transfer evidence, a target row represents a rehearsal of one accepted transfer from this fixed batch. The account number belongs on a balance predicate, while the source-line number belongs on queue and evidence predicates."
+        },
+        {
+          "type": "p",
+          "text": "A lab run starts in an authorized training schema with the original fixture already loaded and with the named M05 targets absent. The person executing the exercise owns SELECT access to the fixture and the required training-table privileges. Keep the schema and object names in the run evidence. That identifies exactly which tables were written and which original inputs supplied their values."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Lab",
+            "Writes",
+            "Truth used in the lab"
+          ],
+          "rows": [
+            [
+              "DB05L01",
+              "M05_QUEUE",
+              "Four rejected source lines and their COBOL reasons"
+            ],
+            [
+              "DB05L02",
+              "M05_ROLL_BAL",
+              "Three original opening balances"
+            ],
+            [
+              "DB05L03",
+              "M05_XFER_BAL and M05_XFER_LOG",
+              "Opening balances and the accepted source line 1 transfer"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "insert-shape",
+      "title": "Insert explicitly mapped values",
+      "source_ids": [
+        "insert"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "An INSERT can take literal values or the rows produced by a fullselect. In either form, write the list of target columns before supplying values. The first listed target receives the first supplied expression, followed by the rest in position order. This protects a review from a misleading coincidence where two columns accept the same type but carry different facts, such as a source and destination account ID."
+        },
+        {
+          "type": "p",
+          "text": "When working with an existing table, inspect its definition for required values and defaults. An omitted target column can receive its default when the table definition permits it. An explicit null is a data value request subject to the column's nullability. A generated key or default state can be helpful, but the target definition still decides what it means. Lab 1 inserts the queue state as OPEN so the intended start state appears in the data change itself."
+        },
+        {
+          "type": "p",
+          "text": "The lab populates its queue with INSERT followed by SELECT. Preview the SELECT separately against the fixture, with the original join predicate and filter still present. Four source-line keys should appear, with their original transaction ID and reject reason alongside the literal OPEN. Confirm that the target is the intended empty private table before attempting the insert. A sensible projection and a correct row count are two separate checks."
+        },
+        {
+          "type": "code",
+          "title": "Read-only preview of the INSERT source",
+          "text": "SELECT T.SOURCE_LINE, T.TXN_ID, 'OPEN', O.REASON\nFROM BANK_TXN AS T\nJOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE\nWHERE T.SOURCE_LINE IN (5, 8, 9, 12) AND O.STATUS = 'R'\nORDER BY T.SOURCE_LINE;"
+        }
+      ]
+    },
+    {
+      "id": "searched-update",
+      "title": "Update the row in its expected state",
+      "source_ids": [
+        "update"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use a searched UPDATE when its intended target can be identified with a search condition. For a queue transition, identify the target row by its physical source line and require its expected current state. A missing key must be investigated before changing the search condition. A found row with another state may mean someone else handled the task, or the wrong version of the data was selected. Those situations require inspection before a new write."
+        },
+        {
+          "type": "p",
+          "text": "Source lines 8 and 9 share transaction ID 00000008. An UPDATE with only that business ID would qualify both tasks when both are OPEN. Lab 1 instead identifies line 8 and requires OPEN. After a successful statement and commit, line 8 becomes REVIEWED and line 9 remains OPEN. Retaining the ledger's original duplicate is essential to show which physical occurrence the operator handled."
+        },
+        {
+          "type": "p",
+          "text": "For a balance update, an expression such as BALANCE + 100.00 uses the current stored value of the qualifying row. Pair the key with the expected prior value in these single-user rehearsals so an unexpected starting point stops the test. Select the intended prior values first, execute the write and inspect the actual count. A preview alone cannot establish that the target stayed unchanged before the write when another session can modify it."
+        },
+        {
+          "type": "code",
+          "title": "Preview the same queue condition before the update",
+          "text": "SELECT SOURCE_LINE, TXN_ID, REVIEW_STATE\nFROM M05_QUEUE\nWHERE SOURCE_LINE = 8 AND REVIEW_STATE = 'OPEN';"
+        }
+      ]
+    },
+    {
+      "id": "searched-delete",
+      "title": "Remove the intended task while preserving its source",
+      "source_ids": [
+        "delete"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The DELETE target is a table, and the search condition identifies which rows it removes. A DELETE without a restricting condition can remove every row. Copy the final condition into a read-only preview and compare both its count and target keys against the change request. Include meaningful state qualifications, just as you would for a state-changing UPDATE. Where a table has dependents, review the constraints and actions that might apply as part of the same statement."
+        },
+        {
+          "type": "p",
+          "text": "Lab 1 removes only source line 5 from its private work queue. It also requires that the task remain OPEN, its known state before this simulated removal. The original stage continues to carry its supplied destination 99999, and the outcome table still records DESTINATION ACCOUNT NOT FOUND. The lesson's final result lists outstanding or recorded tasks in the isolated queue. The sum of those tasks therefore differs from the full rejection total in the original batch."
+        },
+        {
+          "type": "p",
+          "text": "When judging a delete, look at exactly which key is absent and what remains. A final count of three in this exercise does not by itself prove that line 5 was removed, because deleting one of the other tasks would produce the same count. Compare the ordered keys 8, 9 and 12 and the review states beside them. Appropriate evidence connects the written condition to the final state."
+        },
+        {
+          "type": "callout",
+          "level": "warn",
+          "title": "Use the private object name in every write",
+          "text": "Check the SQL target immediately after INSERT INTO, UPDATE or DELETE FROM before executing the statement. BANK_TXN and BANK_OUTCOME are inputs to the lab."
+        }
+      ]
+    },
+    {
+      "id": "affected-rows",
+      "title": "Use affected counts as a gate",
+      "source_ids": [
+        "diagnostics"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The lab asks you to record the returned statement outcome and the affected row count separately from the final result table. For a client with a row count display, capture that display before running another operation. An application using GET DIAGNOSTICS can read ROW_COUNT from the previous statement. IBM documents this count for data changes as qualified rows of the statement itself, excluding additional rows affected by triggers or referential integrity actions."
+        },
+        {
+          "type": "p",
+          "text": "Derive the expected count from the proposed change. In the review queue, the insert expects four rows, the update one and the delete one. In the rollback exercise, the master copy expects three rows, followed by one provisional adjustment and one provisional removal. In the transfer exercise, the paired write expects two account rows and the evidence insert expects one event. A zero count in a one-row state change is an observation to investigate, even when the client otherwise reports execution succeeded."
+        },
+        {
+          "type": "p",
+          "text": "A count can confirm how many rows qualified without telling you whether their values match the intended result or whether the unit later committed. Check final keys, final values, and transaction disposition as well. Reconstruct the sequence of outcomes at the granularity of the SQL statements. A comparison run should be able to show whether it stopped before a commit, backed out a unit, or received a completed commit result."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Expectation",
+            "Observed",
+            "Interpretation in the lab"
+          ],
+          "rows": [
+            [
+              "Expected one row",
+              "Zero rows",
+              "Check source key and prior state before repeating"
+            ],
+            [
+              "Expected one row",
+              "Two rows",
+              "Strong sign of a scope mismatch. Roll back the pending unit"
+            ],
+            [
+              "Expected two balance rows",
+              "Two rows",
+              "Verify both specific keys, values and event evidence before commit"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unit-of-work",
+      "title": "Draw the unit-of-work boundary",
+      "source_ids": [
+        "work",
+        "commit",
+        "rollback"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A unit of work groups changes that belong together and identifies the point where they become established. In a supported Db2 interactive or batch SQL session, Db2 starts or continues the unit as SQL executes. The lab scripts use explicit COMMIT and ROLLBACK statements for the boundaries. They assume one session and no tool-generated commit after every statement. The SQL file is a sequence of statements with designated checkpoints for the learner."
+        },
+        {
+          "type": "p",
+          "text": "COMMIT finishes the current unit and commits the changes covered by it. ROLLBACK without a savepoint ends the current unit and backs out its uncommitted changes. The two commands have opposite effects on the work pending at that moment. Both begin a new unit of recovery for the process. A committed baseline belongs to an earlier unit and remains available when a later rehearsal rolls back."
+        },
+        {
+          "type": "p",
+          "text": "Sketch the two units in Lab 2. The first creates the private table and inserts the master copy, then commits. The second adjusts one account and removes another, then rolls back. The final SELECT reads the baseline left by those choices. If the initial COMMIT were omitted, a full rollback in Db2 could also back out the table definition and those baseline inserts. This is why the lab fixes the setup boundary before attempting the backout."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Point",
+            "Unit containing changes",
+            "Expected disposition"
+          ],
+          "rows": [
+            [
+              "After baseline insert",
+              "Setup",
+              "New table and copy await the first commit"
+            ],
+            [
+              "After rehearsal UPDATE and DELETE",
+              "Trial",
+              "Adjustment and removal await rollback"
+            ],
+            [
+              "After ROLLBACK",
+              "Next unit",
+              "Original private copy is visible again"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "session-autocommit",
+      "title": "Set up a session that preserves your boundaries",
+      "source_ids": [
+        "spufi",
+        "odbc"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Pick an approved SQL client that can send one statement and show its outcome while keeping the connection open in manual-commit mode. Verify the active subsystem, schema, and connection before executing the scripts. A query tool can send a new SQL connection for each request, or a driver may default to autocommit. In either case, the sequence can behave differently from the experiment, even though individual statements look identical."
+        },
+        {
+          "type": "p",
+          "text": "For general Db2 ODBC use, autocommit can end the unit after each statement. SPUFI has its own input-data-set behavior and panel. With AUTOCOMMIT set to N, IBM documents a prompt that lets you choose COMMIT, ROLLBACK or DEFER. Use the site's supported defer workflow if it retains the pending unit between submissions. Prefer a manual-commit client with dependable affected-count visibility for the transfer gates when the SPUFI workflow cannot provide that visibility before a commit."
+        },
+        {
+          "type": "p",
+          "text": "Keep editing, the option to submit a statement, and the commit action distinct. Running a member that contains COMMIT may already have advanced the boundary by the time the output is displayed. For these labs, when a guide tells you to stop at a statement and inspect status, submit only through that statement. Keep the targeted session open at the checkpoint. Then explicitly commit or roll back once you have made the documented decision."
+        },
+        {
+          "type": "callout",
+          "level": "warn",
+          "title": "Pause before COMMIT",
+          "text": "The sample SQL shows the exact statement sequence and result, and the learner checks the row counts and decides what runs next. The SQL is not an error-handling batch driver."
+        }
+      ]
+    },
+    {
+      "id": "commit-evidence",
+      "title": "Prove that the intended change is durable",
+      "source_ids": [
+        "commit",
+        "work"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Separate a successful write from a successful commit. In Lab 1, an UPDATE can finish with the expected row count while the row is still pending. The following delete and the insert may also belong to the same unit. At the designated boundary, confirm the complete proposed outcome, then run COMMIT and retain the status. A final SELECT demonstrates that the chosen states are visible again in the post-commit unit."
+        },
+        {
+          "type": "p",
+          "text": "In a manual-commit session, an optional check before the commit can inspect your own pending values. An authorized new session after a confirmed commit can verify that the intended private rows persisted beyond the original connection. Use the same data location and training schema for that comparison. If a new session sees a different table or a different input version, its outputs are not evidence about the original unit."
+        },
+        {
+          "type": "p",
+          "text": "When the connection fails while committing, treat the outcome as unknown until the data and client evidence establish what happened. A disconnected client does not by itself prove rollback or commit. Check the keyed table state and the evidence record when you regain access through the approved route. Record the original connection and its last response so the operator can distinguish a failure before requesting commit from a failure while waiting for its completion."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Observable",
+            "What it establishes"
+          ],
+          "rows": [
+            [
+              "Expected write count",
+              "The statement qualified the intended number of direct target rows"
+            ],
+            [
+              "Successful COMMIT",
+              "Db2 reported completion of the relevant transaction boundary"
+            ],
+            [
+              "Committed-state key/value read",
+              "The keyed application result agrees with the intended outcome"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "backout-and-savepoints",
+      "title": "Back out a full trial or a selected portion",
+      "source_ids": [
+        "rollback",
+        "savepoint",
+        "lock"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use full ROLLBACK in Lab 2 to undo the two pending data changes together. Inspect the exact effects it must reverse. The provisional +100.00 adjustment raises account 10001 to 1100.00 before backout. The provisional DELETE removes the zero-balance account 30003. The expected post-rollback result restores 10001 to 1000.00 and includes 30003 again with 0.00. Comparing both proves more than checking balance totals alone."
+        },
+        {
+          "type": "p",
+          "text": "A savepoint is a named marker inside the current unit. ROLLBACK TO SAVEPOINT reverses later eligible work while the unit continues. If a rehearsal has an earlier useful change and a later optional step, a savepoint can provide a controlled way to undo the optional step before deciding what happens to the whole unit. Its state is local to the current unit, and a later full commit or rollback ends that scope."
+        },
+        {
+          "type": "p",
+          "text": "For a production program, savepoint behavior requires attention to cursor usability, locks and the transaction manager. The lesson's executable demo uses full rollback in a private SQL session. A CICS or IMS application uses its environment's synchronization services where those managers coordinate resources. This lesson uses simple SQL in a permitted interactive training environment and keeps recovery for the production batch in later modules."
+        },
+        {
+          "type": "code",
+          "title": "Read as a Db2 savepoint example, beginning inside an active unit",
+          "text": "SAVEPOINT KEEP_PRIOR ON ROLLBACK RETAIN CURSORS;\n-- Execute a separately reviewed optional SQL change here.\nROLLBACK TO SAVEPOINT KEEP_PRIOR;"
+        }
+      ]
+    },
+    {
+      "id": "transfer-evidence",
+      "title": "Draw the paired transfer and its evidence",
+      "source_ids": [
+        "update",
+        "insert",
+        "commit"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Source line 1 in the staged transaction file is the T operation from 10001 to 20002 for 200.00 and its recorded outcome is A. Lab 3 isolates that one line, starts from the original opening master and uses CASE in a searched UPDATE to assign the debit and credit to their corresponding accounts. It checks the original starting values on the two target keys. The other account is outside the change predicate."
+        },
+        {
+          "type": "p",
+          "text": "The statement uses two guarded alternatives. A matching origin can qualify even when the expected destination value differs, and vice versa. This means the SQL interpreter can update one row successfully while the transfer still fails the business check. Stop before any subsequent operation, roll back the entire pending unit and investigate if the expected affected count of two differs. The same gate applies after the evidence INSERT, which selects the original line from the fixture and expects exactly one inserted row."
+        },
+        {
+          "type": "p",
+          "text": "The committed private result shows 800.00 at the origin, 700.00 at the destination and 0.00 at the third account. The debit and credit compensate in the 1500.00 account total. The evidence row reports source line 1 and the 200.00 amount on the origin result row. The reference COBOL proposal covers the full held batch, where deposits and withdrawals contribute to a different balance total."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Control",
+            "Transfer-only expectation"
+          ],
+          "rows": [
+            [
+              "DB05L03 change rows",
+              "2 balances and 1 evidence row"
+            ],
+            [
+              "Money moved",
+              "200.00 out of 10001 and 200.00 into 20002"
+            ],
+            [
+              "Balance total after the move",
+              "1500.00"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "locks-and-guarding",
+      "title": "Reason about a guard when other sessions exist",
+      "source_ids": [
+        "update",
+        "lock"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The labs assume private tables used by one learner. A program running alongside other work has an extra problem. It may read a candidate row before a second session updates it, and then attempt a write based on the earlier value. The expected prior-state predicates used here demonstrate a way to reject certain stale changes. Inspection before the write is still useful for its candidate keys. Check the actual qualification count after the write."
+        },
+        {
+          "type": "p",
+          "text": "Db2 can use locks to preserve consistency. An uncommitted writer may make a competing operation wait under the current access, isolation and locking conditions. Holding a pending unit while waiting for a long manual decision can extend contention. For the short training run, plan the checks before starting, keep the work grouped where it needs atomicity, and resolve each transaction promptly within the intended environment."
+        },
+        {
+          "type": "p",
+          "text": "The transaction boundary must preserve the business invariant. Splitting a transfer into two commits creates a durable moment where its debit is present without its credit. Committing separate DML statements early only to release resources increases the risk of inconsistent data. Choose boundaries that keep a business operation together and leave the fuller analysis of lock duration, access paths and restartable units to the dedicated later lessons."
+        }
+      ]
+    },
+    {
+      "id": "repeat-and-merge",
+      "title": "Recognize a retry and match the right identity",
+      "source_ids": [
+        "insert",
+        "merge"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Each downloadable lab assumes newly named private tables. Reusing those names in the same schema may fail at CREATE TABLE or encounter already committed rows. For a new training run, have the same fixture in a fresh private schema, or use distinct private target names consistently in every statement. Review the last confirmed disposition before choosing how to recreate a rehearsal. Avoid running the file again as an automatic response to ambiguous commit status."
+        },
+        {
+          "type": "p",
+          "text": "The unique source-line key on M05_XFER_LOG demonstrates one point of duplicate detection under the scope of a single batch. A real intake restarted after partial processing needs an identity that also includes its batch or other durable business scope. A physical source line repeats naturally in a different input. A transaction ID can also be repeated or rejected in this fixture, so decide which identity describes the particular source record and which identifies the intended business operation."
+        },
+        {
+          "type": "p",
+          "text": "MERGE is a useful later implementation option when matching source rows to existing target rows and assigning different actions. Its matching condition, source uniqueness and change cardinality still have to be designed. A source at the wrong grain can match more target events than intended or present multiple candidates for one target. One command does not remove the requirement to design the encompassing unit, verify status or handle restart. This lesson writes explicit INSERT, UPDATE and DELETE so those checks remain visible."
+        }
+      ]
+    },
+    {
+      "id": "walk-three",
+      "title": "Walk the complete checkpoint sequence",
+      "source_ids": [],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start with Lab 1 and record the sample queue keys. Preview the four originals and the single-row predicates, then execute the statements in one manual-commit session. The count sequence is four inserts, one updated line and one removed line. Retain the approved commit outcome and compare the exact three output rows. This first run gives you a written trace from a scope statement to a committed set of rows."
+        },
+        {
+          "type": "p",
+          "text": "Run Lab 2 with a separate new target and name the two transaction units on the evidence sheet. Verify the three opening rows before the first commit. Observe the update and removal within the later unit and close that unit with rollback. The final result must match the original master in both identities and balance values. Record which evidence belongs to the baseline and which describes the provisional trial."
+        },
+        {
+          "type": "p",
+          "text": "Run Lab 3 with both fresh private targets and stop at the update and evidence-insert checkpoints. Require two and one respectively and verify the resulting transfer evidence before committing. If the client reports a mismatch, the intended lab result is a backed-out operation and a diagnosis of the cause. On the successful path, compare the committed account rows, the source-line linkage and the conserved account total. Each checkpoint narrows a different kind of error."
+        }
+      ]
+    },
+    {
+      "id": "collect-evidence",
+      "title": "Keep a trace another learner can replay",
+      "source_ids": [
+        "diagnostics",
+        "commit",
+        "rollback"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Finish the worksheet by recording your training location and schema, the source revision, the starting state, and the target names. For every write provide the allowed keys, expected count, observed count, and any diagnostic message. Keep the boundary descriptions explicit. The worksheet should show whether a COMMIT or ROLLBACK was requested and what the actual result was. Preserve the output from the subsequent read separately."
+        },
+        {
+          "type": "p",
+          "text": "A mismatch has more than one possible source. An incorrect candidate population can come from the wrong fixture or a join predicate that changed grain. A correct candidate population followed by an unexpected write count can come from a stale guard, wrong qualification or reused target. A correct write count followed by a wrong post-rollback state can come from mixed sessions or autocommit. Use that distinction to decide which layer of evidence you should inspect next."
+        },
+        {
+          "type": "p",
+          "text": "Compare the shared input counts and recorded acceptance status again before handing off the exercise. The reference fixture still has three accounts, twelve input transactions, and twelve outcomes, split into four accepted and eight rejected. The private queue is a workflow projection and the private balances serve rehearsal only. Bring this distinction forward to the next module, where deeper SQL reconciliation compares source evidence with derived results and accounts for missing matches."
+        }
+      ]
+    }
+  ],
+  "run_steps": [
+    "Review the current schema, expected qualification and client commit mode before creating any practice table.",
+    "Execute the statements in order one at a time. Confirm each count before continuing to the next data change or boundary.",
+    "Send COMMIT only for the completed work that passed its checks. At a mismatch or SQL error, roll back pending work and record the evidence.",
+    "Compare the final SELECT with the expected result file and record the actual SQL and commit or rollback results separately."
+  ],
+  "recap": [
+    "Trace the expected and observed row counts for targeted writes.",
+    "Explain why an explicit setup commit survives rollback of a later unit.",
+    "Demonstrate both rollback restoration and a committed transfer by key and value.",
+    "Describe why an unknown commit outcome needs verified state before retry."
+  ],
+  "limitations": [
+    "The supplied expected results model the successful paths and the planned rollback in a private manual-commit training session.",
+    "Execute each statement through the described gates. Automatic transaction control, live bank tables and an externally coordinated unit of work require their own environment-specific procedures.",
+    "The transfer replays one accepted source line in isolation. The mixed original COBOL/JCL proposal contains eight rejects and remains a held case."
+  ],
+  "sources": [
+    {
+      "id": "insert",
+      "title": "IBM Db2 13 for z/OS · INSERT statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-insert",
+      "context": "Column lists, VALUES, and inserting the rows produced by a fullselect."
+    },
+    {
+      "id": "update",
+      "title": "IBM Db2 13 for z/OS · UPDATE statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-update",
+      "context": "Searched updates and qualification of the target rows."
+    },
+    {
+      "id": "delete",
+      "title": "IBM Db2 13 for z/OS · DELETE statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-delete",
+      "context": "Searched deletes, including how the search condition controls target scope."
+    },
+    {
+      "id": "work",
+      "title": "IBM Db2 13 for z/OS · Units of recovery and points of consistency",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=made-units-recovery-points-consistency",
+      "context": "A transaction boundary creates a point of consistency in Db2."
+    },
+    {
+      "id": "commit",
+      "title": "IBM Db2 13 for z/OS · COMMIT statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit",
+      "context": "The scope of a commit and effects on the unit of recovery."
+    },
+    {
+      "id": "rollback",
+      "title": "IBM Db2 13 for z/OS · ROLLBACK statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback",
+      "context": "Full rollback and rollback to a named savepoint."
+    },
+    {
+      "id": "savepoint",
+      "title": "IBM Db2 13 for z/OS · SAVEPOINT statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-savepoint",
+      "context": "Named markers within a unit of recovery and cursor and lock qualifications."
+    },
+    {
+      "id": "diagnostics",
+      "title": "IBM Db2 13 for z/OS · GET DIAGNOSTICS statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics",
+      "context": "The source and meaning of ROW_COUNT for data-change statements."
+    },
+    {
+      "id": "spufi",
+      "title": "IBM Db2 13 for z/OS · The SPUFI panel",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=spufi-panel",
+      "context": "Input line widths and the SPUFI AUTOCOMMIT and DEFER controls."
+    },
+    {
+      "id": "odbc",
+      "title": "IBM Db2 13 for z/OS · Commit and rollback in Db2 ODBC",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=odbc-commit-rollback-in-db2",
+      "context": "The differences between autocommit and manual transaction control in a client."
+    },
+    {
+      "id": "lock",
+      "title": "IBM Db2 13 for z/OS · Locking, commit, and rollback",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recovery-locking-commit-rollback",
+      "context": "Consistency and lock management at transaction boundaries."
+    },
+    {
+      "id": "merge",
+      "title": "IBM Db2 13 for z/OS · MERGE statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-merge",
+      "context": "Matched and unmatched branches and source-to-target row restrictions."
+    }
+  ],
+  "capstone_connection": "The shared fixture preserves all twelve original COBOL Module 15 inputs and their accepted and rejected outcomes. This module reuses four of those rejects for a private work queue and replays source line 1 in isolation, using the same three opening balances. JCL Module 17 runs the original held proposal, whose $1673.45 total also includes accepted deposits and withdrawals."
+}

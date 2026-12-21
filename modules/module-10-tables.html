@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Module 10 — Arrays & Tables · Mainframe Mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css">
+<style>
+  /* Table cell visualization */
+  .table-viz {
+    background: #0d0220;
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 10px;
+    padding: 1.25rem;
+    margin: 1rem 0;
+    overflow-x: auto;
+  }
+  .table-cells {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    margin: 0.6rem 0;
+  }
+  .table-cell {
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.3);
+    color: #00d4ff;
+    padding: 8px 6px;
+    text-align: center;
+    min-width: 56px;
+    font-size: 0.85rem;
+    border-radius: 5px;
+    position: relative;
+  }
+  .table-cell .idx {
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.7rem;
+    opacity: 0.7;
+    color: #6b6b8a;
+  }
+  .table-cell.match {
+    background: rgba(255,170,0,0.2);
+    border-color: #ffaa00;
+    color: #ffaa00;
+    font-weight: 700;
+  }
+  .table-cell.search {
+    background: rgba(255,102,179,0.15);
+    border-color: #ff66b3;
+    color: #ff66b3;
+  }
+
+  /* Comparison cards */
+  .vs-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 1.5rem 0;
+  }
+  .vs-card {
+    background: linear-gradient(135deg, rgba(0,212,255,0.08), rgba(121,40,202,0.08));
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 12px;
+    padding: 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .vs-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent, #00d4ff);
+  }
+  .vs-card h4 {
+    color: var(--accent, #00d4ff);
+    font-family: 'JetBrains Mono', monospace;
+    margin: 0 0 0.6rem 0;
+  }
+  .vs-card .pros { color: #27c93f; }
+  .vs-card .cons { color: #ff5f56; }
+
+  /* Search complexity diagram */
+  .complex-bar {
+    display: flex;
+    align-items: center;
+    margin: 0.6rem 0;
+    gap: 1rem;
+  }
+  .complex-bar .lname {
+    min-width: 180px;
+    font-family: 'JetBrains Mono', monospace;
+    color: #00d4ff;
+    font-size: 0.9rem;
+  }
+  .complex-bar .lgraph {
+    flex: 1;
+    height: 22px;
+    background: rgba(0,212,255,0.1);
+    border-radius: 11px;
+    overflow: hidden;
+    position: relative;
+  }
+  .complex-bar .lfill {
+    height: 100%;
+    background: linear-gradient(90deg, #00d4ff, #7928ca);
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 8px;
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  /* Bounds warning */
+  .bounds-warning {
+    background: linear-gradient(135deg, rgba(255,95,86,0.15), rgba(255,0,128,0.08));
+    border: 2px solid #ff5f56;
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 1.5rem 0;
+    position: relative;
+  }
+  .bounds-warning::before {
+    content: '🚨 BOUNDS BUG';
+    position: absolute;
+    top: -14px;
+    left: 1rem;
+    background: #ff5f56;
+    color: white;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-weight: 700;
+    font-size: 0.78rem;
+    letter-spacing: 1.5px;
+  }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<nav class="top-nav">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">⚡ Mainframe Mastery</a>
+    <div class="nav-links">
+      <a href="../index.html">Home</a>
+      <a href="module-01-intro.html">M01</a>
+      <a href="module-02-structure.html">M02</a>
+      <a href="module-03-divisions.html">M03</a>
+      <a href="module-04-data.html">M04</a>
+      <a href="module-05-picture.html">M05</a>
+      <a href="module-06-usage.html">M06</a>
+      <a href="module-07-statements.html">M07</a>
+      <a href="module-08-arith.html">M08</a>
+      <a href="module-09-perform.html">M09</a>
+      <a href="module-10-tables.html">M10</a>
+      <a href="../index.html#roadmap">All</a>
+      <a href="../interview-prep/questions.html">Interview</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+
+<header class="hero">
+  <div class="badge">📊 Module 10 of 15</div>
+  <h1 class="main-title">Arrays<br>&amp; Tables</h1>
+  <p class="subtitle">OCCURS for arrays, multi-dimensional tables, OCCURS DEPENDING ON for variable length, subscripts vs INDEX, SEARCH (linear) and SEARCH ALL (binary). Plus the classic "subscript out of range" bug.</p>
+</header>
+
+<section class="reveal">
+  <div class="section-nav">
+    <a href="#tables">Tables in COBOL</a>
+    <a href="#occurs">OCCURS</a>
+    <a href="#multi-dim">Multi-Dim</a>
+    <a href="#subscripts">Subscripts</a>
+    <a href="#index">INDEX</a>
+    <a href="#sub-vs-idx">Subscript vs Index</a>
+    <a href="#odo">OCCURS DEPENDING</a>
+    <a href="#search">SEARCH</a>
+    <a href="#search-all">SEARCH ALL</a>
+    <a href="#bounds">Bounds Bugs</a>
+    <a href="#programs">Programs</a>
+    <a href="#interview">Interview</a>
+  </div>
+</section>
+
+<!-- ============= 1. TABLES IN COBOL ============= -->
+<section class="reveal" id="tables">
+  <span class="section-tag">// 1. INTRODUCTION</span>
+  <h2>Why Tables in <span class="highlight">COBOL</span></h2>
+
+  <p>COBOL doesn't say "array" — it says <strong>table</strong>. Same concept: a fixed-size collection of identically-structured items addressed by a position number. Tables are everywhere in business COBOL — month names, tax brackets, lookup codes, line items, daily aggregates.</p>
+
+  <div class="callout info">
+    <strong>The terminology:</strong> "Array" and "table" mean the same thing in COBOL. The standard uses "table"; programmers use both interchangeably. The position number is called a <strong>subscript</strong> (or <strong>index</strong> if you used USAGE INDEX). Tables are declared with the <code class="inline">OCCURS</code> clause attached to a regular data definition.
+  </div>
+
+  <h3>📋 What COBOL Tables Can Do</h3>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>📐 Fixed-size by default</h4>
+      <p>Most tables have a compile-time size. <code class="inline">OCCURS 12 TIMES</code> = exactly 12 entries.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>📊 Up to 7 dimensions</h4>
+      <p>Multi-dimensional via nested OCCURS (most code stays at 1-3 dimensions).</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>🔢 Variable length</h4>
+      <p>OCCURS DEPENDING ON for runtime-determined size — within a max bound.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>🔍 Built-in SEARCH</h4>
+      <p>Linear SEARCH and binary SEARCH ALL are part of the language — no library needed.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 2. OCCURS ============= -->
+<section class="reveal" id="occurs">
+  <span class="section-tag">// 2. THE OCCURS CLAUSE</span>
+  <h2>The <span class="highlight">OCCURS</span> Clause</h2>
+
+  <p>OCCURS is attached to a data item to declare it as a repeating element. The level number must be 02-49 (not 01, not 77, not 88) — because OCCURS turns it into a sub-element of an enclosing group.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Basic OCCURS examples</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- Simple table of single elements ---</span>
+       <span class="lvl">01</span>  WS-MONTHS-TABLE.
+           <span class="lvl">05</span>  WS-MONTH <span class="kw">PIC</span> X(<span class="num">9</span>) <span class="kw">OCCURS</span> <span class="num">12</span> <span class="kw">TIMES</span>.
+
+      <span class="com">*&gt; Now WS-MONTH(1) through WS-MONTH(12) each hold 9 chars</span>
+      <span class="com">*&gt; Total storage: 12 * 9 = 108 bytes</span>
+
+      <span class="com">*&gt; --- Initialize with REDEFINES ---</span>
+       <span class="lvl">01</span>  WS-MONTH-VALUES.
+           <span class="lvl">05</span>  <span class="kw">FILLER</span> <span class="kw">PIC</span> X(<span class="num">9</span>) <span class="kw">VALUE</span> <span class="str">"January  "</span>.
+           <span class="lvl">05</span>  <span class="kw">FILLER</span> <span class="kw">PIC</span> X(<span class="num">9</span>) <span class="kw">VALUE</span> <span class="str">"February "</span>.
+           <span class="lvl">05</span>  <span class="kw">FILLER</span> <span class="kw">PIC</span> X(<span class="num">9</span>) <span class="kw">VALUE</span> <span class="str">"March    "</span>.
+                                          <span class="com">*&gt; ...etc</span>
+       <span class="lvl">01</span>  WS-MONTHS <span class="kw">REDEFINES</span> WS-MONTH-VALUES.
+           <span class="lvl">05</span>  WS-MONTH-NAME <span class="kw">PIC</span> X(<span class="num">9</span>) <span class="kw">OCCURS</span> <span class="num">12</span>.</pre>
+  </div>
+
+  <h3>📦 Tables of Group Items</h3>
+
+  <p>Most real-world tables aren't single fields — they're records with multiple fields per entry:</p>
+
+  <div class="code-block">
+<pre>       <span class="lvl">01</span>  WS-EMPLOYEES.
+           <span class="lvl">05</span>  WS-EMPLOYEE <span class="kw">OCCURS</span> <span class="num">100</span> <span class="kw">TIMES</span>.
+               <span class="lvl">10</span>  WS-EMP-ID    <span class="kw">PIC</span> 9(<span class="num">5</span>).
+               <span class="lvl">10</span>  WS-EMP-NAME  <span class="kw">PIC</span> X(<span class="num">25</span>).
+               <span class="lvl">10</span>  WS-EMP-DEPT  <span class="kw">PIC</span> X(<span class="num">10</span>).
+               <span class="lvl">10</span>  WS-EMP-SAL   <span class="kw">PIC</span> S9(<span class="num">7</span>)V99 <span class="kw">COMP-3</span>.
+
+      <span class="com">*&gt; Now WS-EMPLOYEE(1) is a 45-byte group: id+name+dept+sal</span>
+      <span class="com">*&gt; WS-EMP-ID(1) is the ID of employee 1</span>
+      <span class="com">*&gt; Total: 100 * (5+25+10+5) = 4500 bytes</span></pre>
+  </div>
+
+  <div class="callout warn">
+    <strong>OCCURS rules:</strong> The level must be 02-49 (you can't put OCCURS on 01 or 77 directly). The OCCURS count is fixed at compile time (unless you use OCCURS DEPENDING ON). Multiple FILLER VALUE clauses or COPY books typically pre-populate the table — direct VALUE on an OCCURS item only works for entries-at-declaration in some compilers (often with VALUE clauses on the OCCURS item, since COBOL 2002).
+  </div>
+</section>
+
+<!-- ============= 3. MULTI-DIMENSIONAL ============= -->
+<section class="reveal" id="multi-dim">
+  <span class="section-tag">// 3. MULTI-DIMENSIONAL TABLES</span>
+  <h2><span class="highlight">Multi-Dimensional</span> Tables</h2>
+
+  <p>Nest OCCURS clauses to create 2D, 3D, ... up to 7D tables. Each dimension needs its own subscript when accessed.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">2D and 3D tables</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- 2D: tax brackets by state and income tier ---</span>
+       <span class="lvl">01</span>  WS-TAX-TABLE.
+           <span class="lvl">05</span>  WS-STATE <span class="kw">OCCURS</span> <span class="num">50</span> <span class="kw">TIMES</span>.
+               <span class="lvl">10</span>  WS-TAX-BRACKET <span class="kw">OCCURS</span> <span class="num">5</span> <span class="kw">TIMES</span>.
+                   <span class="lvl">15</span>  WS-LOW-LIMIT  <span class="kw">PIC</span> 9(<span class="num">7</span>).
+                   <span class="lvl">15</span>  WS-RATE       <span class="kw">PIC</span> V9(<span class="num">5</span>).
+
+      <span class="com">*&gt; Access: WS-RATE(state, bracket)</span>
+      <span class="com">*&gt;   WS-RATE(5, 3) = 3rd bracket for state 5</span>
+      <span class="com">*&gt; Total: 50 * 5 * (7+5) = 3,000 bytes</span>
+
+      <span class="com">*&gt; --- 3D: monthly sales by region/store/product ---</span>
+       <span class="lvl">01</span>  WS-SALES-CUBE.
+           <span class="lvl">05</span>  WS-REGION <span class="kw">OCCURS</span> <span class="num">4</span> <span class="kw">TIMES</span>.
+               <span class="lvl">10</span>  WS-STORE <span class="kw">OCCURS</span> <span class="num">10</span> <span class="kw">TIMES</span>.
+                   <span class="lvl">15</span>  WS-PRODUCT-AMT <span class="kw">OCCURS</span> <span class="num">100</span> <span class="kw">TIMES</span>
+                                       <span class="kw">PIC</span> S9(<span class="num">9</span>)V99 <span class="kw">COMP-3</span>.
+
+      <span class="com">*&gt; Access: WS-PRODUCT-AMT(region, store, product)</span></pre>
+  </div>
+
+  <h3>🎯 Memory Layout (Row-Major)</h3>
+
+  <p>COBOL stores multi-D tables in <strong>row-major order</strong> — outer dimension varies slowest, inner dimension varies fastest. For <code class="inline">T(i, j)</code> with j fastest, the bytes go: T(1,1), T(1,2), T(1,3), ..., T(1,N), T(2,1), T(2,2), ...</p>
+
+  <div class="callout">
+    <strong>Performance tip:</strong> When iterating, loop the rightmost (innermost) subscript fastest for cache friendliness. <code class="inline">PERFORM VARYING i AFTER j</code> matches storage order — i changes slowly, j changes fast.
+  </div>
+</section>
+
+<!-- ============= 4. SUBSCRIPTS ============= -->
+<section class="reveal" id="subscripts">
+  <span class="section-tag">// 4. SUBSCRIPTS</span>
+  <h2><span class="highlight">Subscripts</span></h2>
+
+  <p>A subscript is the position number used to access a table element. It can be a literal, a data item, or an arithmetic expression. <strong>1-indexed</strong> (the first element is position 1, not 0).</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Subscript forms</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="lvl">01</span>  WS-AMOUNTS.
+           <span class="lvl">05</span>  WS-AMT <span class="kw">PIC</span> 9(<span class="num">5</span>) <span class="kw">OCCURS</span> <span class="num">10</span>.
+       <span class="lvl">77</span>  WS-I    <span class="kw">PIC</span> 9(<span class="num">2</span>) <span class="kw">VALUE</span> <span class="num">3</span>.
+
+      <span class="com">*&gt; --- Literal subscript ---</span>
+       <span class="kw">DISPLAY</span> WS-AMT(<span class="num">1</span>).         <span class="com">*&gt; first element</span>
+       <span class="kw">DISPLAY</span> WS-AMT(<span class="num">10</span>).        <span class="com">*&gt; last element</span>
+
+      <span class="com">*&gt; --- Variable subscript ---</span>
+       <span class="kw">DISPLAY</span> WS-AMT(WS-I).      <span class="com">*&gt; the 3rd element</span>
+
+      <span class="com">*&gt; --- Arithmetic in subscript (limited) ---</span>
+       <span class="kw">DISPLAY</span> WS-AMT(WS-I + <span class="num">1</span>).  <span class="com">*&gt; the 4th element (newer COBOL)</span>
+
+      <span class="com">*&gt; --- Multiple subscripts ---</span>
+       <span class="kw">DISPLAY</span> WS-CELL(WS-ROW, WS-COL).
+       <span class="kw">DISPLAY</span> WS-CELL(<span class="num">3</span>, <span class="num">5</span>).</pre>
+  </div>
+
+  <div class="callout warn">
+    <strong>1-indexed, not 0-indexed.</strong> <code class="inline">WS-AMT(1)</code> is the first element. <code class="inline">WS-AMT(0)</code> is invalid (out of range). Coming from C/Java/Python? This is your #1 source of off-by-one bugs in COBOL. Loops typically run <code class="inline">FROM 1 BY 1 UNTIL i &gt; size</code>.
+  </div>
+</section>
+
+<!-- ============= 5. INDEX ============= -->
+<section class="reveal" id="index">
+  <span class="section-tag">// 5. INDEX (USAGE INDEX)</span>
+  <h2><span class="highlight">INDEX</span> Names</h2>
+
+  <p>An INDEX is COBOL's specialized table-position type. It looks like a subscript but is faster — the compiler stores it as a pre-multiplied byte offset, eliminating the multiply needed to convert position number to memory address.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Defining and using INDEX</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- Method 1: INDEXED BY clause on the OCCURS ---</span>
+       <span class="lvl">01</span>  WS-EMPLOYEES.
+           <span class="lvl">05</span>  WS-EMP <span class="kw">OCCURS</span> <span class="num">100</span> <span class="kw">TIMES</span>
+                  <span class="kw">INDEXED BY</span> EMP-IDX.    <span class="com">*&gt; EMP-IDX is the index</span>
+               <span class="lvl">10</span>  WS-EMP-ID    <span class="kw">PIC</span> 9(<span class="num">5</span>).
+               <span class="lvl">10</span>  WS-EMP-NAME  <span class="kw">PIC</span> X(<span class="num">25</span>).
+
+      <span class="com">*&gt; --- Method 2: standalone INDEX item ---</span>
+       <span class="lvl">77</span>  WS-MY-IDX <span class="kw">USAGE INDEX</span>.   <span class="com">*&gt; rare; usually use INDEXED BY</span>
+
+      <span class="com">*&gt; --- Manipulate with SET (not MOVE!) ---</span>
+       <span class="kw">SET</span> EMP-IDX <span class="kw">TO</span> <span class="num">1</span>.            <span class="com">*&gt; initialize</span>
+       <span class="kw">SET</span> EMP-IDX <span class="kw">UP BY</span> <span class="num">1</span>.         <span class="com">*&gt; increment</span>
+       <span class="kw">SET</span> EMP-IDX <span class="kw">DOWN BY</span> <span class="num">1</span>.       <span class="com">*&gt; decrement</span>
+
+      <span class="com">*&gt; --- Use it the same way as a subscript ---</span>
+       <span class="kw">DISPLAY</span> WS-EMP-NAME(EMP-IDX).</pre>
+  </div>
+
+  <h3>📋 INDEX Rules</h3>
+
+  <ul>
+    <li><strong>Cannot MOVE to/from an INDEX</strong> — only SET. Indexes aren't regular numeric data.</li>
+    <li><strong>Can compare two indexes</strong> with relational operators.</li>
+    <li><strong>Cannot DISPLAY directly</strong> in many compilers — convert to numeric first via <code class="inline">SET WS-NUM TO INDEX-NAME</code>.</li>
+    <li><strong>Must use SET UP BY / DOWN BY</strong> for arithmetic — not ADD/SUBTRACT.</li>
+    <li><strong>SEARCH and SEARCH ALL require INDEX names</strong> — not subscripts.</li>
+  </ul>
+</section>
+
+<!-- ============= 6. SUBSCRIPT VS INDEX ============= -->
+<section class="reveal" id="sub-vs-idx">
+  <span class="section-tag">// 6. SUBSCRIPT vs INDEX — THE DEBATE</span>
+  <h2><span class="highlight">Subscript vs INDEX</span> — Which to Use?</h2>
+
+  <div class="vs-grid">
+    <div class="vs-card" style="--accent: #00d4ff;">
+      <h4>📐 Subscript (PIC 9 variable)</h4>
+      <p style="margin: 0.4rem 0; font-size: 0.92rem;">A regular numeric data item used as a position. Multiplied at runtime to get byte offset.</p>
+      <p class="pros" style="margin-top: 0.6rem;"><strong>✅ Pros:</strong></p>
+      <ul style="margin: 0; padding-left: 1.2rem; font-size: 0.88rem;">
+        <li>Easy to MOVE, ADD, COMPUTE on</li>
+        <li>Easy to DISPLAY for debugging</li>
+        <li>Works across multiple tables</li>
+      </ul>
+      <p class="cons" style="margin-top: 0.5rem;"><strong>❌ Cons:</strong></p>
+      <ul style="margin: 0; padding-left: 1.2rem; font-size: 0.88rem;">
+        <li>Slower (compiler must multiply by element size)</li>
+        <li>Can't be used with SEARCH/SEARCH ALL</li>
+      </ul>
+    </div>
+    <div class="vs-card" style="--accent: #ff66b3;">
+      <h4>🚀 INDEX (INDEXED BY)</h4>
+      <p style="margin: 0.4rem 0; font-size: 0.92rem;">A specialized type holding a pre-multiplied byte offset. Direct address arithmetic.</p>
+      <p class="pros" style="margin-top: 0.6rem;"><strong>✅ Pros:</strong></p>
+      <ul style="margin: 0; padding-left: 1.2rem; font-size: 0.88rem;">
+        <li>Faster (no multiplication needed)</li>
+        <li>Required for SEARCH and SEARCH ALL</li>
+        <li>Tied to specific table — type safety</li>
+      </ul>
+      <p class="cons" style="margin-top: 0.5rem;"><strong>❌ Cons:</strong></p>
+      <ul style="margin: 0; padding-left: 1.2rem; font-size: 0.88rem;">
+        <li>Need SET (not MOVE), UP BY (not ADD)</li>
+        <li>Can't DISPLAY directly</li>
+        <li>Bound to one table</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Senior interview answer:</strong> "Use INDEX for high-frequency table access (loops over large tables), since the precomputed offset is faster. Use subscripts when you need flexibility (sharing the position across tables, easier debugging, simpler arithmetic). For SEARCH/SEARCH ALL, you must use INDEX. <strong>Most modern COBOL uses INDEXED BY</strong>, with subscripts only for cross-table situations."
+  </div>
+</section>
+
+<!-- ============= 7. OCCURS DEPENDING ON ============= -->
+<section class="reveal" id="odo">
+  <span class="section-tag">// 7. OCCURS DEPENDING ON</span>
+  <h2><span class="highlight">OCCURS DEPENDING ON</span> (ODO)</h2>
+
+  <p>Variable-length tables. The actual size is determined at runtime by another data item. Common in file records where the number of line items per order varies.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">OCCURS DEPENDING ON syntax</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="lvl">01</span>  WS-ORDER.
+           <span class="lvl">05</span>  WS-ORDER-ID      <span class="kw">PIC</span> X(<span class="num">10</span>).
+           <span class="lvl">05</span>  WS-LINE-COUNT    <span class="kw">PIC</span> 9(<span class="num">3</span>).
+           <span class="lvl">05</span>  WS-LINE <span class="kw">OCCURS</span> <span class="num">1</span> <span class="kw">TO</span> <span class="num">100</span> <span class="kw">TIMES</span>
+                       <span class="kw">DEPENDING ON</span> WS-LINE-COUNT
+                       <span class="kw">INDEXED BY</span> LINE-IDX.
+               <span class="lvl">10</span>  WS-LINE-SKU    <span class="kw">PIC</span> X(<span class="num">10</span>).
+               <span class="lvl">10</span>  WS-LINE-QTY    <span class="kw">PIC</span> 9(<span class="num">5</span>).
+               <span class="lvl">10</span>  WS-LINE-PRICE  <span class="kw">PIC</span> S9(<span class="num">7</span>)V99 <span class="kw">COMP-3</span>.
+
+      <span class="com">*&gt; If WS-LINE-COUNT = 5, only 5 entries are valid (1-5).</span>
+      <span class="com">*&gt; Accessing WS-LINE(6) would be out of bounds even though</span>
+      <span class="com">*&gt; the field can hold up to 100.</span></pre>
+  </div>
+
+  <h3>📋 ODO Rules &amp; Gotchas</h3>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>📐 Bounds</h4>
+      <p>Specify minimum and maximum: <code class="inline">OCCURS 1 TO 100 TIMES</code>. Storage allocated for max; logical size limited by DEPENDING field.</p>
+    </div>
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>⚠️ Variable-length record</h4>
+      <p>Adding ODO to a record makes its size variable. Tools that read/write the record must handle this.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>🎯 Position rule</h4>
+      <p>Anything <em>after</em> an ODO field has a variable offset. Old IBM rule: only one ODO per record, and only at the end.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>🆕 Modern relaxed</h4>
+      <p>COBOL 2002+ allows complex ODO (multiple ODOs, ODO with following items). Use cautiously — old shops still enforce the strict rule.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 8. SEARCH ============= -->
+<section class="reveal" id="search">
+  <span class="section-tag">// 8. THE SEARCH STATEMENT</span>
+  <h2>The <span class="highlight">SEARCH</span> Statement (Linear)</h2>
+
+  <p>Linear scan from current INDEX position to end of table. Stops on first match. O(n) complexity. Works on any table — sorted or unsorted.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">SEARCH syntax</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="lvl">01</span>  WS-EMPLOYEES.
+           <span class="lvl">05</span>  WS-EMP <span class="kw">OCCURS</span> <span class="num">100</span> <span class="kw">TIMES</span>
+                  <span class="kw">INDEXED BY</span> EMP-IDX.
+               <span class="lvl">10</span>  WS-EMP-ID    <span class="kw">PIC</span> 9(<span class="num">5</span>).
+               <span class="lvl">10</span>  WS-EMP-NAME  <span class="kw">PIC</span> X(<span class="num">25</span>).
+
+       <span class="lvl">01</span>  WS-TARGET-ID   <span class="kw">PIC</span> 9(<span class="num">5</span>) <span class="kw">VALUE</span> <span class="num">12345</span>.
+
+       <span class="kw">SET</span> EMP-IDX <span class="kw">TO</span> <span class="num">1</span>.    <span class="com">*&gt; required: must initialize before SEARCH</span>
+
+       <span class="kw">SEARCH</span> WS-EMP
+           <span class="kw">AT END</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Employee not found"</span>
+           <span class="kw">WHEN</span> WS-EMP-ID(EMP-IDX) = WS-TARGET-ID
+               <span class="kw">DISPLAY</span> <span class="str">"Found: "</span> WS-EMP-NAME(EMP-IDX)
+       <span class="kw">END-SEARCH</span>.</pre>
+  </div>
+
+  <h3>🎯 Visual: Linear SEARCH</h3>
+
+  <div class="table-viz">
+    <p style="font-size:0.85rem; opacity:0.85; margin-bottom:0.6rem;">Searching for ID = 12345 in an unsorted table:</p>
+    <div class="table-cells">
+      <div class="table-cell"><span class="idx">1</span>10001</div>
+      <div class="table-cell search"><span class="idx">2</span>10002</div>
+      <div class="table-cell search"><span class="idx">3</span>15555</div>
+      <div class="table-cell search"><span class="idx">4</span>11111</div>
+      <div class="table-cell match"><span class="idx">5</span>12345</div>
+      <div class="table-cell"><span class="idx">6</span>13579</div>
+    </div>
+    <p style="font-size:0.82rem; opacity:0.75; margin-top:0.4rem;">Steps: idx=1 (no), 2 (no), 3 (no), 4 (no), 5 (match!). Total: 5 comparisons.</p>
+  </div>
+
+  <h3>📋 SEARCH Rules</h3>
+
+  <ul>
+    <li><strong>Must use INDEXED BY</strong> — subscripts won't work.</li>
+    <li><strong>Initialize the index</strong> with SET before SEARCH (usually to 1).</li>
+    <li><strong>AT END</strong> handles the "not found" case.</li>
+    <li><strong>WHEN</strong> defines the match condition; multiple WHENs allowed.</li>
+    <li><strong>END-SEARCH</strong> required for proper scope.</li>
+    <li>SEARCH starts from <em>current</em> index position — not necessarily 1.</li>
+  </ul>
+</section>
+
+<!-- ============= 9. SEARCH ALL ============= -->
+<section class="reveal" id="search-all">
+  <span class="section-tag">// 9. SEARCH ALL — BINARY SEARCH</span>
+  <h2><span class="highlight">SEARCH ALL</span> (Binary Search)</h2>
+
+  <p>O(log n) binary search — dramatically faster on large tables. <strong>Requires the table to be sorted</strong> on the search key, declared with ASCENDING KEY or DESCENDING KEY.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">SEARCH ALL setup and use</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- Table must declare KEY (must be sorted by it) ---</span>
+       <span class="lvl">01</span>  WS-EMPLOYEES.
+           <span class="lvl">05</span>  WS-EMP <span class="kw">OCCURS</span> <span class="num">100</span> <span class="kw">TIMES</span>
+                  <span class="kw">ASCENDING KEY IS</span> WS-EMP-ID
+                  <span class="kw">INDEXED BY</span> EMP-IDX.
+               <span class="lvl">10</span>  WS-EMP-ID    <span class="kw">PIC</span> 9(<span class="num">5</span>).
+               <span class="lvl">10</span>  WS-EMP-NAME  <span class="kw">PIC</span> X(<span class="num">25</span>).
+
+      <span class="com">*&gt; --- SEARCH ALL: no need to SET index first ---</span>
+       <span class="kw">SEARCH ALL</span> WS-EMP
+           <span class="kw">AT END</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Not found"</span>
+           <span class="kw">WHEN</span> WS-EMP-ID(EMP-IDX) = WS-TARGET-ID
+               <span class="kw">DISPLAY</span> <span class="str">"Found: "</span> WS-EMP-NAME(EMP-IDX)
+       <span class="kw">END-SEARCH</span>.</pre>
+  </div>
+
+  <h3>📊 SEARCH vs SEARCH ALL — Performance</h3>
+
+  <div style="margin: 1.5rem 0;">
+    <p style="font-size: 0.88rem; opacity:0.85;">Comparisons needed for a table of N entries (worst case):</p>
+    <div class="complex-bar">
+      <span class="lname">SEARCH (linear) N=1000</span>
+      <div class="lgraph"><div class="lfill" style="width: 100%; background: linear-gradient(90deg, #ff5f56, #ff0080);">~1000</div></div>
+    </div>
+    <div class="complex-bar">
+      <span class="lname">SEARCH ALL N=1000</span>
+      <div class="lgraph"><div class="lfill" style="width: 1%;">~10</div></div>
+    </div>
+    <div class="complex-bar">
+      <span class="lname">SEARCH (linear) N=1,000,000</span>
+      <div class="lgraph"><div class="lfill" style="width: 100%; background: linear-gradient(90deg, #ff5f56, #ff0080);">~1,000,000</div></div>
+    </div>
+    <div class="complex-bar">
+      <span class="lname">SEARCH ALL N=1,000,000</span>
+      <div class="lgraph"><div class="lfill" style="width: 2%;">~20</div></div>
+    </div>
+  </div>
+
+  <h3>🎯 Visual: Binary SEARCH ALL</h3>
+
+  <div class="table-viz">
+    <p style="font-size:0.85rem; opacity:0.85; margin-bottom:0.6rem;">Searching for ID = 12345 in a sorted table (8 entries):</p>
+    <div class="table-cells">
+      <div class="table-cell"><span class="idx">1</span>10001</div>
+      <div class="table-cell"><span class="idx">2</span>10002</div>
+      <div class="table-cell"><span class="idx">3</span>11111</div>
+      <div class="table-cell search"><span class="idx">4</span>12000</div>
+      <div class="table-cell match"><span class="idx">5</span>12345</div>
+      <div class="table-cell search"><span class="idx">6</span>13579</div>
+      <div class="table-cell"><span class="idx">7</span>15555</div>
+      <div class="table-cell"><span class="idx">8</span>20000</div>
+    </div>
+    <p style="font-size:0.82rem; opacity:0.75; margin-top:0.4rem;">Step 1: check idx=4 (12000 &lt; 12345, search upper half). Step 2: idx=6 (13579 &gt; 12345, lower). Step 3: idx=5 (match!). Total: 3 comparisons vs 5 for linear.</p>
+  </div>
+
+  <div class="callout warn">
+    <strong>SEARCH ALL gotchas:</strong>
+    <ul style="margin: 0.5rem 0; padding-left: 1.5rem;">
+      <li><strong>Table must actually be sorted</strong> — no compile-time check. If unsorted, SEARCH ALL gives unpredictable results (may "not find" entries that exist).</li>
+      <li><strong>Only equality (=) in WHEN</strong> — you can't do <code class="inline">WHEN id &gt; X</code>, only <code class="inline">WHEN id = X</code>.</li>
+      <li><strong>WHEN can use AND</strong> on multiple keys (composite key search), but each must be a simple equality on a declared KEY field.</li>
+      <li><strong>No need to SET index</strong> — SEARCH ALL initializes its own search position.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============= 10. BOUNDS BUGS ============= -->
+<section class="reveal" id="bounds">
+  <span class="section-tag">// 10. THE BOUNDS BUG</span>
+  <h2>"Subscript Out of <span class="highlight">Range</span>"</h2>
+
+  <p>The classic table debugging story. By default, COBOL <strong>doesn't bounds-check</strong> subscripts. Accessing element 101 of a 100-entry table reads bytes from somewhere else — overwriting if you MOVE — with no error. Mysterious crashes follow.</p>
+
+  <div class="bounds-warning">
+    <strong>The silent killer:</strong> <code class="inline">MOVE "JUNK" TO WS-EMP-NAME(101)</code> in a 100-entry table writes 25 bytes <em>past</em> the table — corrupting whatever data lives there. The program may run for seconds or minutes before something else trips on the corruption. Diagnosis takes hours.
+  </div>
+
+  <h3>🛡️ Defense: SSRANGE</h3>
+
+  <p>The <code class="inline">SSRANGE</code> compiler option enables runtime bounds checking. Every subscript access is verified, and out-of-range access raises a runtime error <em>at the access</em> — not 5,000 instructions later when a corrupted field gets read.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Compile with bounds checking</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- IBM Enterprise COBOL ---</span>
+       cob -SSRANGE myprogram.cbl
+
+      <span class="com">*&gt; --- GnuCOBOL ---</span>
+       cobc -fbounds-check -x myprogram.cbl
+
+      <span class="com">*&gt; Now: subscript out of range = immediate runtime error</span>
+      <span class="com">*&gt;       with line number, table name, bad subscript value</span></pre>
+  </div>
+
+  <div class="callout">
+    <strong>Senior shop policy:</strong> Compile <em>development</em> builds with SSRANGE on. Some shops also enable it for production batch jobs (slight CPU cost, huge debugging benefit). Never turn it off because "the code works" — defensive runtime checking has saved countless production weekends.
+  </div>
+
+  <h3>📜 Defensive Coding Patterns</h3>
+
+  <div class="code-block">
+<pre>      <span class="com">*&gt; --- Always validate before access ---</span>
+       <span class="kw">IF</span> WS-INDEX &gt;= <span class="num">1</span> <span class="kw">AND</span> WS-INDEX &lt;= <span class="num">100</span>
+           <span class="kw">DISPLAY</span> WS-EMP-NAME(WS-INDEX)
+       <span class="kw">ELSE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Bad index: "</span> WS-INDEX
+       <span class="kw">END-IF</span>.
+
+      <span class="com">*&gt; --- Loop bounds explicit ---</span>
+       <span class="kw">PERFORM VARYING</span> WS-I <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span>
+                       <span class="kw">UNTIL</span> WS-I &gt; <span class="num">100</span>
+           <span class="kw">DISPLAY</span> WS-EMP-NAME(WS-I)
+       <span class="kw">END-PERFORM</span>.
+
+      <span class="com">*&gt; --- For ODO tables, check the count first ---</span>
+       <span class="kw">PERFORM VARYING</span> WS-I <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span>
+                       <span class="kw">UNTIL</span> WS-I &gt; WS-LINE-COUNT
+           <span class="kw">DISPLAY</span> WS-LINE-SKU(WS-I)
+       <span class="kw">END-PERFORM</span>.</pre>
+  </div>
+</section>
+
+<!-- ============= 11. PROGRAMS ============= -->
+<section class="reveal" id="programs">
+  <span class="section-tag">// 11. PROGRAMS FOR THIS MODULE</span>
+  <h2>Three Programs to <span class="highlight">Lock It In</span></h2>
+
+  <div class="program-list">
+    <div class="prog">
+      <div class="prog-name">📘 M10P01_TABLES.cbl</div>
+      <div class="prog-desc">Topic Program 1 — OCCURS basics. Single-dim table of months, 2D table of multiplication grid (loaded via PERFORM VARYING AFTER), 3D cube traversal. Subscripts in action with REDEFINES initialization pattern.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">📗 M10P02_SEARCH.cbl</div>
+      <div class="prog-desc">Topic Program 2 — SEARCH and SEARCH ALL on a sorted employee table. INDEXED BY, ASCENDING KEY, AT END / WHEN. Demonstrates both linear (any order) and binary (sorted required) approaches with timing comparison.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">🏆 M10C01_PAYROLL.cbl</div>
+      <div class="prog-desc">Cumulative — Payroll calculator with tax bracket lookup. Variable-length transaction list (OCCURS DEPENDING ON), SEARCH ALL on tax table, EVALUATE TRUE for adjustments, COMP-3 totals. The full mainframe pattern: ODO + SEARCH ALL + COMPUTE + accumulate.</div>
+    </div>
+  </div>
+
+  <h3>🖥️ Verified Output</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M10P01_TABLES (multiplication table excerpt)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>--- 3. 5x5 multiplication table ---
+         c=1  c=2  c=3  c=4  c=5
+       --------------------------
+  r=01    1    2    3    4    5
+  r=02    2    4    6    8   10
+  r=03    3    6    9   12   15
+  r=04    4    8   12   16   20
+  r=05    5   10   15   20   25
+
+--- 4. 3D sales cube (2 regions x 2 stores x 3 products) ---
+  Region 01:
+    Store 01: [P01= 1000]  [P02= 1100]  [P03= 1200]
+    Store 02: [P01= 1300]  [P02= 1400]  [P03= 1500]
+  Region 02:
+    Store 01: [P01= 1600]  [P02= 1700]  [P03= 1800]
+    Store 02: [P01= 1900]  [P02= 2000]  [P03= 2100]</pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M10P02_SEARCH (binary + linear search)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>--- 1. SEARCH ALL for ID=10013 ---
+  FOUND at position +000000006: Edsger Dijkstra
+--- 2. SEARCH ALL for ID=10001 (first entry) ---
+  FOUND at position +000000001: Grace Hopper
+--- 3. SEARCH ALL for ID=10034 (last entry) ---
+  FOUND at position +000000008: Margaret Hamilton
+--- 4. SEARCH ALL for ID=99999 (not present) ---
+  NOT FOUND: 99999
+--- 5. SEARCH (linear) for ID=10021 ---
+  FOUND at position +000000007: John von Neumann
+--- 6. SEARCH (linear) for ID=77777 ---
+  NOT FOUND: 77777
+
+--- 7. INDEX manipulation with SET ---
+After SET EMP-IDX TO 1:    idx-val=001 name=Grace Hopper
+After SET EMP-IDX UP BY 3: idx-val=004 name=Linus Torvalds
+After SET EMP-IDX DOWN BY 2: idx-val=002 name=Alan Turing</pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M10C01_PAYROLL OUTPUT (verified)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>**********************************************************************
+======================================================================
+         PAYROLL CALCULATOR - M10 CUMULATIVE
+         Run Date: 2026/05/09    Employees: 005  Tax brackets: 7
+======================================================================
+ 
+  ID    Name           Gross         Rate    Tax        Net
+----------------------------------------------------------------------
+  10001 Grace Hopper        $12,500.00 12.00%     $1,500.00    $11,000.00
+  10002 Alan Turing          $8,500.00 10.00%       $850.00     $7,650.00
+  10003 Ada Lovelace         $4,200.00 10.00%       $420.00     $3,780.00
+  10004 Linus Torvalds      $20,000.00 12.00%     $2,400.00    $17,600.00
+  10005 Donald Knuth        $17,500.00 12.00%     $2,100.00    $15,400.00
+----------------------------------------------------------------------
+ 
+  PAYROLL TOTALS
+----------------------------------------------------------------------
+  Total gross  :        $62,700.00
+  Total tax    :         $7,270.00
+  Total net    :        $55,430.00
+ 
+  Employees processed:     5
+  High earners (&gt;$100K):    0
+======================================================================
+  Tables used:
+    - Tax brackets: 7-entry sorted table
+    - Employees:   ODO 1 TO 10 (active=005)
+======================================================================</pre>
+  </div>
+
+  <p style="font-size:0.9rem; opacity:0.8; margin-top:1rem">↑ The cumulative demonstrates the full table picture: <strong>OCCURS DEPENDING ON</strong> for variable-length employee list, <strong>sorted bracket table with INDEXED BY</strong> for tax lookup, <strong>EVALUATE TRUE</strong> for high-earner classification, all chained through <strong>COMP-3 arithmetic</strong>. This is exactly how mainframe payroll systems are structured.</p>
+</section>
+
+<!-- ============= 12. INTERVIEW QUESTIONS ============= -->
+<section class="reveal" id="interview">
+  <span class="section-tag">// 12. INTERVIEW DRILL</span>
+  <h2>Module 10 <span class="highlight">Interview Questions</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q1. What level numbers can OCCURS use?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> 02-49. Cannot be on level 01 (the parent group), 66 (RENAMES), 77 (standalone), or 88 (condition name). Must be a sub-element of a group.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q2. Subscript vs INDEX — which is faster, why?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> INDEX is faster. It stores a pre-multiplied byte offset, so address computation is just addition. Subscripts require multiplication by element size at every access. INDEX also enables SEARCH/SEARCH ALL.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q3. Why must SEARCH ALL have a sorted table?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> It's binary search — splits in half each iteration. Requires sorted order to know which half contains the target. Compiler doesn't verify the sort; you must guarantee it. Unsorted → unpredictable results.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>Q4. What's the WHEN restriction in SEARCH ALL?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Only equality on declared KEY fields. Can use AND for composite keys. Cannot use &gt;, &lt;, NOT, OR, etc. Plain SEARCH (linear) accepts any condition.</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>Q5. OCCURS DEPENDING ON — when use it?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Variable-length records — orders with N line items, transactions with varying detail counts. Storage allocated for max; logical length controlled by DEPENDING field. Be careful: makes record variable-length, affects file I/O.</p>
+    </div>
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>Q6. Subscript out of range — what happens by default?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Silent corruption. COBOL doesn't bounds-check by default — invalid subscripts read or write wrong memory. Diagnosis is painful. Compile with SSRANGE (IBM) or -fbounds-check (GnuCOBOL) to enable runtime checking.</p>
+    </div>
+    <div class="card" style="--accent: #ff66b3;">
+      <h4>Q7. SET vs MOVE for INDEX names?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> SET only. MOVE doesn't work — INDEX is a special type holding pre-multiplied byte offsets, not a regular numeric. Use SET TO N, SET UP BY N, SET DOWN BY N.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q8. Multi-dimensional storage order?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Row-major. Outer (leftmost) subscript varies slowest; inner (rightmost) varies fastest. Memory: T(1,1), T(1,2), ..., T(1,N), T(2,1), ... For cache-friendly loops, vary the rightmost subscript fastest.</p>
+    </div>
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q9. Can a table be 7-dimensional?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Yes, 7 is the standard limit (some compilers allow more). Real code rarely exceeds 3 dimensions — beyond that, readability and performance suffer. Most lookups stay 1-2D.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q10. SEARCH starts from where?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Whatever value the INDEX currently holds. So you must SET the index to 1 (or wherever you want to start) before SEARCH. SEARCH ALL doesn't need this — it manages its own search position.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 13. SUMMARY ============= -->
+<section class="reveal" id="summary">
+  <span class="section-tag">// 13. MODULE SUMMARY</span>
+  <h2>What You <span class="highlight">Locked In</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>📊 OCCURS</h4>
+      <p>Declares tables. Levels 02-49. Up to 7 dimensions. INDEXED BY for fast access. ODO for variable-length.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>🔢 Subscripts vs INDEX</h4>
+      <p>Subscripts: regular numerics, flexible. INDEX: pre-multiplied offsets, faster, required for SEARCH. Modern code prefers INDEXED BY.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>🔍 SEARCH (linear)</h4>
+      <p>O(n). Works on any table. AT END for not found. WHEN for any condition. SET index before use.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>⚡ SEARCH ALL (binary)</h4>
+      <p>O(log n). Requires ASCENDING/DESCENDING KEY and sorted data. Equality only in WHEN. No SET needed.</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>🎯 OCCURS DEPENDING ON</h4>
+      <p>Variable-length tables. Allocate max, use DEPENDING field as logical length. Variable-length records.</p>
+    </div>
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>🛡️ SSRANGE</h4>
+      <p>Compile-time switch enabling runtime bounds checks. Catches out-of-range subscripts at the access. Senior shops keep it on.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Coming up — Module 11:</strong> Memory Management. REDEFINES (overlay storage on existing fields), RENAMES (Module 4 recap with deep dive), variable-length groups, the LINKAGE SECTION (data passed from caller), POINTERS, dynamic memory (rare in business COBOL but real). Plus the EXTERNAL clause for cross-program shared storage.
+  </div>
+</section>
+
+<div style="max-width:1100px; margin:0 auto; padding: 0 2rem;">
+  <div class="module-nav">
+    <a href="module-09-perform.html">
+      <span class="nav-label">← Previous</span>
+      <span class="nav-title">Module 09: PERFORM</span>
+    </a>
+    <a href="module-11-memory.html" class="next">
+      <span class="nav-label">Next →</span>
+      <span class="nav-title">Module 11: Memory Management</span>
+    </a>
+  </div>
+</div>
+
+<footer>
+  <p>📊 Module 10 complete · Mainframe Mastery · Senior Track</p>
+</footer>
+
+<script src="../js/main.js"></script>
+</body>
+</html>

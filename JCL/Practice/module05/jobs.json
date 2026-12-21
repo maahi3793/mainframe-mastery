@@ -1,0 +1,493 @@
+{
+  "jobs": [
+    {
+      "id": "J05P01",
+      "filename": "J05P01_FB80.jcl",
+      "member": "J05P01",
+      "title": "Write and read temporary FB80 records",
+      "purpose": "Create a physical-sequential FB80 data set from in-stream text, then consume it in a second step without restating its DCB.",
+      "expected": "After a successful target run, MAKEFB writes three FB80 records and SHOWFB sends their visible text to SYSUT2. Each disk record is 80 bytes, including trailing blanks. The supplied text oracle omits those blanks and is not a host log.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start job J05FB80. ACCT is a literal accounting placeholder; the quoted label describes the exercise. The trailing comma continues the JOB statement."
+        },
+        {
+          "line": 2,
+          "text": "Complete the continued JOB statement with message detail settings. The parameter begins in column 16."
+        },
+        {
+          "line": 3,
+          "text": "Document the required site-specific JOB and device edits before submission. This comment produces no copied data."
+        },
+        {
+          "line": 4,
+          "text": "State the lifetime and evidence boundary: the disk output is temporary, and the supplied expected text is illustrative."
+        },
+        {
+          "line": 5,
+          "text": "Begin MAKEFB and select IEBGENER, the sequential copy utility used to write the first output."
+        },
+        {
+          "line": 6,
+          "text": "Route MAKEFB utility diagnostics to spool using the job message class."
+        },
+        {
+          "line": 7,
+          "text": "Begin ordinary in-stream SYSUT1 input. The following three physical records are copied payload, not JCL statements."
+        },
+        {
+          "line": 8,
+          "text": "Supply the first text record. It contrasts a business field with the identity of its containing data set."
+        },
+        {
+          "line": 9,
+          "text": "Supply the second text record describing the intended FB80 record length."
+        },
+        {
+          "line": 10,
+          "text": "Supply the third text record. The host in-stream record includes blanks beyond the visible sentence."
+        },
+        {
+          "line": 11,
+          "text": "End the in-stream SYSUT1 data. The delimiter is not copied into the output data set."
+        },
+        {
+          "line": 12,
+          "text": "Define the new temporary output M05FB and pass it to the next step after execution. Module 06 covers temporary disposition, including what can happen after an abend."
+        },
+        {
+          "line": 13,
+          "text": "Request the site-dependent SYSDA disk unit and a small primary/secondary track allocation. This is storage capacity, not a record count."
+        },
+        {
+          "line": 14,
+          "text": "Declare a sequential FB data set with exactly 80 bytes per logical record. Zero BLKSIZE requests system determination where supported."
+        },
+        {
+          "line": 15,
+          "text": "Supply no editing controls. SYSIN is separate from the text input supplied on SYSUT1."
+        },
+        {
+          "line": 16,
+          "text": "Begin SHOWFB, a separate IEBGENER invocation that reads back the output after the producer step."
+        },
+        {
+          "line": 17,
+          "text": "Provide SHOWFB with its own diagnostic DD. DD names belong to this step."
+        },
+        {
+          "line": 18,
+          "text": "Read the passed temporary data set and delete it when this step ends. Its recorded DCB is inherited rather than guessed again."
+        },
+        {
+          "line": 19,
+          "text": "Send the readback text to spool. This is copied data, separate from SYSPRINT utility messages."
+        },
+        {
+          "line": 20,
+          "text": "Request the unedited sequential-copy behavior with no SYSIN control records."
+        },
+        {
+          "line": 21,
+          "text": "End the job with a null statement after both steps."
+        }
+      ],
+      "output_file": "expected-fb80-text.txt",
+      "preparation": [
+        "Use a z/OS training environment authorized for job submission; these jobs have not been run on a host here.",
+        "Replace the literal ACCT job accounting placeholder and use the site-approved JOB name, message class and other required card fields.",
+        "Confirm UNIT=SYSDA and the small track allocation are accepted. For J05C01, confirm SMS support and the storage class needed for a temporary PDSE; add only site-approved class parameters.",
+        "Transfer each JCL member as text with correct host translation and record boundaries. Keep source records at most 71 columns, with no tabs or BOM."
+      ],
+      "observations": [
+        "Use actual host step results and utility diagnostics; do not copy a predicted return code into the evidence record.",
+        "The work resource is temporary and is consumed within this job. Confirm copied records through the readback step."
+      ]
+    },
+    {
+      "id": "J05P02",
+      "filename": "J05P02_EMPTYVB.jcl",
+      "member": "J05P02",
+      "title": "Initialize and read empty VB84 work",
+      "purpose": "Create a readable zero-record VB data set through IEBGENER with matching dummy-input and output attributes, then observe the empty readback.",
+      "expected": "After an accepted target run, INITVB initializes a zero-record VB84 data set and CHECKVB encounters no data records. LRECL=84 would allow up to 80 payload bytes in a nonspanned record, but this job writes no such record. Inspect actual step and utility diagnostics; an empty SYSUT2 may have no displayed spool item.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the independent J05VB84 job with the literal ACCT placeholder and an exercise label; continue its JOB parameters."
+        },
+        {
+          "line": 2,
+          "text": "Complete the JOB statement and request expanded message detail."
+        },
+        {
+          "line": 3,
+          "text": "Remind the learner to use site-approved job-card and device values."
+        },
+        {
+          "line": 4,
+          "text": "Declare the intended boundary: this is an empty VB initialization, with no record-format conversion."
+        },
+        {
+          "line": 5,
+          "text": "Run IEBGENER as INITVB so the output is opened and initialized by a program, rather than allocation alone."
+        },
+        {
+          "line": 6,
+          "text": "Send INITVB utility diagnostics to spool for inspection."
+        },
+        {
+          "line": 7,
+          "text": "Define SYSUT1 as a dummy input connection and continue the DD to supply its record characteristics."
+        },
+        {
+          "line": 8,
+          "text": "Give the dummy input explicit sequential VB attributes: maximum logical length 84 and block maximum 800. IEBGENER requires format and length for dummy input."
+        },
+        {
+          "line": 9,
+          "text": "Define new temporary M05VB output and pass it to the next step after execution."
+        },
+        {
+          "line": 10,
+          "text": "Request a small track allocation on the site-approved disk unit. SPACE is not the size of each variable record."
+        },
+        {
+          "line": 11,
+          "text": "Match output characteristics to dummy input. The chosen block maximum exceeds 84 plus the four-byte BDW requirement."
+        },
+        {
+          "line": 12,
+          "text": "Supply no utility editing controls. Zero input records are intentional."
+        },
+        {
+          "line": 13,
+          "text": "Run a second IEBGENER step, CHECKVB, to read the initialized result."
+        },
+        {
+          "line": 14,
+          "text": "Give CHECKVB its own utility message destination."
+        },
+        {
+          "line": 15,
+          "text": "Read the passed data set using its recorded VB attributes, then delete the temporary resource."
+        },
+        {
+          "line": 16,
+          "text": "Define the copied-output spool connection. It receives zero records if the empty readback succeeds."
+        },
+        {
+          "line": 17,
+          "text": "Use unedited sequential copying for CHECKVB with no SYSIN control records."
+        },
+        {
+          "line": 18,
+          "text": "Finish the independent job with a null statement."
+        }
+      ],
+      "output_file": "expected-empty-vb-text.txt",
+      "preparation": [
+        "Use a z/OS training environment authorized for job submission; these jobs have not been run on a host here.",
+        "Replace the literal ACCT job accounting placeholder and use the site-approved JOB name, message class and other required card fields.",
+        "Confirm UNIT=SYSDA and the small track allocation are accepted. For J05C01, confirm SMS support and the storage class needed for a temporary PDSE; add only site-approved class parameters.",
+        "Transfer each JCL member as text with correct host translation and record boundaries. Keep source records at most 71 columns, with no tabs or BOM."
+      ],
+      "observations": [
+        "Use actual host step results and utility diagnostics; do not copy a predicted return code into the evidence record.",
+        "The work resource is temporary and is consumed within this job. Confirm copied records through the readback step."
+      ]
+    },
+    {
+      "id": "J05C01",
+      "filename": "J05C01_PDSE.jcl",
+      "member": "J05C01",
+      "title": "Store and retrieve a banking format note in a PDSE",
+      "purpose": "Combine temporary storage, partitioned organization, explicit utility controls and member selection while preserving the future bank contract as documentation.",
+      "expected": "After a successful SMS-capable target run, BUILDLIB creates a temporary PDSE containing BANKFMT with five FB80 documentation records. READMEM copies those visible records to SYSUT2. No bank fixture or banking executable is read, validated or posted.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start cumulative job J05PDSE with the literal ACCT accounting placeholder and a PDSE exercise label; continue the JOB statement."
+        },
+        {
+          "line": 2,
+          "text": "Finish the JOB parameters with expanded message detail."
+        },
+        {
+          "line": 3,
+          "text": "State the site requirement: SMS must support the temporary PDSE, with approved allocation settings supplied by the training environment."
+        },
+        {
+          "line": 4,
+          "text": "Identify BANKFMT as documentation. A library member need not be executable code or application input."
+        },
+        {
+          "line": 5,
+          "text": "Run IEBGENER in BUILDLIB to produce the new partitioned output."
+        },
+        {
+          "line": 6,
+          "text": "Provide the utility message destination for BUILDLIB."
+        },
+        {
+          "line": 7,
+          "text": "Begin the five-record in-stream documentation payload on SYSUT1."
+        },
+        {
+          "line": 8,
+          "text": "Copy the heading into the future BANKFMT member. It describes a plan, not an execution result."
+        },
+        {
+          "line": 9,
+          "text": "Document the existing account layout length as 34 display characters. This FB80 documentation record is not itself an account row."
+        },
+        {
+          "line": 10,
+          "text": "Document the transaction layout length as 28 display characters. This sentence is not transaction input."
+        },
+        {
+          "line": 11,
+          "text": "Copy the reminder that the target FD, encoding and DD bindings still require deliberate adaptation."
+        },
+        {
+          "line": 12,
+          "text": "Copy the explicit statement that the lab reads or posts no banking input."
+        },
+        {
+          "line": 13,
+          "text": "End SYSUT1 documentation data; exclude this delimiter from the member contents."
+        },
+        {
+          "line": 14,
+          "text": "Define new temporary library M05LIB and pass it to the next step after execution."
+        },
+        {
+          "line": 15,
+          "text": "Select PDSE with DSNTYPE=LIBRARY and request small disk space. The directory quantity is distinct from data BLKSIZE and does not fix a PDSE directory size."
+        },
+        {
+          "line": 16,
+          "text": "Specify partitioned organization and FB80 member records, with system-determined data blocking where supported."
+        },
+        {
+          "line": 17,
+          "text": "Begin utility controls on SYSIN. These instructions are separate from the SYSUT1 member payload."
+        },
+        {
+          "line": 18,
+          "text": "GENERATE is the first IEBGENER control statement. MAXNAME=1 provides capacity for the one following member name."
+        },
+        {
+          "line": 19,
+          "text": "Name the output member BANKFMT. With no RECORD boundary following it, this final member receives the remaining input records."
+        },
+        {
+          "line": 20,
+          "text": "End the SYSIN control stream. Neither the controls nor their delimiter become BANKFMT payload records."
+        },
+        {
+          "line": 21,
+          "text": "Run READMEM as a second IEBGENER step to expose the selected member as sequential input."
+        },
+        {
+          "line": 22,
+          "text": "Route READMEM diagnostics to its own SYSPRINT spool stream."
+        },
+        {
+          "line": 23,
+          "text": "Select BANKFMT within the passed temporary PDSE. Parentheses identify a member rather than another data set qualifier."
+        },
+        {
+          "line": 24,
+          "text": "Complete the input DD. OLD requests exclusive use here; DELETE applies to the temporary library allocation after the read, not merely the selected member."
+        },
+        {
+          "line": 25,
+          "text": "Send the five copied documentation records to spool for comparison with the visible-text oracle."
+        },
+        {
+          "line": 26,
+          "text": "Provide no editing controls for this member-to-spool sequential readback."
+        },
+        {
+          "line": 27,
+          "text": "Terminate the job after both utility steps."
+        }
+      ],
+      "output_file": "expected-pdse-member-text.txt",
+      "preparation": [
+        "Use a z/OS training environment authorized for job submission; these jobs have not been run on a host here.",
+        "Replace the literal ACCT job accounting placeholder and use the site-approved JOB name, message class and other required card fields.",
+        "Confirm UNIT=SYSDA and the small track allocation are accepted. For J05C01, confirm SMS support and the storage class needed for a temporary PDSE; add only site-approved class parameters.",
+        "Transfer each JCL member as text with correct host translation and record boundaries. Keep source records at most 71 columns, with no tabs or BOM."
+      ],
+      "observations": [
+        "Use actual host step results and utility diagnostics; do not copy a predicted return code into the evidence record.",
+        "The work resource is temporary and is consumed within this job. Confirm copied records through the readback step."
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "IBM: Types of data sets",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=set-types-data-sets",
+      "context": "Sequential records, partitioned libraries, members and the catalog location service."
+    },
+    {
+      "title": "IBM: What is a PDSE?",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=sets-what-is-pdse",
+      "context": "PDSE directory growth, member addressing and automatic reuse of released member space."
+    },
+    {
+      "title": "IBM: Data set names",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-data-set-names",
+      "context": "Catalog-compatible qualifier syntax, the 44-character limit and catalog validation."
+    },
+    {
+      "title": "IBM: Data set name for temporary data set",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=definition-data-set-name-temporary-data-set",
+      "context": "Temporary names and the supported &&name(member) syntax for PDS and PDSE members."
+    },
+    {
+      "title": "IBM: LISTCAT command operands",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=command-listcat-operands",
+      "context": "Command-specific generic names; this is not arbitrary wildcard support in a DD DSN."
+    },
+    {
+      "title": "IBM: JCL statements: What does the DD statement do?",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=concepts-jcl-statements-what-does-dd-statement-do",
+      "context": "DD names connect program references with the actual data set described by DSN."
+    },
+    {
+      "title": "IBM: Completing the data control block",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-completing-data-control-block",
+      "context": "Attributes can come from the program, DD, data class and existing data set label; OPEN completes the DCB."
+    },
+    {
+      "title": "IBM: ABCs of z/OS System Programming, Volume 3",
+      "url": "https://www.redbooks.ibm.com/redbooks/pdfs/sg246983.pdf",
+      "context": "Data set organization: PS is sequential; both PDS and PDSE use PO, with DSNTYPE distinguishing the library types."
+    },
+    {
+      "title": "IBM: Data set record formats",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=set-data-record-formats",
+      "context": "The basic F, FB, V, VB and U formats; traditional data set records do not require CR/LF delimiters."
+    },
+    {
+      "title": "IBM: Fixed-format records",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=SSLTBW_3.1.0%2Fcom.ibm.zos.v3r1.cbcpx01%2Frecfmf.html",
+      "context": "Fixed unblocked and fixed blocked distinctions; FB blocks can contain fewer records than other blocks."
+    },
+    {
+      "title": "IBM: Mapping C types to fixed format",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=SSLTBW_3.1.0%2Fcom.ibm.zos.v3r1.cbcpx01%2Fcfix.html",
+      "context": "Fixed records are full length; padding is a producer/runtime policy, not a universal character implied by FB."
+    },
+    {
+      "title": "IBM: Variable-format records",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=SSLTBW_3.1.0%2Fcom.ibm.zos.v3r1.cbcpx01%2Frecfmv.html",
+      "context": "Four-byte RDW and BDW overhead, maximum payload LRECL minus four, and the nonspanned block-size relationship."
+    },
+    {
+      "title": "IBM: DASD data sets and system-determined block size",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=size-dasd-data-sets",
+      "context": "The system can choose a suitable block size when supported attributes and a zero block size request are supplied."
+    },
+    {
+      "title": "IBM: System assignment of space",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=definition-system-assignment-space",
+      "context": "PDS directory entries occupy 256-byte directory records; a PDSE directory grows dynamically."
+    },
+    {
+      "title": "IBM: Defining a PDSE",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=pdse-defining",
+      "context": "DSNTYPE=LIBRARY plus DSORG=PO or a positive directory quantity identifies a new PDSE."
+    },
+    {
+      "title": "IBM: DSNTYPE parameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statement-dsntype-parameter",
+      "context": "PDSE allocation depends on SMS; DSNTYPE is ignored when SMS is inactive."
+    },
+    {
+      "title": "IBM: IEBGENER utility",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set",
+      "context": "SYSUT1 input, SYSUT2 output, SYSPRINT diagnostics and the unedited sequential copy."
+    },
+    {
+      "title": "IBM: IEBGENER SYSUT1 DD statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statements-sysut1-dd-statement",
+      "context": "A dummy input needs explicit record format and record length; matching characteristics avoid an unintended default."
+    },
+    {
+      "title": "IBM: IEBGENER SYSUT2 DD statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statements-sysut2-dd-statement",
+      "context": "Copying output attributes and the risk of overriding DCB attributes on an existing nonempty data set or library."
+    },
+    {
+      "title": "IBM: IEBGENER GENERATE statement",
+      "url": "https://www.ibm.com/docs/en/zos/2.5.0?topic=statements-generate-statement",
+      "context": "GENERATE precedes partitioned-output utility controls; MAXNAME covers all supplied member names."
+    },
+    {
+      "title": "IBM: Example 2: Create a partitioned data set from sequential input",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=ie-example-2-create-partitioned-data-set-from-sequential-input",
+      "context": "A final MEMBER without a following RECORD boundary receives the remaining input records."
+    },
+    {
+      "title": "IBM: IMS System Definition",
+      "url": "https://www.ibm.com/docs/en/SSEPH2_15.1.0/pdf/IMS_15_System_Definition.pdf",
+      "context": "The RDDS allocation discussion distinguishes initialization with IEBGENER from IEFBR14, which does not place an EOF mark."
+    },
+    {
+      "title": "IBM: DUMMY parameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statement-dummy-parameter",
+      "context": "No storage or disposition processing is requested for the dummy DD; BSAM/QSAM I/O is suppressed."
+    },
+    {
+      "title": "IBM: TYPE subcommand: Set the data transfer type",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=subcommands-type-subcommandset-data-transfer-type",
+      "context": "Text translation and image/binary transfer have different byte-preservation behavior."
+    },
+    {
+      "title": "IBM: Computational items",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=clause-computational-items",
+      "context": "Binary and packed decimal are storage representations rather than printable digit strings."
+    },
+    {
+      "title": "IBM: DFSORT RECORD control statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statements-record-control-statement",
+      "context": "DFSORT sees an RDW in variable record positions 1-4, with data beginning at position 5."
+    },
+    {
+      "title": "IBM: ICE024A",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=messages-ice024a",
+      "context": "VSAM RECORDSIZE and non-VSAM LRECL are distinct; DFSORT can prepend an RDW for its variable VSAM processing."
+    },
+    {
+      "title": "IBM: IEC141I",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=messages-iec141i",
+      "context": "OPEN diagnostics identify the affected step and DD; the reason code determines which attribute or resource condition applies."
+    },
+    {
+      "title": "IBM: ALLOCATE optional parameters",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=parameters-optional",
+      "context": "Fixed blocking requires integral record counts; variable blocking allows additional descriptor overhead."
+    },
+    {
+      "title": "IBM: FILE SECTION entries",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=operations-file-section-entries",
+      "context": "FD and SELECT association, byte-based record sizes, and agreement with JCL or recorded data set attributes."
+    },
+    {
+      "title": "IBM: Processing existing files",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=program-processing-existing-files",
+      "context": "For QSAM variable records, the COBOL maximum data length excludes the four-byte RDW represented in the data set length attribute."
+    },
+    {
+      "title": "IBM JCL Reference · Temporary disposition example",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=206",
+      "context": "Rules for passing and deleting job-local temporary data sets."
+    }
+  ]
+}

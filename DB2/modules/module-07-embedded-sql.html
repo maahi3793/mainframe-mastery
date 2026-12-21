@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Db2 Module 07 · Embedded SQL in COBOL · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · Db2</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All Db2 Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">Db2 Module 07</div>
+  <h1 class="main-title">Embedded SQL<br>in COBOL</h1>
+  <p class="subtitle">Use COBOL host fields, SQLCA and null indicators to read and reconcile the same banking fixture.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#embedded-flow">Follow one statement across the program boundary</a><a href="#into-contract">Read the SELECT list and the INTO list together</a><a href="#null-contract">Read the indicator before touching a nullable target</a><a href="#aggregate-hosts">Return one aggregate row and classify the result in COBOL</a><a href="#diagnose">Diagnose the layer where a run diverged</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Training setup</strong>
+    <p>Use the shared banking fixture before running the labs. The expected files describe training evidence or application records.</p>
+    <a href="../Practice/bank-fixture/README.md">Banking fixture guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Bind the meaning of COBOL host inputs and outputs to their Db2 result types.</li><li>Trace SQLCODE and indicator paths through SELECT INTO.</li><li>Preserve banking IDs and exact decimal amounts at the host boundary.</li><li>Reconcile the held-run control counts and application disposition.</li><li>Collect the source, build, package and runtime evidence for a static Db2 program.</li></ul></section>
+<section id="embedded-flow"><h2>Follow one statement across the program boundary</h2><p>When a SQL script returns rows to a client, the client chooses how to display the values. Embedded static SQL adds a contract with the calling program. The COBOL data division defines each field, the SQL block names fields that supply inputs or receive outputs, and subsequent COBOL statements decide what to do with the result. SQL and COBOL each contribute different parts of the program. Start by reading the SELECT list and its INTO list before reading the DISPLAY.</p><p>DB07L01 uses the existing <code class="inline">BANK_ACCOUNT</code> fixture. Its paragraph reads a single known key, then runs the same SQL after the caller changes the host account ID. On the first call the SQL returns two values aligned with two output fields. On the second call Db2 reports no qualifying row for <code class="inline">99999</code>. The main paragraph and its reusable read paragraph hold separate responsibilities, so changing the input key requires no duplicated SQL.</p><p>The database produces status immediately when the statement runs. The COBOL branch then establishes whether the host targets can be consumed and whether the result meets the application contract. Write down the actual key, projected columns, their output hosts and their connection to the next COBOL statement. That description also gives a useful handoff when someone must diagnose a statement from compiler and run evidence.</p><div class="stage-flow"><div class="stage-card"><h4>COBOL input</h4><p>Populate the account key or physical source line in the host item.</p></div><div class="stage-card"><h4>Db2 statement</h4><p>Resolve the fixture object, evaluate the predicate, and report assigned values and SQL status.</p></div><div class="stage-card"><h4>COBOL handling</h4><p>Branch on status, inspect the indicator where applicable, then format valid values.</p></div></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=variables-host">IBM Db2 for z/OS · Host variables</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select-into">IBM Db2 for z/OS · SELECT INTO</a></p></section>
+<section id="static-execution"><h2>Locate static SQL in the build and runtime chain</h2><p><code class="inline">EXEC SQL</code> and <code class="inline">END-EXEC</code> delimit SQL in COBOL source. During a Db2-aware build, the Db2 precompiler or integrated coprocessor processes the SQL and produces a database request module, commonly called a DBRM. The corresponding COBOL object is link-edited to a runnable member. Binding the DBRM produces a Db2 package, and the application runs under an appropriate plan and attachment. Module 08 works through the physical artifacts, step results and run context.</p><p>Track the module name, source revision, DBRM member, collection, program member and plan as separate identities. The examples use the member IDs <code class="inline">DB07L01</code>, <code class="inline">DB07L02</code> and <code class="inline">DB07L03</code>. Code <code class="inline">INCLUDE SQLCA</code> and build through your site&#x27;s Db2 tooling with <code class="inline">STDSQL(NO)</code> for these labs. An ordinary COBOL build without Db2 processing cannot expand those source statements or prepare their package.</p><p>The SQL statements use unqualified fixture tables, so check the static package <code class="inline">QUALIFIER</code> at bind time. Setting <code class="inline">CURRENT SCHEMA</code> in the SQL client used to create the fixture controls relevant dynamic name resolution for that session. The compiled program has a different qualification contract. Before investigating the data, confirm the runtime connection selects the same training subsystem and the package identifies the actual fixture schema. The report should record these values along with the submitted source.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol">IBM Db2 for z/OS · Defining SQLCA, SQLSTATE and SQLCODE in COBOL</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-unqualified-object-name-resolution">IBM Db2 for z/OS · Unqualified object name resolution</a></p></section>
+<section id="host-contract"><h2>Match character and numeric fields deliberately</h2><p>Read the source and target types in both directions. <code class="inline">BANK_ACCOUNT.ACCOUNT_ID</code> is a five-character account identifier. <code class="inline">BANK_TXN.TXN_ID</code> holds eight characters, and <code class="inline">00000008</code> retains all of its leading zeroes. Converting either ID to a numeric value changes how the identifier is represented and can affect matching or a downstream fixed-record output. Store them with <code class="inline">PIC X(5)</code> or <code class="inline">PIC X(8)</code> when they serve as keys or references.</p><p>Banking amounts in the fixture are <code class="inline">DECIMAL(9,2)</code>. The precision includes the two fractional digits, leaving seven integer positions. COBOL <code class="inline">PIC S9(7)V99 COMP-3</code> expresses that scale in signed packed decimal. The implied <code class="inline">V</code> occupies no separate storage byte, and a numeric-edited work area can supply an actual decimal point when the valid result is displayed. In this fixture DB07L01 and DB07L02 display known nonnegative source amounts in seven integer positions. Adapt the display picture separately if a broader contract includes negative amounts.</p><p><code class="inline">SOURCE_LINE</code> is SQL INTEGER and the labs use <code class="inline">PIC S9(9) COMP-5</code> for that native binary interface. A null indicator is the separate two-byte signed field <code class="inline">PIC S9(4) COMP-5</code>. In DB07L02 the private <code class="inline">OUT-LINE</code> item uses two decimal digits for the staged positions 7 and 12. Keep that display decision distinct from the four-byte binary host item, which has wider capacity.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Fixture value</th><th>COBOL host item</th><th>Role</th></tr></thead><tbody><tr><td><code class="inline">ACCOUNT_ID</code></td><td><code class="inline">PIC X(5)</code></td><td>Input identifier</td></tr><tr><td><code class="inline">OPENING_BALANCE</code> or <code class="inline">AMOUNT</code></td><td><code class="inline">PIC S9(7)V99 COMP-3</code></td><td>Exact decimal output</td></tr><tr><td><code class="inline">SOURCE_LINE</code></td><td><code class="inline">PIC S9(9) COMP-5</code></td><td>Integer input</td></tr><tr><td><code class="inline">AMOUNT</code> indicator</td><td><code class="inline">PIC S9(4) COMP-5</code></td><td>Output null status</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cobol-host-variables-in">IBM Db2 for z/OS · Host variables in COBOL</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=variables-host">IBM Db2 for z/OS · Host variables</a></p></section>
+<section id="into-contract"><h2>Read the SELECT list and the INTO list together</h2><p>In a COBOL statement, refer to <code class="inline">HV-ACCOUNT-ID</code> by its COBOL name. In embedded SQL put a colon before the same field so the SQL processor recognizes a host reference. In the first lab <code class="inline">WHERE ACCOUNT_ID = :HV-ACCOUNT-ID</code> reads the current value. In <code class="inline">INTO :HV-ACCOUNT-NAME, :HV-OPENING-BAL</code>, Db2 writes the found values in projection order. If you change the projection, check the corresponding target order and type in the same patch.</p><p>Db2 can assign the VARCHAR(20) account name to the fixed <code class="inline">PIC X(20)</code> receiving item. The storage can be blank padded, so the program trims trailing blanks for the output while preserving the space inside <code class="inline">Grace Hopper</code>. Keep the host wide enough for a legal name. When reviewing a layout change, compare the declared database size with the compiled host layout and keep any character truncation warning in the run evidence.</p><p>SQL chooses values based on the predicate, and COBOL editing decides their external representation. The expected line <code class="inline">ACCOUNT|10001|Grace Hopper|0001000.00</code> combines the five-character key, the trimmed name and a balance with leading digits reserved by the output picture. A SQL client can display <code class="inline">1000.00</code> for the same packed-destination value. The difference in display is intentional and can be validated without changing the stored amount or identifier.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select-into">IBM Db2 for z/OS · SELECT INTO</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cobol-host-variables-in">IBM Db2 for z/OS · Host variables in COBOL</a></p></section>
+<section id="singleton"><h2>Plan for zero, one or several eligible rows</h2><p>Use a singleton SELECT INTO when the query and schema give a meaningful at-most-one-row result. The master account table is keyed by <code class="inline">ACCOUNT_ID</code>, so DB07L01 has one success and one expected missing-key case. A matching row lets the statement assign the output targets. An empty result returns SQLCODE <code class="inline">+100</code> and SQLSTATE <code class="inline">02000</code>, leaving the target host values unassigned by that statement.</p><p>Where a predicate can qualify several rows, Db2 SQLCODE <code class="inline">-811</code> identifies the singleton cardinality problem. It is especially easy to hit on the staging table because <code class="inline">TXN_ID</code> repeats. The source line <code class="inline">8</code> and source line <code class="inline">9</code> are distinct physical rows for ID <code class="inline">00000008</code>. A diagnostic that records only the repeated ID cannot explain which row was actually intended. Choose the unique source line when the question concerns exactly one original input.</p><p>When the business request genuinely needs all matching rows, specify an ordered cursor and process the rows in a FETCH loop, as in Module 09. A site might also accept a deliberate one-row business selection under explicit ordering and a documented rule. Simply adding a row limit to a mistaken key predicate hides the ambiguity. Preserve both occurrences in a review so the learner can trace which identity and outcome belong to each original transaction.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select-into">IBM Db2 for z/OS · SELECT INTO</a></p></section>
+<section id="sqlca"><h2>Read SQLCA while it still refers to the intended statement</h2><p><code class="inline">EXEC SQL INCLUDE SQLCA END-EXEC</code> appears in working storage. With the course processing mode it supplies the SQL communication area, including <code class="inline">SQLCODE</code>, <code class="inline">SQLSTATE</code> and warning fields. The SQLCA describes the most recent SQL statement in this context. Checking it immediately keeps the status tied to the statement that populated the host variables. A later query or cursor close can replace that evidence.</p><p>DB07L01 uses EVALUATE on SQLCODE to recognize both expected outcomes. Zero selects the formatted row path and <code class="inline">+100</code> selects the missing-key path. The remaining codes produce a diagnostic with an application failure code. In broader applications, SQLWARN flags can accompany a SQLCODE of zero. A read may need to check <code class="inline">SQLWARN1</code> for a character assignment warning, particularly when data or host field definitions changed. Follow the supported SQLCA layout and the installed behavior when extending these samples.</p><p>Record an SQLCODE together with the statement label and the key or source position. If the same paragraph ran twice, record which attempt produced the code. The application owns <code class="inline">RETURN-CODE</code> and the surrounding LE, TSO and JES tooling records its own completion evidence. A display line, SQLCODE and job status can each accurately describe the same run at a different layer.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol">IBM Db2 for z/OS · Defining SQLCA, SQLSTATE and SQLCODE in COBOL</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=sqlca-included">IBM Db2 for z/OS · Included SQLCA</a></p></section>
+<section id="null-contract"><h2>Read the indicator before touching a nullable target</h2><p>A Db2 row may exist while a particular column carries SQL NULL. The course fixture makes that situation concrete. <code class="inline">BANK_TXN.AMOUNT</code> is zero on source line 7 and null on source line 12, where the last character of the raw amount is not a digit. The raw record stays in staging for investigation. The reviewed SELECT reads the parsed amount and supplies an indicator alongside its target.</p><p>In <code class="inline">INTO :HV-AMOUNT :HV-AMOUNT-IND</code>, the adjacent second host reference conveys the indicator for the amount. There is no projection separator between the host and its indicator. The statement can succeed with a null, and the indicator conveys the applicable null status. DB07L02 checks SQLCODE first and then handles indicator <code class="inline">-1</code> as the ordinary null case and indicator <code class="inline">0</code> as an assigned numeric value.</p><p>The program loads a sentinel into amount before each request. That makes it possible to reason precisely about why an output target can be stale or deliberately initialized when its indicator says the SQL result is null. Returning a null to a host field without an indicator produces SQLCODE <code class="inline">-305</code> for this case. When an indicator has another value, investigate the documented condition instead of treating it as the expected amount.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cobol-host-variables-in">IBM Db2 for z/OS · Host variables in COBOL</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select-into">IBM Db2 for z/OS · SELECT INTO</a></p></section>
+<section id="reading-both-amount-paths"><h2>Trace both source positions through the indicator lab</h2><p>Start DB07L02 on paper by writing two work rows for source positions 7 and 12. Put the requested source line, returned code, indicator state and emitted text in distinct columns. For line 7 Db2 assigns parsed zero to the amount. <code class="inline">MOVE HV-AMOUNT TO OUT-AMOUNT</code> formats that known value and prints <code class="inline">AMOUNT|07|0000000.00</code>. Leaving the leading digits in the output makes numeric zero easy to recognize and compare byte for byte.</p><p>The second request gets a valid SQL result row with a null amount. <code class="inline">AMOUNT|12|NULL</code> is printed without moving any packed amount bytes into the formatting field. SQL status and the null indicator have different jobs in the decision. On the training data even a request for an existing row can produce either indicator path. An unexpected missing input row would yield <code class="inline">+100</code> in this module and DB07L02 would report failure before inspecting its indicator.</p><p>If you need to investigate a run difference, compare the original <code class="inline">RAW_AMOUNT</code>, the SQL <code class="inline">AMOUNT</code> and the COBOL indicator. Displaying a packed-decimal sentinel in a diagnostic does not establish what data Db2 supplied. The fixture retains the nonnumeric original and saved reject reason as distinct reference evidence.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol">IBM Db2 for z/OS · Defining SQLCA, SQLSTATE and SQLCODE in COBOL</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select-into">IBM Db2 for z/OS · SELECT INTO</a></p></section>
+<section id="row-grain"><h2>Keep staged input and recorded outcomes at the same grain</h2><p><code class="inline">BANK_TXN</code> keeps all twelve original rows. <code class="inline">SOURCE_LINE</code> identifies each physical position, and <code class="inline">BANK_OUTCOME.SOURCE_LINE</code> identifies the outcome for that same position. <code class="inline">TXN_ID</code> is a business identifier supplied by the input, so it can repeat. A join on transaction ID would need extra rules to pair each input with a specific occurrence. DB07L03 uses the shared positional key and confirms that each left row has an outcome.</p><p>Choose the join based on what the receiving program must prove. A left join keeps input rows whose outcome disappeared from a private investigation copy. <code class="inline">COUNT(*)</code> still counts the input, and <code class="inline">COUNT(O.SOURCE_LINE)</code> drops unmatched rows because the right-side expression is null. This preserves the distinction between a smaller outcome population and a smaller input population. <code class="inline">COUNT(CASE WHEN O.STATUS = &#x27;A&#x27; THEN 1 END)</code> then counts just the rows with recorded acceptance. The complementary <code class="inline">R</code> expression counts recorded rejections.</p><p>The lab expects <code class="inline">12</code>, <code class="inline">12</code>, <code class="inline">4</code> and <code class="inline">8</code> respectively. With a missing outcome for physical line 9 in a separate hypothetical copy, the controls would become <code class="inline">12</code>, <code class="inline">11</code>, <code class="inline">4</code> and <code class="inline">7</code>. Tracking both input and coverage lets the application describe an inconsistency before it makes a normal hold or candidate decision.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count">IBM Db2 for z/OS · COUNT aggregate</a></p></section>
+<section id="aggregate-hosts"><h2>Return one aggregate row and classify the result in COBOL</h2><p>A SELECT with those four ungrouped aggregates returns one row for the entire input population. Four binary output hosts receive the values once. It remains a singleton assignment even though its expressions read multiple staged rows. An empty input still produces one aggregate row with zero counts, so <code class="inline">+100</code> is an unsuitable test for that condition. The explicit <code class="inline">HV-INPUT-COUNT = 0</code> comparison handles it.</p><p>On the original held run, the first line is <code class="inline">CONTROL|12|12|4|8</code>. The program then tests whether input is nonempty, whether all outcomes matched and whether their two status counts cover the population. With complete coverage and eight recorded rejects it prints <code class="inline">HOLD</code> and returns 4. If any nonempty population has incomplete coverage, it prints <code class="inline">CHECK OUTCOMES</code> and returns 8. A reconciled nonempty run with zero rejects can print <code class="inline">CANDIDATE</code>.</p><p>These are application results. The SELECT can have SQLCODE 0 while the application decides to hold. Keep the printed disposition and the stored inputs together with its status evidence. The held proposal never moves funds in this lesson. The original records, the audit and the separate rejection evidence are the inputs for checking an expected path.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count">IBM Db2 for z/OS · COUNT aggregate</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select-into">IBM Db2 for z/OS · SELECT INTO</a></p></section>
+<section id="generated-layout"><h2>Keep schema changes visible in the host layout</h2><p>DCLGEN, the Db2 declarations generator, can produce SQL table declarations and COBOL layout information using the catalog. It can help when a real application uses several columns and an existing copy member describes the table. Bring generated members into the appropriate SQL build path and review the result for name, storage, encoding, indicator and compiler-option requirements. Regenerate against the schema and definition that the package will actually use.</p><p>The programs in these labs use a small set of deliberately named explicit host fields so you can trace type and assignment without opening another module. A larger package may need generated layouts, separate SQL include members and handwritten display or transport records. Keep database interfaces apart from presentation layout and original fixed-width banking fields. The audit identifiers are still character data even when stored values happen to contain only digits.</p><p>When a column changes, compare the previous and current lengths, scale and nullability. For example, expanding a name can introduce a warning path even if the SQL still binds. Making <code class="inline">AMOUNT</code> nullable introduces a null-indicator contract for corresponding consumers. Retain your layout revision and Db2 bind evidence with the program listing so the values observed at runtime can be traced to the copy used in the build.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=definitions-generating-table-view-declarations-by-using-dclgen">IBM Db2 for z/OS · Generating DCLGEN declarations</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=definitions-including-declarations-from-dclgen-in-your-program">IBM Db2 for z/OS · Including DCLGEN declarations</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cobol-host-variables-in">IBM Db2 for z/OS · Host variables in COBOL</a></p></section>
+<section id="fixed-source"><h2>Prepare fixed-format source and retain the evidence</h2><p>Upload the downloadable <code class="inline">.cbl</code> files as fixed-format source members under a private training high-level qualifier. Preserve the active source through column 72 and use the site&#x27;s expected EBCDIC transfer and record format. The character positions differ from the logical display data. Source left margins must be preserved, while application output should be compared using the code&#x27;s deliberate display layout.</p><p>Inspect the source, compiler listing, bound package identity and returned records in sequence. Start with DB07L01 because it checks the full run path with one table and identifiable output. DB07L02 then adds a single storage and status distinction. DB07L03 exercises a wider projection and the relationship between SQL success and application disposition. Use the Module 08 build and run procedure, and retain the site settings and the actual collection and plan used for each program.</p><p>Keep application records separate from compile listings, binder messages, Db2 status and LE output. Compare expected application lines according to their delimiters, spacing and order. Program <code class="inline">DB07L03</code> expects application return code 4 for the original held run, so a deliberate hold and an unexpected host error have separate evidence. Local fixture replay can validate data handling. Submission, package binding and observed host status require the z/OS training environment.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol">IBM Db2 for z/OS · Defining SQLCA, SQLSTATE and SQLCODE in COBOL</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-unqualified-object-name-resolution">IBM Db2 for z/OS · Unqualified object name resolution</a></p></section>
+<section id="diagnose"><h2>Diagnose the layer where a run diverged</h2><p>If the first known account lookup unexpectedly returns <code class="inline">+100</code>, identify the static qualifier and runtime subsystem, then check the exact key in that schema using an authorized query. The same unqualified name can refer to distinct training copies. If the program instead reports an unexpected negative SQLCODE, preserve the full statement evidence and inspect SQLSTATE and the message before moving any affected host field.</p><p>For null discrepancies, start with the two physical source positions and check both host declarations. On line 12 <code class="inline">AMOUNT</code> should be null because the raw field&#x27;s last character is nonnumeric. A result that prints zero on that path can come from inappropriate formatting or use of stale host bytes. Get the statement and indicator state first. For a wrong decimal scale, check the exact Db2 definition, the packed COBOL <code class="inline">V</code> position and the numeric-edited display picture independently.</p><p>When the control report shows incomplete coverage, count input and saved outcome separately and use a line-level left-join exception view to locate missing evidence. Source lines 8 and 9 each need their own outcome. A successful build alone cannot establish that the right fixture went into the run. Record the revision, subsystem, package, physical input and actual diagnostic so a repeat can answer the same question.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-unqualified-object-name-resolution">IBM Db2 for z/OS · Unqualified object name resolution</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=sqlca-included">IBM Db2 for z/OS · Included SQLCA</a></p></section>
+<section id="advance-to-cursors"><h2>Choose the application read pattern by result size</h2><p>The first program retrieves one master row per request. The second uses an integer source position to retrieve one nullable result value. The third combines an entire population into one aggregate row before transferring it to COBOL. All three can use SELECT INTO because they have a meaningful singleton result. That decision depends on the SQL projected cardinality and the application question.</p><p>A row-by-row exception listing has a different contract. If the question asks for every reject or every occurrence of <code class="inline">00000008</code>, the application needs to keep multiple rows distinct. Module 09 declares a cursor with an explicit ordering, opens it with current inputs, fetches while examining SQLCODE, and closes it. It retains the same relationships between physical keys, indicators, display fields and statement evidence introduced here.</p><p>Conclude this module by tracing the exact controls on paper and recording the expected branch for each lab before running it. For a confirmed host run, add the actual result, program return status, package identity and date to the evidence worksheet. The COBOL output can then be compared with the Module 06 SQL reconciliation and the JCL held-run status using the same original twelve input rows. This continuity is the reason for keeping the original data unchanged between tracks.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select-into">IBM Db2 for z/OS · SELECT INTO</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch">IBM Db2 for z/OS · FETCH</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <p>Predict the result, then trace the source and compare each row. The first two labs isolate concepts and the third brings them together.</p>
+  <p>Use the Db2 SQL coprocessor or approved precompiler, bind the resulting DBRM, and run on the training subsystem. The package needs the qualifier for the shared banking tables. Compare the application DISPLAY records and the program outcome separately.</p>
+  <div class="download-row">
+    <a href="../Practice/module07/README.md">Module practice guide</a>
+    <a download href="../Practice/bank-fixture/setup.sql">Download shared setup SQL</a>
+    <a href="../modules/module-08-compile-bind-run.html">Build, bind and run guide</a>
+  </div>
+  <article class="job-section" id="DB07L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Read one account and handle the missing key</h3>
+  <p class="job-goal">Read the original opening balance for account 10001 through COBOL host variables, then demonstrate the +100 branch with 99999.</p>
+  <h4>Before you run</h4>
+  <ul><li>Verify that BANK_ACCOUNT has the three original rows and that 99999 is absent.</li><li>Build and bind the fixed-format member DB07L01 with the approved Module 08 procedure. Bind the package with the training schema as its QUALIFIER and use the approved Db2 runtime plan.</li><li>Predict both SQLCODE outcomes before comparing the final application records.</li></ul>
+  <div class="download-row"><a download href="../labs/module07/DB07L01.cbl">Download DB07L01.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB07L01.cbl</span></div>
+  <pre data-source="DB07L01.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. DB07L01.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
+       01 HV-ACCOUNT-ID PIC X(5).
+       01 HV-ACCOUNT-NAME PIC X(20).
+       01 HV-OPENING-BAL PIC S9(7)V99 COMP-3.
+       01 OUT-BALANCE PIC 9(7).99.
+       PROCEDURE DIVISION.
+       MAIN.
+           MOVE &#x27;10001&#x27; TO HV-ACCOUNT-ID
+           PERFORM READ-ACCOUNT
+           IF RETURN-CODE = 0
+               MOVE &#x27;99999&#x27; TO HV-ACCOUNT-ID
+               PERFORM READ-ACCOUNT
+           END-IF
+           GOBACK.
+       READ-ACCOUNT.
+           EXEC SQL
+               SELECT ACCOUNT_NAME, OPENING_BALANCE
+                   INTO :HV-ACCOUNT-NAME, :HV-OPENING-BAL
+               FROM BANK_ACCOUNT
+               WHERE ACCOUNT_ID = :HV-ACCOUNT-ID
+           END-EXEC
+           MOVE 0 TO RETURN-CODE
+           EVALUATE SQLCODE
+               WHEN 0
+                   MOVE HV-OPENING-BAL TO OUT-BALANCE
+                   DISPLAY &#x27;ACCOUNT|&#x27; HV-ACCOUNT-ID &#x27;|&#x27;
+                       FUNCTION TRIM(HV-ACCOUNT-NAME TRAILING)
+                       &#x27;|&#x27; OUT-BALANCE
+               WHEN +100
+                   DISPLAY &#x27;NO ACCOUNT|&#x27; HV-ACCOUNT-ID
+               WHEN OTHER
+                   DISPLAY &#x27;ACCOUNT SQLCODE|&#x27; SQLCODE
+                   MOVE 8 TO RETURN-CODE
+           END-EVALUATE.
+       END PROGRAM DB07L01.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB07L01.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Start the COBOL program identification division.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. DB07L01.</td><td>Name the program DB07L01. Use that program identity for the built module and runtime request.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Open the data division, where storage for the program is defined.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Allocate host fields and display work areas in working storage.</td></tr><tr><td>5</td><td class="source-line">           EXEC SQL INCLUDE SQLCA END-EXEC.</td><td>Request the Db2 SQL communications area. Its SQLCODE field is updated for each executable statement.</td></tr><tr><td>6</td><td class="source-line">       01 HV-ACCOUNT-ID PIC X(5).</td><td>Reserve exactly five characters for the account key so the predicate preserves the input layout.</td></tr><tr><td>7</td><td class="source-line">       01 HV-ACCOUNT-NAME PIC X(20).</td><td>Reserve enough fixed character storage for the longest BANK_ACCOUNT name. A shorter received value can be blank padded.</td></tr><tr><td>8</td><td class="source-line">       01 HV-OPENING-BAL PIC S9(7)V99 COMP-3.</td><td>Map DECIMAL(9,2) to seven integral digits and two fractional digits in signed packed decimal.</td></tr><tr><td>9</td><td class="source-line">       01 OUT-BALANCE PIC 9(7).99.</td><td>Define a separate display field with an actual visible decimal point and fixed leading digits.</td></tr><tr><td>10</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Start the executable COBOL division.</td></tr><tr><td>11</td><td class="source-line">       MAIN.</td><td>Label the main paragraph that prepares and invokes both reads.</td></tr><tr><td>12</td><td class="source-line">           MOVE &#x27;10001&#x27; TO HV-ACCOUNT-ID</td><td>Put the known account key into the input host variable.</td></tr><tr><td>13</td><td class="source-line">           PERFORM READ-ACCOUNT</td><td>Invoke the same singleton query paragraph with that key.</td></tr><tr><td>14</td><td class="source-line">           IF RETURN-CODE = 0</td><td>Run the missing-account case only after the first read completed as planned.</td></tr><tr><td>15</td><td class="source-line">               MOVE &#x27;99999&#x27; TO HV-ACCOUNT-ID</td><td>Change the same host field to the absent account 99999.</td></tr><tr><td>16</td><td class="source-line">               PERFORM READ-ACCOUNT</td><td>Call the paragraph again. Db2 sees the new value in the shared host field.</td></tr><tr><td>17</td><td class="source-line">           END-IF</td><td>End the guard around the second read.</td></tr><tr><td>18</td><td class="source-line">           GOBACK.</td><td>Return control with the value in the COBOL return-code register.</td></tr><tr><td>19</td><td class="source-line">       READ-ACCOUNT.</td><td>Name the paragraph that submits and interprets each account lookup.</td></tr><tr><td>20</td><td class="source-line">           EXEC SQL</td><td>Start the embedded SQL block.</td></tr><tr><td>21</td><td class="source-line">               SELECT ACCOUNT_NAME, OPENING_BALANCE</td><td>Project the two columns in the same order as the receiving fields.</td></tr><tr><td>22</td><td class="source-line">                   INTO :HV-ACCOUNT-NAME, :HV-OPENING-BAL</td><td>Define the corresponding output host targets. A colon marks each COBOL item as a host variable.</td></tr><tr><td>23</td><td class="source-line">               FROM BANK_ACCOUNT</td><td>Read the table name resolved using the static package qualifier.</td></tr><tr><td>24</td><td class="source-line">               WHERE ACCOUNT_ID = :HV-ACCOUNT-ID</td><td>Compare the account key with the current COBOL value. The master’s primary key bounds the result to one row.</td></tr><tr><td>25</td><td class="source-line">           END-EXEC</td><td>Close the SQL statement before COBOL processing resumes.</td></tr><tr><td>26</td><td class="source-line">           MOVE 0 TO RETURN-CODE</td><td>Set the program status explicitly after the Db2 call. Its SQL result remains in SQLCA.</td></tr><tr><td>27</td><td class="source-line">           EVALUATE SQLCODE</td><td>Branch on the SQLCODE that belongs to this statement.</td></tr><tr><td>28</td><td class="source-line">               WHEN 0</td><td>Handle a successful row assignment.</td></tr><tr><td>29</td><td class="source-line">                   MOVE HV-OPENING-BAL TO OUT-BALANCE</td><td>Move the packed amount into the numeric-edited display item.</td></tr><tr><td>30</td><td class="source-line">                   DISPLAY &#x27;ACCOUNT|&#x27; HV-ACCOUNT-ID &#x27;|&#x27;</td><td>Start the account record with its tag and original key.</td></tr><tr><td>31</td><td class="source-line">                       FUNCTION TRIM(HV-ACCOUNT-NAME TRAILING)</td><td>Remove right padding from the received name and preserve its internal space.</td></tr><tr><td>32</td><td class="source-line">                       &#x27;|&#x27; OUT-BALANCE</td><td>Finish the record with its delimiter and fixed-format display amount.</td></tr><tr><td>33</td><td class="source-line">               WHEN +100</td><td>Handle the expected no-row condition separately.</td></tr><tr><td>34</td><td class="source-line">                   DISPLAY &#x27;NO ACCOUNT|&#x27; HV-ACCOUNT-ID</td><td>Report the key without reading either output host field.</td></tr><tr><td>35</td><td class="source-line">               WHEN OTHER</td><td>Catch any outcome outside the planned cases.</td></tr><tr><td>36</td><td class="source-line">                   DISPLAY &#x27;ACCOUNT SQLCODE|&#x27; SQLCODE</td><td>Emit the unexpected code as evidence tied to the account query.</td></tr><tr><td>37</td><td class="source-line">                   MOVE 8 TO RETURN-CODE</td><td>Set an application failure return code that the caller can distinguish from +100.</td></tr><tr><td>38</td><td class="source-line">           END-EVALUATE.</td><td>Close the account read paragraph.</td></tr><tr><td>39</td><td class="source-line">       END PROGRAM DB07L01.</td><td>End the named program.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Two application records appear. The account row shows Grace Hopper and 0001000.00. The missing key produces NO ACCOUNT|99999. The program returns 0 because both outcomes are expected.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-account.txt</span></div>
+  <pre data-expected="expected-account.txt">ACCOUNT|10001|Grace Hopper|0001000.00
+NO ACCOUNT|99999
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module07/expected-account.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>The character key 10001 is copied to the input host variable first. SQLCODE 0 permits use of the returned name and balance.</li><li>The second call gets +100 and displays only the requested key. Old output host bytes might still contain Grace Hopper’s values, so those bytes are not used.</li><li>Compare both application records and the program return code separately from TSO, DSN, JES and LE messages.</li></ul>
+</article>
+<article class="job-section" id="DB07L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Distinguish a parsed zero from a missing amount</h3>
+  <p class="job-goal">Use one physical transaction key and an output indicator to distinguish numeric zero from SQL NULL while keeping the original raw evidence.</p>
+  <h4>Before you run</h4>
+  <ul><li>Confirm source line 7 has a valid zero amount and source line 12 has a malformed amount. Both rows must remain staged.</li><li>Build and bind the program against the same approved training schema as DB07L01.</li><li>Keep the raw fields and the SQL indicator visible as separate pieces of evidence when reviewing the run.</li></ul>
+  <div class="download-row"><a download href="../labs/module07/DB07L02.cbl">Download DB07L02.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB07L02.cbl</span></div>
+  <pre data-source="DB07L02.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. DB07L02.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
+       01 HV-SOURCE-LINE PIC S9(9) COMP-5.
+       01 HV-AMOUNT PIC S9(7)V99 COMP-3.
+       01 HV-AMOUNT-IND PIC S9(4) COMP-5.
+       01 OUT-LINE PIC 99.
+       01 OUT-AMOUNT PIC 9(7).99.
+       PROCEDURE DIVISION.
+       MAIN.
+           MOVE 7 TO HV-SOURCE-LINE
+           PERFORM READ-AMOUNT
+           IF RETURN-CODE = 0
+               MOVE 12 TO HV-SOURCE-LINE
+               PERFORM READ-AMOUNT
+           END-IF
+           GOBACK.
+       READ-AMOUNT.
+           MOVE -1.00 TO HV-AMOUNT
+           MOVE 0 TO HV-AMOUNT-IND
+           EXEC SQL
+               SELECT AMOUNT
+                   INTO :HV-AMOUNT :HV-AMOUNT-IND
+               FROM BANK_TXN
+               WHERE SOURCE_LINE = :HV-SOURCE-LINE
+           END-EXEC
+           MOVE 0 TO RETURN-CODE
+           MOVE HV-SOURCE-LINE TO OUT-LINE
+           EVALUATE TRUE
+               WHEN SQLCODE NOT = 0
+                   DISPLAY &#x27;AMOUNT SQLCODE|&#x27; OUT-LINE &#x27;|&#x27; SQLCODE
+                   MOVE 8 TO RETURN-CODE
+               WHEN HV-AMOUNT-IND = -1
+                   DISPLAY &#x27;AMOUNT|&#x27; OUT-LINE &#x27;|NULL&#x27;
+               WHEN HV-AMOUNT-IND = 0
+                   MOVE HV-AMOUNT TO OUT-AMOUNT
+                   DISPLAY &#x27;AMOUNT|&#x27; OUT-LINE &#x27;|&#x27; OUT-AMOUNT
+               WHEN OTHER
+                   DISPLAY &#x27;AMOUNT INDICATOR|&#x27; OUT-LINE &#x27;|&#x27;
+                       HV-AMOUNT-IND
+                   MOVE 8 TO RETURN-CODE
+           END-EVALUATE.
+       END PROGRAM DB07L02.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB07L02.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Start the identification division.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. DB07L02.</td><td>Set the program identity for the null-indicator example.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Open the data declarations.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Place the SQL communications area and fields in working storage.</td></tr><tr><td>5</td><td class="source-line">           EXEC SQL INCLUDE SQLCA END-EXEC.</td><td>Include the SQLCA used to test the result of the one select.</td></tr><tr><td>6</td><td class="source-line">       01 HV-SOURCE-LINE PIC S9(9) COMP-5.</td><td>Match the integer source-line key with a four-byte native binary host item.</td></tr><tr><td>7</td><td class="source-line">       01 HV-AMOUNT PIC S9(7)V99 COMP-3.</td><td>Reserve a signed packed-decimal target matching the staged amount scale.</td></tr><tr><td>8</td><td class="source-line">       01 HV-AMOUNT-IND PIC S9(4) COMP-5.</td><td>Declare a two-byte signed binary null indicator separate from the amount.</td></tr><tr><td>9</td><td class="source-line">       01 OUT-LINE PIC 99.</td><td>Choose a two-digit numeric DISPLAY item for these small fixture positions.</td></tr><tr><td>10</td><td class="source-line">       01 OUT-AMOUNT PIC 9(7).99.</td><td>Use a numeric-edited amount for a visible decimal point in the result.</td></tr><tr><td>11</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Begin executable COBOL.</td></tr><tr><td>12</td><td class="source-line">       MAIN.</td><td>Mark the paragraph that submits the two fixture positions.</td></tr><tr><td>13</td><td class="source-line">           MOVE 7 TO HV-SOURCE-LINE</td><td>Choose the valid zero amount at physical input line 7.</td></tr><tr><td>14</td><td class="source-line">           PERFORM READ-AMOUNT</td><td>Perform the select and display paragraph for the first position.</td></tr><tr><td>15</td><td class="source-line">           IF RETURN-CODE = 0</td><td>Continue to the second test only if the first case completed normally.</td></tr><tr><td>16</td><td class="source-line">               MOVE 12 TO HV-SOURCE-LINE</td><td>Choose line 12, whose original amount could not be parsed.</td></tr><tr><td>17</td><td class="source-line">               PERFORM READ-AMOUNT</td><td>Perform the same paragraph for the second position.</td></tr><tr><td>18</td><td class="source-line">           END-IF</td><td>Close the conditional guard.</td></tr><tr><td>19</td><td class="source-line">           GOBACK.</td><td>Return the program result to its caller.</td></tr><tr><td>20</td><td class="source-line">       READ-AMOUNT.</td><td>Label the paragraph that maps one source record to one observable result.</td></tr><tr><td>21</td><td class="source-line">           MOVE -1.00 TO HV-AMOUNT</td><td>Put a sentinel amount in the host target to show why storage bytes cannot establish nullability.</td></tr><tr><td>22</td><td class="source-line">           MOVE 0 TO HV-AMOUNT-IND</td><td>Reset the indicator for the next statement. The returned indicator, after checking SQLCODE, drives the result.</td></tr><tr><td>23</td><td class="source-line">           EXEC SQL</td><td>Start the embedded SQL block.</td></tr><tr><td>24</td><td class="source-line">               SELECT AMOUNT</td><td>Select the parsed amount only. The source line remains in the input host field.</td></tr><tr><td>25</td><td class="source-line">                   INTO :HV-AMOUNT :HV-AMOUNT-IND</td><td>Associate the second colon item as an output indicator for the first. There is no comma between the host and its indicator.</td></tr><tr><td>26</td><td class="source-line">               FROM BANK_TXN</td><td>Resolve the staged transaction table through the training package qualifier.</td></tr><tr><td>27</td><td class="source-line">               WHERE SOURCE_LINE = :HV-SOURCE-LINE</td><td>Specify the physical source position instead of the potentially duplicated transaction ID.</td></tr><tr><td>28</td><td class="source-line">           END-EXEC</td><td>End this executable SQL statement.</td></tr><tr><td>29</td><td class="source-line">           MOVE 0 TO RETURN-CODE</td><td>Set the program status explicitly after the Db2 call. Its SQL result remains in SQLCA.</td></tr><tr><td>30</td><td class="source-line">           MOVE HV-SOURCE-LINE TO OUT-LINE</td><td>Format the known input position for application output and error messages.</td></tr><tr><td>31</td><td class="source-line">           EVALUATE TRUE</td><td>Evaluate the statement outcome before inspecting nullability.</td></tr><tr><td>32</td><td class="source-line">               WHEN SQLCODE NOT = 0</td><td>Treat every nonzero SQLCODE as unexpected in this fixed fixture demonstration.</td></tr><tr><td>33</td><td class="source-line">                   DISPLAY &#x27;AMOUNT SQLCODE|&#x27; OUT-LINE &#x27;|&#x27; SQLCODE</td><td>Identify the affected input and SQL code so a missing row is distinguishable from a null amount.</td></tr><tr><td>34</td><td class="source-line">                   MOVE 8 TO RETURN-CODE</td><td>Return the application failure value to the caller.</td></tr><tr><td>35</td><td class="source-line">               WHEN HV-AMOUNT-IND = -1</td><td>Check the ordinary null indicator only after successful execution.</td></tr><tr><td>36</td><td class="source-line">                   DISPLAY &#x27;AMOUNT|&#x27; OUT-LINE &#x27;|NULL&#x27;</td><td>Report the literal NULL and do not move the packed host target.</td></tr><tr><td>37</td><td class="source-line">               WHEN HV-AMOUNT-IND = 0</td><td>Recognize a present amount by a zero indicator.</td></tr><tr><td>38</td><td class="source-line">                   MOVE HV-AMOUNT TO OUT-AMOUNT</td><td>Move the known present amount into its display format.</td></tr><tr><td>39</td><td class="source-line">                   DISPLAY &#x27;AMOUNT|&#x27; OUT-LINE &#x27;|&#x27; OUT-AMOUNT</td><td>Display the source position and numeric amount, including all zero digits for line 7.</td></tr><tr><td>40</td><td class="source-line">               WHEN OTHER</td><td>Take a separate branch if the indicator is unexpected for this query.</td></tr><tr><td>41</td><td class="source-line">                   DISPLAY &#x27;AMOUNT INDICATOR|&#x27; OUT-LINE &#x27;|&#x27;</td><td>Prepare a diagnostic tagged with the source line.</td></tr><tr><td>42</td><td class="source-line">                       HV-AMOUNT-IND</td><td>Display the indicator that did not fit the assumed contract.</td></tr><tr><td>43</td><td class="source-line">                   MOVE 8 TO RETURN-CODE</td><td>Signal that the expected case did not complete.</td></tr><tr><td>44</td><td class="source-line">           END-EVALUATE.</td><td>End the condition and the paragraph.</td></tr><tr><td>45</td><td class="source-line">       END PROGRAM DB07L02.</td><td>Close the named COBOL program.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Two application records appear in invocation order. AMOUNT|07|0000000.00 represents a parsed numeric zero and AMOUNT|12|NULL represents the unparsed amount. The program returns 0.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-amount.txt</span></div>
+  <pre data-expected="expected-amount.txt">AMOUNT|07|0000000.00
+AMOUNT|12|NULL
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module07/expected-amount.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>On source line 7 SQLCODE is 0 and the indicator becomes 0. The actual assigned value is numeric zero.</li><li>On source line 12 SQLCODE is 0 and the indicator becomes -1. The amount host field must not be used even if it still holds the deliberately preloaded sentinel.</li><li>No returned row differs from a returned row with a null column. This program treats missing fixture rows as failure.</li></ul>
+</article>
+<article class="job-section" id="DB07L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Read the held banking batch controls into COBOL</h3>
+  <p class="job-goal">Bring back four aggregate counts in one static SELECT INTO, verify coverage in COBOL, and produce the original held-run disposition.</p>
+  <h4>Before you run</h4>
+  <ul><li>Confirm BANK_TXN and BANK_OUTCOME are the staged held run from the shared twelve-input fixture.</li><li>Use a plan and package with SELECT access to both tables. Record the actual application result separately from bind and runner status.</li><li>Predict the matched-outcome count as well as the accepted and rejected counts.</li></ul>
+  <div class="download-row"><a download href="../labs/module07/DB07L03.cbl">Download DB07L03.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB07L03.cbl</span></div>
+  <pre data-source="DB07L03.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. DB07L03.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
+       01 HV-INPUT-COUNT PIC S9(9) COMP-5.
+       01 HV-SEEN-COUNT PIC S9(9) COMP-5.
+       01 HV-ACCEPT-COUNT PIC S9(9) COMP-5.
+       01 HV-REJECT-COUNT PIC S9(9) COMP-5.
+       01 OUT-INPUT PIC Z(9)9.
+       01 OUT-SEEN PIC Z(9)9.
+       01 OUT-ACCEPT PIC Z(9)9.
+       01 OUT-REJECT PIC Z(9)9.
+       PROCEDURE DIVISION.
+       MAIN.
+           EXEC SQL
+               SELECT COUNT(*), COUNT(O.SOURCE_LINE),
+                      COUNT(CASE WHEN O.STATUS = &#x27;A&#x27; THEN 1 END),
+                      COUNT(CASE WHEN O.STATUS = &#x27;R&#x27; THEN 1 END)
+                   INTO :HV-INPUT-COUNT, :HV-SEEN-COUNT,
+                        :HV-ACCEPT-COUNT, :HV-REJECT-COUNT
+               FROM BANK_TXN T
+               LEFT JOIN BANK_OUTCOME O
+                   ON O.SOURCE_LINE = T.SOURCE_LINE
+           END-EXEC
+           MOVE 0 TO RETURN-CODE
+           IF SQLCODE NOT = 0
+               DISPLAY &#x27;CONTROL SQLCODE|&#x27; SQLCODE
+               MOVE 8 TO RETURN-CODE
+               GOBACK
+           END-IF
+           MOVE HV-INPUT-COUNT TO OUT-INPUT
+           MOVE HV-SEEN-COUNT TO OUT-SEEN
+           MOVE HV-ACCEPT-COUNT TO OUT-ACCEPT
+           MOVE HV-REJECT-COUNT TO OUT-REJECT
+           DISPLAY &#x27;CONTROL|&#x27; FUNCTION TRIM(OUT-INPUT) &#x27;|&#x27;
+               FUNCTION TRIM(OUT-SEEN) &#x27;|&#x27;
+               FUNCTION TRIM(OUT-ACCEPT) &#x27;|&#x27;
+               FUNCTION TRIM(OUT-REJECT)
+           EVALUATE TRUE
+               WHEN HV-INPUT-COUNT = 0
+                   DISPLAY &#x27;NO INPUT&#x27;
+                   MOVE 4 TO RETURN-CODE
+               WHEN HV-SEEN-COUNT NOT = HV-INPUT-COUNT
+               WHEN HV-ACCEPT-COUNT + HV-REJECT-COUNT
+                    NOT = HV-INPUT-COUNT
+                   DISPLAY &#x27;CHECK OUTCOMES&#x27;
+                   MOVE 8 TO RETURN-CODE
+               WHEN HV-REJECT-COUNT &gt; 0
+                   DISPLAY &#x27;HOLD&#x27;
+                   MOVE 4 TO RETURN-CODE
+               WHEN OTHER
+                   DISPLAY &#x27;CANDIDATE&#x27;
+           END-EVALUATE
+           GOBACK.
+       END PROGRAM DB07L03.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB07L03.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Open the COBOL identification division.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. DB07L03.</td><td>Name the cumulative static SQL program DB07L03.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Open the program data declarations.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Allocate host variables and printable fields in working storage.</td></tr><tr><td>5</td><td class="source-line">           EXEC SQL INCLUDE SQLCA END-EXEC.</td><td>Include the DB2 SQL communications area used for status.</td></tr><tr><td>6</td><td class="source-line">       01 HV-INPUT-COUNT PIC S9(9) COMP-5.</td><td>Receive the number of staged input rows.</td></tr><tr><td>7</td><td class="source-line">       01 HV-SEEN-COUNT PIC S9(9) COMP-5.</td><td>Receive the number of rows with a matching outcome key.</td></tr><tr><td>8</td><td class="source-line">       01 HV-ACCEPT-COUNT PIC S9(9) COMP-5.</td><td>Receive the number of recorded acceptances.</td></tr><tr><td>9</td><td class="source-line">       01 HV-REJECT-COUNT PIC S9(9) COMP-5.</td><td>Receive the number of recorded rejections.</td></tr><tr><td>10</td><td class="source-line">       01 OUT-INPUT PIC Z(9)9.</td><td>Format input count for display without visible leading zeroes.</td></tr><tr><td>11</td><td class="source-line">       01 OUT-SEEN PIC Z(9)9.</td><td>Prepare the separate display form of the matched count.</td></tr><tr><td>12</td><td class="source-line">       01 OUT-ACCEPT PIC Z(9)9.</td><td>Prepare the display form of the accepted count.</td></tr><tr><td>13</td><td class="source-line">       01 OUT-REJECT PIC Z(9)9.</td><td>Prepare the display form of the rejected count.</td></tr><tr><td>14</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Open the executable portion of COBOL.</td></tr><tr><td>15</td><td class="source-line">       MAIN.</td><td>Label the entry paragraph.</td></tr><tr><td>16</td><td class="source-line">           EXEC SQL</td><td>Open the embedded static SELECT block.</td></tr><tr><td>17</td><td class="source-line">               SELECT COUNT(*), COUNT(O.SOURCE_LINE),</td><td>Count all retained input rows and separately count non-null matched keys.</td></tr><tr><td>18</td><td class="source-line">                      COUNT(CASE WHEN O.STATUS = &#x27;A&#x27; THEN 1 END),</td><td>Count records whose carried status is A. The implicit ELSE NULL excludes all others.</td></tr><tr><td>19</td><td class="source-line">                      COUNT(CASE WHEN O.STATUS = &#x27;R&#x27; THEN 1 END)</td><td>Apply the same aggregate rule for status R.</td></tr><tr><td>20</td><td class="source-line">                   INTO :HV-INPUT-COUNT, :HV-SEEN-COUNT,</td><td>Start assigning result columns to their corresponding host variables in order.</td></tr><tr><td>21</td><td class="source-line">                        :HV-ACCEPT-COUNT, :HV-REJECT-COUNT</td><td>Complete the aggregate target list with the two status counts.</td></tr><tr><td>22</td><td class="source-line">               FROM BANK_TXN T</td><td>Read each staged physical input as the retained group.</td></tr><tr><td>23</td><td class="source-line">               LEFT JOIN BANK_OUTCOME O</td><td>Join the saved outcomes while retaining input with missing evidence.</td></tr><tr><td>24</td><td class="source-line">                   ON O.SOURCE_LINE = T.SOURCE_LINE</td><td>Use the shared source-line identity, which stays unique even if transaction IDs repeat.</td></tr><tr><td>25</td><td class="source-line">           END-EXEC</td><td>Return to COBOL with the statement result.</td></tr><tr><td>26</td><td class="source-line">           MOVE 0 TO RETURN-CODE</td><td>Set the program status explicitly after the Db2 call. Its SQL result remains in SQLCA.</td></tr><tr><td>27</td><td class="source-line">           IF SQLCODE NOT = 0</td><td>Gate all output-host usage on the execution code.</td></tr><tr><td>28</td><td class="source-line">               DISPLAY &#x27;CONTROL SQLCODE|&#x27; SQLCODE</td><td>Record the unexpected SQL condition.</td></tr><tr><td>29</td><td class="source-line">               MOVE 8 TO RETURN-CODE</td><td>Set the application failure code.</td></tr><tr><td>30</td><td class="source-line">               GOBACK</td><td>Return before formatting untrustworthy host values.</td></tr><tr><td>31</td><td class="source-line">           END-IF</td><td>End the early error guard.</td></tr><tr><td>32</td><td class="source-line">           MOVE HV-INPUT-COUNT TO OUT-INPUT</td><td>Edit the input count into display form.</td></tr><tr><td>33</td><td class="source-line">           MOVE HV-SEEN-COUNT TO OUT-SEEN</td><td>Edit the matched count into display form.</td></tr><tr><td>34</td><td class="source-line">           MOVE HV-ACCEPT-COUNT TO OUT-ACCEPT</td><td>Edit the acceptance count into display form.</td></tr><tr><td>35</td><td class="source-line">           MOVE HV-REJECT-COUNT TO OUT-REJECT</td><td>Edit the rejection count into display form.</td></tr><tr><td>36</td><td class="source-line">           DISPLAY &#x27;CONTROL|&#x27; FUNCTION TRIM(OUT-INPUT) &#x27;|&#x27;</td><td>Start the controls record with the input count.</td></tr><tr><td>37</td><td class="source-line">               FUNCTION TRIM(OUT-SEEN) &#x27;|&#x27;</td><td>Add the matched count and a separator.</td></tr><tr><td>38</td><td class="source-line">               FUNCTION TRIM(OUT-ACCEPT) &#x27;|&#x27;</td><td>Add the acceptance count and a separator.</td></tr><tr><td>39</td><td class="source-line">               FUNCTION TRIM(OUT-REJECT)</td><td>Finish the record with the reject count.</td></tr><tr><td>40</td><td class="source-line">           EVALUATE TRUE</td><td>Select the disposition from explicit mutually ordered tests.</td></tr><tr><td>41</td><td class="source-line">               WHEN HV-INPUT-COUNT = 0</td><td>Recognize an empty file before the coverage arithmetic can yield a vacuous match.</td></tr><tr><td>42</td><td class="source-line">                   DISPLAY &#x27;NO INPUT&#x27;</td><td>Show that the run has no input.</td></tr><tr><td>43</td><td class="source-line">                   MOVE 4 TO RETURN-CODE</td><td>Use the application review code for the empty population.</td></tr><tr><td>44</td><td class="source-line">               WHEN HV-SEEN-COUNT NOT = HV-INPUT-COUNT</td><td>Check whether some input rows were missing their outcome keys.</td></tr><tr><td>45</td><td class="source-line">               WHEN HV-ACCEPT-COUNT + HV-REJECT-COUNT</td><td>Also compare the sum of the two allowed status counts with the input.</td></tr><tr><td>46</td><td class="source-line">                    NOT = HV-INPUT-COUNT</td><td>Complete the coverage comparison against the original row count.</td></tr><tr><td>47</td><td class="source-line">                   DISPLAY &#x27;CHECK OUTCOMES&#x27;</td><td>Report that the outcome snapshot needs investigation.</td></tr><tr><td>48</td><td class="source-line">                   MOVE 8 TO RETURN-CODE</td><td>Use the application failure code for invalid coverage.</td></tr><tr><td>49</td><td class="source-line">               WHEN HV-REJECT-COUNT &gt; 0</td><td>Handle a reconciled batch with recorded rejects.</td></tr><tr><td>50</td><td class="source-line">                   DISPLAY &#x27;HOLD&#x27;</td><td>Emit the hold status corresponding to the fixture.</td></tr><tr><td>51</td><td class="source-line">                   MOVE 4 TO RETURN-CODE</td><td>Return the application review code for the held proposal.</td></tr><tr><td>52</td><td class="source-line">               WHEN OTHER</td><td>Handle a reconciled nonempty batch with no rejects.</td></tr><tr><td>53</td><td class="source-line">                   DISPLAY &#x27;CANDIDATE&#x27;</td><td>Emit a candidate disposition consistent with the original training process.</td></tr><tr><td>54</td><td class="source-line">           END-EVALUATE</td><td>End the disposition decision.</td></tr><tr><td>55</td><td class="source-line">           GOBACK.</td><td>Return to the caller with the application status already selected.</td></tr><tr><td>56</td><td class="source-line">       END PROGRAM DB07L03.</td><td>Close the program declaration.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>CONTROL|12|12|4|8 followed by HOLD. The program returns 4 for the recorded mixed batch. This is the expected application result and the SQL SELECT itself succeeds with SQLCODE 0.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-control.txt</span></div>
+  <pre data-expected="expected-control.txt">CONTROL|12|12|4|8
+HOLD
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module07/expected-control.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Each original source line is retained by the left join. The non-null joined key identifies lines with a matching outcome, including both duplicate-ID rows.</li><li>The application checks empty input and incomplete coverage separately before making a disposition decision.</li><li>The original held fixture satisfies all coverage rules and records eight rejects, so application return code 4 means HOLD. There is no balance or ledger update.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Try each task with the banking fixture or on paper before opening its self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Trace the account interface</h3>
+  <p>List the input host variable and the two output host variables in DB07L01. Match each one to its Db2 column and explain where the colon is required.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>HV-ACCOUNT-ID supplies ACCOUNT_ID. ACCOUNT_NAME and OPENING_BALANCE are assigned to HV-ACCOUNT-NAME and HV-OPENING-BAL in that order. Use the colon in the SQL block. Ordinary COBOL MOVE or DISPLAY uses the field name without it.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Predict the retained bytes</h3>
+  <p>Run or trace DB07L01 with its supplied two keys. On the second request, assume that the previous name and balance bytes are still present. Which record may the program print and why?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The first request reports ACCOUNT|10001|Grace Hopper|0001000.00. The second gets +100 with no assignments to the output targets, so it reports NO ACCOUNT|99999 while skipping both old output fields.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Keep narrower targets out of the contract</h3>
+  <p>A copy of DB07L01 changes HV-ACCOUNT-NAME to PIC X(5) while BANK_ACCOUNT stays unchanged. Explain which assumption breaks and what to inspect before accepting a shortened display.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The five-character slot cannot safely hold the original full name or all legal VARCHAR(20) values. Inspect SQLCODE and SQLWARN1 in the SQLCA for the character assignment and use a supported host field wide enough for the full contract.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Preserve cents</h3>
+  <p>Map OPENING_BALANCE DECIMAL(9,2) to a compatible COBOL host field. Explain the role of V and why OUT-BALANCE is separate.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Use PIC S9(7)V99 COMP-3 as the receiver. V places an implied decimal point between seven integer digits and two fractional digits. The numeric-edited PIC 9(7).99 produces an actual decimal point for the known nonnegative fixture balances.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Retain the physical record identity</h3>
+  <p>Choose the input host key for a singleton check of the first occurrence of transaction ID 00000008. What would be wrong with using that ID alone as the predicate?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Use source line 8 as the integer host predicate and verify the saved evidence for that record. The business ID occurs on source lines 8 and 9, so ID alone can produce multiple rows and SQLCODE -811 in singleton SELECT INTO.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Explain two independent meanings</h3>
+  <p>For DB07L02, predict SQLCODE, the indicator and the application output for each programmed source line.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Line 7 succeeds with SQLCODE 0, indicator 0 and AMOUNT|07|0000000.00. Line 12 succeeds with SQLCODE 0, indicator -1 and AMOUNT|12|NULL. The indicator separates present zero from SQL NULL.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Design the missing-indicator probe</h3>
+  <p>In a separate training source copy, remove only the AMOUNT output indicator from DB07L02. Predict which selected row exposes the altered interface and identify the related Db2 condition.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Line 7 returns a present numeric zero. Line 12 has a null value and no indicator in the modified fetch target. Expect Db2 SQLCODE -305 and use the failed SQL diagnostic, rather than printing the amount storage.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Distinguish no row from NULL</h3>
+  <p>Change the second lookup to source line 99 on paper. Compare the decision path with the original source line 12.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>With the staged 12-row fixture, 99 produces no row and Db2 returns +100 without assigning the targets. DB07L02 treats any nonzero code as failure, yields application return code 8 and bypasses the indicator branch. Line 12 returns a row whose amount is NULL.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Keep SQLCODE and program status separate</h3>
+  <p>For the generated record HOLD, identify the expected DB07L03 SELECT SQLCODE and application return code. Which one belongs in the generated report and which one helps explain the Db2 execution?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The counts SELECT succeeds with SQLCODE 0. The COBOL control decision emits HOLD and returns 4. Save the statement diagnostic and application return code as separate pieces of execution evidence.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Predict independent counts</h3>
+  <p>Use the 12 source positions and original outcomes to predict the four fields of the CONTROL row. Explain how the aggregate name COUNT(O.SOURCE_LINE) contributes a test.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The row is CONTROL|12|12|4|8. Counting the left rows gives 12 inputs. O.SOURCE_LINE is present only on a matched outcome row, which yields the separate 12. The CASE expressions count four A rows and eight R rows.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Diagnose an incomplete outcome copy</h3>
+  <p>Without altering the shared fixture, reason from a private snapshot where the outcome for source line 9 was omitted. What mixed-batch disposition does DB07L03 report?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The left join retains 12 inputs. With rejection evidence for line 9 omitted, matched falls to 11, accepted stays 4 and rejected falls to 7. The application emits CONTROL|12|11|4|7 and CHECK OUTCOMES with return code 8.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Reason through an empty population</h3>
+  <p>If the input table had zero rows in a separate training snapshot, would DB07L03 branch on +100. What output and return code should you expect?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>An ungrouped COUNT aggregate still returns one row with zeros. The program emits CONTROL|0|0|0|0 and NO INPUT and returns 4. The SQLCODE is 0 because that aggregate row exists.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Diagnose the wrong qualifier</h3>
+  <p>A terminal query against the held fixture returns 12 inputs. DB07L03 starts successfully but reaches NO INPUT under a different training package. List the evidence needed before changing SQL.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Compare the connection and subsystem used for the terminal and job, the runtime plan and collection, the actual package and its QUALIFIER, and the table contents in that schema. Setting a dynamic current schema in the terminal does not change static package qualification.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Select the next read pattern</h3>
+  <p>A request asks for both records with TXN_ID 00000008 and their saved outcomes in input order. Explain which fields to project, how to order them and why to move beyond the singleton pattern in this module.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Project SOURCE_LINE, TXN_ID and the outcome joined on SOURCE_LINE. Add ORDER BY SOURCE_LINE to return lines 8 and 9 consistently. An ordered cursor is the Module 09 pattern for processing the two matching rows while retaining their distinct physical identities.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module07/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module07/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>COBOL Module 15 supplies the fixed input and held proposal. JCL Module 17 retains the corresponding mixed and clean runs. Here the COBOL application reads the shared SQL tables, reports both zero and null explicitly and reaches the same HOLD decision for the four accepted and eight rejected physical rows.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Read a COBOL host declaration beside its Db2 column or aggregate type.</li><li>Explain how SELECT INTO distinguishes one result row, no rows and excess rows.</li><li>Use the indicator and SQLCODE together to interpret a nullable output.</li><li>Carry source-line identity and independently compare input, matched outcomes and status counts.</li></ul><h3>Boundaries to remember</h3><ul><li>The samples use the STDSQL(NO) SQLCA form. The site controls the actual precompiler, compiler, bind and attachment setup.</li><li>The application output contract uses simple fixed-format numeric display for nonnegative fixture amounts. Capture the original records and full SQL diagnostics for an actual host run.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>COBOL-compatible character, exact decimal and native binary host definitions. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cobol-host-variables-in">IBM Db2 for z/OS · Host variables in COBOL</a></li><li>Input, output and indicator roles across the embedded SQL interface. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=variables-host">IBM Db2 for z/OS · Host variables</a></li><li>Singleton result cardinality, assignment targets and null handling. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select-into">IBM Db2 for z/OS · SELECT INTO</a></li><li>COBOL communication and the STDSQL option. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol">IBM Db2 for z/OS · Defining SQLCA, SQLSTATE and SQLCODE in COBOL</a></li><li>The fields Db2 makes available through INCLUDE SQLCA. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=sqlca-included">IBM Db2 for z/OS · Included SQLCA</a></li><li>Static package qualification compared with interactive dynamic names. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-unqualified-object-name-resolution">IBM Db2 for z/OS · Unqualified object name resolution</a></li><li>Generate a table declaration and matching COBOL host structure from the catalog. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=definitions-generating-table-view-declarations-by-using-dclgen">IBM Db2 for z/OS · Generating DCLGEN declarations</a></li><li>How a current generated member enters the embedded SQL source. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=definitions-including-declarations-from-dclgen-in-your-program">IBM Db2 for z/OS · Including DCLGEN declarations</a></li><li>Differences between counting rows and non-null values. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count">IBM Db2 for z/OS · COUNT aggregate</a></li><li>Output data areas and the next-row lifecycle taught in Module 09. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch">IBM Db2 for z/OS · FETCH</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-06-reconciliation.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 06 · Advanced SQL &amp; Reconciliation</span></a><a class="next" href="module-08-compile-bind-run.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 08 · Compile, Bind &amp; Run</span></a></nav>
+<footer><p>Mainframe Mastery · Db2 Module 07 · Embedded SQL in COBOL</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

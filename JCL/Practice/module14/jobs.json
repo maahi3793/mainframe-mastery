@@ -1,0 +1,461 @@
+{
+  "jobs": [
+    {
+      "id": "J14P01",
+      "filename": "J14P01_OUTFIL.jcl",
+      "member": "J14P01",
+      "title": "Split one transformed stream with OUTFIL",
+      "purpose": "Initialize a review tag, overwrite it for a known status, then route the selected and leftover rows into separate fixed-width records.",
+      "expected": "After normal SPLIT RC 0, ACCEPT contains lines 1–2 of expected-outfil-text.txt and REVIEW contains lines 3–4. The DDs are distinct spool streams, with nine data bytes per record.",
+      "output_file": "expected-outfil-text.txt",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Begin J14SPLT with site account and message class placeholders. The final comma continues the JOB operands."
+        },
+        {
+          "line": 2,
+          "text": "Request the statement listing and allocation and disposition messages as site routing permits."
+        },
+        {
+          "line": 3,
+          "text": "Remind learners to review the JOB fields and identify the actual utility implementation before submission."
+        },
+        {
+          "line": 4,
+          "text": "Invoke the installation-approved IBM DFSORT program under the step name SPLIT."
+        },
+        {
+          "line": 5,
+          "text": "Route DFSORT diagnostics to the job message class. This is independent of the result streams."
+        },
+        {
+          "line": 6,
+          "text": "Provide the OUTFIL destination selected by FNAMES=ACCEPT. Its fixed output width is 9 with a 90-byte block size."
+        },
+        {
+          "line": 7,
+          "text": "Provide a separate 9-byte result stream for the leftover records selected by SAVE."
+        },
+        {
+          "line": 8,
+          "text": "Start the four-record in-stream data fixture read by DFSORT. The first eight positions contain the actual teaching fields."
+        },
+        {
+          "line": 9,
+          "text": "Record 0001 carries Y in byte 5 and the three-character measure 120. OUTREC will mark it A."
+        },
+        {
+          "line": 10,
+          "text": "Record 0002 carries N and the measure 050. Its default R tag is retained."
+        },
+        {
+          "line": 11,
+          "text": "Record 0003 carries Y and the measure 075, so it will be the second ACCEPT record."
+        },
+        {
+          "line": 12,
+          "text": "Record 0004 carries X and measure 010. The default policy routes this unrecognized flag to review."
+        },
+        {
+          "line": 13,
+          "text": "End the SORTIN in-stream data before starting the utility control stream."
+        },
+        {
+          "line": 14,
+          "text": "Start the DFSORT control statements. JES supplies these records to the utility as SYSIN."
+        },
+        {
+          "line": 15,
+          "text": "Choose a copy application without key sorting. Record order is retained within each output group."
+        },
+        {
+          "line": 16,
+          "text": "Run the initialization clause for every record and set byte 9 to R. Leave the first eight positions intact."
+        },
+        {
+          "line": 17,
+          "text": "For records whose byte 5 is Y, replace byte 9 with A while keeping the original fields. This continues the preceding OUTREC statement."
+        },
+        {
+          "line": 18,
+          "text": "Select records tagged A after OUTREC and write positions 1 through 9 to ACCEPT."
+        },
+        {
+          "line": 19,
+          "text": "Select records not selected for other OUTFIL groups and write the same nine positions to REVIEW."
+        },
+        {
+          "line": 20,
+          "text": "End the SYSIN control stream."
+        },
+        {
+          "line": 21,
+          "text": "End the job with the null JCL statement."
+        }
+      ],
+      "preparation": [
+        "On your authorized training system, replace ACCT and use a browsable message class. Confirm PGM=SORT resolves to IBM DFSORT.",
+        "Preserve the eight data bytes in each SORTIN row, the two independent in-stream boundaries and the comma that continues OUTREC."
+      ],
+      "observations": [
+        "Compare SPLIT/ACCEPT with lines 1–2 and SPLIT/REVIEW with lines 3–4. Read per-DD records in displayed order and ignore the spool viewer properties outside the data.",
+        "Check SPLIT/SYSOUT for four input rows and the output evidence for two rows in each result. The X flag remains visible as a review record."
+      ]
+    },
+    {
+      "id": "J14P02",
+      "filename": "J14P02_JOIN.jcl",
+      "member": "J14P02",
+      "title": "Expose paired records and both missing sides",
+      "purpose": "Join two unsorted keyed fixtures, create an explicit missing-side marker and order the paired and unpaired output streams by the joined layout.",
+      "expected": "After normal JOINRUN RC 0, MATCHED contains lines 1–2 of expected-join-text.txt and UNMATCH contains lines 3–4. In UNMATCH, the F1-only row precedes the F2-only row because of the main-task composite sort.",
+      "output_file": "expected-join-text.txt",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start J14JOIN with the site-reviewed accounting and message class settings. Continue the JOB operands on the next record."
+        },
+        {
+          "line": 2,
+          "text": "Request JCL and execution messages to support the join trace."
+        },
+        {
+          "line": 3,
+          "text": "Mark the DFSORT implementation and sort work setup as site assumptions."
+        },
+        {
+          "line": 4,
+          "text": "Invoke DFSORT. The two JOINKEYS control cards cause two input subtasks and a main task to participate."
+        },
+        {
+          "line": 5,
+          "text": "Route DFSORT messages to the job message class. Keep the main and subtask diagnostics for the comparison."
+        },
+        {
+          "line": 6,
+          "text": "Define the 11-byte result stream for paired records selected by its OUTFIL statement."
+        },
+        {
+          "line": 7,
+          "text": "Define a separate 11-byte spool stream for the unpaired joined records."
+        },
+        {
+          "line": 8,
+          "text": "Start the F1 data. FILE=F1 on JOINKEYS uses the default SORTJNF1 DD name."
+        },
+        {
+          "line": 9,
+          "text": "Supply F1 key 0004 with payload D. This has an F2 partner later in the source."
+        },
+        {
+          "line": 10,
+          "text": "Supply F1 key 0001 with payload A. This also demonstrates that F1 arrived unsorted."
+        },
+        {
+          "line": 11,
+          "text": "Supply F1 key 0002 with payload B. There is no matching F2 key."
+        },
+        {
+          "line": 12,
+          "text": "End the F1 stream."
+        },
+        {
+          "line": 13,
+          "text": "Start the independent F2 data using default DD name SORTJNF2."
+        },
+        {
+          "line": 14,
+          "text": "Supply F2 key 0003 with payload L. There is no matching F1 key."
+        },
+        {
+          "line": 15,
+          "text": "Supply F2 key 0001 with payload J. It pairs with 0001A from F1."
+        },
+        {
+          "line": 16,
+          "text": "Supply F2 key 0004 with payload M. It pairs with 0004D from F1."
+        },
+        {
+          "line": 17,
+          "text": "End the F2 stream."
+        },
+        {
+          "line": 18,
+          "text": "Start the DFSORT control stream shared by the join application."
+        },
+        {
+          "line": 19,
+          "text": "Define F1 key bytes 1 through 4, ascending. Without SORTED, the F1 subtask sorts its input."
+        },
+        {
+          "line": 20,
+          "text": "Define the equivalent F2 key. F2 is also sorted by its subtask."
+        },
+        {
+          "line": 21,
+          "text": "Retain paired and unpaired records from both files so the missing-side cases remain observable."
+        },
+        {
+          "line": 22,
+          "text": "Write the match indicator at byte 1, followed by five bytes from each file. Missing side bytes become hyphens."
+        },
+        {
+          "line": 23,
+          "text": "Sort the joined layout by indicator, then F1 key, then F2 key. This explicitly orders the per-DD results."
+        },
+        {
+          "line": 24,
+          "text": "Send joined rows marked B to MATCHED. The full eleven-byte record is written."
+        },
+        {
+          "line": 25,
+          "text": "Send rows not selected by MATCHED to UNMATCH. These have marker 1 or 2 in this job."
+        },
+        {
+          "line": 26,
+          "text": "Terminate the utility control input."
+        },
+        {
+          "line": 27,
+          "text": "Terminate the job."
+        }
+      ],
+      "preparation": [
+        "Use an approved training JOB card, browsable message class, and IBM DFSORT with JOINKEYS support. The small example relies on the site handling memory and dynamic work allocation for the main task and subtasks.",
+        "Keep the literal hyphen fill and the two originally unsorted input streams. Confirm that the default binary CH comparisons are available for this fixed-layout lab without a site alternate collating sequence."
+      ],
+      "observations": [
+        "Compare JOINRUN/MATCHED with lines 1–2 and JOINRUN/UNMATCH with lines 3–4. Each row is eleven bytes. Marker 1 means F1 only, marker 2 means F2 only, and B means both sides matched.",
+        "Read JOINRUN/SYSOUT, and the join subtask messages if supplied by the site, to confirm both inputs contain three rows and four joined rows are routed across the two outputs."
+      ]
+    },
+    {
+      "id": "J14C01",
+      "filename": "J14C01_COUNTS.jcl",
+      "member": "J14C01",
+      "title": "Count the banking outcomes and signal a held proposal",
+      "purpose": "Stage one status row for each original banking transaction, count the full and filtered populations with ICETOOL, and make rejected-record presence observable as normal RC 4.",
+      "expected": "SEED returns 0 and RECON returns normal 4 when the sample reject predicate is met. READTOT, ACCTOT and REJTOT each contain one record, respectively lines 1, 2 and 3 of expected-bank-counts-text.txt. The counts reconcile as 12 = 4 + 8, and the lab records a hold.",
+      "output_file": "expected-bank-counts-text.txt",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start J14COUNT with the site accounting and message class placeholders. The trailing comma continues the JOB statement."
+        },
+        {
+          "line": 2,
+          "text": "Request processed JCL and execution messages for the evidence worksheet."
+        },
+        {
+          "line": 3,
+          "text": "Mark the source as a training-only ledger of already determined outcomes."
+        },
+        {
+          "line": 4,
+          "text": "Invoke the sequential-copy utility to put the in-stream rows on a rereadable temporary disk data set."
+        },
+        {
+          "line": 5,
+          "text": "Send IEBGENER messages to the job spool."
+        },
+        {
+          "line": 6,
+          "text": "Allocate &&STATUS on the approved disk unit and pass it to the dependent step."
+        },
+        {
+          "line": 7,
+          "text": "Request a primary and a secondary track for the small scratch file."
+        },
+        {
+          "line": 8,
+          "text": "Define the scratch file as a fixed blocked sequential data set, with 80-byte records and 800-byte blocks."
+        },
+        {
+          "line": 9,
+          "text": "Provide an empty IEBGENER control stream for a straight copy."
+        },
+        {
+          "line": 10,
+          "text": "Start the input rows. Each row begins with the two-digit original source ordinal, eight-byte transaction ID and one outcome byte."
+        },
+        {
+          "line": 11,
+          "text": "Keep source row 01, transaction 00000003, marked A from the recorded outcome for the transfer between the two funded accounts."
+        },
+        {
+          "line": 12,
+          "text": "Keep source row 02, transaction 00000001, marked A from the recorded outcome for the deposit into account 10001."
+        },
+        {
+          "line": 13,
+          "text": "Keep source row 03, transaction 00000002, marked A from the recorded outcome for the withdrawal from account 20002."
+        },
+        {
+          "line": 14,
+          "text": "Keep source row 04, transaction 00000004, marked R from the recorded outcome for the withdrawal that exceeds available funds."
+        },
+        {
+          "line": 15,
+          "text": "Keep source row 05, transaction 00000005, marked R from the recorded outcome for the transfer to a missing destination account."
+        },
+        {
+          "line": 16,
+          "text": "Keep source row 06, transaction 00000006, marked R from the recorded outcome for the transfer with identical source and destination."
+        },
+        {
+          "line": 17,
+          "text": "Keep source row 07, transaction 00000007, marked R from the recorded outcome for the deposit with a zero amount."
+        },
+        {
+          "line": 18,
+          "text": "Keep source row 08, transaction 00000008, marked R from the recorded outcome for the first row carrying the repeated transaction ID."
+        },
+        {
+          "line": 19,
+          "text": "Keep source row 09, transaction 00000008, marked R from the recorded outcome for the second row carrying the repeated transaction ID."
+        },
+        {
+          "line": 20,
+          "text": "Keep source row 10, transaction 00000009, marked R from the recorded outcome for the transaction with the unknown operation."
+        },
+        {
+          "line": 21,
+          "text": "Keep source row 11, transaction 00000010, marked A from the recorded outcome for the deposit into account 30003."
+        },
+        {
+          "line": 22,
+          "text": "Keep source row 12, transaction 00000011, marked R from the recorded outcome for the transaction whose amount field is nonnumeric."
+        },
+        {
+          "line": 23,
+          "text": "Finish the fixed-width in-stream copy source. Padding is supplied by the in-stream record format."
+        },
+        {
+          "line": 24,
+          "text": "Require normal SEED completion with RC 0 before opening its passed data."
+        },
+        {
+          "line": 25,
+          "text": "Invoke ICETOOL as RECON to count the independent input population and apply the hold criterion."
+        },
+        {
+          "line": 26,
+          "text": "Keep ICETOOL operator requests, counts, and operator results in TOOLMSG."
+        },
+        {
+          "line": 27,
+          "text": "Keep messages from DFSORT invocations made by ICETOOL separately in DFSMSG."
+        },
+        {
+          "line": 28,
+          "text": "Receive the staged disk snapshot for the operators. Its temporary lifetime ends when RECON disposes of it."
+        },
+        {
+          "line": 29,
+          "text": "Define the output DD for the single original-population count."
+        },
+        {
+          "line": 30,
+          "text": "Define the output DD for the single accepted-population count."
+        },
+        {
+          "line": 31,
+          "text": "Define the output DD for the single rejected-population count."
+        },
+        {
+          "line": 32,
+          "text": "Begin the ICETOOL operator stream. TOOLIN is distinct from the DFSORT filter controls."
+        },
+        {
+          "line": 33,
+          "text": "Count every record in STATUS and write READ= followed by three zero-padded count digits to READTOT."
+        },
+        {
+          "line": 34,
+          "text": "Count only rows selected by ACC1CNTL and write the result to ACCTOT. The hyphen continues this operator."
+        },
+        {
+          "line": 35,
+          "text": "Use ACCEPT= as the count prefix and three digits for the count."
+        },
+        {
+          "line": 36,
+          "text": "Count only rows selected by REJ1CNTL and write the result to REJTOT. Continue the operator on the next record."
+        },
+        {
+          "line": 37,
+          "text": "Format the REJTOT record with REJECT= and three digits."
+        },
+        {
+          "line": 38,
+          "text": "Test whether the same rejected subset has at least one row. The normal COUNT result is deliberately RC 4 when the test is true."
+        },
+        {
+          "line": 39,
+          "text": "End the ICETOOL operator input."
+        },
+        {
+          "line": 40,
+          "text": "Start the DFSORT control input named from USING(ACC1)."
+        },
+        {
+          "line": 41,
+          "text": "Select character A at byte 11, the classification byte, for the accepted count."
+        },
+        {
+          "line": 42,
+          "text": "End the accepted filter input."
+        },
+        {
+          "line": 43,
+          "text": "Start the DFSORT control input named from USING(REJ1)."
+        },
+        {
+          "line": 44,
+          "text": "Select character R at byte 11 for both the exact reject count and the reject presence test."
+        },
+        {
+          "line": 45,
+          "text": "End the rejected filter input."
+        },
+        {
+          "line": 46,
+          "text": "Close the SEED success gate around RECON."
+        },
+        {
+          "line": 47,
+          "text": "End the job."
+        }
+      ],
+      "preparation": [
+        "Use an approved browsable class and the site disk unit in place of SYSDA if required. IBM ICETOOL and IEBGENER must be available.",
+        "The in-stream fixture represents the published COBOL Module 15 sample outcomes. Both occurrences of transaction 00000008 are present with different source ordinals. Keep the byte-11 classification and FB80 staging contract intact."
+      ],
+      "observations": [
+        "Observe the SEED completion and confirm RECON/READTOT is line 1, RECON/ACCTOT is line 2, and RECON/REJTOT is line 3 of the expected file. Inspect logical payload records separately from message spools.",
+        "Use RECON/TOOLMSG to identify the exact count operators and the final NOTEMPTY criterion returning RC 4. The threshold operation can stop early. Take the full reject count from REJTOT and compare the step result with DFSMSG before recording the hold."
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "outfil-jobs",
+      "title": "IBM — OUTFIL control statements",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statements-outfil-control",
+      "context": "Defines FNAMES, INCLUDE, SAVE and fixed-width output BUILD behavior."
+    },
+    {
+      "id": "join-jcl",
+      "title": "IBM — JCL for a JOINKEYS application",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=files-jcl-joinkeys-application",
+      "context": "Explains the default input DDs, control streams and output of the main task."
+    },
+    {
+      "id": "count-jobs",
+      "title": "IBM — ICETOOL COUNT operator",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=icetool-count-operator",
+      "context": "Specifies count inputs, protected filtering, WRITE output and return-code criteria."
+    }
+  ]
+}

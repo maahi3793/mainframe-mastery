@@ -1,0 +1,92 @@
+{
+  "jobs": [
+    {
+      "id": "J02P01",
+      "filename": "J02P01_FIELDS.jcl",
+      "title": "Read fields, punctuation and a continuation",
+      "purpose": "Trace one logical JOB statement across two physical records, distinguish positional and keyword parameters, and keep quoted metadata separate from copied text.",
+      "expected": "After an accepted target run, COPYTXT should copy the three supplied records to SYSUT2 in order. The programmer-name parameter denotes LEARNER'S LAB; it is job metadata and is not part of that copied stream. Inspect actual step completion and utility diagnostics separately.",
+      "explanations": [
+        {"line": 1, "text": "Begin job J02FIELD. ACCT and the quoted programmer-name field occupy the two positional slots. The paired apostrophes inside the quoted field represent one apostrophe. The final comma leaves the JOB parameter field open for continuation."},
+        {"line": 2, "text": "Continue the same JOB statement without repeating JOB or a name. MSGLEVEL starts in column 16, within the permitted range for this ordinary parameter continuation. Parentheses group its two positional subparameters."},
+        {"line": 3, "text": "A standalone JCL comment identifies the installation-specific edits required before submission. It follows the completed logical JOB statement."},
+        {"line": 4, "text": "Another standalone comment explains the preceding continuation. Its text is documentation, not a parameter and not application output."},
+        {"line": 5, "text": "COPYTXT names the step. EXEC is the operation, and PGM=IEBGENER is its positional program selector. IBM classifies PGM as positional even though its spelling contains an equals sign."},
+        {"line": 6, "text": "SYSPRINT is the utility's diagnostic DD. SYSOUT=* routes those messages using the job's message output class."},
+        {"line": 7, "text": "The positional asterisk on SYSUT1 begins ordinary in-stream data. The following three records are program input, not additions to the JCL parameter field."},
+        {"line": 8, "text": "Copy the first input record as text. It is the heading for this exercise."},
+        {"line": 9, "text": "The words JOB, EXEC and DD occur inside a data record here. Their appearance does not turn this sentence into three control statements."},
+        {"line": 10, "text": "The comma in this input sentence belongs to the data. JCL does not parse it as a separator between parameters."},
+        {"line": 11, "text": "The slash-asterisk delimiter in columns 1 and 2 ends SYSUT1's data stream. It is not one of the three copied records."},
+        {"line": 12, "text": "SYSUT2 receives the copied records on spool. It is separate from the SYSPRINT diagnostic stream."},
+        {"line": 13, "text": "SYSIN is DUMMY because this copy supplies no IEBGENER transformation controls. The text being copied was supplied through SYSUT1."},
+        {"line": 14, "text": "The null statement ends this job's control stream. It is distinct from the earlier input-data delimiter."}
+      ],
+      "output_file": "expected-fields-text.txt"
+    },
+    {
+      "id": "J02P02",
+      "filename": "J02P02_DATA.jcl",
+      "title": "Copy control-looking data with an explicit delimiter",
+      "purpose": "Use DD DATA and a custom delimiter so that leading slashes, commas and apostrophes can be copied as data without being interpreted as the job's control syntax.",
+      "expected": "After a successful COPYDATA run, SYSUT2 should contain all three supplied records, including their leading // and /* characters and the single apostrophe in the last record. The @@ delimiter is not copied. These expected contents are not a captured mainframe run.",
+      "explanations": [
+        {"line": 1, "text": "Start the independent job J02DATA with an accounting placeholder and a quoted programmer-name value. The trailing comma means the JOB statement continues."},
+        {"line": 2, "text": "Finish the continued JOB parameter field with MSGLEVEL. This is not a second JOB statement."},
+        {"line": 3, "text": "Keep the site-edit reminder as a complete JCL comment outside the input data stream."},
+        {"line": 4, "text": "Begin step COPYDATA and select IEBGENER. The step name and the program name serve different roles."},
+        {"line": 5, "text": "Provide the utility's diagnostic destination on SYSPRINT. Its messages do not replace the copied records in SYSUT2."},
+        {"line": 6, "text": "DATA is the positional DD parameter; DLM is a following keyword. For this JES2 DD DATA stream, only the assigned @@ delimiter ends the supplied data, allowing records that start with // or /*."},
+        {"line": 7, "text": "This leading-slash record remains SYSUT1 data because it occurs inside DD DATA with the custom delimiter. It does not introduce an EXEC or another step."},
+        {"line": 8, "text": "The usual slash-asterisk marker is ordinary text under the chosen delimiter. IEBGENER is expected to copy this whole record."},
+        {"line": 9, "text": "Commas, a single apostrophe and parentheses are literal payload characters. The doubling rule for an apostrophe inside a quoted JCL parameter does not apply to this plain data record."},
+        {"line": 10, "text": "The assigned @@ delimiter in the first two columns ends SYSUT1. It is a control boundary for this stream and is excluded from the copied payload."},
+        {"line": 11, "text": "Resume ordinary JCL after the delimiter. SYSUT2 is the spool destination for COPYDATA's copied records."},
+        {"line": 12, "text": "Supply no utility transformation-control records through SYSIN. DUMMY is a DD positional value, not a program name."},
+        {"line": 13, "text": "End J02DATA with a null statement after its DD definitions."}
+      ],
+      "output_file": "expected-data-text.txt"
+    },
+    {
+      "id": "J02C01",
+      "filename": "J02C01_BANKDOC.jcl",
+      "title": "Build a two-step banking documentation packet",
+      "purpose": "Combine a continued JOB, separate step scopes, complete comments and a continued DD DATA declaration while printing control-looking banking documentation as opaque text.",
+      "expected": "If both steps execute successfully, FIRST returns zero and BANKDOC copies six documentation records to SYSUT2. The apparent ACCTIN and TXNIN DD lines are inside the data stream: they do not allocate data sets or bind a banking executable. No banking input is read or processed.",
+      "explanations": [
+        {"line": 1, "text": "Introduce J02BANK. The positional job metadata describes a documentation exercise; it does not select a banking processor. The comma continues the parameter list."},
+        {"line": 2, "text": "Complete that JOB statement on its continuation record. The continuation begins at column 16 and does not have a new name or operation."},
+        {"line": 3, "text": "A complete JCL comment states the program boundary: the job produces documentation, not banking results."},
+        {"line": 4, "text": "The second complete comment reminds you to edit the site-specific card and preserve physical column positions."},
+        {"line": 5, "text": "FIRST executes IEFBR14 and has no DD statements. When executed, the utility returns zero; it does not validate this documentation or the banking application."},
+        {"line": 6, "text": "BANKDOC begins the second step and selects IEBGENER. The following DD statements belong to this step, not FIRST."},
+        {"line": 7, "text": "Give BANKDOC's utility messages a SYSPRINT spool destination."},
+        {"line": 8, "text": "Begin SYSUT1's DD definition with positional DATA. The trailing comma means this DD statement is incomplete until its following parameter continuation is read."},
+        {"line": 9, "text": "Finish the same DD statement with DLM='@@'. The data records begin after this completed logical statement; this continuation record is not copied input."},
+        {"line": 10, "text": "The first supplied record is the documentation heading. IEBGENER copies it without interpreting a banking control language."},
+        {"line": 11, "text": "This ACCTIN DD-looking record is copied documentation inside the custom-delimited DATA stream. It does not allocate SITE.BANK.ACCOUNTS."},
+        {"line": 12, "text": "The TXNIN record is also copied text. These proposed logical names connect to the later capstone plan, not to an executed banking build in this job."},
+        {"line": 13, "text": "The slash-asterisk prefix remains part of a documentation record. It is not the active @@ delimiter."},
+        {"line": 14, "text": "The apostrophes and comma around the planned DD names are payload punctuation. They do not define JCL positional parameters here."},
+        {"line": 15, "text": "Copy the explicit statement that no fixture is read, validated or posted. This is an explanatory boundary, not a runtime reconciliation result."},
+        {"line": 16, "text": "End the six-record input stream with its assigned delimiter. The delimiter is not part of the documentation packet."},
+        {"line": 17, "text": "Back in ordinary JCL, identify SYSUT2 as BANKDOC's copied-output spool data set."},
+        {"line": 18, "text": "Use a dummy SYSIN for the unedited utility copy. SYSUT1, not SYSIN, carried the documentation records."},
+        {"line": 19, "text": "Finish the cumulative job with a null statement after both steps have been defined."}
+      ],
+      "output_file": "expected-bankdoc-text.txt"
+    }
+  ],
+  "sources": [
+    {"title": "IBM: preparing JCL samples and ordinary continuation", "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=collection-preparing-use-jcl-samples-in-this", "context": "Complete-parameter comma continuation resumes in columns 4 through 16. The jobs choose column 16 consistently."},
+    {"title": "IBM: JCL character sets and quoted special characters", "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=parameters-character-sets", "context": "Apostrophes within quoted JCL parameters are doubled. The plain input records in these jobs are a separate context."},
+    {"title": "IBM: JCL name-field rules", "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=jcl-coding-syntax-rules-name-field", "context": "Control names begin in column 3 and use the documented one-to-eight-character syntax; job cards remain subject to site rules."},
+    {"title": "IBM: JOB parameter field", "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=d-parameter-field-7", "context": "The accounting and programmer-name positional fields precede the JOB keyword parameters."},
+    {"title": "IBM: EXEC parameter field", "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=d-parameter-field-3", "context": "PGM, PROC or procedure name is the required EXEC positional selector before any EXEC keyword parameters."},
+    {"title": "IBM: DD positional parameters", "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=do-jcl-dd-statements-positional-frequently-used-parameters", "context": "DATA and DUMMY are DD positional values. DATA supports records beginning with //; following keywords supply additional options."},
+    {"title": "IBM: DLM parameter", "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statement-dlm-parameter", "context": "For the JES2 DD DATA examples, the assigned delimiter controls the end of data, unlike the additional // boundary of DD * on JES2."},
+    {"title": "IBM: JCL statement fields", "url": "https://www.ibm.com/docs/en/zos/2.5.0?topic=statements-jcl-statement-fields", "context": "Identifiers, name/operation/parameter fields, comments and null statements have distinct roles."},
+    {"title": "IBM: IEBGENER utility", "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set", "context": "The simple copy uses SYSUT1 for copied input, SYSUT2 for copied output, SYSPRINT for diagnostics and dummy SYSIN controls."},
+    {"title": "IBM: IEFBR14 utility", "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iefbr14-utility-do-almost-nothing", "context": "FIRST's selected utility returns zero when executed and does not itself perform banking validation."}
+  ]
+}

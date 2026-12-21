@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Module 12 — File Handling · Mainframe Mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css">
+<style>
+  .section-nav { display:flex; flex-wrap:wrap; gap:.6rem; }
+  .section-nav a { color:#00d4ff; text-decoration:none; border:1px solid rgba(0,212,255,.25); border-radius:20px; padding:.4rem .8rem; font-size:.9rem; }
+  .section-nav a:hover, .section-nav a:focus-visible { background:rgba(0,212,255,.12); }
+  .download-row a, .source-note a, section p a, section li a { color:#7fffd4; }
+  .file-flow { display:grid; grid-template-columns:1fr auto 1fr auto 1fr; align-items:stretch; gap:.75rem; margin:1.5rem 0; }
+  .file-node { background:#0d0220; border:1px solid rgba(0,212,255,.35); border-radius:10px; padding:1.1rem; }
+  .file-node h4 { color:#00d4ff; margin-bottom:.5rem; font-family:'JetBrains Mono',monospace; }
+  .file-node p { margin:0; font-size:.9rem; }
+  .file-arrow { align-self:center; color:#ffaa00; font-size:1.8rem; }
+  .table-wrap { overflow-x:auto; margin:1.2rem 0; }
+  .table-wrap .tbl { margin:0; min-width:580px; }
+  .source-note { font-size:.82rem; opacity:.8; line-height:1.6; }
+  .source-note a { text-decoration:underline; text-underline-offset:3px; }
+  .record-strip { font-family:'JetBrains Mono',monospace; display:flex; flex-wrap:wrap; margin:1rem 0; gap:.4rem; }
+  .record-part { padding:.75rem; background:rgba(0,212,255,.08); border:1px solid rgba(0,212,255,.4); border-radius:6px; color:#00d4ff; }
+  .record-part.name { color:#ff66b3; border-color:rgba(255,102,179,.5); background:rgba(255,102,179,.08); }
+  .record-part.money { color:#ffaa00; border-color:rgba(255,170,0,.5); background:rgba(255,170,0,.08); }
+  .record-part small { display:block; color:#e0d4ff; font-size:.75rem; margin-top:.3rem; }
+  .lab-steps { padding-left:1.4rem; }
+  .lab-steps li { margin:.7rem 0; }
+  .status-code { font-family:'JetBrains Mono',monospace; font-weight:700; white-space:nowrap; color:#00d4ff; }
+  .download-row { display:flex; flex-wrap:wrap; gap:.6rem; margin:1rem 0; }
+  .download-row a { border:1px solid rgba(255,170,0,.4); border-radius:7px; padding:.45rem .7rem; font-size:.9rem; }
+  .source-listing summary { cursor:pointer; color:#00d4ff; padding:.8rem 0; font-family:'JetBrains Mono',monospace; }
+  .file-checklist { padding-left:1.4rem; }
+  .file-checklist li { margin:.55rem 0; }
+  .code-block pre { overflow-x:auto; }
+  .module-nav { max-width:1100px; margin:3rem auto 2rem; padding:0 2rem; }
+  section[id] { scroll-margin-top:105px; }
+  @media (max-width:760px) {
+    .file-flow { grid-template-columns:1fr; }
+    .file-arrow { text-align:center; transform:rotate(90deg); }
+    .record-part { flex:1 1 100%; }
+    .code-title { overflow-wrap:anywhere; }
+    section[id] { scroll-margin-top:230px; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<nav class="top-nav">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">⚡ Mainframe Mastery</a>
+    <div class="nav-links">
+      <a href="../index.html">Home</a>
+      <a href="module-01-intro.html">M01</a>
+      <a href="module-02-structure.html">M02</a>
+      <a href="module-03-divisions.html">M03</a>
+      <a href="module-04-data.html">M04</a>
+      <a href="module-05-picture.html">M05</a>
+      <a href="module-06-usage.html">M06</a>
+      <a href="module-07-statements.html">M07</a>
+      <a href="module-08-arith.html">M08</a>
+      <a href="module-09-perform.html">M09</a>
+      <a href="module-10-tables.html">M10</a>
+      <a href="module-11-memory.html">M11</a>
+      <a href="module-12-files.html">M12</a>
+      <a href="module-13-sort.html">M13</a>
+      <a href="../index.html#roadmap">All</a>
+      <a href="../interview-prep/questions.html">Interview</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+
+<header class="hero">
+  <div class="badge">📂 Module 12 of 15</div>
+  <h1 class="main-title">File<br>Handling</h1>
+  <p class="subtitle">Real input, persistent records, checked output. Connect FILE-CONTROL to an FD, choose an organization and access mode, handle every I/O result, and turn Module 11's simulated batch into a working file processor.</p>
+</header>
+
+<section class="reveal">
+  <div class="section-nav">
+    <a href="#big-picture">File Lifecycle</a>
+    <a href="#file-control">SELECT &amp; ASSIGN</a>
+    <a href="#record-layout">FD &amp; Records</a>
+    <a href="#organizations">Organizations</a>
+    <a href="#open-modes">OPEN Modes</a>
+    <a href="#read-loop">READ &amp; EOF</a>
+    <a href="#buffers">INTO &amp; FROM</a>
+    <a href="#updates">Indexed Updates</a>
+    <a href="#start">START</a>
+    <a href="#status">File Status</a>
+    <a href="#vsam">VSAM Bridge</a>
+    <a href="#programs">Programs</a>
+    <a href="#run">Run the Lab</a>
+    <a href="#exercises">Exercises</a>
+    <a href="#interview">Interview</a>
+  </div>
+</section>
+
+<!-- ============= 1. FILE LIFECYCLE ============= -->
+<section class="reveal" id="big-picture">
+  <span class="section-tag">// 1. FROM MEMORY TO PERSISTENCE</span>
+  <h2>The File <span class="highlight">Lifecycle</span></h2>
+  <p>In M11C01_RECPROC, your input records lived in an OCCURS-style memory structure. A real batch reads records produced by another job. The application now has two contracts to enforce: the <strong>physical file contract</strong> and the <strong>business record contract</strong>.</p>
+  <div class="file-flow" aria-label="File data moves through an FD buffer into application storage">
+    <div class="file-node">
+      <h4>External file</h4>
+      <p>A path in the local lab, or an allocated data set on z/OS. The file has an organization and record format.</p>
+    </div>
+    <div class="file-arrow" aria-hidden="true">→</div>
+    <div class="file-node">
+      <h4>FD record area</h4>
+      <p>Your program's description of one logical record. READ brings a record here; WRITE sends one out.</p>
+    </div>
+    <div class="file-arrow" aria-hidden="true">→</div>
+    <div class="file-node">
+      <h4>Business processing</h4>
+      <p>Validate, calculate, accumulate, format a report, and reconcile the file's trailer.</p>
+    </div>
+  </div>
+  <div class="card-grid">
+    <div class="card" style="--accent:#ff0080;">
+      <h4>Describe</h4>
+      <p>FILE-CONTROL connects the logical file name to the external file. The FD describes its records.</p>
+    </div>
+    <div class="card" style="--accent:#00d4ff;">
+      <h4>Open → Process → Close</h4>
+      <p>Open with the intended mode. Check each operation. Close only files that were successfully opened.</p>
+    </div>
+    <div class="card" style="--accent:#ffaa00;">
+      <h4>Prove the outcome</h4>
+      <p>A successful READ says bytes arrived. It does not prove that an amount is numeric or a batch is balanced.</p>
+    </div>
+  </div>
+  <div class="callout info">
+    <strong>This module's progression:</strong> read an employee text file; maintain an indexed customer file; then process real header/detail/trailer input with rejected-record output and reconciliation. The cumulative lab reuses M04's conditions, M06's packed decimal, M08's calculations, M09's loops, M10's counters, and M11's alternate record views.
+  </div>
+</section>
+
+<!-- ============= 2. FILE-CONTROL ============= -->
+<section class="reveal" id="file-control">
+  <span class="section-tag">// 2. CONNECT THE LOGICAL AND EXTERNAL FILES</span>
+  <h2><span class="highlight">SELECT</span>, ASSIGN &amp; FILE STATUS</h2>
+  <p>Use a distinct logical file name, record name, status field, and external path. Keeping those names separate makes a failing operation much easier to diagnose.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">FILE-CONTROL — LOCAL GNUCOBOL EXAMPLE</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">ENVIRONMENT DIVISION.</span>
+       <span class="kw">INPUT-OUTPUT SECTION.</span>
+       <span class="kw">FILE-CONTROL.</span>
+           <span class="kw">SELECT</span> EMPLOYEE-FILE
+               <span class="kw">ASSIGN TO DYNAMIC</span> WS-INPUT-PATH
+               <span class="kw">ORGANIZATION IS LINE SEQUENTIAL</span>
+               <span class="kw">FILE STATUS IS</span> WS-EMP-STATUS.
+
+       <span class="kw">DATA DIVISION.</span>
+       <span class="kw">FILE SECTION.</span>
+       <span class="kw">FD</span> EMPLOYEE-FILE.
+       <span class="num">01</span> EMPLOYEE-RECORD      <span class="kw">PIC</span> X(<span class="num">34</span>).
+
+       <span class="kw">WORKING-STORAGE SECTION.</span>
+       <span class="num">01</span> WS-INPUT-PATH        <span class="kw">PIC</span> X(<span class="num">256</span>)
+           <span class="kw">VALUE</span> <span class="str">"Practice/module12/employees.txt"</span>.
+       <span class="num">01</span> WS-EMP-STATUS        <span class="kw">PIC</span> XX.
+           <span class="num">88</span> EMP-IO-OK         <span class="kw">VALUE</span> <span class="str">"00"</span>.
+           <span class="num">88</span> EMP-AT-END        <span class="kw">VALUE</span> <span class="str">"10"</span>.</pre>
+  </div>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Name / clause</th><th>Responsibility</th><th>Example question</th></tr></thead>
+      <tbody>
+        <tr><td>EMPLOYEE-FILE</td><td>Logical connector used by OPEN, READ, CLOSE</td><td>Which file operation failed?</td></tr>
+        <tr><td>ASSIGN</td><td>External file binding</td><td>Which path or allocation did the run use?</td></tr>
+        <tr><td>ORGANIZATION</td><td>Record organization</td><td>Text lines, sequential records, keys, or slots?</td></tr>
+        <tr><td>FILE STATUS</td><td>Result of the latest operation on this connector</td><td>Was this EOF, a missing key, or an I/O failure?</td></tr>
+        <tr><td>FD / EMPLOYEE-RECORD</td><td>Record description</td><td>How are these bytes interpreted?</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><code class="inline">ASSIGN TO DYNAMIC</code> is the GnuCOBOL form used here for a path held in a data item. Do not transplant that path expression into a mainframe program without checking its dialect and allocation conventions.</p>
+  <p class="source-note">Dialect reference: <a href="https://gnucobol.sourceforge.io/HTML/gnucobpg.html">GnuCOBOL Programmer's Guide — file-control entries and ASSIGN</a>. The runnable programs below use local files; the z/OS allocation example appears in the VSAM section.</p>
+  <div class="callout warn">
+    <strong>Check status immediately:</strong> the next I/O operation replaces the previous status. Save an error before cleanup. A successful CLOSE must not erase the reason the run failed. Use a separate status item for each file.
+  </div>
+  <h3>OPTIONAL is a business decision</h3>
+  <p>A missing required feed should fail the run. A genuinely optional feed can use <code class="inline">SELECT OPTIONAL</code>. Status <code class="inline">05</code> signals an accepted missing optional file; a first sequential READ then reaches EOF. In suitable output-capable modes, opening an absent optional file can create it. Do not add OPTIONAL merely to hide status 35.</p>
+  <p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=files-opening-file-esds-ksds-rrds">IBM — opening a file, availability, and OPTIONAL</a>.</p>
+</section>
+
+<!-- ============= 3. FD AND RECORD LAYOUT ============= -->
+<section class="reveal" id="record-layout">
+  <span class="section-tag">// 3. DESCRIBE ONE RECORD</span>
+  <h2>The <span class="highlight">FD</span> &amp; Record Contract</h2>
+  <p>The FD belongs in FILE SECTION and uses the same file name as SELECT. Its level-01 record defines the record area. WORKING-STORAGE holds application fields, persistent totals, and copies that must survive later reads.</p>
+  <p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=cobol-describing-structure-line-sequential-file">IBM — describing the structure of a line-sequential file</a>.</p>
+  <h3>Employee input: 34 data characters per line</h3>
+  <div class="record-strip" aria-label="Employee record fields and widths">
+    <div class="record-part">00001<small>Positions 1–5 · ID · 5 digits</small></div>
+    <div class="record-part name">Name padded to 20<small>Positions 6–25 · name · 20 characters</small></div>
+    <div class="record-part money">000500000<small>Positions 26–34 · salary · 9 digits</small></div>
+  </div>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">THE BUSINESS VIEW OF AN EMPLOYEE RECORD</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="num">01</span> WS-EMPLOYEE.
+           <span class="num">05</span> WS-EMP-ID          <span class="kw">PIC</span> X(<span class="num">5</span>).
+           <span class="num">05</span> WS-EMP-NAME        <span class="kw">PIC</span> X(<span class="num">20</span>).
+           <span class="num">05</span> WS-SALARY-TEXT     <span class="kw">PIC</span> X(<span class="num">9</span>).
+       <span class="num">01</span> WS-SALARY              <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V<span class="num">99</span> <span class="kw">COMP-3</span>.
+
+      <span class="com">*&gt; Validate the external digits BEFORE numeric processing.</span>
+           <span class="kw">IF</span> WS-EMP-ID <span class="kw">IS NUMERIC</span>
+              <span class="kw">AND</span> WS-SALARY-TEXT <span class="kw">IS NUMERIC</span>
+               <span class="kw">COMPUTE</span> WS-SALARY =
+                   <span class="kw">FUNCTION NUMVAL</span>(WS-SALARY-TEXT) / <span class="num">100</span>
+           <span class="kw">END-IF</span></pre>
+  </div>
+  <p>This sample contract stores salary as integer cents: <code class="inline">000500000</code> means 5,000.00. The external line contains neither a decimal point nor a currency symbol. A reporting field may add those later. The snippet is an explanatory layout; the complete program also checks record lengths and handles invalid input.</p>
+  <div class="callout warn">
+    <strong>Byte layout is part of the interface:</strong> changing PIC X(20) to PIC X(25) shifts every following field. Confirm widths, encoding, decimal scale, sign convention, and line endings with the producer. Moving a bad numeric field does not validate it.
+  </div>
+  <h3>Short, long, and variable records</h3>
+  <p>A fixed receiving area can hide differences in input length through padding or runtime-specific handling. If length is part of validation, retain the actual logical length and compare it with the contract. The batch lab has three different lengths: header 19, detail 15, trailer 17.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Batch type</th><th>Fields</th><th>Length</th><th>Validate before use</th></tr></thead>
+      <tbody>
+        <tr><td>H</td><td>H + date(8) + batch ID(10)</td><td>19</td><td>First record, one header, 8 date digits</td></tr>
+        <tr><td>D</td><td>D + customer ID(5) + amount cents(9)</td><td>15</td><td>After header, before trailer, digit fields</td></tr>
+        <tr><td>T</td><td>T + detail count(5) + total cents(11)</td><td>17</td><td>One final trailer; compare to computed values</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The cumulative program checks the discriminator and length before selecting a REDEFINES view. A view describes bytes; it does not prove they form a valid record.</p>
+</section>
+
+<!-- ============= 4. ORGANIZATION AND ACCESS ============= -->
+<section class="reveal" id="organizations">
+  <span class="section-tag">// 4. STRUCTURE VERSUS RETRIEVAL</span>
+  <h2>Organization &amp; <span class="highlight">Access Mode</span></h2>
+  <p><strong>Organization</strong> describes how records are arranged and identified. <strong>Access mode</strong> describes how this program retrieves them. An indexed file can still be processed sequentially.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Organization</th><th>Record identity / order</th><th>Typical use</th><th>Access</th></tr></thead>
+      <tbody>
+        <tr><td>SEQUENTIAL</td><td>Record sequence</td><td>Record-oriented batch feed</td><td>Sequential</td></tr>
+        <tr><td>LINE SEQUENTIAL</td><td>Text record delimited by a line ending</td><td>Local text input and reports</td><td>Sequential</td></tr>
+        <tr><td>INDEXED</td><td>Embedded primary key; optional alternate keys</td><td>Customer lookup and ordered scans</td><td>Sequential, random, dynamic</td></tr>
+        <tr><td>RELATIVE</td><td>Relative record number, starting at 1</td><td>Numbered record slots</td><td>Sequential, random, dynamic</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="source-note">Organization reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=clause-file-organization">IBM — file organization</a>.</p>
+  <h3>Three access modes for indexed / relative files</h3>
+  <div class="card-grid">
+    <div class="card" style="--accent:#ff0080;">
+      <h4>SEQUENTIAL</h4>
+      <p>Walk the logical sequence. Indexed records follow the selected key order; relative records follow record numbers.</p>
+    </div>
+    <div class="card" style="--accent:#00d4ff;">
+      <h4>RANDOM</h4>
+      <p>Retrieve a specific record using a key or relative record number. A missing target is a missing-key result.</p>
+    </div>
+    <div class="card" style="--accent:#ffaa00;">
+      <h4>DYNAMIC</h4>
+      <p>Combine keyed retrieval with sequential browsing. Use READ NEXT explicitly for the sequential operation.</p>
+    </div>
+  </div>
+  <p class="source-note">Access and NEXT behavior: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statements-read-statement">IBM — READ statement</a>.</p>
+  <div class="callout info">
+    <strong>Text file versus record file:</strong> LINE SEQUENTIAL is convenient for this lab's editable fixtures. Plain SEQUENTIAL is not a promise that an editor will display one line per record. A packed decimal field belongs in an agreed binary record format, not in a text line you expect people to edit.
+  </div>
+  <p>With GnuCOBOL, line delimiters and trailing spaces are handled by the runtime, and long-record behavior can depend on runtime configuration. The lab uses printable fields and a documented length contract. Its indexed demo requires a GnuCOBOL build with indexed-file support.</p>
+  <p class="source-note">Local runtime reference: <a href="https://gnucobol.sourceforge.io/HTML/gnucobpg.html">GnuCOBOL Programmer's Guide — file organizations</a>.</p>
+</section>
+
+<!-- ============= 5. OPEN AND CLOSE ============= -->
+<section class="reveal" id="open-modes">
+  <span class="section-tag">// 5. OPEN IS AN OPERATION, NOT A DECLARATION</span>
+  <h2>Choose the <span class="highlight">OPEN Mode</span></h2>
+  <p>OPEN establishes access and checks the file's attributes. It does not read the first record. Choose a mode for the operations the run actually needs.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Mode</th><th>Intended job</th><th>READ</th><th>WRITE</th><th>REWRITE / DELETE</th></tr></thead>
+      <tbody>
+        <tr><td>INPUT</td><td>Read existing data</td><td>Yes</td><td>No</td><td>No</td></tr>
+        <tr><td>OUTPUT</td><td>Create / replace contents</td><td>No</td><td>Yes</td><td>No</td></tr>
+        <tr><td>I-O</td><td>Read and update</td><td>Yes</td><td>Indexed / relative, subject to access rules</td><td>Yes, where organization permits</td></tr>
+        <tr><td>EXTEND</td><td>Add at the end</td><td>No</td><td>Yes, with organization / access restrictions</td><td>No</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The matrix is a starting point, not permission to combine every verb with every organization. Sequential I-O supports READ/REWRITE, not appending with WRITE. Indexed/relative files opened EXTEND require sequential access. IBM line-sequential files support INPUT, OUTPUT, and EXTEND, not I-O/REWRITE.</p>
+  <p class="source-note">References: <a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=statement-open-notes">IBM — OPEN statement notes and allowed-operation tables</a>; <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=clause-file-organization">IBM — line-sequential restrictions</a>.</p>
+  <div class="callout warn">
+    <strong>OUTPUT replaces data:</strong> use it for a new report or an intentionally rebuilt demonstration file. Use EXTEND for a supported append workflow. The indexed lab intentionally recreates only <code class="inline">demo-customers.idx</code> in the current directory on every run.
+  </div>
+  <h3>Track which files actually opened</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">OPEN FLAGS MAKE CLEANUP PRECISE</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="num">01</span> WS-INPUT-OPEN-FLAG     <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">"N"</span>.
+           <span class="num">88</span> INPUT-IS-OPEN       <span class="kw">VALUE</span> <span class="str">"Y"</span>.
+
+           <span class="kw">OPEN INPUT</span> EMPLOYEE-FILE
+           <span class="kw">IF</span> WS-EMP-STATUS = <span class="str">"00"</span>
+               <span class="kw">SET</span> INPUT-IS-OPEN <span class="kw">TO TRUE</span>
+           <span class="kw">ELSE</span>
+               <span class="kw">DISPLAY</span> <span class="str">"OPEN INPUT failed: "</span> WS-EMP-STATUS
+               <span class="com">*&gt; Record failure; skip processing; enter cleanup.</span>
+           <span class="kw">END-IF</span>
+
+           <span class="kw">IF</span> INPUT-IS-OPEN
+               <span class="kw">CLOSE</span> EMPLOYEE-FILE
+               <span class="com">*&gt; Check CLOSE status too.</span>
+           <span class="kw">END-IF</span></pre>
+  </div>
+  <p>For several files, check each OPEN separately and remember each successful open. If an output cannot be opened after the input succeeded, cleanup should still close that input. A later cleanup failure must not turn an unsuccessful run into a successful one.</p>
+</section>
+
+<!-- ============= 6. PRIME READ ============= -->
+<section class="reveal" id="read-loop">
+  <span class="section-tag">// 6. EOF IS A CONTROL STATE</span>
+  <h2>The <span class="highlight">Prime-Read</span> Pattern</h2>
+  <p>Obtain the first record before entering the processing loop. Each loop iteration processes one successful record, then obtains the next. A zero-record file simply skips processing.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">CONCEPT SNIPPET — CHECK STATUS BEFORE USING THE BUFFER</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="num">01</span> WS-EOF-FLAG             <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">"N"</span>.
+           <span class="num">88</span> END-OF-INPUT           <span class="kw">VALUE</span> <span class="str">"Y"</span>.
+       <span class="num">01</span> WS-IO-ERROR-FLAG        <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">"N"</span>.
+           <span class="num">88</span> IO-FAILED              <span class="kw">VALUE</span> <span class="str">"Y"</span>.
+
+      <span class="com">*&gt; Run this only after a successful OPEN INPUT.</span>
+           <span class="kw">PERFORM</span> READ-EMPLOYEE
+           <span class="kw">PERFORM UNTIL</span> END-OF-INPUT <span class="kw">OR</span> IO-FAILED
+               <span class="kw">PERFORM</span> PROCESS-EMPLOYEE
+               <span class="kw">IF NOT</span> IO-FAILED
+                   <span class="kw">PERFORM</span> READ-EMPLOYEE
+               <span class="kw">END-IF</span>
+           <span class="kw">END-PERFORM</span>
+           <span class="com">*&gt; Continue to checked cleanup; do not fall into paragraphs.</span>
+
+       READ-EMPLOYEE.
+           <span class="kw">READ</span> EMPLOYEE-FILE
+           <span class="kw">EVALUATE</span> WS-EMP-STATUS
+               <span class="kw">WHEN</span> <span class="str">"00"</span>
+                   <span class="kw">CONTINUE</span>
+               <span class="kw">WHEN</span> <span class="str">"10"</span>
+                   <span class="kw">SET</span> END-OF-INPUT <span class="kw">TO TRUE</span>
+               <span class="kw">WHEN OTHER</span>
+                   <span class="kw">DISPLAY</span> <span class="str">"READ failed: "</span> WS-EMP-STATUS
+                   <span class="kw">SET</span> IO-FAILED <span class="kw">TO TRUE</span>
+           <span class="kw">END-EVALUATE</span>.</pre>
+  </div>
+  <div class="callout warn">
+    <strong>The stale-buffer trap:</strong> after EOF or a failed READ, do not process the record area as a new record. The previous successful contents can make a broken loop appear to duplicate the final employee. Stop reading when EOF is reached.
+  </div>
+  <h3>AT END and FILE STATUS answer different questions</h3>
+  <p><code class="inline">AT END</code> handles the normal end condition. It is not a universal error handler. A robust loop also handles unexpected statuses, and a keyed READ uses invalid-key handling rather than sequential EOF logic.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">SHORT FORM — STILL CHECK UNEXPECTED STATUS</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">READ</span> EMPLOYEE-FILE
+               <span class="kw">AT END SET</span> END-OF-INPUT <span class="kw">TO TRUE</span>
+           <span class="kw">END-READ</span>
+           <span class="kw">IF</span> WS-EMP-STATUS <span class="kw">NOT</span> = <span class="str">"00"</span>
+              <span class="kw">AND</span> WS-EMP-STATUS <span class="kw">NOT</span> = <span class="str">"10"</span>
+               <span class="kw">SET</span> IO-FAILED <span class="kw">TO TRUE</span>
+           <span class="kw">END-IF</span></pre>
+  </div>
+  <p class="source-note">READ semantics: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statements-read-statement">IBM — READ statement</a>. The complete lab programs use a READ at the start of each loop iteration and status-driven branches. That equivalent structure also processes only successful records and stops at EOF or failure.</p>
+</section>
+
+<!-- ============= 7. BUFFER MOVEMENT ============= -->
+<section class="reveal" id="buffers">
+  <span class="section-tag">// 7. RECORD AREA VERSUS APPLICATION COPY</span>
+  <h2><span class="highlight">READ INTO</span> &amp; WRITE FROM</h2>
+  <p><code class="inline">READ file-name INTO ws-item</code> reads into the FD area and then moves the successful record to the receiving item. An unsuccessful READ does not perform that implied move. Keep a separate copy when a later READ will replace the FD contents.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">THE NAME AFTER READ IS THE FILE NAME</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">READ</span> EMPLOYEE-FILE <span class="kw">INTO</span> WS-EMPLOYEE
+           <span class="kw">IF</span> WS-EMP-STATUS = <span class="str">"00"</span>
+               <span class="kw">PERFORM</span> VALIDATE-EMPLOYEE
+           <span class="kw">END-IF</span>
+
+      <span class="com">*&gt; Conceptually, on a successful read:</span>
+      <span class="com">*&gt; READ EMPLOYEE-FILE</span>
+      <span class="com">*&gt; MOVE EMPLOYEE-RECORD TO WS-EMPLOYEE</span></pre>
+  </div>
+  <p><code class="inline">WRITE record-name FROM ws-item</code> moves the sending item to the FD record, then writes it. The sending item remains available. Use the FD <em>record name</em> after WRITE, not the SELECT file name.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">THE NAME AFTER WRITE IS THE RECORD NAME</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">FD</span> REPORT-FILE.
+       <span class="num">01</span> REPORT-RECORD           <span class="kw">PIC</span> X(<span class="num">120</span>).
+
+      <span class="com">*&gt; WS-REPORT-LINE is a separate application work area.</span>
+           <span class="kw">WRITE</span> REPORT-RECORD <span class="kw">FROM</span> WS-REPORT-LINE
+           <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">"00"</span>
+               <span class="kw">SET</span> IO-FAILED <span class="kw">TO TRUE</span>
+           <span class="kw">END-IF</span></pre>
+  </div>
+  <p class="source-note">References: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statements-read-statement">IBM — READ INTO</a>; <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=statements-write-statement">IBM — WRITE FROM</a>. Both phrases apply MOVE rules; neither parses CSV, converts a file's encoding, or validates a business record.</p>
+  <div class="callout info">
+    <strong>Keep external and internal formats explicit:</strong> read text as text, validate it, then convert to numeric working fields. Format the final report in a separate line. That separation makes rejection messages useful and keeps invalid bytes out of arithmetic.
+  </div>
+</section>
+
+<!-- ============= 8. INDEXED MAINTENANCE ============= -->
+<section class="reveal" id="updates">
+  <span class="section-tag">// 8. RETRIEVE AND MAINTAIN BY KEY</span>
+  <h2>Indexed <span class="highlight">READ, REWRITE &amp; DELETE</span></h2>
+  <p>An indexed record carries its primary key inside the record. Declare that field in RECORD KEY. It must identify one record. An alternate key can support a different retrieval order and may permit duplicates when explicitly declared.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">INDEXED CONNECTOR — CONCEPT EXAMPLE</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">SELECT</span> CUSTOMER-FILE
+               <span class="kw">ASSIGN TO</span> <span class="str">"demo-customers.idx"</span>
+               <span class="kw">ORGANIZATION IS INDEXED</span>
+               <span class="kw">ACCESS MODE IS DYNAMIC</span>
+               <span class="kw">RECORD KEY IS</span> CUSTOMER-ID
+               <span class="kw">FILE STATUS IS</span> WS-CUSTOMER-STATUS.
+
+       <span class="kw">FD</span> CUSTOMER-FILE.
+       <span class="num">01</span> CUSTOMER-RECORD.
+           <span class="num">05</span> CUSTOMER-ID            <span class="kw">PIC</span> X(<span class="num">5</span>).
+           <span class="num">05</span> CUSTOMER-NAME          <span class="kw">PIC</span> X(<span class="num">20</span>).
+           <span class="num">05</span> CUSTOMER-BALANCE       <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V<span class="num">99</span> <span class="kw">COMP-3</span>.</pre>
+  </div>
+  <h3>Read, modify the non-key fields, then rewrite</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">CHECK THE READ BEFORE ATTEMPTING THE UPDATE</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">MOVE</span> <span class="str">"00020"</span> <span class="kw">TO</span> CUSTOMER-ID
+           <span class="kw">READ</span> CUSTOMER-FILE
+           <span class="kw">EVALUATE</span> WS-CUSTOMER-STATUS
+               <span class="kw">WHEN</span> <span class="str">"00"</span>
+                   <span class="kw">ADD</span> <span class="num">25.00</span> <span class="kw">TO</span> CUSTOMER-BALANCE
+                   <span class="kw">REWRITE</span> CUSTOMER-RECORD
+                   <span class="com">*&gt; Check WS-CUSTOMER-STATUS again here.</span>
+               <span class="kw">WHEN</span> <span class="str">"23"</span>
+                   <span class="kw">DISPLAY</span> <span class="str">"Customer not found"</span>
+               <span class="kw">WHEN OTHER</span>
+                   <span class="kw">DISPLAY</span> <span class="str">"Customer READ failed: "</span>
+                       WS-CUSTOMER-STATUS
+           <span class="kw">END-EVALUATE</span></pre>
+  </div>
+  <p>REWRITE requires I-O mode. With sequential access, it replaces the record retrieved by the preceding successful READ, and key/length restrictions apply. With random or dynamic access, a keyed REWRITE can identify an existing target without a prior READ; reading first is useful when preserving its other fields.</p>
+  <p class="source-note">References: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statements-rewrite-statement">IBM — REWRITE statement</a>; <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-replacing-records-in-vsam-file">IBM — random and dynamic replacement</a>.</p>
+  <div class="callout warn">
+    <strong>Keep the primary key stable:</strong> changing identity is a controlled delete/insert operation, with its own failure and recovery decisions. A REWRITE should modify the intended existing record. Sequential key changes can produce status 21; duplicate insertions produce 22 when duplicates are disallowed.
+  </div>
+  <h3>DELETE uses the file name</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">DELETE ONE INDEXED RECORD — NOT THE EXTERNAL FILE</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">MOVE</span> <span class="str">"00030"</span> <span class="kw">TO</span> CUSTOMER-ID
+           <span class="kw">DELETE</span> CUSTOMER-FILE <span class="kw">RECORD</span>
+           <span class="kw">EVALUATE</span> WS-CUSTOMER-STATUS
+               <span class="kw">WHEN</span> <span class="str">"00"</span> <span class="kw">DISPLAY</span> <span class="str">"Customer deleted"</span>
+               <span class="kw">WHEN</span> <span class="str">"23"</span> <span class="kw">DISPLAY</span> <span class="str">"Customer absent"</span>
+               <span class="kw">WHEN OTHER</span>
+                   <span class="kw">DISPLAY</span> <span class="str">"DELETE failed: "</span>
+                       WS-CUSTOMER-STATUS
+           <span class="kw">END-EVALUATE</span></pre>
+  </div>
+  <p>DELETE is for indexed/relative records in I-O mode. Sequential access needs the previously read target; random/dynamic access uses the supplied key. Deleting a row from a text feed is usually a rebuild: read the old file and write the records to retain into a new file.</p>
+  <p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-deleting-records-from-vsam-file">IBM — deleting records and access-mode requirements</a>. Exact exceptional status values can vary by access method and runtime; consult the program's dialect documentation.</p>
+</section>
+
+<!-- ============= 9. START AND READ NEXT ============= -->
+<section class="reveal" id="start">
+  <span class="section-tag">// 9. BEGIN A KEY-RANGE SCAN</span>
+  <h2><span class="highlight">START</span> Positions; READ NEXT Retrieves</h2>
+  <p>For an indexed file, START finds a logical position satisfying a key comparison. It does not deliver that record to your application. Follow a successful START with READ NEXT to retrieve the first qualifying record, then continue browsing.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">DYNAMIC ACCESS — BROWSE FROM CUSTOMER 00020</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">MOVE</span> <span class="str">"00020"</span> <span class="kw">TO</span> CUSTOMER-ID
+           <span class="kw">START</span> CUSTOMER-FILE
+               <span class="kw">KEY IS GREATER THAN OR EQUAL TO</span> CUSTOMER-ID
+           <span class="kw">END-START</span>
+           <span class="kw">IF</span> WS-CUSTOMER-STATUS = <span class="str">"00"</span>
+               <span class="kw">PERFORM</span> READ-NEXT-CUSTOMER
+               <span class="kw">PERFORM UNTIL</span> END-OF-INPUT <span class="kw">OR</span> IO-FAILED
+                   <span class="kw">DISPLAY</span> CUSTOMER-ID <span class="str">" "</span> CUSTOMER-NAME
+                   <span class="kw">PERFORM</span> READ-NEXT-CUSTOMER
+               <span class="kw">END-PERFORM</span>
+           <span class="kw">ELSE</span>
+               <span class="com">*&gt; 23 means no qualifying key; other statuses are failures.</span>
+               <span class="kw">DISPLAY</span> <span class="str">"START status: "</span> WS-CUSTOMER-STATUS
+           <span class="kw">END-IF</span>
+
+       READ-NEXT-CUSTOMER.
+           <span class="kw">READ</span> CUSTOMER-FILE <span class="kw">NEXT RECORD</span>
+           <span class="kw">EVALUATE</span> WS-CUSTOMER-STATUS
+               <span class="kw">WHEN</span> <span class="str">"00"</span> <span class="kw">CONTINUE</span>
+               <span class="kw">WHEN</span> <span class="str">"10"</span> <span class="kw">SET</span> END-OF-INPUT <span class="kw">TO TRUE</span>
+               <span class="kw">WHEN OTHER SET</span> IO-FAILED <span class="kw">TO TRUE</span>
+           <span class="kw">END-EVALUATE</span>.</pre>
+  </div>
+  <p>Reset the loop flags before each new scan. For a bounded range, stop when the key exceeds the upper bound. If you scan an alternate key that permits duplicates, accommodate successful status 02 according to that operation's contract.</p>
+  <div class="callout warn">
+    <strong>Do not browse after a failed START:</strong> no qualifying key leaves no valid position. Treat status 23 as an empty requested range when that is expected; do not issue READ NEXT and hope the previous position remains meaningful.
+  </div>
+  <p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=statements-start-statement">IBM — START statement and file positioning</a>.</p>
+</section>
+
+<!-- ============= 10. FILE STATUS ============= -->
+<section class="reveal" id="status">
+  <span class="section-tag">// 10. DIAGNOSE THE OPERATION THAT FAILED</span>
+  <h2>File Status <span class="highlight">Field Guide</span></h2>
+  <p>Log the operation, logical file, resolved path or allocation, status, and relevant key or record number. Use named conditions or constants in production code. A message containing only “file error” discards the most useful evidence.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Code</th><th>Meaning to recognize</th><th>First action</th></tr></thead>
+      <tbody>
+        <tr><td class="status-code">00</td><td>Successful operation</td><td>Continue</td></tr>
+        <tr><td class="status-code">02</td><td>Success with permitted duplicate alternate key</td><td>Apply duplicate-key policy</td></tr>
+        <tr><td class="status-code">05</td><td>Accepted absent optional file</td><td>Apply optional-input policy</td></tr>
+        <tr><td class="status-code">10</td><td>Sequential end condition</td><td>Finish the loop</td></tr>
+        <tr><td class="status-code">21</td><td>Key sequence / key-change violation</td><td>Inspect key order and identity</td></tr>
+        <tr><td class="status-code">22</td><td>Duplicate key prohibited</td><td>Reject the insertion</td></tr>
+        <tr><td class="status-code">23</td><td>Requested key / qualifying position absent</td><td>Handle missing target</td></tr>
+        <tr><td class="status-code">30</td><td>Permanent I/O error</td><td>Capture runtime diagnostics</td></tr>
+        <tr><td class="status-code">35</td><td>Required file unavailable</td><td>Check path / allocation</td></tr>
+        <tr><td class="status-code">37</td><td>Open mode unsupported / access denied</td><td>Check mode and permissions</td></tr>
+        <tr><td class="status-code">39</td><td>File attributes conflict</td><td>Compare organization, keys, length</td></tr>
+        <tr><td class="status-code">41</td><td>Already open</td><td>Repair lifecycle logic</td></tr>
+        <tr><td class="status-code">42</td><td>Not open at CLOSE</td><td>Check successful-open flags</td></tr>
+        <tr><td class="status-code">43</td><td>Required preceding successful READ absent</td><td>Inspect update sequence</td></tr>
+        <tr><td class="status-code">46</td><td>No valid next record established</td><td>Inspect prior READ / positioning</td></tr>
+        <tr><td class="status-code">47</td><td>READ without INPUT / I-O</td><td>Check open mode</td></tr>
+        <tr><td class="status-code">48</td><td>WRITE forbidden by open/access mode</td><td>Check organization and mode</td></tr>
+        <tr><td class="status-code">49</td><td>Update without I-O</td><td>Check REWRITE / DELETE mode</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="source-note">Status definitions: <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=operations-common-processing-facilities">IBM — common processing facilities and file status key</a>. For code 37, GnuCOBOL commonly describes the condition as permission denied: <a href="https://gnucobol.sourceforge.io/HTML/gnucobpg.html">GnuCOBOL Programmer's Guide</a>.</p>
+  <div class="callout info">
+    <strong>Learn the families, then read the actual code:</strong> 0x generally signals completion with possible information, 1x an end condition, 2x a key condition, 3x a permanent error, and 4x a logic condition. “Anything other than 00 is fatal” mishandles expected 02/05/10; “anything beginning with 0 is fine” can also ignore information the application must act on.
+  </div>
+  <h3>Status codes are not the complete incident report</h3>
+  <p>The table is a practical subset. Dialects, runtime settings, access methods, and extended status fields add detail. IBM VSAM can report successful-open status 97 under a compiler option, and some access-method failures map differently. Use the manual for the actual platform and include its runtime messages in the diagnosis.</p>
+  <p class="source-note">Platform caveats: <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=programs-language-elements-that-changed-from-osvs-cobol">IBM — QSAM/VSAM status mappings and migration differences</a>.</p>
+  <h3>Business rejection is different from failed I/O</h3>
+  <p>A 15-character detail line containing letters in its amount may arrive with status 00. Reject it as invalid data, record its line number and reason, and set the batch result appropriately. A READ failure means the transport operation itself failed; do not label it a bad customer record.</p>
+</section>
+
+<!-- ============= 11. MAINFRAME BRIDGE ============= -->
+<section class="reveal" id="vsam">
+  <span class="section-tag">// 11. LOCAL PRACTICE TO MAINFRAME FILES</span>
+  <h2>The <span class="highlight">VSAM</span> Bridge</h2>
+  <p>The COBOL ideas carry over to z/OS: organization, keys, access mode, record layout, and checked I/O. Allocation, physical formats, operational recovery, and the file handler depend on the platform.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>VSAM type</th><th>COBOL organization</th><th>Identity / sequence</th><th>Interview cue</th></tr></thead>
+      <tbody>
+        <tr><td>KSDS</td><td>INDEXED</td><td>Embedded unique primary key</td><td>Customer keyed lookup and ordered scan</td></tr>
+        <tr><td>ESDS</td><td>SEQUENTIAL</td><td>Entry sequence</td><td>Process records in their insertion order</td></tr>
+        <tr><td>RRDS</td><td>RELATIVE</td><td>Relative record number</td><td>Address record slots by RRN</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>VSAM stores records in control intervals and control areas. A GnuCOBOL indexed file uses the indexed backend supplied by its build; it is <strong>not a VSAM cluster</strong>. The local demonstration teaches the COBOL operations without simulating IDCAMS allocation, catalog entries, CI splits, or mainframe locking.</p>
+  <p class="source-note">Mainframe reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-vsam">IBM — VSAM file organizations</a>. Local backend reference: <a href="https://gnucobol.sourceforge.io/HTML/gnucobpg.html">GnuCOBOL Programmer's Guide</a>.</p>
+  <h3>ASSIGN name → DD name → allocated data set</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">ILLUSTRATIVE z/OS BINDING — NOT RUN BY THE LOCAL LAB</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; COBOL connector for an already defined KSDS:</span>
+           <span class="kw">SELECT</span> CUSTOMER-FILE <span class="kw">ASSIGN TO</span> CUSTDD
+               <span class="kw">ORGANIZATION IS INDEXED</span>
+               <span class="kw">ACCESS MODE IS DYNAMIC</span>
+               <span class="kw">RECORD KEY IS</span> CUSTOMER-ID
+               <span class="kw">FILE STATUS IS</span> WS-CUSTOMER-STATUS.
+
+      <span class="com">//* JCL DD fragment; data set must already be defined:</span>
+//CUSTDD DD DSN=TRAINING.CUSTOMER.KSDS,DISP=SHR</pre>
+  </div>
+  <p>Here CUSTDD is the external allocation name; it is not the dataset's full catalog name. JCL supplies that binding. On z/OS, explicit DD allocation is checked before an environment variable of the same external name. A missing DD and an absent local path are different operational problems.</p>
+  <p class="source-note">Allocation references: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=section-assign-clause">IBM — ASSIGN clause</a>; <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-allocating">IBM — allocating files</a>.</p>
+  <div class="callout warn">
+    <strong>DISP=SHR is an allocation choice:</strong> it does not make a read/modify/rewrite sequence atomic. Production updates require an agreed concurrency and recovery design. This module's indexed exercise runs as a single-user demonstration.
+  </div>
+</section>
+
+<!-- ============= 12. PROGRAMS ============= -->
+<section id="programs">
+  <span class="section-tag">// 12. PROGRAMS FOR THIS MODULE</span>
+  <h2>Three Programs to <span class="highlight">Lock It In</span></h2>
+  <div class="program-list">
+    <div class="prog">
+      <div class="prog-name">📘 M12P01_SEQFILE.cbl</div>
+      <div class="prog-desc">Read employee lines from a real file, validate the record contract, compute salary totals, and write employees-report.txt. Practice a checked EOF loop, separate input/output statuses, and checked cleanup.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">📗 M12P02_INDEXED.cbl</div>
+      <div class="prog-desc">Create a local indexed customer demonstration, perform keyed retrieval, handle expected duplicate/missing keys, rewrite a balance, delete a record, and browse with START / READ NEXT.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">🏆 M12C01_BATCH.cbl</div>
+      <div class="prog-desc">Extend the M11 record processor to actual H/D/T input. Validate lengths, types, order, and digit fields; write rejects; compare computed detail count and amount with the trailer; return a useful process status.</div>
+    </div>
+  </div>
+  <div class="download-row">
+    <a href="../programs/M12P01_SEQFILE.cbl" download>↓ Sequential source</a>
+    <a href="../programs/M12P02_INDEXED.cbl" download>↓ Indexed source</a>
+    <a href="../programs/M12C01_BATCH.cbl" download>↓ Cumulative source</a>
+    <a href="../Practice/module12/README.md">Fixture and run guide</a>
+  </div>
+  <p>Read the complete source after working through the smaller patterns above. These programs use fixed-format COBOL like the preceding modules. Compile the downloaded <code class="inline">.cbl</code> files rather than copying browser-rendered text.</p>
+
+  <h3>📘 Program 1: sequential employee report</h3>
+  <p>Input: <a href="../Practice/module12/employees.txt" download>employees.txt</a>. Each line is ID(5), name(20), salary cents(9). The report is written in the current working directory. An optional command-line input path lets you test a copy without editing the supplied fixture.</p>
+  <details class="source-listing" open>
+    <summary>Full source · M12P01_SEQFILE.cbl</summary>
+    <div class="code-block"><div class="code-header"><span class="code-title">M12P01_SEQFILE.cbl · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="M12P01_SEQFILE.cbl">      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 12 - File Handling</span>
+      <span class="com">*&gt; Program: M12P01_SEQFILE</span>
+      <span class="com">*&gt; Purpose: Read a real line sequential employee input file.</span>
+      <span class="com">*&gt; Compile: cobc -x -Wall -debug M12P01_SEQFILE.cbl</span>
+      <span class="com">*&gt; Input  : employees.txt, or one command-line path argument</span>
+      <span class="com">*&gt; Layout : ID 5 + name 20 + salary 9 digits (implied cents)</span>
+      <span class="com">*&gt; Output : employees-report.txt in the current directory</span>
+      <span class="com">*&gt; Returns: 0 = success, 1 = invalid input, 2 = I/O error</span>
+      <span class="com">*&gt; An unsuccessful input OPEN never replaces the report.</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M12P01-SEQFILE.
+
+       <span class="kw">ENVIRONMENT</span> <span class="kw">DIVISION</span>.
+       <span class="kw">INPUT-OUTPUT</span> <span class="kw">SECTION</span>.
+       <span class="kw">FILE-CONTROL</span>.
+           <span class="kw">SELECT</span> EMPLOYEE-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="kw">DYNAMIC</span> WS-INPUT-PATH
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-IN-STATUS.
+           <span class="kw">SELECT</span> REPORT-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;employees-report.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-OUT-STATUS.
+
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">FILE</span> <span class="kw">SECTION</span>.
+       <span class="kw">FD</span>  EMPLOYEE-FILE
+           <span class="kw">RECORD</span> <span class="kw">IS</span> <span class="kw">VARYING</span> <span class="kw">IN</span> <span class="kw">SIZE</span> <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">TO</span> <span class="num">256</span>
+               <span class="kw">DEPENDING</span> <span class="kw">ON</span> WS-INPUT-LENGTH.
+       <span class="num">01</span>  EMPLOYEE-RECORD <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="kw">FD</span>  REPORT-FILE.
+       <span class="num">01</span>  REPORT-RECORD <span class="kw">PIC</span> X(<span class="num">120</span>).
+
+       <span class="kw">WORKING-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  WS-INPUT-PATH <span class="kw">PIC</span> X(<span class="num">256</span>) <span class="kw">VALUE</span> <span class="str">&quot;employees.txt&quot;</span>.
+       <span class="num">01</span>  WS-ARG-COUNT <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-PATH-IDX <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-NAME-START <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="num">1</span>.
+       <span class="num">01</span>  WS-BASE-NAME <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="num">01</span>  WS-INPUT-LENGTH <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-IN-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-OUT-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-IN-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-OUT-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-EOF <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+           <span class="num">88</span>  END-OF-INPUT <span class="kw">VALUE</span> <span class="str">&quot;Y&quot;</span>.
+       <span class="num">01</span>  WS-RC <span class="kw">PIC</span> <span class="num">9</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-LINE-NO <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-VALID-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-INVALID-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+
+      <span class="com">*&gt; Move bytes first, then validate BEFORE numeric arithmetic.</span>
+       <span class="num">01</span>  WS-EMPLOYEE.
+           <span class="num">05</span>  IN-EMP-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  IN-EMP-NAME <span class="kw">PIC</span> X(<span class="num">20</span>).
+           <span class="num">05</span>  IN-SALARY <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99.
+       <span class="num">01</span>  WS-TOTAL <span class="kw">PIC</span> S9(<span class="num">13</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-MONEY <span class="kw">PIC</span> $$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-TOTAL-DISPLAY <span class="kw">PIC</span> $$,$$$,$$$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-COUNT-DISPLAY <span class="kw">PIC</span> ZZZZZZ9.
+       <span class="num">01</span>  WS-LINE <span class="kw">PIC</span> X(<span class="num">120</span>).
+
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span>.
+       <span class="num">0000</span>-MAIN.
+           <span class="kw">ACCEPT</span> WS-ARG-COUNT <span class="kw">FROM</span> <span class="kw">ARGUMENT-NUMBER</span>
+           <span class="kw">IF</span> WS-ARG-COUNT &gt; <span class="num">1</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;Usage: M12P01_SEQFILE [input-path]&quot;</span>
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+               <span class="kw">GOBACK</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-ARG-COUNT = <span class="num">1</span>
+               <span class="kw">ACCEPT</span> WS-INPUT-PATH <span class="kw">FROM</span> <span class="kw">ARGUMENT-VALUE</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">1000</span>-CHECK-INPUT-NAME
+
+           <span class="kw">OPEN</span> <span class="kw">INPUT</span> EMPLOYEE-FILE
+           <span class="kw">IF</span> WS-IN-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT OPEN failed: &quot;</span> WS-IN-STATUS
+                   <span class="str">&quot; &quot;</span> <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-INPUT-PATH)
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+               <span class="kw">GOBACK</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-IN-OPEN
+
+           <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> REPORT-FILE
+           <span class="kw">IF</span> WS-OUT-STATUS = <span class="str">&quot;00&quot;</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-OUT-OPEN
+               <span class="kw">MOVE</span> <span class="str">&quot;EMPLOYEE REPORT&quot;</span> <span class="kw">TO</span> WS-LINE
+               <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+               <span class="kw">PERFORM</span> <span class="num">2000</span>-READ-AND-PROCESS
+                   <span class="kw">UNTIL</span> END-OF-INPUT
+               <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+                   <span class="kw">PERFORM</span> <span class="num">4000</span>-SUMMARY
+               <span class="kw">END-IF</span>
+           <span class="kw">ELSE</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT OPEN failed: &quot;</span> WS-OUT-STATUS
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">END-IF</span>
+
+           <span class="kw">PERFORM</span> <span class="num">9000</span>-CLOSE-FILES
+           <span class="kw">MOVE</span> WS-RC <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+
+       <span class="num">1000</span>-CHECK-INPUT-NAME.
+      <span class="com">*&gt; Reserve the output basename, including absolute input paths.</span>
+      <span class="com">*&gt; Both slash styles are accepted; no OS-specific API is needed.</span>
+           <span class="kw">PERFORM</span> <span class="kw">VARYING</span> WS-PATH-IDX <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span>
+               <span class="kw">UNTIL</span> WS-PATH-IDX &gt; <span class="num">256</span>
+               <span class="kw">IF</span> WS-INPUT-PATH(WS-PATH-IDX:<span class="num">1</span>) = <span class="str">&quot;/&quot;</span> <span class="kw">OR</span> X<span class="str">&quot;5C&quot;</span>
+                   <span class="kw">COMPUTE</span> WS-NAME-START = WS-PATH-IDX + <span class="num">1</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-PERFORM</span>
+           <span class="kw">IF</span> WS-NAME-START &lt;= <span class="num">256</span>
+               <span class="kw">MOVE</span> <span class="kw">FUNCTION</span> LOWER-CASE
+                   (WS-INPUT-PATH(WS-NAME-START:)) <span class="kw">TO</span> WS-BASE-NAME
+               <span class="kw">IF</span> WS-BASE-NAME = <span class="str">&quot;employees-report.txt&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;Input uses reserved report filename&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+                   <span class="kw">GOBACK</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">2000</span>-READ-AND-PROCESS.
+           <span class="kw">READ</span> EMPLOYEE-FILE
+           <span class="kw">EVALUATE</span> WS-IN-STATUS
+               <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-LINE-NO
+                   <span class="kw">PERFORM</span> <span class="num">3000</span>-VALIDATE-EMPLOYEE
+               <span class="kw">WHEN</span> <span class="str">&quot;04&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-LINE-NO
+                   <span class="kw">PERFORM</span> <span class="num">3100</span>-REJECT-EMPLOYEE
+               <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span>
+                   <span class="kw">SET</span> END-OF-INPUT <span class="kw">TO</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT READ failed: &quot;</span> WS-IN-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                   <span class="kw">SET</span> END-OF-INPUT <span class="kw">TO</span> <span class="kw">TRUE</span>
+           <span class="kw">END-EVALUATE</span>.
+
+       <span class="num">3000</span>-VALIDATE-EMPLOYEE.
+           <span class="kw">IF</span> WS-INPUT-LENGTH <span class="kw">NOT</span> = <span class="num">34</span>
+               <span class="kw">PERFORM</span> <span class="num">3100</span>-REJECT-EMPLOYEE
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> EMPLOYEE-RECORD(<span class="num">1</span>:<span class="num">34</span>) <span class="kw">TO</span> WS-EMPLOYEE
+               <span class="kw">IF</span> IN-EMP-ID <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">OR</span> IN-SALARY <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">OR</span> IN-EMP-NAME = <span class="kw">SPACES</span>
+                   <span class="kw">PERFORM</span> <span class="num">3100</span>-REJECT-EMPLOYEE
+               <span class="kw">ELSE</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-VALID-COUNT
+                   <span class="kw">ADD</span> IN-SALARY <span class="kw">TO</span> WS-TOTAL
+                   <span class="kw">MOVE</span> IN-SALARY <span class="kw">TO</span> WS-MONEY
+                   <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+                   <span class="kw">STRING</span> <span class="str">&quot;EMPLOYEE &quot;</span> IN-EMP-ID <span class="str">&quot; &quot;</span>
+                       IN-EMP-NAME <span class="str">&quot; SALARY &quot;</span> WS-MONEY
+                       <span class="kw">INTO</span> WS-LINE
+                   <span class="kw">END-STRING</span>
+                   <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">3100</span>-REJECT-EMPLOYEE.
+           <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-INVALID-COUNT
+           <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span> <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> WS-RC <span class="kw">END-IF</span>
+           <span class="kw">DISPLAY</span> <span class="str">&quot;INVALID EMPLOYEE at line &quot;</span> WS-LINE-NO
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;INVALID EMPLOYEE at line &quot;</span> WS-LINE-NO
+               <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE.
+
+       <span class="num">4000</span>-SUMMARY.
+           <span class="kw">IF</span> WS-LINE-NO = <span class="kw">ZERO</span>
+               <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">MOVE</span> <span class="str">&quot;EMPTY INPUT&quot;</span> <span class="kw">TO</span> WS-LINE
+               <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">END-IF</span>
+           <span class="kw">MOVE</span> WS-VALID-COUNT <span class="kw">TO</span> WS-COUNT-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;VALID EMPLOYEES: &quot;</span> WS-COUNT-DISPLAY
+               <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">MOVE</span> WS-INVALID-COUNT <span class="kw">TO</span> WS-COUNT-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;INVALID EMPLOYEES: &quot;</span> WS-COUNT-DISPLAY
+               <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">MOVE</span> WS-TOTAL <span class="kw">TO</span> WS-TOTAL-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;TOTAL SALARY: &quot;</span> WS-TOTAL-DISPLAY <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-LINE
+           <span class="kw">DISPLAY</span> <span class="str">&quot;EMPLOYEE SUMMARY: valid=&quot;</span> WS-VALID-COUNT
+               <span class="str">&quot; invalid=&quot;</span> WS-INVALID-COUNT.
+
+       <span class="num">8000</span>-WRITE-LINE.
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+               <span class="kw">MOVE</span> WS-LINE <span class="kw">TO</span> REPORT-RECORD
+               <span class="kw">WRITE</span> REPORT-RECORD
+               <span class="kw">IF</span> WS-OUT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT WRITE failed: &quot;</span> WS-OUT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                   <span class="kw">SET</span> END-OF-INPUT <span class="kw">TO</span> <span class="kw">TRUE</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">9000</span>-CLOSE-FILES.
+           <span class="kw">IF</span> WS-IN-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> EMPLOYEE-FILE
+               <span class="kw">IF</span> WS-IN-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT CLOSE failed: &quot;</span> WS-IN-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-OUT-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> REPORT-FILE
+               <span class="kw">IF</span> WS-OUT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT CLOSE failed: &quot;</span> WS-OUT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       END PROGRAM M12P01-SEQFILE.
+</pre></div>
+  </details>
+  <h4>Output example</h4>
+  <div class="code-block"><div class="code-header"><span class="code-title">Captured with GnuCOBOL 3.1.2 · supplied fixtures</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre>Console
+EMPLOYEE SUMMARY: valid=0000003 invalid=0000000
+
+employees-report.txt
+EMPLOYEE REPORT
+EMPLOYEE 10001 Grace Hopper         SALARY    $12,500.00
+EMPLOYEE 10002 Alan Turing          SALARY     $8,500.50
+EMPLOYEE 10003 Ada Lovelace         SALARY     $4,200.25
+VALID EMPLOYEES:       3
+INVALID EMPLOYEES:       0
+TOTAL SALARY:            $25,200.75
+
+Exit code: 0
+</pre></div>
+
+  <h3>📗 Program 2: indexed customer maintenance</h3>
+  <p>This program builds its own sample records. Each run deliberately recreates <code class="inline">demo-customers.idx</code> in the current directory. Status 22 and status 23 are expected demonstrations, and the program checks that the intended condition occurred.</p>
+  <details class="source-listing" open>
+    <summary>Full source · M12P02_INDEXED.cbl</summary>
+    <div class="code-block"><div class="code-header"><span class="code-title">M12P02_INDEXED.cbl · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="M12P02_INDEXED.cbl">      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 12 - File Handling</span>
+      <span class="com">*&gt; Program: M12P02_INDEXED</span>
+      <span class="com">*&gt; Purpose: Deterministic indexed-file CRUD and sequential scan.</span>
+      <span class="com">*&gt; Compile: cobc -x -Wall -debug M12P02_INDEXED.cbl</span>
+      <span class="com">*&gt; WARNING: OPEN OUTPUT replaces demo-customers.idx in cwd.</span>
+      <span class="com">*&gt; Use a practice directory; this file is disposable demo data.</span>
+      <span class="com">*&gt; Expected statuses: 00 success, 22 duplicate, 23 missing,</span>
+      <span class="com">*&gt;                    10 end of sequential scan.</span>
+      <span class="com">*&gt; Return : 0 = all demonstrations passed, 2 = unexpected I/O</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M12P02-INDEXED.
+
+       <span class="kw">ENVIRONMENT</span> <span class="kw">DIVISION</span>.
+       <span class="kw">INPUT-OUTPUT</span> <span class="kw">SECTION</span>.
+       <span class="kw">FILE-CONTROL</span>.
+           <span class="kw">SELECT</span> CUSTOMER-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;demo-customers.idx&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">INDEXED</span>
+               <span class="kw">ACCESS</span> MODE <span class="kw">IS</span> <span class="kw">DYNAMIC</span>
+               <span class="kw">RECORD</span> <span class="kw">KEY</span> <span class="kw">IS</span> CUSTOMER-ID
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-FILE-STATUS.
+
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">FILE</span> <span class="kw">SECTION</span>.
+       <span class="kw">FD</span>  CUSTOMER-FILE.
+       <span class="num">01</span>  CUSTOMER-RECORD.
+           <span class="num">05</span>  CUSTOMER-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  CUSTOMER-NAME <span class="kw">PIC</span> X(<span class="num">20</span>).
+           <span class="num">05</span>  CUSTOMER-BALANCE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99.
+
+       <span class="kw">WORKING-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  WS-FILE-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-EXPECTED <span class="kw">PIC</span> XX <span class="kw">VALUE</span> <span class="str">&quot;00&quot;</span>.
+       <span class="num">01</span>  WS-OPERATION <span class="kw">PIC</span> X(<span class="num">30</span>).
+       <span class="num">01</span>  WS-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-EOF <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-RC <span class="kw">PIC</span> <span class="num">9</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-SCAN-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">3</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-MONEY <span class="kw">PIC</span> $$,$$$,$$<span class="num">9.99</span>.
+
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span>.
+       <span class="num">0000</span>-MAIN.
+           <span class="kw">DISPLAY</span> <span class="str">&quot;=== INDEXED CUSTOMER CRUD DEMO ===&quot;</span>
+           <span class="kw">DISPLAY</span> <span class="str">&quot;Replacing disposable demo-customers.idx&quot;</span>
+           <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> CUSTOMER-FILE
+           <span class="kw">MOVE</span> <span class="str">&quot;OPEN OUTPUT&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+           <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-OPEN
+           <span class="kw">PERFORM</span> <span class="num">1000</span>-SEED-CUSTOMERS
+           <span class="kw">CLOSE</span> CUSTOMER-FILE
+           <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-OPEN
+           <span class="kw">MOVE</span> <span class="str">&quot;CLOSE AFTER SEED&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+
+           <span class="kw">OPEN</span> <span class="kw">I-O</span> CUSTOMER-FILE
+           <span class="kw">MOVE</span> <span class="str">&quot;OPEN I-O&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+           <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-OPEN
+           <span class="kw">PERFORM</span> <span class="num">2000</span>-DUPLICATE-KEY
+           <span class="kw">PERFORM</span> <span class="num">3000</span>-READ-AND-REWRITE
+           <span class="kw">PERFORM</span> <span class="num">4000</span>-MISSING-KEY
+           <span class="kw">PERFORM</span> <span class="num">5000</span>-DELETE-CUSTOMER
+           <span class="kw">PERFORM</span> <span class="num">6000</span>-SCAN-CUSTOMERS
+
+           <span class="kw">CLOSE</span> CUSTOMER-FILE
+           <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-OPEN
+           <span class="kw">MOVE</span> <span class="str">&quot;CLOSE FINAL&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+           <span class="kw">DISPLAY</span> <span class="str">&quot;INDEXED DEMO PASSED&quot;</span>
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+
+       <span class="num">1000</span>-SEED-CUSTOMERS.
+           <span class="kw">MOVE</span> <span class="num">10001</span> <span class="kw">TO</span> CUSTOMER-ID
+           <span class="kw">MOVE</span> <span class="str">&quot;Grace Hopper&quot;</span> <span class="kw">TO</span> CUSTOMER-NAME
+           <span class="kw">MOVE</span> <span class="num">1250.00</span> <span class="kw">TO</span> CUSTOMER-BALANCE
+           <span class="kw">WRITE</span> CUSTOMER-RECORD
+           <span class="kw">MOVE</span> <span class="str">&quot;WRITE 10001&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+           <span class="kw">MOVE</span> <span class="num">10002</span> <span class="kw">TO</span> CUSTOMER-ID
+           <span class="kw">MOVE</span> <span class="str">&quot;Alan Turing&quot;</span> <span class="kw">TO</span> CUSTOMER-NAME
+           <span class="kw">MOVE</span> <span class="num">250.50</span> <span class="kw">TO</span> CUSTOMER-BALANCE
+           <span class="kw">WRITE</span> CUSTOMER-RECORD
+           <span class="kw">MOVE</span> <span class="str">&quot;WRITE 10002&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+           <span class="kw">MOVE</span> <span class="num">10003</span> <span class="kw">TO</span> CUSTOMER-ID
+           <span class="kw">MOVE</span> <span class="str">&quot;Ada Lovelace&quot;</span> <span class="kw">TO</span> CUSTOMER-NAME
+           <span class="kw">MOVE</span> <span class="num">3000.00</span> <span class="kw">TO</span> CUSTOMER-BALANCE
+           <span class="kw">WRITE</span> CUSTOMER-RECORD
+           <span class="kw">MOVE</span> <span class="str">&quot;WRITE 10003&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS.
+
+       <span class="num">2000</span>-DUPLICATE-KEY.
+           <span class="kw">MOVE</span> <span class="num">10001</span> <span class="kw">TO</span> CUSTOMER-ID
+           <span class="kw">MOVE</span> <span class="str">&quot;Duplicate attempt&quot;</span> <span class="kw">TO</span> CUSTOMER-NAME
+           <span class="kw">WRITE</span> CUSTOMER-RECORD
+           <span class="kw">MOVE</span> <span class="str">&quot;22&quot;</span> <span class="kw">TO</span> WS-EXPECTED
+           <span class="kw">MOVE</span> <span class="str">&quot;DUPLICATE WRITE&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+           <span class="kw">MOVE</span> <span class="str">&quot;00&quot;</span> <span class="kw">TO</span> WS-EXPECTED.
+
+       <span class="num">3000</span>-READ-AND-REWRITE.
+           <span class="kw">MOVE</span> <span class="num">10002</span> <span class="kw">TO</span> CUSTOMER-ID
+           <span class="kw">READ</span> CUSTOMER-FILE <span class="kw">KEY</span> <span class="kw">IS</span> CUSTOMER-ID
+           <span class="kw">MOVE</span> <span class="str">&quot;READ 10002&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+           <span class="kw">ADD</span> <span class="num">100.00</span> <span class="kw">TO</span> CUSTOMER-BALANCE
+           <span class="kw">REWRITE</span> CUSTOMER-RECORD
+           <span class="kw">MOVE</span> <span class="str">&quot;REWRITE 10002&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+      <span class="com">*&gt; Read back from disk to verify the replacement, not just RAM.</span>
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> CUSTOMER-RECORD
+           <span class="kw">MOVE</span> <span class="num">10002</span> <span class="kw">TO</span> CUSTOMER-ID
+           <span class="kw">READ</span> CUSTOMER-FILE <span class="kw">KEY</span> <span class="kw">IS</span> CUSTOMER-ID
+           <span class="kw">MOVE</span> <span class="str">&quot;READ BACK 10002&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+           <span class="kw">IF</span> CUSTOMER-BALANCE <span class="kw">NOT</span> = <span class="num">350.50</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;Unexpected rewritten balance&quot;</span>
+               <span class="kw">PERFORM</span> <span class="num">9000</span>-FAIL
+           <span class="kw">END-IF</span>
+           <span class="kw">MOVE</span> CUSTOMER-BALANCE <span class="kw">TO</span> WS-MONEY
+           <span class="kw">DISPLAY</span> <span class="str">&quot;UPDATED 10002 BALANCE &quot;</span> WS-MONEY.
+
+       <span class="num">4000</span>-MISSING-KEY.
+           <span class="kw">MOVE</span> <span class="num">99999</span> <span class="kw">TO</span> CUSTOMER-ID
+           <span class="kw">READ</span> CUSTOMER-FILE <span class="kw">KEY</span> <span class="kw">IS</span> CUSTOMER-ID
+           <span class="kw">MOVE</span> <span class="str">&quot;23&quot;</span> <span class="kw">TO</span> WS-EXPECTED
+           <span class="kw">MOVE</span> <span class="str">&quot;READ MISSING 99999&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+           <span class="kw">MOVE</span> <span class="str">&quot;00&quot;</span> <span class="kw">TO</span> WS-EXPECTED.
+
+       <span class="num">5000</span>-DELETE-CUSTOMER.
+           <span class="kw">MOVE</span> <span class="num">10001</span> <span class="kw">TO</span> CUSTOMER-ID
+           <span class="kw">DELETE</span> CUSTOMER-FILE <span class="kw">RECORD</span>
+           <span class="kw">MOVE</span> <span class="str">&quot;DELETE 10001&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+           <span class="kw">READ</span> CUSTOMER-FILE <span class="kw">KEY</span> <span class="kw">IS</span> CUSTOMER-ID
+           <span class="kw">MOVE</span> <span class="str">&quot;23&quot;</span> <span class="kw">TO</span> WS-EXPECTED
+           <span class="kw">MOVE</span> <span class="str">&quot;READ DELETED 10001&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+           <span class="kw">MOVE</span> <span class="str">&quot;00&quot;</span> <span class="kw">TO</span> WS-EXPECTED.
+
+       <span class="num">6000</span>-SCAN-CUSTOMERS.
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> CUSTOMER-ID
+           <span class="kw">START</span> CUSTOMER-FILE <span class="kw">KEY</span> <span class="kw">IS</span> <span class="kw">GREATER</span> <span class="kw">THAN</span> CUSTOMER-ID
+           <span class="kw">MOVE</span> <span class="str">&quot;START KEY &gt; 00000&quot;</span> <span class="kw">TO</span> WS-OPERATION
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+           <span class="kw">PERFORM</span> <span class="num">6100</span>-READ-NEXT <span class="kw">UNTIL</span> WS-EOF = <span class="str">&quot;Y&quot;</span>
+           <span class="kw">IF</span> WS-SCAN-COUNT <span class="kw">NOT</span> = <span class="num">2</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;Unexpected final record count&quot;</span>
+               <span class="kw">PERFORM</span> <span class="num">9000</span>-FAIL
+           <span class="kw">END-IF</span>
+           <span class="kw">DISPLAY</span> <span class="str">&quot;SCAN COUNT=&quot;</span> WS-SCAN-COUNT.
+
+       <span class="num">6100</span>-READ-NEXT.
+           <span class="kw">READ</span> CUSTOMER-FILE <span class="kw">NEXT</span> <span class="kw">RECORD</span>
+           <span class="kw">EVALUATE</span> WS-FILE-STATUS
+               <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-SCAN-COUNT
+                   <span class="kw">MOVE</span> CUSTOMER-BALANCE <span class="kw">TO</span> WS-MONEY
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;SCAN &quot;</span> CUSTOMER-ID <span class="str">&quot; &quot;</span>
+                       CUSTOMER-NAME <span class="str">&quot; BALANCE &quot;</span> WS-MONEY
+               <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-EOF
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;READ NEXT status=10 (EOF)&quot;</span>
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">MOVE</span> <span class="str">&quot;READ NEXT&quot;</span> <span class="kw">TO</span> WS-OPERATION
+                   <span class="kw">PERFORM</span> <span class="num">8000</span>-EXPECT-STATUS
+           <span class="kw">END-EVALUATE</span>.
+
+       <span class="num">8000</span>-EXPECT-STATUS.
+           <span class="kw">DISPLAY</span> <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-OPERATION)
+               <span class="str">&quot; status=&quot;</span> WS-FILE-STATUS
+           <span class="kw">IF</span> WS-FILE-STATUS <span class="kw">NOT</span> = WS-EXPECTED
+               <span class="kw">DISPLAY</span> <span class="str">&quot;Expected status &quot;</span> WS-EXPECTED
+               <span class="kw">PERFORM</span> <span class="num">9000</span>-FAIL
+           <span class="kw">END-IF</span>.
+
+       <span class="num">9000</span>-FAIL.
+           <span class="kw">IF</span> WS-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> CUSTOMER-FILE
+               <span class="kw">IF</span> WS-FILE-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;CLOSE ON ERROR status=&quot;</span> WS-FILE-STATUS
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+       END PROGRAM M12P02-INDEXED.
+</pre></div>
+  </details>
+  <h4>Output example</h4>
+  <div class="code-block"><div class="code-header"><span class="code-title">Captured with GnuCOBOL 3.1.2 · supplied fixtures</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre>Console
+=== INDEXED CUSTOMER CRUD DEMO ===
+Replacing disposable demo-customers.idx
+OPEN OUTPUT status=00
+WRITE 10001 status=00
+WRITE 10002 status=00
+WRITE 10003 status=00
+CLOSE AFTER SEED status=00
+OPEN I-O status=00
+DUPLICATE WRITE status=22
+READ 10002 status=00
+REWRITE 10002 status=00
+READ BACK 10002 status=00
+UPDATED 10002 BALANCE       $350.50
+READ MISSING 99999 status=23
+DELETE 10001 status=00
+READ DELETED 10001 status=23
+START KEY &gt; 00000 status=00
+SCAN 10002 Alan Turing          BALANCE       $350.50
+SCAN 10003 Ada Lovelace         BALANCE     $3,000.00
+READ NEXT status=10 (EOF)
+SCAN COUNT=002
+CLOSE FINAL status=00
+INDEXED DEMO PASSED
+
+Exit code: 0
+</pre></div>
+
+  <h3>🏆 Cumulative: batch validation and reconciliation</h3>
+  <p>Input: <a href="../Practice/module12/transactions.txt" download>transactions.txt</a>. The header must be first and unique, details must precede a unique final trailer, and the trailer must match computed values. The header's date is checked for eight digits; this exercise does not check calendar validity. The program writes <code class="inline">batch-report.txt</code> and <code class="inline">rejects.txt</code> in the current directory.</p>
+  <details class="source-listing" open>
+    <summary>Full source · M12C01_BATCH.cbl</summary>
+    <div class="code-block"><div class="code-header"><span class="code-title">M12C01_BATCH.cbl · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="M12C01_BATCH.cbl">      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 12 - File Handling (CUMULATIVE M1-M12)</span>
+      <span class="com">*&gt; Program: M12C01_BATCH</span>
+      <span class="com">*&gt; Purpose: Real H/D/T batch with validation and reconciliation.</span>
+      <span class="com">*&gt; Compile: cobc -x -Wall -debug M12C01_BATCH.cbl</span>
+      <span class="com">*&gt; Input  : transactions.txt, or one command-line path argument</span>
+      <span class="com">*&gt; Header : H + date 8 digits + batch ID 10 characters = 19</span>
+      <span class="com">*&gt; Detail : D + customer ID 5 digits + cents 9 digits = 15</span>
+      <span class="com">*&gt; Trailer: T + detail count 5 digits + cents 11 digits = 17</span>
+      <span class="com">*&gt; Output : batch-report.txt and rejects.txt in current dir</span>
+      <span class="com">*&gt; Returns: 0 = validated, 1 = invalid input, 2 = I/O error</span>
+      <span class="com">*&gt; Input OPEN must succeed before either output is replaced.</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M12C01-BATCH.
+
+       <span class="kw">ENVIRONMENT</span> <span class="kw">DIVISION</span>.
+       <span class="kw">INPUT-OUTPUT</span> <span class="kw">SECTION</span>.
+       <span class="kw">FILE-CONTROL</span>.
+           <span class="kw">SELECT</span> TRANSACTION-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="kw">DYNAMIC</span> WS-INPUT-PATH
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-IN-STATUS.
+           <span class="kw">SELECT</span> REPORT-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;batch-report.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-REPORT-STATUS.
+           <span class="kw">SELECT</span> REJECT-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;rejects.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-REJECT-STATUS.
+
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">FILE</span> <span class="kw">SECTION</span>.
+       <span class="kw">FD</span>  TRANSACTION-FILE
+           <span class="kw">RECORD</span> <span class="kw">IS</span> <span class="kw">VARYING</span> <span class="kw">IN</span> <span class="kw">SIZE</span> <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">TO</span> <span class="num">256</span>
+               <span class="kw">DEPENDING</span> <span class="kw">ON</span> WS-RECORD-LENGTH.
+       <span class="num">01</span>  TRANSACTION-RECORD <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="kw">FD</span>  REPORT-FILE.
+       <span class="num">01</span>  REPORT-RECORD <span class="kw">PIC</span> X(<span class="num">120</span>).
+       <span class="kw">FD</span>  REJECT-FILE.
+       <span class="num">01</span>  REJECT-RECORD <span class="kw">PIC</span> X(<span class="num">400</span>).
+
+       <span class="kw">WORKING-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  WS-INPUT-PATH <span class="kw">PIC</span> X(<span class="num">256</span>) <span class="kw">VALUE</span> <span class="str">&quot;transactions.txt&quot;</span>.
+       <span class="num">01</span>  WS-ARG-COUNT <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-PATH-IDX <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-NAME-START <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="num">1</span>.
+       <span class="num">01</span>  WS-BASE-NAME <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="num">01</span>  WS-RECORD-LENGTH <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-IN-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-REPORT-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-REJECT-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-IN-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-REPORT-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-REJECT-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-EOF <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+           <span class="num">88</span>  END-OF-INPUT <span class="kw">VALUE</span> <span class="str">&quot;Y&quot;</span>.
+       <span class="num">01</span>  WS-SEEN-HEADER <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-SEEN-TRAILER <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-RC <span class="kw">PIC</span> <span class="num">9</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-LINE-NO <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-ERROR-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-DETAIL-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-TOTAL <span class="kw">PIC</span> S9(<span class="num">13</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-EXPECTED-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-EXPECTED-TOTAL <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">9</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-TRAILER-VALID <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-REASON <span class="kw">PIC</span> X(<span class="num">60</span>).
+       <span class="num">01</span>  WS-LINE <span class="kw">PIC</span> X(<span class="num">120</span>).
+       <span class="num">01</span>  WS-BATCH-ID <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="kw">SPACES</span>.
+
+      <span class="com">*&gt; A shared byte buffer with three views (Module 11).</span>
+      <span class="com">*&gt; Check physical length and numeric class before using a view.</span>
+       <span class="num">01</span>  WS-BUFFER <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="num">01</span>  WS-HEADER <span class="kw">REDEFINES</span> WS-BUFFER.
+           <span class="num">05</span>  HDR-TYPE <span class="kw">PIC</span> X.
+           <span class="num">05</span>  HDR-DATE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">8</span>).
+           <span class="num">05</span>  HDR-BATCH <span class="kw">PIC</span> X(<span class="num">10</span>).
+           <span class="num">05</span>  FILLER <span class="kw">PIC</span> X(<span class="num">237</span>).
+       <span class="num">01</span>  WS-DETAIL <span class="kw">REDEFINES</span> WS-BUFFER.
+           <span class="num">05</span>  DTL-TYPE <span class="kw">PIC</span> X.
+           <span class="num">05</span>  DTL-CUSTOMER <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  DTL-AMOUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99.
+           <span class="num">05</span>  FILLER <span class="kw">PIC</span> X(<span class="num">241</span>).
+       <span class="num">01</span>  WS-TRAILER <span class="kw">REDEFINES</span> WS-BUFFER.
+           <span class="num">05</span>  TRL-TYPE <span class="kw">PIC</span> X.
+           <span class="num">05</span>  TRL-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  TRL-TOTAL <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">9</span>)V99.
+           <span class="num">05</span>  FILLER <span class="kw">PIC</span> X(<span class="num">239</span>).
+
+       <span class="num">01</span>  WS-MONEY <span class="kw">PIC</span> $$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-TOTAL-DISPLAY <span class="kw">PIC</span> $$,$$$,$$$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-COUNT-DISPLAY <span class="kw">PIC</span> ZZZZZZ9.
+
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span>.
+       <span class="num">0000</span>-MAIN.
+           <span class="kw">ACCEPT</span> WS-ARG-COUNT <span class="kw">FROM</span> <span class="kw">ARGUMENT-NUMBER</span>
+           <span class="kw">IF</span> WS-ARG-COUNT &gt; <span class="num">1</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;Usage: M12C01_BATCH [input-path]&quot;</span>
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+               <span class="kw">GOBACK</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-ARG-COUNT = <span class="num">1</span>
+               <span class="kw">ACCEPT</span> WS-INPUT-PATH <span class="kw">FROM</span> <span class="kw">ARGUMENT-VALUE</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">1100</span>-CHECK-INPUT-NAME
+
+           <span class="kw">OPEN</span> <span class="kw">INPUT</span> TRANSACTION-FILE
+           <span class="kw">IF</span> WS-IN-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT OPEN failed: &quot;</span> WS-IN-STATUS
+                   <span class="str">&quot; &quot;</span> <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-INPUT-PATH)
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+               <span class="kw">GOBACK</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-IN-OPEN
+           <span class="kw">PERFORM</span> <span class="num">1000</span>-OPEN-OUTPUTS
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;H/D/T BATCH REPORT&quot;</span> <span class="kw">TO</span> WS-LINE
+               <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-REPORT
+               <span class="kw">PERFORM</span> <span class="num">2000</span>-READ-AND-PROCESS
+                   <span class="kw">UNTIL</span> END-OF-INPUT
+               <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+                   <span class="kw">PERFORM</span> <span class="num">4000</span>-RECONCILE
+                   <span class="kw">PERFORM</span> <span class="num">5000</span>-SUMMARY
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">9000</span>-CLOSE-FILES
+           <span class="kw">MOVE</span> WS-RC <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+
+       <span class="num">1000</span>-OPEN-OUTPUTS.
+           <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> REPORT-FILE
+           <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT OPEN failed: &quot;</span> WS-REPORT-STATUS
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-REPORT-OPEN
+               <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> REJECT-FILE
+               <span class="kw">IF</span> WS-REJECT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REJECT OPEN failed: &quot;</span> WS-REJECT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">ELSE</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-REJECT-OPEN
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">1100</span>-CHECK-INPUT-NAME.
+      <span class="com">*&gt; Output basenames are reserved to prevent input truncation.</span>
+           <span class="kw">PERFORM</span> <span class="kw">VARYING</span> WS-PATH-IDX <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span>
+               <span class="kw">UNTIL</span> WS-PATH-IDX &gt; <span class="num">256</span>
+               <span class="kw">IF</span> WS-INPUT-PATH(WS-PATH-IDX:<span class="num">1</span>) = <span class="str">&quot;/&quot;</span> <span class="kw">OR</span> X<span class="str">&quot;5C&quot;</span>
+                   <span class="kw">COMPUTE</span> WS-NAME-START = WS-PATH-IDX + <span class="num">1</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-PERFORM</span>
+           <span class="kw">IF</span> WS-NAME-START &lt;= <span class="num">256</span>
+               <span class="kw">MOVE</span> <span class="kw">FUNCTION</span> LOWER-CASE
+                   (WS-INPUT-PATH(WS-NAME-START:)) <span class="kw">TO</span> WS-BASE-NAME
+               <span class="kw">IF</span> WS-BASE-NAME = <span class="str">&quot;batch-report.txt&quot;</span> <span class="kw">OR</span> <span class="str">&quot;rejects.txt&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;Input uses reserved output filename&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+                   <span class="kw">GOBACK</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">2000</span>-READ-AND-PROCESS.
+           <span class="kw">READ</span> TRANSACTION-FILE
+           <span class="kw">EVALUATE</span> WS-IN-STATUS
+               <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-LINE-NO
+                   <span class="kw">MOVE</span> TRANSACTION-RECORD <span class="kw">TO</span> WS-BUFFER
+                   <span class="kw">PERFORM</span> <span class="num">3000</span>-DISPATCH
+               <span class="kw">WHEN</span> <span class="str">&quot;04&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-LINE-NO
+                   <span class="kw">MOVE</span> TRANSACTION-RECORD <span class="kw">TO</span> WS-BUFFER
+                   <span class="kw">MOVE</span> <span class="str">&quot;INVALID PHYSICAL RECORD LENGTH&quot;</span>
+                       <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span>
+                   <span class="kw">SET</span> END-OF-INPUT <span class="kw">TO</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT READ failed: &quot;</span> WS-IN-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                   <span class="kw">SET</span> END-OF-INPUT <span class="kw">TO</span> <span class="kw">TRUE</span>
+           <span class="kw">END-EVALUATE</span>.
+
+       <span class="num">3000</span>-DISPATCH.
+           <span class="kw">IF</span> WS-SEEN-TRAILER = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;DATA AFTER TRAILER&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+           <span class="kw">ELSE</span>
+               <span class="kw">EVALUATE</span> WS-BUFFER(<span class="num">1</span>:<span class="num">1</span>)
+                   <span class="kw">WHEN</span> <span class="str">&quot;H&quot;</span> <span class="kw">PERFORM</span> <span class="num">3100</span>-HEADER
+                   <span class="kw">WHEN</span> <span class="str">&quot;D&quot;</span> <span class="kw">PERFORM</span> <span class="num">3200</span>-DETAIL
+                   <span class="kw">WHEN</span> <span class="str">&quot;T&quot;</span> <span class="kw">PERFORM</span> <span class="num">3300</span>-TRAILER
+                   <span class="kw">WHEN</span> OTHER
+                       <span class="kw">MOVE</span> <span class="str">&quot;UNKNOWN RECORD TYPE&quot;</span> <span class="kw">TO</span> WS-REASON
+                       <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">END-EVALUATE</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">3100</span>-HEADER.
+           <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> WS-SEEN-HEADER = <span class="str">&quot;Y&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;DUPLICATE HEADER&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">WHEN</span> WS-LINE-NO <span class="kw">NOT</span> = <span class="num">1</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;HEADER MUST BE FIRST&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">WHEN</span> WS-RECORD-LENGTH <span class="kw">NOT</span> = <span class="num">19</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;INVALID HEADER LENGTH&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">WHEN</span> HDR-DATE <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC HEADER DATE&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">WHEN</span> HDR-BATCH = <span class="kw">SPACES</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;BLANK BATCH ID&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-SEEN-HEADER
+                   <span class="kw">MOVE</span> HDR-BATCH <span class="kw">TO</span> WS-BATCH-ID
+                   <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+                   <span class="kw">STRING</span> <span class="str">&quot;BATCH &quot;</span> HDR-BATCH <span class="str">&quot; DATE &quot;</span> HDR-DATE
+                       <span class="kw">INTO</span> WS-LINE
+                   <span class="kw">END-STRING</span>
+                   <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-REPORT
+           <span class="kw">END-EVALUATE</span>.
+
+       <span class="num">3200</span>-DETAIL.
+           <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> WS-SEEN-HEADER <span class="kw">NOT</span> = <span class="str">&quot;Y&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;DETAIL BEFORE VALID HEADER&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">WHEN</span> WS-RECORD-LENGTH <span class="kw">NOT</span> = <span class="num">15</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;INVALID DETAIL LENGTH&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">WHEN</span> DTL-CUSTOMER <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC CUSTOMER ID&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">WHEN</span> DTL-AMOUNT <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC DETAIL AMOUNT&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-DETAIL-COUNT
+                   <span class="kw">ADD</span> DTL-AMOUNT <span class="kw">TO</span> WS-TOTAL
+                   <span class="kw">MOVE</span> DTL-AMOUNT <span class="kw">TO</span> WS-MONEY
+                   <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+                   <span class="kw">STRING</span> <span class="str">&quot;DETAIL &quot;</span> DTL-CUSTOMER <span class="str">&quot; AMOUNT &quot;</span>
+                       WS-MONEY <span class="kw">INTO</span> WS-LINE
+                   <span class="kw">END-STRING</span>
+                   <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-REPORT
+           <span class="kw">END-EVALUATE</span>.
+
+       <span class="num">3300</span>-TRAILER.
+      <span class="com">*&gt; Even an invalid trailer ends the detail part of the batch.</span>
+           <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-SEEN-TRAILER
+           <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> WS-SEEN-HEADER <span class="kw">NOT</span> = <span class="str">&quot;Y&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;TRAILER BEFORE VALID HEADER&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">WHEN</span> WS-RECORD-LENGTH <span class="kw">NOT</span> = <span class="num">17</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;INVALID TRAILER LENGTH&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">WHEN</span> TRL-COUNT <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC TRAILER COUNT&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">WHEN</span> TRL-TOTAL <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC TRAILER TOTAL&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-TRAILER-VALID
+                   <span class="kw">MOVE</span> TRL-COUNT <span class="kw">TO</span> WS-EXPECTED-COUNT
+                   <span class="kw">MOVE</span> TRL-TOTAL <span class="kw">TO</span> WS-EXPECTED-TOTAL
+           <span class="kw">END-EVALUATE</span>.
+
+       <span class="num">4000</span>-RECONCILE.
+      <span class="com">*&gt; EOF is normal. Missing structural records are data errors.</span>
+           <span class="kw">MOVE</span> <span class="str">&quot;&lt;EOF&gt;&quot;</span> <span class="kw">TO</span> WS-BUFFER
+           <span class="kw">IF</span> WS-SEEN-HEADER <span class="kw">NOT</span> = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;MISSING VALID HEADER&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-SEEN-TRAILER <span class="kw">NOT</span> = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;MISSING TRAILER&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-TRAILER-VALID = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">IF</span> WS-DETAIL-COUNT <span class="kw">NOT</span> = WS-EXPECTED-COUNT
+                   <span class="kw">MOVE</span> <span class="str">&quot;TRAILER COUNT MISMATCH&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">END-IF</span>
+               <span class="kw">IF</span> WS-TOTAL <span class="kw">NOT</span> = WS-EXPECTED-TOTAL
+                   <span class="kw">MOVE</span> <span class="str">&quot;TRAILER TOTAL MISMATCH&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">7000</span>-REJECT
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">5000</span>-SUMMARY.
+           <span class="kw">MOVE</span> WS-DETAIL-COUNT <span class="kw">TO</span> WS-COUNT-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;VALID DETAILS: &quot;</span> WS-COUNT-DISPLAY <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-TOTAL <span class="kw">TO</span> WS-TOTAL-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;COMPUTED TOTAL: &quot;</span> WS-TOTAL-DISPLAY <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-ERROR-COUNT <span class="kw">TO</span> WS-COUNT-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;VALIDATION ERRORS: &quot;</span> WS-COUNT-DISPLAY
+               <span class="kw">INTO</span> WS-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-REPORT
+           <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;VALIDATED OK&quot;</span> <span class="kw">TO</span> WS-LINE
+               <span class="kw">DISPLAY</span> <span class="str">&quot;VALIDATED OK&quot;</span>
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;VALIDATION FAILED - SEE rejects.txt&quot;</span>
+                   <span class="kw">TO</span> WS-LINE
+               <span class="kw">DISPLAY</span> <span class="str">&quot;VALIDATION FAILED&quot;</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">8000</span>-WRITE-REPORT.
+
+       <span class="num">7000</span>-REJECT.
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-ERROR-COUNT
+               <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> REJECT-RECORD
+               <span class="kw">STRING</span> <span class="str">&quot;LINE &quot;</span> WS-LINE-NO <span class="str">&quot; &quot;</span>
+                   <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-REASON) <span class="str">&quot; | &quot;</span>
+                   <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-BUFFER TRAILING)
+                   <span class="kw">INTO</span> REJECT-RECORD
+               <span class="kw">END-STRING</span>
+               <span class="kw">WRITE</span> REJECT-RECORD
+               <span class="kw">IF</span> WS-REJECT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REJECT WRITE failed: &quot;</span> WS-REJECT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                   <span class="kw">SET</span> END-OF-INPUT <span class="kw">TO</span> <span class="kw">TRUE</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">8000</span>-WRITE-REPORT.
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+               <span class="kw">MOVE</span> WS-LINE <span class="kw">TO</span> REPORT-RECORD
+               <span class="kw">WRITE</span> REPORT-RECORD
+               <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT WRITE failed: &quot;</span> WS-REPORT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                   <span class="kw">SET</span> END-OF-INPUT <span class="kw">TO</span> <span class="kw">TRUE</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">9000</span>-CLOSE-FILES.
+           <span class="kw">IF</span> WS-IN-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> TRANSACTION-FILE
+               <span class="kw">IF</span> WS-IN-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT CLOSE failed: &quot;</span> WS-IN-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-REPORT-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> REPORT-FILE
+               <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT CLOSE failed: &quot;</span> WS-REPORT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-REJECT-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> REJECT-FILE
+               <span class="kw">IF</span> WS-REJECT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REJECT CLOSE failed: &quot;</span> WS-REJECT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       END PROGRAM M12C01-BATCH.
+</pre></div>
+  </details>
+  <h4>Output example</h4>
+  <div class="code-block"><div class="code-header"><span class="code-title">Captured with GnuCOBOL 3.1.2 · supplied fixtures</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre>Console
+VALIDATED OK
+
+batch-report.txt
+H/D/T BATCH REPORT
+BATCH DEC-BATCH  DATE 20261211
+DETAIL 12345 AMOUNT    $15,000.75
+DETAIL 67890 AMOUNT       $999.00
+DETAIL 11111 AMOUNT    $25,000.00
+DETAIL 22222 AMOUNT     $7,500.50
+VALID DETAILS:       4
+COMPUTED TOTAL:            $48,500.25
+VALIDATION ERRORS:       0
+VALIDATED OK
+
+rejects.txt: empty (no rejected records)
+
+Exit code: 0
+</pre></div>
+  <div class="callout info">
+    <strong>The report is evidence, not an automatic commit:</strong> inspect the batch outcome and return code. Rejected records, malformed structure, and trailer mismatches make this run unsuccessful even when some details could be displayed. This exercise does not post transactions into a customer master.
+  </div>
+</section>
+
+<!-- ============= 13. RUN THE LAB ============= -->
+<section class="reveal" id="run">
+  <span class="section-tag">// 13. COMPILE, RUN, INSPECT</span>
+  <h2>Run the <span class="highlight">File Lab</span></h2>
+  <p>Use a terminal with GnuCOBOL's <code class="inline">cobc</code> on PATH and start in the project root, the directory containing <code class="inline">index.html</code>, <code class="inline">programs/</code>, and <code class="inline">Practice/</code>. Relative input and output paths resolve from the process's working directory.</p>
+  <ol class="lab-steps">
+    <li>Open <a href="../Practice/module12/README.md">the fixture guide</a> and inspect the sample inputs. Preserve spaces in the employee name field.</li>
+    <li>Compile the three source files with warnings enabled.</li>
+    <li>Run each executable from the project root. Check its exit code immediately, then open its generated files.</li>
+    <li>Use a copy of an input fixture for negative experiments and compare its outcome with the valid run.</li>
+  </ol>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">POWERSHELL — RUN FROM THE PROJECT ROOT</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>cobc -x -Wall -o M12P01_SEQFILE.exe programs/M12P01_SEQFILE.cbl
+cobc -x -Wall -o M12P02_INDEXED.exe programs/M12P02_INDEXED.cbl
+cobc -x -Wall -o M12C01_BATCH.exe programs/M12C01_BATCH.cbl
+
+.\M12P01_SEQFILE.exe Practice/module12/employees.txt
+$LASTEXITCODE
+Get-Content employees-report.txt
+
+.\M12P02_INDEXED.exe
+$LASTEXITCODE
+
+.\M12C01_BATCH.exe Practice/module12/transactions.txt
+$LASTEXITCODE
+Get-Content batch-report.txt
+Get-Content rejects.txt</pre>
+  </div>
+  <p>On Linux or WSL, build with output names without <code class="inline">.exe</code>, invoke them with <code class="inline">./</code>, inspect <code class="inline">$?</code> immediately, and use <code class="inline">cat</code> to read the reports. The program logic and fixture layouts stay the same.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Cumulative return code</th><th>Meaning</th><th>What to inspect</th></tr></thead>
+      <tbody>
+        <tr><td>0</td><td>Valid and reconciled batch</td><td>Report totals and empty rejects</td></tr>
+        <tr><td>1</td><td>Data / structural / reconciliation failure</td><td>Reject reasons and batch result</td></tr>
+        <tr><td>2</td><td>I/O failure or invalid command-line input</td><td>Operation/status or argument diagnostic</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The supplied fixtures are the starting point. The generated report, reject, executable, and indexed demonstration files are outputs of your run. Rerunning a program replaces its demonstration outputs. P1 and the cumulative program refuse their reserved output basenames as input paths; use separate fixture copies for experiments and avoid filesystem aliases to output files.</p>
+</section>
+
+<!-- ============= 14. PRACTICAL EXERCISES ============= -->
+<section class="reveal" id="exercises">
+  <span class="section-tag">// 14. BREAK ONE CONTRACT AT A TIME</span>
+  <h2>Practical <span class="highlight">Exercises</span></h2>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Experiment</th><th>Expected observation</th><th>Explain it aloud</th></tr></thead>
+      <tbody>
+        <tr><td>Pass a nonexistent employee input path</td><td>Nonzero result and OPEN diagnostic; no record processing</td><td>Why is this different from an empty input?</td></tr>
+        <tr><td>Run P1 with a zero-line input copy</td><td>No details, zero total, and return code 1 for empty input</td><td>How does EOF end the loop, and why does the business contract still fail?</td></tr>
+        <tr><td>Put a letter inside a salary digit field</td><td>Invalid data is detected before arithmetic</td><td>Why can READ still return 00?</td></tr>
+        <tr><td>Run the indexed demo twice</td><td>The same controlled demonstration repeats</td><td>What does OPEN OUTPUT do?</td></tr>
+        <tr><td>Inspect the expected duplicate insertion</td><td>Status 22, no extra customer</td><td>How is this different from allowed alternate duplicates?</td></tr>
+        <tr><td>Inspect the lookup after deletion</td><td>Status 23 for the removed customer</td><td>Why is this an expected business result?</td></tr>
+        <tr><td>Change only the batch trailer total</td><td>Reconciliation failure and return code 1</td><td>Which value is computed and which is claimed?</td></tr>
+        <tr><td>Delete the batch trailer</td><td>Structural failure at EOF</td><td>Why is normal EOF insufficient proof of completeness?</td></tr>
+        <tr><td>Append a detail after the trailer</td><td>Record-order failure</td><td>Which state transition forbids it?</td></tr>
+        <tr><td>Shorten a detail line or change its type</td><td>Length / type rejection</td><td>Why validate before reading the numeric alias?</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>Senior extension: define the restart contract</h3>
+  <p>Write down how a real posting job would avoid applying the same batch twice. Specify an immutable batch ID, duplicate detection, a durable completion record, how partial work is recovered, and when an output is safe for downstream consumers. Then explain why a reconciled report alone is not that design.</p>
+  <div class="callout">
+    <strong>Debugging drill:</strong> take one failed run and narrate the evidence: “OPEN INPUT of employee file used this path and returned 35; therefore no READ occurred.” For a bad detail: “READ returned 00, the amount failed digit validation, line N was rejected, and the batch returned 1.” Precise separation of I/O and business validation is the lesson.
+  </div>
+</section>
+
+<!-- ============= 15. INTERVIEW QUESTIONS ============= -->
+<section class="reveal" id="interview">
+  <span class="section-tag">// 15. INTERVIEW DRILL</span>
+  <h2>Module 12 <span class="highlight">Interview Questions</span></h2>
+  <div class="card-grid">
+    <div class="card" style="--accent:#ff0080;">
+      <h4>Q1. SELECT versus FD?</h4>
+      <p><strong>A:</strong> SELECT connects a logical file to its external binding and states organization, access, keys, and status. FD describes the associated record area in FILE SECTION.</p>
+    </div>
+    <div class="card" style="--accent:#00d4ff;">
+      <h4>Q2. Organization versus access mode?</h4>
+      <p><strong>A:</strong> Organization describes record arrangement and identity. Access mode describes retrieval. An indexed organization supports sequential scans as well as keyed access.</p>
+    </div>
+    <div class="card" style="--accent:#ffaa00;">
+      <h4>Q3. OUTPUT versus EXTEND?</h4>
+      <p><strong>A:</strong> OUTPUT creates or replaces contents. EXTEND appends under the organization's access restrictions. Opening the wrong mode can destroy a feed or fail the requested operation.</p>
+    </div>
+    <div class="card" style="--accent:#7928ca;">
+      <h4>Q4. READ INTO versus WRITE FROM?</h4>
+      <p><strong>A:</strong> READ INTO copies a successfully retrieved record to an application field. WRITE FROM moves an application field to the FD record and writes it. READ names a file; WRITE names a record.</p>
+    </div>
+    <div class="card" style="--accent:#27c93f;">
+      <h4>Q5. Status 10, 23, and 35?</h4>
+      <p><strong>A:</strong> 10 is a sequential end condition. 23 means a requested key or qualifying position is absent. 35 means a required file is unavailable. Their control paths should differ.</p>
+    </div>
+    <div class="card" style="--accent:#ff5f56;">
+      <h4>Q6. Why check after every I/O?</h4>
+      <p><strong>A:</strong> A status describes the latest operation on that file. Checking once after several operations loses the failing operation's result. Preserve errors before cleanup changes the status.</p>
+    </div>
+    <div class="card" style="--accent:#ff66b3;">
+      <h4>Q7. Must REWRITE always follow READ?</h4>
+      <p><strong>A:</strong> Sequential access requires the preceding successful READ. Random/dynamic keyed replacement can identify its target by key. In either case use I-O mode and obey key/length rules.</p>
+    </div>
+    <div class="card" style="--accent:#ffaa00;">
+      <h4>Q8. Can you DELETE a text-file row?</h4>
+      <p><strong>A:</strong> COBOL DELETE removes indexed/relative records. To remove rows from a sequential text feed, build a replacement file containing the retained records and manage replacement deliberately.</p>
+    </div>
+    <div class="card" style="--accent:#ff0080;">
+      <h4>Q9. Does START read a record?</h4>
+      <p><strong>A:</strong> It establishes a qualifying position. READ NEXT retrieves the record. A failed START must be handled before attempting a browse.</p>
+    </div>
+    <div class="card" style="--accent:#00d4ff;">
+      <h4>Q10. Status 02 versus 22?</h4>
+      <p><strong>A:</strong> 02 can report success involving a permitted duplicate alternate key. 22 rejects an operation that would violate a uniqueness constraint. “Duplicate” alone does not say whether the operation succeeded.</p>
+    </div>
+    <div class="card" style="--accent:#27c93f;">
+      <h4>Q11. KSDS, ESDS, RRDS?</h4>
+      <p><strong>A:</strong> KSDS maps to indexed organization and embedded keys; ESDS to entry-sequenced processing; RRDS to relative record numbers. Local GnuCOBOL indexed storage is not a VSAM data set.</p>
+    </div>
+    <div class="card" style="--accent:#7928ca;">
+      <h4>Q12. READ succeeded; why reject the record?</h4>
+      <p><strong>A:</strong> I/O success only proves retrieval. A record can still have the wrong length, unknown type, invalid digits, invalid order, or an incorrect trailer total. Validate the business contract separately.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 16. SUMMARY ============= -->
+<section class="reveal" id="summary">
+  <span class="section-tag">// 16. MODULE SUMMARY</span>
+  <h2>What You <span class="highlight">Locked In</span></h2>
+  <div class="card-grid">
+    <div class="card" style="--accent:#ff0080;">
+      <h4>📂 File declarations</h4>
+      <p>SELECT and ASSIGN bind the file; FD and its record describe data; separate status fields preserve operation results.</p>
+    </div>
+    <div class="card" style="--accent:#00d4ff;">
+      <h4>🔁 Checked lifecycle</h4>
+      <p>OPEN, prime read, process successful records, handle EOF and failures, then close only open files.</p>
+    </div>
+    <div class="card" style="--accent:#ffaa00;">
+      <h4>🔑 Keyed maintenance</h4>
+      <p>READ, WRITE, REWRITE, DELETE, START, and READ NEXT have distinct targets and mode requirements.</p>
+    </div>
+    <div class="card" style="--accent:#7928ca;">
+      <h4>🧾 Batch integrity</h4>
+      <p>Record validation, rejects, counts, amount totals, trailer checks, and meaningful return codes turn a loop into a verifiable batch.</p>
+    </div>
+  </div>
+  <ul class="file-checklist">
+    <li>I can explain each file's organization, access mode, open mode, and record layout.</li>
+    <li>I can distinguish an expected end/key condition from I/O failure and invalid business data.</li>
+    <li>I can run the three programs and locate their generated outputs.</li>
+    <li>I can predict the result of a missing input, duplicate key, failed START, and mismatched trailer.</li>
+    <li>I can explain which concepts transfer to VSAM and which local details do not.</li>
+  </ul>
+  <div class="callout">
+    <strong>Coming up — Module 13:</strong> Sorting &amp; Merging. Use SORT and MERGE, SD records, USING/GIVING, input/output procedures, RELEASE, and RETURN to organize batches without hand-writing a sort algorithm. See the <a href="../index.html#roadmap">curriculum roadmap</a> for the remaining modules.
+  </div>
+</section>
+
+<div class="module-nav">
+  <a href="module-11-memory.html">
+    <span class="nav-label">← Previous</span>
+    <span class="nav-title">Module 11: Memory Management</span>
+  </a>
+  <a href="module-13-sort.html" class="next">
+    <span class="nav-label">Next →</span>
+    <span class="nav-title">Module 13: Sorting &amp; Merging</span>
+  </a>
+</div>
+
+<footer>
+  <p>📂 Module 12 complete · Mainframe Mastery · Senior Track</p>
+</footer>
+<script src="../js/main.js"></script>
+</body>
+</html>

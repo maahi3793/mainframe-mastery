@@ -1,0 +1,86 @@
+[
+  {
+    "id": "E01",
+    "title": "Classify the two account lookups",
+    "task": "Write the expected statement code, state and display value for account 30003 and the absent key 99999. Explain what the program can read from the balance field after each statement.",
+    "self_check": "30003 returns code 0 and state 00000, with an expected zero balance. The missing key returns +100 and 02000. Report NO-ROW using its requested key and leave the previous balance out of that record."
+  },
+  {
+    "id": "E02",
+    "title": "Check the final job against the statement outcome",
+    "task": "DB10L02 has output containing -305 while the native application finishes with return code 0. Decide what evidence confirms the exercise succeeded.",
+    "self_check": "Check both application records, the first code and state, the second code and state, indicator -1 and the application return code. The first condition was deliberately provoked and handled. Retain the actual step and attachment messages as separate evidence."
+  },
+  {
+    "id": "E03",
+    "title": "Catch stale data after a missing lookup",
+    "task": "Mentally change Lab 1 to read account 10001 before 99999. A maintainer prints HV-BALANCE after both statements without inspecting SQLCODE. Explain the misleading output and propose a guard.",
+    "self_check": "A previously returned 1000.00 can remain in host storage during the missing lookup. It would look as if key 99999 had that amount. Only consume HV-BALANCE on the clean return branch and identify the missing account by its request key."
+  },
+  {
+    "id": "E04",
+    "title": "Predict a row with a NULL amount",
+    "task": "Trace source line 12 in Lab 2. Record what the source row contains, what happens without an indicator, and the expected corrected result.",
+    "self_check": "The row exists and the parsed amount is NULL because the raw amount contains a nonnumeric character. The unpaired output receives -305 and 22002. With the paired indicator, the statement can succeed and return indicator -1 while the program emits NULL."
+  },
+  {
+    "id": "E05",
+    "title": "Compare a stored zero with a NULL",
+    "task": "Probe line 7 using the corrected SELECT from Lab 2 in a private read-only copy. Compare its results to line 12 and explain when the numeric host field can be printed.",
+    "self_check": "Line 7 has a numeric amount of 0.00 and its successful fetch has indicator 0. Line 12 has a successful result with indicator -1 and should display NULL. Read the numeric item only for a valid present value."
+  },
+  {
+    "id": "E06",
+    "title": "Preserve diagnostics across two statements",
+    "task": "A proposed edit to Lab 2 removes FIRST-CODE and FIRST-STATE and prints SQLCODE and SQLSTATE for both lines after the corrected SELECT. Predict what evidence disappears and how to preserve it.",
+    "self_check": "Both lines could report the second result, which is code 0 and state 00000 in the fixture. Copy the -305 and 22002 from the failing SELECT before issuing the corrected one. Keep the first statement tag with the saved values."
+  },
+  {
+    "id": "E07",
+    "title": "Explain duplicate rows in staging",
+    "task": "Identify why Lab 3 produces -811. Write the two observable source identities, operation codes and original outcome for transaction ID 00000008.",
+    "self_check": "The singleton predicate uses a repeated transaction ID. Source line 8 is D and line 9 is W, with R and DUPLICATE TRANSACTION ID in both corresponding held outcomes. SELECT INTO for that repeated key fails with -811 and 21000."
+  },
+  {
+    "id": "E08",
+    "title": "Choose a query that fits the caller",
+    "task": "One consumer wants a known physical occurrence of transaction ID 00000008 and another needs every occurrence. Specify the query grain for both and why a row limit is an inadequate generic fix.",
+    "self_check": "Use SOURCE_LINE for the expected occurrence and check the business ID for corroboration. Use an ordered cursor or a multirow result for the investigation list. An arbitrary row limit hides other evidence and leaves the intended grain unresolved."
+  },
+  {
+    "id": "E09",
+    "title": "Trace a unique-index error separately",
+    "task": "A private posting table rejects a retry with -803 and 23505. The batch input had a DUPLICATE TRANSACTION ID status in another run. Identify evidence you need before assuming the posting already happened.",
+    "self_check": "Record the failed statement, attempted key and target constraint or index. Verify the existing row and its originating input and commit identity under the actual unique key. The prior business rejection and this diagnostic belong to separate operations."
+  },
+  {
+    "id": "E10",
+    "title": "Investigate a successful return with a warning",
+    "task": "A lookup returns SQLCODE 0, SQLWARN0 is W, and the displayed key appears shortened. Explain what you would capture and inspect before letting the report use it.",
+    "self_check": "Retain the warning fields and matching statement and host-field identities. Check the specific warning and declared source and host lengths, and confirm whether truncation occurred. Decide from the field contract whether the output is usable."
+  },
+  {
+    "id": "E11",
+    "title": "Collect evidence for -805",
+    "task": "After a release, a program returns -805 and an operator has only the table name from the SQL. List the runtime fields that would help diagnose the package lookup.",
+    "self_check": "Collect the actual subsystem or location, plan, collection, package or DBRM name, consistency token and message reason code. Match them against the job execution route and plan package list before considering a controlled deployment correction."
+  },
+  {
+    "id": "E12",
+    "title": "Trace an inconsistent build pair",
+    "task": "A job produces -818 after the load library switched to a new version. Describe how to distinguish a wrong loaded member from a stale bound artifact.",
+    "self_check": "Record the actual load library and member and trace the SQL processing build that produced it. Compare corresponding DBRM and bound-package identities and consistency information with the load build. Use the approved matched release to correct the discrepancy."
+  },
+  {
+    "id": "E13",
+    "title": "Compare two contention outcomes",
+    "task": "A batch posting report shows -911 in one run and -913 in another. List which evidence must be collected before retrying either attempt.",
+    "self_check": "Record the statement, SQLSTATE, reason code, resource identity, time, attachment and transaction handling. Verify the last durable commit and restart marker after -911. For -913, establish the disposition of the rest of the unit and close or resolve it as required before restarting. Account for side effects outside Db2 in both cases."
+  },
+  {
+    "id": "E14",
+    "title": "Write a complete diagnostic handoff",
+    "task": "Prepare a short incident note for Lab 3 that another learner could use to repeat the verification. Include the original condition, fixture identity, follow-up records and application result.",
+    "self_check": "Include the job and step or lab identity, actual subsystem and plan when available, statement label and attempted ID, and -811 with 21000. Include source lines 8 and 9 and both saved reasons. Preserve that the expected program returns 0 after the deliberate condition is handled."
+  }
+]

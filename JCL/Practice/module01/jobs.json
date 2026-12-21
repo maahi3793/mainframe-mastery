@@ -1,0 +1,204 @@
+{
+  "jobs": [
+    {
+      "id": "J01P01",
+      "filename": "J01P01_FIRST.jcl",
+      "title": "Your first job",
+      "purpose": "Identify a job and a step, then observe execution without application output.",
+      "expected": "If the job is accepted and FIRST executes successfully, IEFBR14 returns step code 0. No application text is written. Collect actual system messages on z/OS.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start job J01FIRST. ACCT is placeholder accounting information; the quoted text identifies the responsible description. MSGLEVEL requests the detailed listing used in this lab."
+        },
+        {
+          "line": 2,
+          "text": "This comment reminds you to apply the permitted job-card format and naming rules before submission."
+        },
+        {
+          "line": 3,
+          "text": "Name the step FIRST and select the real system utility IEFBR14. Its execution returns zero; this statement does not request printed text."
+        },
+        {
+          "line": 4,
+          "text": "A null statement ends this job's JCL. It is different from the slash-asterisk input-data delimiter."
+        }
+      ],
+      "output_file": null
+    },
+    {
+      "id": "J01P02",
+      "filename": "J01P02_COPY.jcl",
+      "title": "Copy in-stream text to spool",
+      "purpose": "Separate the job description from the utility and its input, copied output, messages and controls.",
+      "expected": "If COPYTXT completes successfully, SYSUT2 contains the three supplied text records in order. Inspect SYSPRINT separately for utility diagnostics.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the independent job J01COPY. Replace ACCT and apply the same installation job-card rules as for the first job."
+        },
+        {
+          "line": 2,
+          "text": "This is a JCL comment rather than a record to be copied."
+        },
+        {
+          "line": 3,
+          "text": "Name the step COPYTXT and execute IEBGENER, which performs the actual copy."
+        },
+        {
+          "line": 4,
+          "text": "Route IEBGENER's diagnostic messages through SYSPRINT to a system-output data set in the job's message class."
+        },
+        {
+          "line": 5,
+          "text": "Supply SYSUT1 as in-stream input. The following records are data for IEBGENER, not JCL statements."
+        },
+        {
+          "line": 6,
+          "text": "The first data record is the lesson greeting. IEBGENER copies this text; the JOB statement does not print it."
+        },
+        {
+          "line": 7,
+          "text": "The second data record describes the division of responsibility. It is ordinary copied text."
+        },
+        {
+          "line": 8,
+          "text": "The third data record is another ordinary input record; it does not define any JCL names or operations."
+        },
+        {
+          "line": 9,
+          "text": "End this SYSUT1 in-stream data set with the delimiter in columns 1 and 2. The delimiter is not copied as a data record."
+        },
+        {
+          "line": 10,
+          "text": "Send the copied records to SYSUT2 on spool. This is distinct from the utility messages routed through SYSPRINT."
+        },
+        {
+          "line": 11,
+          "text": "Use a dummy SYSIN because this simple copy supplies no IEBGENER transformation control statements."
+        },
+        {
+          "line": 12,
+          "text": "End J01COPY with a null statement. This line follows the DD definitions and is not part of SYSUT1."
+        }
+      ],
+      "output_file": "expected-copy-text.txt"
+    },
+    {
+      "id": "J01C01",
+      "filename": "J01C01_BANKBRIEF.jcl",
+      "title": "A two-step banking introduction",
+      "purpose": "Combine job identity, two executed programs and step-owned DD statements using a descriptive link to the COBOL capstone.",
+      "expected": "If both steps execute successfully, FIRST returns zero and BRIEF copies the five supplied text records to SYSUT2. No banking fixture is opened, validated or updated.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start job J01BANK. The banking description is job metadata; it does not select or execute the banking program."
+        },
+        {
+          "line": 2,
+          "text": "Apply an authorized accounting value and all required installation job-card settings in your practice copy."
+        },
+        {
+          "line": 3,
+          "text": "This comment states the example's boundary: it prints a training brief and does not process banking files."
+        },
+        {
+          "line": 4,
+          "text": "Run the first step, FIRST, with IEFBR14. There are no DD statements for this step."
+        },
+        {
+          "line": 5,
+          "text": "Begin the second step, BRIEF, and execute IEBGENER. The following DD statements belong to BRIEF."
+        },
+        {
+          "line": 6,
+          "text": "Keep BRIEF's IEBGENER diagnostics in SYSPRINT, using the job's message output class."
+        },
+        {
+          "line": 7,
+          "text": "Introduce BRIEF's in-stream SYSUT1. Everything through the next input delimiter is supplied text."
+        },
+        {
+          "line": 8,
+          "text": "The first copied record names the related COBOL training application. It is not a CALL or EXEC for that program."
+        },
+        {
+          "line": 9,
+          "text": "This supplied record describes the current sample master's three rows. No count is performed by the job."
+        },
+        {
+          "line": 10,
+          "text": "This supplied record describes the current twelve-row transaction fixture. It is not runtime validation evidence."
+        },
+        {
+          "line": 11,
+          "text": "Copy the explicit boundary statement so the brief cannot be mistaken for a posting report."
+        },
+        {
+          "line": 12,
+          "text": "Copy the planned course connection. The later capstone will teach the controlled workflow; this line merely prints that intention."
+        },
+        {
+          "line": 13,
+          "text": "End the five-record input data set. The slash-asterisk delimiter is not copied into SYSUT2."
+        },
+        {
+          "line": 14,
+          "text": "Write BRIEF's copied records to SYSUT2 on spool. A readable brief is not a banking reconciliation."
+        },
+        {
+          "line": 15,
+          "text": "Provide no IEBGENER transformation controls on SYSIN. The text being copied is on SYSUT1."
+        },
+        {
+          "line": 16,
+          "text": "End the job with a null statement after both steps have been defined."
+        }
+      ],
+      "output_file": "expected-bankbrief-text.txt"
+    }
+  ],
+  "sources": [
+    {
+      "title": "IBM: IEFBR14 utility",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iefbr14-utility-do-almost-nothing",
+      "context": "The system utility returns zero when executed; system allocation and disposition processing are separate responsibilities."
+    },
+    {
+      "title": "IBM: IEBGENER utility",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set",
+      "context": "The input, copied output, diagnostics and utility-control DD conventions used by the two copy examples."
+    },
+    {
+      "title": "IBM: JOB parameter field",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=d-parameter-field-7",
+      "context": "Accounting and programmer positional parameters precede keywords; installation requirements determine the actual job card."
+    },
+    {
+      "title": "IBM: JOB statement parameters",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=do-jcl-job-statements-positional-frequently-used-parameters",
+      "context": "MSGLEVEL controls listing detail; output classes and installation defaults need local confirmation."
+    },
+    {
+      "title": "IBM: JCL statement fields",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statements-jcl-statement-fields",
+      "context": "Identifiers and name/operation fields distinguish JCL statements from ordinary program data."
+    },
+    {
+      "title": "IBM: DD asterisk parameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statement-parameter",
+      "context": "In-stream data starts after DD * and ends at the appropriate delimiter or control boundary."
+    },
+    {
+      "title": "IBM: DD positional parameters",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=do-jcl-dd-statements-positional-frequently-used-parameters",
+      "context": "DD DUMMY supplies no real input data for this utility-control DD."
+    },
+    {
+      "title": "IBM: SYSOUT data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=files-sysout-data-sets",
+      "context": "SYSOUT=* uses the output class associated with the job message class."
+    }
+  ]
+}

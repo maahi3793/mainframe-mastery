@@ -1,0 +1,370 @@
+{
+  "jobs": [
+    {
+      "id": "J16P01",
+      "filename": "J16P01_TRIAGE.jcl",
+      "member": "J16P01",
+      "title": "Trace a normal failure and the step it protects",
+      "purpose": "Produce a controlled normal nonzero return code, follow the branch that reports it, and distinguish a downstream bypass from a second failure.",
+      "expected": "CHECKIN completes normally with code 0008. USEGOOD is bypassed. NOTICE normally completes with 0000 and writes three records in NOTICE SYSUT2. AFTER is outside the decision and normally completes with 0000.",
+      "preparation": [
+        "Use the approved training JOB information and held or browsable output class. Check availability of IDCAMS, IEBGENER and IEFBR14. This deck creates spool output only.",
+        "Keep the IDCAMS command and the two input streams separate. The training variation changes only SET MAXCC to 0 in a separate copy."
+      ],
+      "observations": [
+        "Inspect CHECKIN SYSPRINT and the step completion message. Find the conditional bypass for USEGOOD where the site shows it, and the distinct completion records for NOTICE and AFTER. A job summary code reflects the site's summary rules.",
+        "Compare `NOTICE SYSUT2` against expected-triage-text.txt. The supplied notice lines are in-stream data. The job log, rather than the payload text alone, demonstrates which step actually ran."
+      ],
+      "output_file": "expected-triage-text.txt",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the triage job with the installation's accounting and output class. Continue the JOB operand on the next record."
+        },
+        {
+          "line": 2,
+          "text": "Ask for statement and processing messages so that the job has inspectable conversion and step evidence."
+        },
+        {
+          "line": 3,
+          "text": "Mark the JOB information and message retention as target setup details."
+        },
+        {
+          "line": 4,
+          "text": "Invoke IDCAMS as the controlled source of an ordinary nonzero completion."
+        },
+        {
+          "line": 5,
+          "text": "Route the IDCAMS diagnostic listing to the job's output class."
+        },
+        {
+          "line": 6,
+          "text": "Start the IDCAMS control stream rather than a record file for IEBGENER."
+        },
+        {
+          "line": 7,
+          "text": "Set IDCAMS's maximum condition code to 8. The command does not abnormally terminate the step."
+        },
+        {
+          "line": 8,
+          "text": "End the in-stream IDCAMS controls before the following JCL statement."
+        },
+        {
+          "line": 9,
+          "text": "Permit USEGOOD only when CHECKIN has a normal return code of zero."
+        },
+        {
+          "line": 10,
+          "text": "Use a no-I/O marker for the protected path. Its absence on the supplied path is an intended bypass."
+        },
+        {
+          "line": 11,
+          "text": "Begin the alternate branch when the readiness test is false and later work remains eligible."
+        },
+        {
+          "line": 12,
+          "text": "Copy the alternate branch's training notice using IEBGENER."
+        },
+        {
+          "line": 13,
+          "text": "Route utility messages separately from the three notice records."
+        },
+        {
+          "line": 14,
+          "text": "Start the source of the report records."
+        },
+        {
+          "line": 15,
+          "text": "State the simulated training case. Confirm the actual step result independently."
+        },
+        {
+          "line": 16,
+          "text": "Describe the expected bypass. The step messages establish whether it occurred."
+        },
+        {
+          "line": 17,
+          "text": "Remind the reader to verify the recovery prerequisite before another submission."
+        },
+        {
+          "line": 18,
+          "text": "End the notice input stream."
+        },
+        {
+          "line": 19,
+          "text": "Write the copied notice to the NOTICE step's SYSUT2 spool data set."
+        },
+        {
+          "line": 20,
+          "text": "Select a straight copy with no editing control records."
+        },
+        {
+          "line": 21,
+          "text": "Close the READY decision, ending both alternatives."
+        },
+        {
+          "line": 22,
+          "text": "Run a separate no-I/O marker after the decision so a later zero cannot stand in for either an earlier eight or a skipped step."
+        },
+        {
+          "line": 23,
+          "text": "End this job's JCL with a null statement."
+        }
+      ]
+    },
+    {
+      "id": "J16P02",
+      "filename": "J16P02_RESTART.jcl",
+      "member": "J16P02",
+      "title": "Restart at a step with independent input",
+      "purpose": "Submit a deferred-step restart in a self-contained deck. Compare the interpreted preceding step with the actual execution boundary and identify the resources RESUME uses.",
+      "expected": "The specified execution begins at RESUME. ORIGIN is interpreted but is not initiated, so it does not allocate &&ORIGIN or return a program code in this run. RESUME normally returns 0000 and its SYSUT2 contains the two records in expected-restart-text.txt.",
+      "preparation": [
+        "Use the approved JOB values. Leave RESTART=RESUME in the supplied copy and verify that the requested entry is permitted. The job itself contains the complete input for RESUME and needs no artifact from an earlier job.",
+        "If comparing with the full path, remove only `,RESTART=RESUME` from a separate training copy and use the approved SYSDA equivalent for ORIGIN. There is no permanent data set in either run."
+      ],
+      "observations": [
+        "Record the actual JES job identity and verify that processed JCL still contains ORIGIN, while execution evidence starts at RESUME. Do not infer ORIGIN ran because its EXEC is visible.",
+        "Compare RESUME SYSUT2 with expected-restart-text.txt. In the optional start-to-finish comparison ORIGIN gets a step result and writes its job-local scratch file. RESUME still produces the same two records because its input does not change."
+      ],
+      "output_file": "expected-restart-text.txt",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Define the demonstration job with site-dependent JOB values and continue its parameters."
+        },
+        {
+          "line": 2,
+          "text": "Request detailed messages and enter at the beginning of RESUME through deferred step restart. No checkpoint ID is involved."
+        },
+        {
+          "line": 3,
+          "text": "Record the independent input contract before reading either step."
+        },
+        {
+          "line": 4,
+          "text": "Define the earlier step that a full run would execute. The supplied restart bypasses initiation of ORIGIN."
+        },
+        {
+          "line": 5,
+          "text": "Identify where ORIGIN's utility diagnostics would appear if the step ran."
+        },
+        {
+          "line": 6,
+          "text": "Describe a fresh temporary output. This allocation is never made by ORIGIN on the restart path."
+        },
+        {
+          "line": 7,
+          "text": "Reserve a small scratch allocation in the optional full-run copy."
+        },
+        {
+          "line": 8,
+          "text": "Set the scratch output to sequential FB80 with an 800-byte block size."
+        },
+        {
+          "line": 9,
+          "text": "Set up an ordinary copy for the earlier step."
+        },
+        {
+          "line": 10,
+          "text": "Open the optional earlier step's one-record input stream."
+        },
+        {
+          "line": 11,
+          "text": "Identify this row as evidence that only ORIGIN could have written in a full run."
+        },
+        {
+          "line": 12,
+          "text": "Close the earlier step's in-stream input. It remains part of the submitted deck."
+        },
+        {
+          "line": 13,
+          "text": "Name and invoke the restart entry. This step does not reference ORIGIN's return code, DD or output."
+        },
+        {
+          "line": 14,
+          "text": "Route RESUME utility messages to spool."
+        },
+        {
+          "line": 15,
+          "text": "Start RESUME's independent input, available from the present job deck."
+        },
+        {
+          "line": 16,
+          "text": "Show that the input comes from this submission."
+        },
+        {
+          "line": 17,
+          "text": "Provide the second expected record for the restart check."
+        },
+        {
+          "line": 18,
+          "text": "End the two-record input stream."
+        },
+        {
+          "line": 19,
+          "text": "Direct the resumed copy to its own spool data set for verification."
+        },
+        {
+          "line": 20,
+          "text": "Request an unedited sequential copy of the present input."
+        },
+        {
+          "line": 21,
+          "text": "Terminate the job deck."
+        }
+      ]
+    },
+    {
+      "id": "J16C01",
+      "filename": "J16C01_REPLAY.jcl",
+      "member": "J16C01",
+      "title": "Hold a proposal and preserve review evidence",
+      "purpose": "Separate a successful staging step from a later normal reconciliation failure. Keep the release-marker path bypassed and recover the manifest from the same submission.",
+      "expected": "STAGE normally completes with 0000. RECON sets a normal 0008 for this exercise. RELMARK is bypassed. REVIEW normally returns 0000 and writes four manifest records in REVIEW SYSUT2. The four lines describe a scenario and are not computed ledger output.",
+      "preparation": [
+        "Use approved training JOB and disk allocation values. This deck stages only a scratch manifest composed from the known COBOL Module 15 scenario. No target banking executable or live data set is required by this recovery lab.",
+        "Submit as supplied. For a replay comparison, use a new complete training submission, preserve the original run identification and compare from STAGE. Do not restart at REVIEW using a temporary data set from the earlier run."
+      ],
+      "observations": [
+        "Confirm STAGE's successful copy and the temporary allocation in the actual job evidence. Verify RECON SYSPRINT and normal code 8. Distinguish the site's job summary from the particular step that prevented readiness.",
+        "Verify RELMARK did not execute and compare the four REVIEW SYSUT2 records against expected-replay-text.txt. Review owns the final receive-and-delete of this temporary manifest. Any retained evidence comes from the browsable output or an approved external record, outside the temporary data set."
+      ],
+      "output_file": "expected-replay-text.txt",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the bank recovery demonstration and continue the JOB operand."
+        },
+        {
+          "line": 2,
+          "text": "Request detailed JCL and job-processing messages for this trace."
+        },
+        {
+          "line": 3,
+          "text": "Mark installation job information and temporary disk routing for verification."
+        },
+        {
+          "line": 4,
+          "text": "Identify the only payload as a review manifest."
+        },
+        {
+          "line": 5,
+          "text": "Invoke IEBGENER to create and fill the scratch input for recovery review."
+        },
+        {
+          "line": 6,
+          "text": "Route messages from the staging copy separately from its data."
+        },
+        {
+          "line": 7,
+          "text": "Allocate a new unique job-local data set and pass it on. Verify SYSDA with the training system."
+        },
+        {
+          "line": 8,
+          "text": "Set a small primary and secondary track quantity for the manifest."
+        },
+        {
+          "line": 9,
+          "text": "Set sequential organization, fixed 80-byte records and a block size of ten logical records."
+        },
+        {
+          "line": 10,
+          "text": "Select a straight copy with no editing controls."
+        },
+        {
+          "line": 11,
+          "text": "Start the original manifest rows carried by this job submission."
+        },
+        {
+          "line": 12,
+          "text": "Write the known fixture's separate populations of accounts and transactions."
+        },
+        {
+          "line": 13,
+          "text": "Record COBOL Module 15's reviewed outcome counts. The utility does not calculate these values."
+        },
+        {
+          "line": 14,
+          "text": "Name the training failure scenario and the operational hold it represents."
+        },
+        {
+          "line": 15,
+          "text": "Declare the immutable source identity requirement for a genuine replay."
+        },
+        {
+          "line": 16,
+          "text": "Close the manifest input stream."
+        },
+        {
+          "line": 17,
+          "text": "Require successful creation of this job's scratch data before either later path can run."
+        },
+        {
+          "line": 18,
+          "text": "Use IDCAMS as the normal-termination stand-in for a failed reconciliation check."
+        },
+        {
+          "line": 19,
+          "text": "Route the control command's diagnostic evidence to spool."
+        },
+        {
+          "line": 20,
+          "text": "Start the IDCAMS controls in their own DD."
+        },
+        {
+          "line": 21,
+          "text": "Produce ordinary completion code 8. This is the simulated reconciliation outcome, separate from the COBOL fixture's own code 4."
+        },
+        {
+          "line": 22,
+          "text": "End the IDCAMS command stream."
+        },
+        {
+          "line": 23,
+          "text": "Check for a clean reconciliation step before its protected marker."
+        },
+        {
+          "line": 24,
+          "text": "Define a no-I/O release marker for the clean branch. This deck does not contain a publishing operation."
+        },
+        {
+          "line": 25,
+          "text": "Select the alternate branch when the clean test is false on an eligible normal execution."
+        },
+        {
+          "line": 26,
+          "text": "Copy the staged evidence to a separate spool data set for review."
+        },
+        {
+          "line": 27,
+          "text": "Route review utility messages apart from its output records."
+        },
+        {
+          "line": 28,
+          "text": "Receive the exact passed scratch manifest and request its disposal after this final use."
+        },
+        {
+          "line": 29,
+          "text": "Route the preserved evidence rows to REVIEW's SYSUT2."
+        },
+        {
+          "line": 30,
+          "text": "Use no editing control statements for readback."
+        },
+        {
+          "line": 31,
+          "text": "Close the reconciliation decision."
+        },
+        {
+          "line": 32,
+          "text": "Close the prerequisite check for STAGE."
+        },
+        {
+          "line": 33,
+          "text": "End the job deck."
+        }
+      ]
+    }
+  ],
+  "sources": []
+}

@@ -1,0 +1,167 @@
+{
+  "jobs": [
+    {
+      "id": "DB01L01",
+      "member": "DB01L01",
+      "filename": "DB01L01_ACCOUNTS.sql",
+      "title": "Check the opening-account roster",
+      "purpose": "Read the three rows of BANK_ACCOUNT in the approved training schema. Verify identity and opening balance against the source master.",
+      "decimal_columns": [
+        "OPENING_BALANCE"
+      ],
+      "expected": "Three rows. The ordered accounts are 10001, 20002 and 30003, with opening balances 1000.00, 500.00 and 0.00.",
+      "output_file": "expected-accounts.txt",
+      "preparation": [
+        "Verify the training connection, current schema and read authority for BANK_ACCOUNT. Confirm that the original account master is the seed.",
+        "Before execution, predict which field distinguishes two accounts that happen to have the same name or balance."
+      ],
+      "observations": [
+        "Account 30003 is present with 0.00. A zero balance is a stored value.",
+        "Normalize cents to two decimal places. Preserve any significant spaces in account names.",
+        "Record the SQL outcome and check names and balances as well as the three-row count."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Begin the projection with the five-character account identifier. The comma keeps the select list open."
+        },
+        {
+          "line": 2,
+          "text": "Return the readable account name alongside the identifier. The comma separates it from the next expression."
+        },
+        {
+          "line": 3,
+          "text": "Return the stored scale-two opening balance. This finishes the select list."
+        },
+        {
+          "line": 4,
+          "text": "Read all rows from BANK_ACCOUNT. Under dynamic SQL run behavior this single-part name resolves using CURRENT SCHEMA."
+        },
+        {
+          "line": 5,
+          "text": "Sort the result by its unique account identifier in ascending order, then terminate the statement."
+        }
+      ]
+    },
+    {
+      "id": "DB01L02",
+      "member": "DB01L02",
+      "filename": "DB01L02_RAW_TXNS.sql",
+      "title": "Read the incoming transactions in source order",
+      "purpose": "Inspect all twelve rows of BANK_TXN in the approved training schema. Use physical source sequence to identify each occurrence.",
+      "decimal_columns": [],
+      "expected": "Twelve rows. Line 1 contains transaction 00000003. Lines 8 and 9 share transaction 00000008, and line 12 preserves amount 00000010X.",
+      "output_file": "expected-raw-txns.txt",
+      "preparation": [
+        "Verify the current training schema and the shared mixed seed of twelve transactions. Check that source sequence starts at 1 before sorting.",
+        "Open the fixed-width COBOL source input beside the query result. Compare character IDs and the nine amount characters."
+      ],
+      "observations": [
+        "The first transaction ID is 00000003 even though SOURCE_LINE is 1. Sorting by TXN_ID would change the received order.",
+        "NULL in TO_ACCOUNT reflects the 00000 sentinel in the file. The submitted 99999 remains visible.",
+        "The duplicate transaction ID and the amount ending in X are expected. Both point to rows that would be lost by treating the raw feed as an accepted-only transaction table."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start with the unique physical input sequence assigned during fixture loading."
+        },
+        {
+          "line": 2,
+          "text": "Display the submitted eight-character transaction ID with its leading zeroes."
+        },
+        {
+          "line": 3,
+          "text": "Display the incoming operation character, including any value the application later rejects."
+        },
+        {
+          "line": 4,
+          "text": "Display the account sent as the source of the operation."
+        },
+        {
+          "line": 5,
+          "text": "Display the submitted destination, represented by SQL NULL where the input used the 00000 sentinel."
+        },
+        {
+          "line": 6,
+          "text": "Return the original nine-character amount field. Its characters survive even when parsing fails."
+        },
+        {
+          "line": 7,
+          "text": "Read the raw BANK_TXN table resolved in the session's training schema without filtering or removing duplicates."
+        },
+        {
+          "line": 8,
+          "text": "Sort by physical input sequence so each row can be compared with the matching original input record."
+        }
+      ]
+    },
+    {
+      "id": "DB01L03",
+      "member": "DB01L03",
+      "filename": "DB01L03_TXN_COUNT.sql",
+      "title": "Count the full raw input population",
+      "purpose": "Establish the twelve-row BANK_TXN baseline independently of the account roster, posting decisions, or detail report pagination.",
+      "decimal_columns": [],
+      "expected": "One result row with RAW_TXN_COUNT equal to 12. Both submissions with ID 00000008 count, and invalid amounts remain in the input population.",
+      "output_file": "expected-txn-count.txt",
+      "preparation": [
+        "Count the detail rows from the second lab and predict the one-cell aggregate result.",
+        "Use the same training target, verified current schema and unchanged fixture as the raw detail lab."
+      ],
+      "observations": [
+        "A single aggregate result row can declare a population of twelve. Distinguish the number of rows shown from the value in the count cell.",
+        "Only four incoming transactions were accepted by the COBOL application. The raw COUNT(*) still equals twelve.",
+        "An explicit ORDER BY is unnecessary for this statement's single aggregate row."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Count the qualifying input rows regardless of any column's nullability. Give the single result column a stable alias."
+        },
+        {
+          "line": 2,
+          "text": "Use the complete BANK_TXN table in the training schema as the input population, then terminate the statement."
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "spufi",
+      "title": "IBM Db2 13 for z/OS - Executing SQL by using SPUFI",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=zos-executing-sql-by-using-spufi",
+      "context": "Interactive setup, input data sets, and output handling."
+    },
+    {
+      "id": "dsntep2",
+      "title": "IBM Db2 13 for z/OS - DSNTEP2 and DSNTEP4 sample programs",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=dpasp-dsntep2-dsntep4-sample-programs",
+      "context": "Dynamic SQL, input and output DDs, and installation-specific parameters."
+    },
+    {
+      "id": "select",
+      "title": "IBM Db2 13 for z/OS - SELECT statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select",
+      "context": "Result tables, expressions, and top-level result ordering."
+    },
+    {
+      "id": "count",
+      "title": "IBM Db2 13 for z/OS - COUNT aggregate function",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count",
+      "context": "How COUNT(*) counts rows, including rows containing NULL."
+    },
+    {
+      "id": "set-schema",
+      "title": "IBM Db2 13 for z/OS - SET SCHEMA statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-set-schema",
+      "context": "Sets the CURRENT SCHEMA special register for the session."
+    },
+    {
+      "id": "name-resolution",
+      "title": "IBM Db2 13 for z/OS - Unqualified object name resolution",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-unqualified-object-name-resolution",
+      "context": "Explains which schema resolves unqualified table names under dynamic SQL."
+    }
+  ]
+}

@@ -1,0 +1,462 @@
+{
+  "jobs": [
+    {
+      "id": "J15P01",
+      "filename": "J15P01_CLG.jcl",
+      "member": "J15P01",
+      "title": "Compile, bind and run through the supplied procedure",
+      "purpose": "Follow one inline COBOL program through the compiler and binder to its application output in one procedure invocation.",
+      "expected": "With the approved IGYWCLG and a successful build, BUILD/COBOL, BUILD/LKED and BUILD/GO finish normally with RC 0. BUILD/GO SYSOUT contains the single line in expected-clg-text.txt.",
+      "output_file": "expected-clg-text.txt",
+      "preparation": [
+        "Check that the approved IGYWCLG has the IBM-compatible COBOL, LKED and GO steps and resolves to the expected Enterprise COBOL release. Use the approved procedure search path and, when the site requires them, the correct LNGPRFX and LIBPRFX values.",
+        "Submit as fixed-form source with original leading spaces. Preserve apostrophes and keep the source positions intact during host conversion."
+      ],
+      "observations": [
+        "In JESJCL confirm BUILD invokes the intended procedure, all three internal steps and the caller's GO SYSOUT route. The example expects normal RC 0 from each internal step.",
+        "Find the compiler listing and binder SYSPRINT separately before comparing BUILD/GO SYSOUT. A listing containing the source literal does not establish execution."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the job with the site accounting and output-class placeholders. The final comma continues the operands."
+        },
+        {
+          "line": 2,
+          "text": "Request statement and allocation messages so the procedure expansion can be traced."
+        },
+        {
+          "line": 3,
+          "text": "Check that the cataloged procedure, compiler and Language Environment are the approved training versions."
+        },
+        {
+          "line": 4,
+          "text": "Invoke the three-step procedure. Select J15HELLO as the output member using its GOPGM symbol."
+        },
+        {
+          "line": 5,
+          "text": "Request compiler object output and an assembler listing. Pin COBOL DISPLAY output to the SYSOUT DD at run time."
+        },
+        {
+          "line": 6,
+          "text": "Provide the application output DD for the procedure's GO step."
+        },
+        {
+          "line": 7,
+          "text": "Provide one in-stream compiler source file to the procedure's COBOL step after the other caller addition."
+        },
+        {
+          "line": 8,
+          "text": "Start the fixed-format COBOL program's identification division in area A."
+        },
+        {
+          "line": 9,
+          "text": "Identify the entry point in source and use the same training name as GOPGM."
+        },
+        {
+          "line": 10,
+          "text": "Start the executable portion of the program."
+        },
+        {
+          "line": 11,
+          "text": "At application run time write the expected banner to the compiler-selected OUTDD, here SYSOUT."
+        },
+        {
+          "line": 12,
+          "text": "Set the application's normal return code explicitly."
+        },
+        {
+          "line": 13,
+          "text": "Return from the main program to the batch environment."
+        },
+        {
+          "line": 14,
+          "text": "Close this single-program compilation group."
+        },
+        {
+          "line": 15,
+          "text": "End the in-stream source data supplied to COBOL.SYSIN."
+        },
+        {
+          "line": 16,
+          "text": "End the JCL input for the job."
+        }
+      ]
+    },
+    {
+      "id": "J15P02",
+      "filename": "J15P02_GATE.jcl",
+      "member": "J15P02",
+      "title": "Gate a separately named application step on the two build results",
+      "purpose": "Build a temporary program library with IGYWCL, then run a named member only after both build steps finish with normal RC 0. See why an intentional application RC 4 is a different outcome.",
+      "expected": "BLD/COBOL and BLD/LKED are expected to return 0. RUNRC then loads J15GATE from the temporary PDSE, prints the line in expected-gate-text.txt and returns normal RC 4 by design.",
+      "output_file": "expected-gate-text.txt",
+      "preparation": [
+        "Use the IBM-compatible IGYWCL procedure with COBOL and LKED steps and writable temporary PDSE support. Change LEHLQ to the approved Language Environment library prefix if CEE is different at your site.",
+        "Check the resolved program load path, approved LE libraries and the procedure's writable disk default. Use this deck as a standalone scratch job."
+      ],
+      "observations": [
+        "Find the separate COBOL and LKED compiler and binder listings and their qualified results. Both must be RC 0 for RUNRC to be eligible.",
+        "Compare RUNRC SYSOUT with the one expected line and confirm that normal RC 4 belongs to RUNRC. A displayed number is not itself the system return code."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start this independent job for the guarded build. The comma continues the job card."
+        },
+        {
+          "line": 2,
+          "text": "Request messages and expanded JCL for the compiler, binder and later run."
+        },
+        {
+          "line": 3,
+          "text": "Confirm the approved procedure and Language Environment libraries before running."
+        },
+        {
+          "line": 4,
+          "text": "Define the example Language Environment prefix. The site may require another value."
+        },
+        {
+          "line": 5,
+          "text": "Invoke compile and bind only. Use a temporary program library for this one job."
+        },
+        {
+          "line": 6,
+          "text": "Set the binder member name and send the approved LE build prefix to the procedure."
+        },
+        {
+          "line": 7,
+          "text": "Request an object deck and compiler listing. Fix the compiled application DISPLAY route to SYSOUT."
+        },
+        {
+          "line": 8,
+          "text": "Supply fixed-format COBOL input to the compiler within IGYWCL."
+        },
+        {
+          "line": 9,
+          "text": "Start the source's identification division."
+        },
+        {
+          "line": 10,
+          "text": "Identify the single main program in the object that will be bound."
+        },
+        {
+          "line": 11,
+          "text": "Start the executable part of the tiny application."
+        },
+        {
+          "line": 12,
+          "text": "Print the deterministic application evidence when RUNRC executes."
+        },
+        {
+          "line": 13,
+          "text": "Set an intentional normal review code after the successful build."
+        },
+        {
+          "line": 14,
+          "text": "Return the value of the special register on leaving the main program."
+        },
+        {
+          "line": 15,
+          "text": "Close the COBOL program definition."
+        },
+        {
+          "line": 16,
+          "text": "End the in-stream compiler source."
+        },
+        {
+          "line": 17,
+          "text": "Require a normal zero return code from each named procedure step before we load the program."
+        },
+        {
+          "line": 18,
+          "text": "Run the bound member in an explicitly named top-level step."
+        },
+        {
+          "line": 19,
+          "text": "Search the passed scratch PDSE for the actual application member. Request deletion of the library after the final consumer."
+        },
+        {
+          "line": 20,
+          "text": "Continue the STEPLIB search with the installation's Language Environment run-time library."
+        },
+        {
+          "line": 21,
+          "text": "Include the second LE run-time library in the search concatenation."
+        },
+        {
+          "line": 22,
+          "text": "Route the application's DISPLAY records to the job's message class."
+        },
+        {
+          "line": 23,
+          "text": "Provide a separate route for a Language Environment diagnostic dump if produced."
+        },
+        {
+          "line": 24,
+          "text": "Close the build-result execution gate."
+        },
+        {
+          "line": 25,
+          "text": "End the job."
+        }
+      ]
+    },
+    {
+      "id": "J15C01",
+      "filename": "J15C01_BUILD.jcl",
+      "member": "J15C01",
+      "title": "Build and run an interface receipt with explicit compiler and binder steps",
+      "purpose": "Make the source, object, executable, run-time and evidence streams visible across explicit steps. The final program prints the two input widths used by the COBOL Module 15 bank exercise.",
+      "expected": "COMP, LINK and RECEIPT are expected to finish with normal RC 0. Compare the two lines in RECEIPT SYSOUT with expected-build-text.txt. LINK SYSPRINT carries diagnostics and the requested binder listings separately.",
+      "output_file": "expected-build-text.txt",
+      "preparation": [
+        "Set COMPPRFX and LEHLQ to the approved Enterprise COBOL compiler and LE data set prefixes. Verify SIGYCOMP, SCEERUN, SCEERUN2, SCEELKEX and SCEELKED in your installation and use its approved UNIT for temporary work.",
+        "Use the Enterprise COBOL 6.x 31-bit batch setup shown. If the site's configured options require extra DDs or libraries, apply the local compile/link conventions and inspect the actual listing's effective options. Preserve fixed-form COBOL source columns."
+      ],
+      "observations": [
+        "Check the resolved COMP STEPLIB and SYSLIN, LINK SYSLIB and SYSLMOD, and the RECEIPT program referback. The compiler listing, binder map and runtime text serve different checks.",
+        "Compare RECEIPT SYSOUT only after COMP and LINK show normal zero results. The two rows are interface descriptions. They do not come from reading bank records or computing balances."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Supply the approved training JOB fields and continue the operands."
+        },
+        {
+          "line": 2,
+          "text": "Request the statement and allocation messages for the full chain."
+        },
+        {
+          "line": 3,
+          "text": "Review the explicit compile and runtime library names and temporary allocation defaults."
+        },
+        {
+          "line": 4,
+          "text": "Set the example Enterprise COBOL compiler-library prefix for the direct build."
+        },
+        {
+          "line": 5,
+          "text": "Set the illustrative LE library prefix once for the applicable steps."
+        },
+        {
+          "line": 6,
+          "text": "Invoke Enterprise COBOL directly. REGION example should follow the site's batch policy."
+        },
+        {
+          "line": 7,
+          "text": "Request object code and listing, suppress extra deck and debug outputs for the lab, and select runtime DISPLAY routing."
+        },
+        {
+          "line": 8,
+          "text": "Point compiler fetch at the chosen SIGYCOMP library. The doubled dot leaves a data set qualifier separator after symbol resolution."
+        },
+        {
+          "line": 9,
+          "text": "Add the selected Language Environment run-time library to the compiler step's search path."
+        },
+        {
+          "line": 10,
+          "text": "Add the companion LE run-time library to the same step concatenation."
+        },
+        {
+          "line": 11,
+          "text": "Route the compiler listing and compiler messages to spool."
+        },
+        {
+          "line": 12,
+          "text": "Allocate the compiler object stream and keep it available for the binder in this job."
+        },
+        {
+          "line": 13,
+          "text": "Choose the installation's disk group and space for the small object deck."
+        },
+        {
+          "line": 14,
+          "text": "Describe fixed 80-byte object records in 3,200-byte blocks."
+        },
+        {
+          "line": 15,
+          "text": "Provide temporary work file SYSUT1 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 16,
+          "text": "Provide temporary work file SYSUT2 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 17,
+          "text": "Provide temporary work file SYSUT3 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 18,
+          "text": "Provide temporary work file SYSUT4 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 19,
+          "text": "Provide temporary work file SYSUT5 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 20,
+          "text": "Provide temporary work file SYSUT6 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 21,
+          "text": "Provide temporary work file SYSUT7 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 22,
+          "text": "Provide temporary work file SYSUT8 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 23,
+          "text": "Provide temporary work file SYSUT9 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 24,
+          "text": "Provide temporary work file SYSUT10 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 25,
+          "text": "Provide temporary work file SYSUT11 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 26,
+          "text": "Provide temporary work file SYSUT12 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 27,
+          "text": "Provide temporary work file SYSUT13 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 28,
+          "text": "Provide temporary work file SYSUT14 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 29,
+          "text": "Provide temporary work file SYSUT15 from the Enterprise COBOL 6.x compiler setup. It is internal compiler space and is separate from the object deck."
+        },
+        {
+          "line": 30,
+          "text": "Supply the compiler's SYSMDECK work DD. NOMDECK permits it to be a temporary allocation."
+        },
+        {
+          "line": 31,
+          "text": "Begin the compiler's fixed-form source input."
+        },
+        {
+          "line": 32,
+          "text": "Start the program's identification division."
+        },
+        {
+          "line": 33,
+          "text": "Identify the interface-receipt program that the binder will package."
+        },
+        {
+          "line": 34,
+          "text": "Start the callable instructions of the one main program."
+        },
+        {
+          "line": 35,
+          "text": "Report the known logical account record width from the COBOL capstone contract."
+        },
+        {
+          "line": 36,
+          "text": "Report the corresponding transaction contract width. These are documentation literals."
+        },
+        {
+          "line": 37,
+          "text": "Set the expected normal outcome for the small receipt."
+        },
+        {
+          "line": 38,
+          "text": "Return from the batch main program."
+        },
+        {
+          "line": 39,
+          "text": "Close the compiler input's one program."
+        },
+        {
+          "line": 40,
+          "text": "End the source input before any later job steps."
+        },
+        {
+          "line": 41,
+          "text": "Require normal compiler RC 0 before opening its object output in the binder."
+        },
+        {
+          "line": 42,
+          "text": "Run the Program Management binder and request listings to inspect entry points and resolved references."
+        },
+        {
+          "line": 43,
+          "text": "Provide the first IBM LE binder search library for external resolution."
+        },
+        {
+          "line": 44,
+          "text": "Continue the binder search with the companion LE bind library."
+        },
+        {
+          "line": 45,
+          "text": "Route binder messages, map and cross-reference listings independently of compiler output."
+        },
+        {
+          "line": 46,
+          "text": "Read the passed object deck as binder input and request its deletion after this step."
+        },
+        {
+          "line": 47,
+          "text": "Bind the executable program object into the J15LAY member of the isolated temporary library."
+        },
+        {
+          "line": 48,
+          "text": "Allocate approved workspace for the temporary program library."
+        },
+        {
+          "line": 49,
+          "text": "Request a PDSE suitable for the binder's program object."
+        },
+        {
+          "line": 50,
+          "text": "Provide the binder's temporary work data set."
+        },
+        {
+          "line": 51,
+          "text": "Inside the successful compile branch, require a normal zero binder result."
+        },
+        {
+          "line": 52,
+          "text": "Run the specific program object from the earlier SYSLMOD DD by backward reference."
+        },
+        {
+          "line": 53,
+          "text": "Provide the Language Environment runtime search library for the receipt."
+        },
+        {
+          "line": 54,
+          "text": "Continue the runtime library search with the companion LE library."
+        },
+        {
+          "line": 55,
+          "text": "Route the two application receipt lines to their own output DD."
+        },
+        {
+          "line": 56,
+          "text": "Provide a route for a Language Environment dump if a failure produces one."
+        },
+        {
+          "line": 57,
+          "text": "Close the binder-result gate."
+        },
+        {
+          "line": 58,
+          "text": "Close the surrounding compiler-result gate."
+        },
+        {
+          "line": 59,
+          "text": "End the job."
+        }
+      ]
+    }
+  ],
+  "sources": []
+}

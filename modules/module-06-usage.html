@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Module 06 — Editing & USAGE Clause · Mainframe Mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css">
+<style>
+  /* USAGE comparison cards */
+  .usage-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem;
+    margin: 1.5rem 0;
+  }
+  .usage-card {
+    background: linear-gradient(135deg, rgba(0,212,255,0.08), rgba(121,40,202,0.08));
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 12px;
+    padding: 1.25rem;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+  .usage-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent, #00d4ff);
+  }
+  .usage-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 30px -8px rgba(0,212,255,0.4);
+  }
+  .usage-card h4 {
+    color: var(--accent, #00d4ff);
+    margin: 0 0 0.6rem 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.1rem;
+  }
+  .usage-card .label {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    opacity: 0.7;
+    margin-bottom: 0.3rem;
+  }
+  .usage-card .meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    color: #ffaa00;
+    background: rgba(255,170,0,0.1);
+    padding: 6px 10px;
+    border-radius: 6px;
+    margin: 0.6rem 0;
+    display: inline-block;
+  }
+  .usage-card p { font-size: 0.9rem; opacity: 0.9; margin: 0.4rem 0; }
+
+  /* Byte layout visualization */
+  .byte-layout {
+    background: #0d0220;
+    border: 1px solid rgba(255,170,0,0.3);
+    border-radius: 10px;
+    padding: 1.5rem;
+    margin: 1rem 0;
+    overflow-x: auto;
+  }
+  .byte-row {
+    display: flex;
+    gap: 4px;
+    margin: 0.6rem 0;
+    align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .byte-row .label-cell {
+    min-width: 180px;
+    color: #ff66b3;
+    font-weight: 700;
+    font-size: 0.85rem;
+  }
+  .byte-cell {
+    background: rgba(0,212,255,0.15);
+    border: 1px solid rgba(0,212,255,0.4);
+    color: #00d4ff;
+    padding: 8px 10px;
+    border-radius: 5px;
+    min-width: 36px;
+    text-align: center;
+    font-size: 0.8rem;
+  }
+  .byte-cell.sign { background: rgba(255,95,86,0.15); border-color: #ff5f56; color: #ff5f56; }
+  .byte-cell.implicit { background: rgba(255,170,0,0.1); border-color: rgba(255,170,0,0.3); color: #ffaa00; opacity: 0.6; }
+  .byte-comment {
+    font-size: 0.78rem;
+    opacity: 0.7;
+    margin-top: 0.3rem;
+    padding-left: 180px;
+  }
+
+  /* Performance bar */
+  .perf-bar {
+    display: flex;
+    align-items: center;
+    margin: 0.6rem 0;
+    gap: 1rem;
+  }
+  .perf-bar .pname {
+    min-width: 160px;
+    font-family: 'JetBrains Mono', monospace;
+    color: #00d4ff;
+    font-size: 0.9rem;
+  }
+  .perf-bar .pgraph {
+    flex: 1;
+    height: 22px;
+    background: rgba(0,212,255,0.1);
+    border-radius: 11px;
+    overflow: hidden;
+    position: relative;
+  }
+  .perf-bar .pfill {
+    height: 100%;
+    background: linear-gradient(90deg, #00d4ff, #7928ca);
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 8px;
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<nav class="top-nav">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">⚡ Mainframe Mastery</a>
+    <div class="nav-links">
+      <a href="../index.html">Home</a>
+      <a href="module-01-intro.html">M01</a>
+      <a href="module-02-structure.html">M02</a>
+      <a href="module-03-divisions.html">M03</a>
+      <a href="module-04-data.html">M04</a>
+      <a href="module-05-picture.html">M05</a>
+      <a href="module-06-usage.html">M06</a>
+      <a href="../index.html#roadmap">All</a>
+      <a href="../interview-prep/questions.html">Interview</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+
+<header class="hero">
+  <div class="badge">⚙️ Module 06 of 15</div>
+  <h1 class="main-title">Editing<br>& USAGE Clause</h1>
+  <p class="subtitle">PIC defines what data looks like. USAGE defines how it's <em>physically stored</em>. Same value, radically different bytes — and this drives mainframe performance, storage costs, and arithmetic precision.</p>
+</header>
+
+<section class="reveal">
+  <div class="section-nav">
+    <a href="#what-is-usage">What is USAGE</a>
+    <a href="#display">DISPLAY</a>
+    <a href="#comp">COMP / COMP-4</a>
+    <a href="#comp-3">COMP-3 (Packed)</a>
+    <a href="#comp-1-2">COMP-1 / COMP-2</a>
+    <a href="#comp-5">COMP-5</a>
+    <a href="#sync">SYNCHRONIZED</a>
+    <a href="#choosing">Which to Use</a>
+    <a href="#value">VALUE Variants</a>
+    <a href="#programs">Programs</a>
+    <a href="#interview">Interview</a>
+  </div>
+</section>
+
+<!-- ============= 1. WHAT IS USAGE ============= -->
+<section class="reveal" id="what-is-usage">
+  <span class="section-tag">// 1. INTRODUCTION</span>
+  <h2>The <span class="highlight">USAGE</span> Clause</h2>
+
+  <p>Up until now, every numeric field we've declared has been stored as <strong>DISPLAY format</strong> — meaning each digit takes one byte of memory in printable form. That's fine for small programs, but on a real mainframe processing millions of records, storage and CPU time matter <em>a lot</em>. The USAGE clause lets you tell COBOL: <em>"store this number more efficiently"</em>.</p>
+
+  <h3>📐 Syntax</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">USAGE clause syntax</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl">01</span>  WS-AMOUNT  <span class="kw">PIC</span> S9(<span class="num">7</span>)V99 <span class="kw">USAGE</span> <span class="kw">DISPLAY</span>.   <span class="com">*&gt; default</span>
+<span class="lvl">01</span>  WS-COUNT   <span class="kw">PIC</span> S9(<span class="num">7</span>)    <span class="kw">USAGE</span> <span class="kw">COMP</span>.      <span class="com">*&gt; binary</span>
+<span class="lvl">01</span>  WS-PRICE   <span class="kw">PIC</span> S9(<span class="num">7</span>)V99 <span class="kw">USAGE</span> <span class="kw">COMP-3</span>.    <span class="com">*&gt; packed</span>
+<span class="lvl">01</span>  WS-RATE    <span class="kw">PIC</span> S9(<span class="num">7</span>)V99 <span class="kw">USAGE</span> <span class="kw">IS COMP-3</span>. <span class="com">*&gt; with "IS"</span>
+
+      <span class="com">*&gt; Shorthand: USAGE keyword optional</span>
+<span class="lvl">01</span>  WS-AMT     <span class="kw">PIC</span> S9(<span class="num">7</span>)V99 <span class="kw">COMP-3</span>.            <span class="com">*&gt; same thing</span></pre>
+  </div>
+
+  <h3>🎯 The 7 USAGE Types</h3>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>USAGE</th><th>Also Called</th><th>Storage</th><th>Use Case</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>DISPLAY</code></td><td>(default)</td><td>1 byte/digit (EBCDIC/ASCII)</td><td>Reports, screens, files for humans</td></tr>
+        <tr><td><code>COMP</code></td><td><code>COMP-4</code>, <code>BINARY</code></td><td>2/4/8 bytes (binary integer)</td><td>Counters, indexes, fast arithmetic</td></tr>
+        <tr><td><code>COMP-1</code></td><td><code>FLOAT-SHORT</code></td><td>4 bytes (single-precision float)</td><td>Scientific calc (rare in business)</td></tr>
+        <tr><td><code>COMP-2</code></td><td><code>FLOAT-LONG</code></td><td>8 bytes (double-precision float)</td><td>Scientific calc (rare in business)</td></tr>
+        <tr><td><code>COMP-3</code></td><td><code>PACKED-DECIMAL</code></td><td>(n+1)/2 bytes rounded up</td><td>★ Money, high-volume business data</td></tr>
+        <tr><td><code>COMP-5</code></td><td><code>NATIVE-BINARY</code></td><td>2/4/8 bytes (full hardware range)</td><td>Calls to non-COBOL programs</td></tr>
+        <tr><td><code>INDEX</code></td><td>—</td><td>4-8 bytes (compiler choice)</td><td>OCCURS table indexing (Module 10)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout info">
+    <strong>The senior bottom line:</strong> 95% of mainframe COBOL fields are either <code class="inline">DISPLAY</code> (for files, reports, I/O) or <code class="inline">COMP-3</code> (for any numeric used in computation). <code class="inline">COMP</code> shows up for counters and indexes. <code class="inline">COMP-1/COMP-2</code> are rare. <code class="inline">COMP-5</code> shows up at language boundaries (calling C, Java).
+  </div>
+</section>
+
+<!-- ============= 2. DISPLAY ============= -->
+<section class="reveal" id="display">
+  <span class="section-tag">// 2. USAGE DISPLAY</span>
+  <h2>USAGE <span class="highlight">DISPLAY</span></h2>
+
+  <p>The default. Each digit/character takes one byte. Numbers stored as printable EBCDIC (mainframe) or ASCII (distributed). It's what you've been using in every program so far.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">DISPLAY storage example</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl">01</span>  WS-NUM     <span class="kw">PIC</span> 9(<span class="num">5</span>)     <span class="kw">VALUE</span> <span class="num">12345</span>.       <span class="com">*&gt; 5 bytes</span>
+<span class="lvl">01</span>  WS-SIGNED  <span class="kw">PIC</span> S9(<span class="num">5</span>)    <span class="kw">VALUE</span> -<span class="num">12345</span>.      <span class="com">*&gt; 5 bytes (sign overpunched)</span>
+<span class="lvl">01</span>  WS-MONEY   <span class="kw">PIC</span> S9(<span class="num">7</span>)V99 <span class="kw">VALUE</span> <span class="num">9999.99</span>.    <span class="com">*&gt; 9 bytes</span></pre>
+  </div>
+
+  <h3>🔬 Byte-Level View (EBCDIC)</h3>
+
+  <div class="byte-layout">
+    <div class="byte-row">
+      <div class="label-cell">PIC 9(5) = 12345</div>
+      <div class="byte-cell">F1</div>
+      <div class="byte-cell">F2</div>
+      <div class="byte-cell">F3</div>
+      <div class="byte-cell">F4</div>
+      <div class="byte-cell">F5</div>
+    </div>
+    <div class="byte-comment">Each digit byte = X'F0' + digit. F1=1, F2=2, etc. Total: 5 bytes.</div>
+
+    <div class="byte-row">
+      <div class="label-cell">PIC S9(5) = -12345</div>
+      <div class="byte-cell">F1</div>
+      <div class="byte-cell">F2</div>
+      <div class="byte-cell">F3</div>
+      <div class="byte-cell">F4</div>
+      <div class="byte-cell sign">D5</div>
+    </div>
+    <div class="byte-comment">Sign overpunched on last digit: D5 = negative 5. Total: 5 bytes.</div>
+  </div>
+
+  <h3>👍 Pros and 👎 Cons of DISPLAY</h3>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #27c93f;">
+      <h4>✅ Advantages</h4>
+      <ul style="margin: 0; padding-left: 1.2rem;">
+        <li>Human-readable in dumps</li>
+        <li>Compatible with file I/O (text files)</li>
+        <li>Easy to debug — bytes are readable</li>
+        <li>Required for screen displays and reports</li>
+      </ul>
+    </div>
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>❌ Disadvantages</h4>
+      <ul style="margin: 0; padding-left: 1.2rem;">
+        <li>Slowest arithmetic — must convert to binary internally</li>
+        <li>Largest storage — 1 byte per digit</li>
+        <li>Sign handling adds complexity</li>
+        <li>Wasteful for counters/intermediate values</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 3. COMP / COMP-4 ============= -->
+<section class="reveal" id="comp">
+  <span class="section-tag">// 3. COMP / COMP-4 / BINARY</span>
+  <h2>USAGE <span class="highlight">COMP</span> — Binary Integer</h2>
+
+  <p>Stores the number as a binary integer in 2, 4, or 8 bytes. Native CPU arithmetic — extremely fast. <code class="inline">COMP</code>, <code class="inline">COMP-4</code>, and <code class="inline">BINARY</code> are <strong>identical</strong> on IBM mainframes (just different keywords for the same thing).</p>
+
+  <h3>📐 Storage Sizes</h3>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>PIC</th><th>Bytes (DISPLAY)</th><th>Bytes (COMP)</th><th>Range</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>S9(1)</code> to <code>S9(4)</code></td><td>1-4</td><td><strong>2</strong> (halfword)</td><td>-9999 to +9999</td></tr>
+        <tr><td><code>S9(5)</code> to <code>S9(9)</code></td><td>5-9</td><td><strong>4</strong> (fullword)</td><td>-999,999,999 to +999,999,999</td></tr>
+        <tr><td><code>S9(10)</code> to <code>S9(18)</code></td><td>10-18</td><td><strong>8</strong> (doubleword)</td><td>-999,999,999,999,999,999 to +...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><strong>Notice the trick:</strong> COMP fields use the standard storage sizes regardless of how many digits you specify. <code class="inline">PIC S9(4) COMP</code> and <code class="inline">PIC S9(2) COMP</code> both occupy 2 bytes — but the <em>declared range</em> is enforced by the compiler.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">COMP examples</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl">01</span>  WS-COUNTER     <span class="kw">PIC</span> S9(<span class="num">4</span>)  <span class="kw">COMP</span>.     <span class="com">*&gt; 2 bytes (halfword)</span>
+<span class="lvl">01</span>  WS-RECORD-CT   <span class="kw">PIC</span> S9(<span class="num">9</span>)  <span class="kw">COMP</span>.     <span class="com">*&gt; 4 bytes (fullword)</span>
+<span class="lvl">01</span>  WS-BIG-NUMBER  <span class="kw">PIC</span> S9(<span class="num">18</span>) <span class="kw">COMP</span>.     <span class="com">*&gt; 8 bytes (doubleword)</span>
+
+      <span class="com">*&gt; Same thing - 4 different keywords:</span>
+<span class="lvl">01</span>  WS-A           <span class="kw">PIC</span> S9(<span class="num">9</span>)  <span class="kw">COMP</span>.
+<span class="lvl">01</span>  WS-B           <span class="kw">PIC</span> S9(<span class="num">9</span>)  <span class="kw">COMP-4</span>.
+<span class="lvl">01</span>  WS-C           <span class="kw">PIC</span> S9(<span class="num">9</span>)  <span class="kw">BINARY</span>.</pre>
+  </div>
+
+  <h3>🔬 Byte-Level View</h3>
+
+  <div class="byte-layout">
+    <div class="byte-row">
+      <div class="label-cell">PIC S9(9) COMP = 12345</div>
+      <div class="byte-cell">00</div>
+      <div class="byte-cell">00</div>
+      <div class="byte-cell">30</div>
+      <div class="byte-cell">39</div>
+    </div>
+    <div class="byte-comment">12345 = 0x3039 in hex. Stored big-endian on z/OS as 4 bytes total.</div>
+
+    <div class="byte-row">
+      <div class="label-cell">PIC S9(9) COMP = -12345</div>
+      <div class="byte-cell sign">FF</div>
+      <div class="byte-cell sign">FF</div>
+      <div class="byte-cell sign">CF</div>
+      <div class="byte-cell sign">C7</div>
+    </div>
+    <div class="byte-comment">Negative numbers use two's complement. Same 4 bytes, different bit pattern.</div>
+  </div>
+
+  <div class="callout warn">
+    <strong>S9(9) edge case:</strong> Although <code class="inline">PIC S9(9)</code> theoretically allows up to 999,999,999 in DISPLAY, COMP stores it in a 4-byte signed integer with max value 2,147,483,647. So COMP can technically hold values larger than the PIC indicates — but values exceeding the PIC's declared range cause "high-order truncation" in strict IBM mode. <strong>Don't rely on the extra range.</strong>
+  </div>
+
+  <h3>🎯 When to Use COMP</h3>
+  <ul>
+    <li><strong>Counters and loop variables</strong> — fast arithmetic</li>
+    <li><strong>Subscripts and indexes</strong> — for OCCURS tables</li>
+    <li><strong>Intermediate calculations</strong> not displayed to users</li>
+    <li><strong>File record counts, batch totals</strong> — when integer math is fine</li>
+  </ul>
+</section>
+
+<!-- ============= 4. COMP-3 PACKED DECIMAL ============= -->
+<section class="reveal" id="comp-3">
+  <span class="section-tag">// 4. COMP-3 — THE MAINFRAME LEGEND</span>
+  <h2>USAGE <span class="highlight">COMP-3</span> (Packed Decimal)</h2>
+
+  <p>The <strong>most important</strong> USAGE in business COBOL. COMP-3 stores 2 digits per byte (one digit in each 4-bit nibble), with the sign in the last nibble. It's exact decimal arithmetic — no floating-point rounding errors — but at half the storage of DISPLAY.</p>
+
+  <h3>📐 Storage Formula</h3>
+
+  <div class="callout">
+    <strong>Bytes = ⌈(digits + 1) / 2⌉</strong> — round up. The "+1" is for the sign nibble.
+  </div>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>PIC</th><th>Total Digits</th><th>DISPLAY bytes</th><th>COMP-3 bytes</th><th>Savings</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>S9(3)</code></td><td>3</td><td>3</td><td>2</td><td>33%</td></tr>
+        <tr><td><code>S9(5)</code></td><td>5</td><td>5</td><td>3</td><td>40%</td></tr>
+        <tr><td><code>S9(7)V99</code></td><td>9</td><td>9</td><td>5</td><td>44%</td></tr>
+        <tr><td><code>S9(15)V99</code></td><td>17</td><td>17</td><td>9</td><td>47%</td></tr>
+        <tr><td><code>S9(18)</code></td><td>18</td><td>18</td><td>10</td><td>44%</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>🔬 Byte-Level View — The Magic</h3>
+
+  <div class="byte-layout">
+    <div class="byte-row">
+      <div class="label-cell">PIC S9(5) COMP-3 = +12345</div>
+      <div class="byte-cell">12</div>
+      <div class="byte-cell">34</div>
+      <div class="byte-cell sign">5C</div>
+    </div>
+    <div class="byte-comment">3 bytes: digits 12, 34, 5 + sign 'C' (positive). 5 digits in 3 bytes!</div>
+
+    <div class="byte-row">
+      <div class="label-cell">PIC S9(5) COMP-3 = -12345</div>
+      <div class="byte-cell">12</div>
+      <div class="byte-cell">34</div>
+      <div class="byte-cell sign">5D</div>
+    </div>
+    <div class="byte-comment">Same digits, but sign nibble is 'D' (negative).</div>
+
+    <div class="byte-row">
+      <div class="label-cell">PIC 9(5) COMP-3 = 12345</div>
+      <div class="byte-cell">12</div>
+      <div class="byte-cell">34</div>
+      <div class="byte-cell sign">5F</div>
+    </div>
+    <div class="byte-comment">Unsigned: sign nibble is 'F' (unsigned). Still takes 3 bytes (always rounds up).</div>
+  </div>
+
+  <h3>🎨 The Sign Nibble Codes</h3>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead><tr><th>Hex Nibble</th><th>Meaning</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><code>C</code></td><td>Positive</td><td>Default for signed positive</td></tr>
+        <tr><td><code>D</code></td><td>Negative</td><td>Default for signed negative</td></tr>
+        <tr><td><code>F</code></td><td>Unsigned</td><td>For PIC 9 (no S) COMP-3</td></tr>
+        <tr><td><code>A, E</code></td><td>Positive (alt)</td><td>Recognized but rarely produced</td></tr>
+        <tr><td><code>B</code></td><td>Negative (alt)</td><td>Recognized but rarely produced</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">COMP-3 typical usage</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl">01</span>  WS-ACCOUNT-BAL    <span class="kw">PIC</span> S9(<span class="num">11</span>)V99 <span class="kw">COMP-3</span>.   <span class="com">*&gt; 7 bytes</span>
+<span class="lvl">01</span>  WS-INTEREST-RATE  <span class="kw">PIC</span> S9(<span class="num">3</span>)V9(<span class="num">5</span>) <span class="kw">COMP-3</span>.  <span class="com">*&gt; 5 bytes</span>
+<span class="lvl">01</span>  WS-EMP-SALARY     <span class="kw">PIC</span> S9(<span class="num">7</span>)V99  <span class="kw">COMP-3</span>.   <span class="com">*&gt; 5 bytes</span>
+<span class="lvl">01</span>  WS-CUST-COUNT     <span class="kw">PIC</span> 9(<span class="num">9</span>)       <span class="kw">COMP-3</span>.   <span class="com">*&gt; 5 bytes</span></pre>
+  </div>
+
+  <div class="callout info">
+    <strong>Real-world interview gold:</strong> "When would you use COMP-3 vs COMP?" → <strong>COMP-3 for any numeric with decimals (money, rates, percentages) — exact decimal arithmetic, smaller than DISPLAY. COMP for integers used heavily in arithmetic — counters, subscripts.</strong> If a senior asks why you wouldn't just use COMP for everything: COMP is binary, so 0.1 isn't exactly representable, leading to penny-rounding errors over millions of transactions. <strong>COMP-3 always gives the exact answer.</strong>
+  </div>
+
+  <h3>⚠️ COMP-3 Gotchas</h3>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>S0C7 from bad sign nibble</h4>
+      <p>If a COMP-3 field has anything other than C/D/F (or A/B/E) in its sign nibble — say from corrupt I/O or wrong record layout — arithmetic abends with S0C7.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Not human-readable in dumps</h4>
+      <p>Reading raw COMP-3 bytes in a dump requires nibble-level interpretation. Many shops use utility programs to convert COMP-3 to DISPLAY for debugging.</p>
+    </div>
+    <div class="card" style="--accent: #ff66b3;">
+      <h4>File record alignment</h4>
+      <p>When COMP-3 fields are in fixed-length records, the record copybook must exactly match. Misaligned by even one byte → garbage / S0C7.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Always use odd digit counts</h4>
+      <p>Convention: declare COMP-3 with odd digit counts (S9(5), S9(7)). Even counts waste a half-byte. <code class="inline">PIC S9(4) COMP-3</code> = 3 bytes, same as <code class="inline">S9(5) COMP-3</code> — so use the bigger one.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 5. COMP-1 / COMP-2 ============= -->
+<section class="reveal" id="comp-1-2">
+  <span class="section-tag">// 5. COMP-1 / COMP-2 — FLOATING POINT</span>
+  <h2>USAGE <span class="highlight">COMP-1</span> &amp; <span class="highlight">COMP-2</span></h2>
+
+  <p>IEEE 754 floating-point. Almost never used in business COBOL — they have rounding error issues that are unacceptable for money. Reserved for scientific calculations.</p>
+
+  <div class="usage-grid">
+    <div class="usage-card" style="--accent: #ffaa00;">
+      <span class="label">USAGE</span>
+      <h4>COMP-1 (FLOAT-SHORT)</h4>
+      <p class="meta">4 bytes</p>
+      <p>Single-precision IEEE 754 float. 7 decimal digits of precision. Approximate range: ±3.4 × 10^38.</p>
+      <p><strong>NO PIC clause</strong> — type is implied by USAGE.</p>
+    </div>
+    <div class="usage-card" style="--accent: #ff66b3;">
+      <span class="label">USAGE</span>
+      <h4>COMP-2 (FLOAT-LONG)</h4>
+      <p class="meta">8 bytes</p>
+      <p>Double-precision IEEE 754 float. 15-16 decimal digits of precision. Range: ±1.7 × 10^308.</p>
+      <p><strong>NO PIC clause</strong> — type is implied by USAGE.</p>
+    </div>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">COMP-1 / COMP-2 syntax</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl">01</span>  WS-PI-SHORT  <span class="kw">USAGE COMP-1</span>     <span class="kw">VALUE</span> <span class="num">3.14159</span>.       <span class="com">*&gt; 4 bytes</span>
+<span class="lvl">01</span>  WS-PI-LONG   <span class="kw">USAGE COMP-2</span>     <span class="kw">VALUE</span> <span class="num">3.14159265358979</span>.  <span class="com">*&gt; 8 bytes</span>
+
+      <span class="com">*&gt; You CAN'T do this:</span>
+      <span class="com">*&gt; 01  WS-X  PIC 9(5) COMP-1.   ← compile error</span></pre>
+  </div>
+
+  <div class="callout warn">
+    <strong>Why you almost never see COMP-1/COMP-2 in business code:</strong> 0.1 isn't exactly representable in binary floating-point. Adding 0.1 ten times doesn't equal 1.0 exactly — you get something like 0.9999999. Acceptable in physics calculations; <strong>unacceptable for money</strong>. Use COMP-3 for anything with decimals.
+  </div>
+</section>
+
+<!-- ============= 6. COMP-5 ============= -->
+<section class="reveal" id="comp-5">
+  <span class="section-tag">// 6. COMP-5 — NATIVE BINARY</span>
+  <h2>USAGE <span class="highlight">COMP-5</span></h2>
+
+  <p>Like COMP, but uses the <strong>full hardware range</strong> of the storage size — not limited by the PIC declaration. Used at language boundaries (calling C, Java, JNI) where you need exact match with native integer types.</p>
+
+  <h3>📐 COMP vs COMP-5 — The Key Difference</h3>
+
+  <div class="code-block">
+<pre><span class="lvl">01</span>  WS-COMP    <span class="kw">PIC</span> S9(<span class="num">4</span>)  <span class="kw">COMP</span>.        <span class="com">*&gt; 2 bytes, max enforced: 9999</span>
+<span class="lvl">01</span>  WS-COMP-5  <span class="kw">PIC</span> S9(<span class="num">4</span>)  <span class="kw">COMP-5</span>.      <span class="com">*&gt; 2 bytes, max usable: 32767</span>
+
+      <span class="com">*&gt; If you store 30000 in WS-COMP: high-order truncation</span>
+      <span class="com">*&gt; If you store 30000 in WS-COMP-5: stored cleanly</span></pre>
+  </div>
+
+  <div class="callout info">
+    <strong>When to use COMP-5:</strong> When passing data to/from non-COBOL programs (C, C++, Java via JNI). The native code expects a 16/32/64-bit integer with the full range — not the PIC-restricted range. Otherwise, stick with COMP.
+  </div>
+</section>
+
+<!-- ============= 7. SYNCHRONIZED ============= -->
+<section class="reveal" id="sync">
+  <span class="section-tag">// 7. SYNCHRONIZED CLAUSE</span>
+  <h2>The <span class="highlight">SYNCHRONIZED</span> Clause</h2>
+
+  <p>Forces alignment of binary fields on natural hardware boundaries (halfword/fullword/doubleword). On older mainframes, unaligned binary access was significantly slower or required extra instructions. Modern z/Architecture handles unaligned access fine, so SYNC is mostly historical.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">SYNCHRONIZED syntax</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl">01</span>  WS-RECORD.
+    <span class="lvl">05</span>  WS-NAME    <span class="kw">PIC</span> X(<span class="num">11</span>).
+    <span class="lvl">05</span>  WS-AGE     <span class="kw">PIC</span> S9(<span class="num">9</span>) <span class="kw">COMP SYNC</span>.    <span class="com">*&gt; aligned to fullword</span>
+
+      <span class="com">*&gt; Without SYNC: WS-AGE starts at byte 12 (odd boundary)</span>
+      <span class="com">*&gt; With SYNC:    compiler inserts a byte of padding to align</span></pre>
+  </div>
+
+  <h3>📌 Important Note on SYNC</h3>
+
+  <div class="callout warn">
+    <strong>SYNC inserts hidden padding bytes</strong> into your record. This can break record-length matching with files. If your COBOL record layout has SYNC and the file format doesn't account for the padding, your reads/writes will be corrupted. <strong>Avoid SYNC in record definitions used for file I/O</strong> unless the file format explicitly includes the padding.
+  </div>
+
+  <h3>⏱️ When to Use SYNC</h3>
+
+  <ul>
+    <li><strong>WORKING-STORAGE only</strong> — never in record layouts for files</li>
+    <li><strong>High-performance loops</strong> with COMP fields on older hardware</li>
+    <li><strong>Modern z/OS</strong> — generally not needed; compiler optimizes alignment</li>
+  </ul>
+</section>
+
+<!-- ============= 8. CHOOSING USAGE ============= -->
+<section class="reveal" id="choosing">
+  <span class="section-tag">// 8. WHICH USAGE TO USE?</span>
+  <h2>The <span class="highlight">Decision Tree</span></h2>
+
+  <h3>📊 Performance Comparison (Relative)</h3>
+
+  <div style="margin: 1.5rem 0;">
+    <div class="perf-bar">
+      <span class="pname">DISPLAY</span>
+      <div class="pgraph"><div class="pfill" style="width: 100%; background: linear-gradient(90deg, #ff5f56, #ff0080);">SLOWEST</div></div>
+    </div>
+    <div class="perf-bar">
+      <span class="pname">COMP-3 (PACKED)</span>
+      <div class="pgraph"><div class="pfill" style="width: 60%;">FAST</div></div>
+    </div>
+    <div class="perf-bar">
+      <span class="pname">COMP / COMP-4</span>
+      <div class="pgraph"><div class="pfill" style="width: 30%; background: linear-gradient(90deg, #27c93f, #00d4ff);">FASTEST</div></div>
+    </div>
+  </div>
+
+  <p style="opacity: 0.8; font-size: 0.88rem;">↑ Lower bars = faster arithmetic. COMP wins for pure integer math; COMP-3 best for decimal arithmetic; DISPLAY slowest because it requires conversion to/from binary for math.</p>
+
+  <h3>🎯 The Senior Decision Tree</h3>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Used in computation?</h4>
+      <p><strong>No</strong> → DISPLAY (it's for I/O or display only).<br><strong>Yes</strong> → continue.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Has decimal places?</h4>
+      <p><strong>Yes</strong> (money, rates) → <strong>COMP-3</strong>. Exact decimal, no rounding.<br><strong>No</strong> → continue.</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>Pure integer (counter, index)?</h4>
+      <p><strong>Yes</strong> → <strong>COMP</strong>. Native binary, fastest.<br>For OCCURS table indexes specifically: USAGE INDEX.</p>
+    </div>
+    <div class="card" style="--accent: #ff66b3;">
+      <h4>Calling non-COBOL code?</h4>
+      <p>Need full hardware range or exact integer match → <strong>COMP-5</strong>.</p>
+    </div>
+  </div>
+
+  <h3>🏛️ Real-World Patterns</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Typical mainframe shop conventions</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; ===== File records: ALWAYS DISPLAY (file format dictates) =====</span>
+<span class="lvl">01</span>  CUSTOMER-RECORD.
+    <span class="lvl">05</span>  CUST-ID         <span class="kw">PIC</span> 9(<span class="num">9</span>).            <span class="com">*&gt; DISPLAY (default)</span>
+    <span class="lvl">05</span>  CUST-NAME       <span class="kw">PIC</span> X(<span class="num">30</span>).
+    <span class="lvl">05</span>  CUST-BALANCE    <span class="kw">PIC</span> S9(<span class="num">9</span>)V99.        <span class="com">*&gt; DISPLAY in flat files</span>
+
+      <span class="com">*&gt; ===== Working storage for math: COMP-3 =====</span>
+<span class="lvl">01</span>  WS-RUNNING-TOTAL    <span class="kw">PIC</span> S9(<span class="num">11</span>)V99 <span class="kw">COMP-3</span>.
+<span class="lvl">01</span>  WS-CALCULATED-TAX   <span class="kw">PIC</span> S9(<span class="num">7</span>)V99  <span class="kw">COMP-3</span>.
+
+      <span class="com">*&gt; ===== Counters and subscripts: COMP =====</span>
+<span class="lvl">01</span>  WS-RECORD-COUNT     <span class="kw">PIC</span> S9(<span class="num">9</span>) <span class="kw">COMP</span>.
+<span class="lvl">01</span>  WS-LOOP-INDEX       <span class="kw">PIC</span> S9(<span class="num">4</span>) <span class="kw">COMP</span>.
+
+      <span class="com">*&gt; ===== Display fields: NUMERIC EDITED =====</span>
+<span class="lvl">01</span>  WS-DISP-BALANCE     <span class="kw">PIC</span> $$,$$$,$$9.99.       <span class="com">*&gt; for reports</span></pre>
+  </div>
+
+  <div class="callout">
+    <strong>The standard pattern:</strong> Read DISPLAY data from files → MOVE to COMP-3 working fields → do all arithmetic in COMP-3 → MOVE result to numeric edited for display, OR back to DISPLAY for file output. <strong>This pattern is in 90% of business COBOL programs.</strong>
+  </div>
+</section>
+
+<!-- ============= 9. VALUE CLAUSE VARIANTS ============= -->
+<section class="reveal" id="value">
+  <span class="section-tag">// 9. VALUE CLAUSE VARIANTS</span>
+  <h2>The <span class="highlight">VALUE</span> Clause Revisited</h2>
+
+  <p>You've used VALUE in every program. Let's catalog all its forms — including ones you may not have seen.</p>
+
+  <h3>📋 VALUE Forms</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">All VALUE clause variants</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- Simple literal ---</span>
+<span class="lvl">01</span>  WS-NUM    <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="num">12345</span>.
+<span class="lvl">01</span>  WS-TEXT   <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="str">"HELLO"</span>.
+
+      <span class="com">*&gt; --- Figurative constants ---</span>
+<span class="lvl">01</span>  WS-A      <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+<span class="lvl">01</span>  WS-B      <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="kw">SPACES</span>.
+<span class="lvl">01</span>  WS-C      <span class="kw">PIC</span> X(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="kw">HIGH-VALUES</span>.
+<span class="lvl">01</span>  WS-D      <span class="kw">PIC</span> X(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="kw">LOW-VALUES</span>.
+<span class="lvl">01</span>  WS-E      <span class="kw">PIC</span> X(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="kw">QUOTES</span>.
+
+      <span class="com">*&gt; --- ALL keyword: repeat the literal ---</span>
+<span class="lvl">01</span>  WS-LINE   <span class="kw">PIC</span> X(<span class="num">50</span>) <span class="kw">VALUE</span> <span class="kw">ALL</span> <span class="str">"-"</span>.       <span class="com">*&gt; 50 dashes</span>
+<span class="lvl">01</span>  WS-PAT    <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="kw">ALL</span> <span class="str">"AB"</span>.      <span class="com">*&gt; ABABABABAB</span>
+
+      <span class="com">*&gt; --- Hex literal ---</span>
+<span class="lvl">01</span>  WS-HEX    <span class="kw">PIC</span> X(<span class="num">2</span>)  <span class="kw">VALUE</span> X<span class="str">"4142"</span>.       <span class="com">*&gt; "AB"</span>
+
+      <span class="com">*&gt; --- Boolean (COBOL 2002+) ---</span>
+<span class="lvl">01</span>  WS-FLAG   <span class="kw">PIC</span> 1     <span class="kw">USAGE BIT VALUE</span> B<span class="str">"1"</span>.
+
+      <span class="com">*&gt; --- 88-level VALUE forms ---</span>
+<span class="lvl">01</span>  WS-STATUS <span class="kw">PIC</span> X.
+    <span class="lvl">88</span>  IS-ACTIVE   <span class="kw">VALUE</span> <span class="str">"A"</span>.                       <span class="com">*&gt; single</span>
+    <span class="lvl">88</span>  IS-VALID    <span class="kw">VALUE</span> <span class="str">"A"</span>, <span class="str">"P"</span>, <span class="str">"R"</span>.            <span class="com">*&gt; multiple</span>
+    <span class="lvl">88</span>  IS-NUMERIC  <span class="kw">VALUE</span> <span class="str">"0"</span> <span class="kw">THRU</span> <span class="str">"9"</span>.            <span class="com">*&gt; range</span>
+
+      <span class="com">*&gt; --- VALUE on group items (sets all sub-items) ---</span>
+<span class="lvl">01</span>  WS-INIT-RECORD <span class="kw">VALUE</span> <span class="kw">SPACES</span>.
+    <span class="lvl">05</span>  WS-IR-FIELD-1   <span class="kw">PIC</span> X(<span class="num">10</span>).
+    <span class="lvl">05</span>  WS-IR-FIELD-2   <span class="kw">PIC</span> X(<span class="num">20</span>).</pre>
+  </div>
+
+  <h3>🆚 VALUE vs INITIALIZE — When Each Wins</h3>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>VALUE clause</h4>
+      <p>Set <strong>once at compile time</strong>. The field gets that value when the program starts. If you MOVE something else later, it's gone forever (unless you reload).</p>
+      <p style="opacity:0.85; font-size:0.88rem; margin-top:0.5rem;"><strong>Use for:</strong> constants, banner lines, lookup tables, initial counters.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>INITIALIZE statement</h4>
+      <p>A <strong>runtime statement</strong> that resets fields. Sets numerics to ZERO, alphanumerics to SPACES. Run as many times as you want.</p>
+      <p style="opacity:0.85; font-size:0.88rem; margin-top:0.5rem;"><strong>Use for:</strong> resetting working storage between batches, looping over records, clearing a record before each iteration.</p>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <strong>Senior tip:</strong> A common pattern is <code class="inline">VALUE ZERO</code> on declaration <em>plus</em> <code class="inline">INITIALIZE</code> at the start of each loop iteration. Belt and suspenders against S0C7 from leftover data.
+  </div>
+</section>
+
+<!-- ============= 10. PROGRAMS ============= -->
+<section class="reveal" id="programs">
+  <span class="section-tag">// 10. PROGRAMS FOR THIS MODULE</span>
+  <h2>Three Programs to <span class="highlight">Lock It In</span></h2>
+
+  <div class="program-list">
+    <div class="prog">
+      <div class="prog-name">📘 M06P01_USAGES.cbl</div>
+      <div class="prog-desc">Topic Program 1 — Same value (12345 and -12345) declared with DISPLAY, COMP, COMP-3, COMP-1, COMP-2. Shows storage size differences via FUNCTION LENGTH and arithmetic that works the same regardless of USAGE.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">📗 M06P02_PACKED.cbl</div>
+      <div class="prog-desc">Topic Program 2 — Deep dive on COMP-3 packed decimal. Shows storage savings, arithmetic, MOVE between USAGE types, common conversion patterns. Real banking-style calculations.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">🏆 M06C01_INVENTORY.cbl</div>
+      <div class="prog-desc">Cumulative — A warehouse inventory valuation report combining M1-M6: file-style records (DISPLAY), working calculations (COMP-3), counters (COMP), formatted output (NUMERIC EDITED). Proves the standard mainframe data flow pattern.</div>
+    </div>
+  </div>
+
+  <h3>🖥️ Verified Output</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M06P01_USAGES OUTPUT (verified with GnuCOBOL 3.1.2)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>=== M06P01 - USAGE Storage Comparison ===
+
+--- Same value (12345), different USAGEs ---
+DISPLAY S9(5)    bytes: 5  shown: +12345
+COMP    S9(5)    bytes: 4  shown: +12345
+COMP-3  S9(5)    bytes: 3  shown: +12345
+COMP-5  S9(5)    bytes: 4  shown: +0000012345
+COMP-1  (float)  bytes: 4  shown: 12345
+COMP-2  (double) bytes: 8  shown: 12345
+
+--- COMP storage scales by digit count ---
+COMP S9(4)   bytes: 2
+COMP S9(9)   bytes: 4
+COMP S9(18)  bytes: 8
+
+--- COMP-3 storage formula: ceil((n+1)/2) ---
+COMP-3 S9(3)     bytes: 2 (formula: 2)
+COMP-3 S9(5)     bytes: 3 (formula: 3)
+COMP-3 S9(7)V99  bytes: 5 (formula: 5)
+COMP-3 S9(15)V99 bytes: 9 (formula: 9)
+
+--- Arithmetic gives same result regardless ---
+DISPLAY 12345 * 2 =       24,690
+COMP-3  12345 * 2 =       24,690</pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M06C01_INVENTORY OUTPUT (verified)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>**********************************************************************
+======================================================================
+          ACME WAREHOUSE - INVENTORY VALUATION
+          Report Date: 2026/05/09
+======================================================================
+ 
+  SKU         Description           Qty  Unit Cost      Line Value  Status
+----------------------------------------------------------------------
+  WIDGET-001  Premium Widget          250    $12.50     $3,125.00  OK
+  GADGET-007  Smart Gadget             80    $89.99     $7,199.20  OK
+  DEVICE-042  Heavy Device             15 $1,499.00    $22,485.00  LOW STOCK!
+  TOOL-X100   Precision Tool        1,200     $4.95     $5,940.00  BULK
+----------------------------------------------------------------------
+ 
+  Total inventory value:    $38,749.20
+  Products counted:        4
+  Average product value:     $9,687.30
+ 
+  Low-stock alerts:        1
+  High-value lines:        1
+======================================================================
+  Storage breakdown:
+    Product record (DISPLAY): 42 bytes
+    Line value field (COMP-3): 7 bytes
+    Counter (COMP):           4 bytes
+======================================================================</pre>
+  </div>
+
+  <p style="font-size:0.9rem; opacity:0.8; margin-top:1rem">↑ Watch the data flow: <strong>DISPLAY</strong> records → <strong>COMP-3</strong> calculations → <strong>NUMERIC EDITED</strong> for output, with <strong>COMP</strong> counters in between. This is the standard mainframe pattern — and it's now verified end-to-end.</p>
+</section>
+
+<!-- ============= 11. INTERVIEW QUESTIONS ============= -->
+<section class="reveal" id="interview">
+  <span class="section-tag">// 11. INTERVIEW DRILL</span>
+  <h2>Module 6 <span class="highlight">Interview Questions</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q1. Difference between DISPLAY and COMP-3?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> DISPLAY = 1 byte/digit, human-readable EBCDIC, slow arithmetic. COMP-3 = 2 digits/byte (packed), exact decimal arithmetic, ~half the storage, fast.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q2. How many bytes for PIC S9(7)V99 COMP-3?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> 5 bytes. Formula: ⌈(9 digits + 1) / 2⌉ = 5. (9 total digits: 7 integer + 2 decimal).</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q3. COMP vs COMP-5?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Both binary. COMP enforces the PIC range — values exceeding the declared digits get truncated. COMP-5 uses the full hardware range. Use COMP-5 when interfacing with non-COBOL code.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>Q4. Why not use COMP-1/COMP-2 for money?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Floating-point can't represent decimal fractions exactly (0.1 + 0.2 ≠ 0.3 in binary float). Over millions of transactions, pennies get lost. COMP-3 stores decimals exactly. Use COMP-3 for money, period.</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>Q5. What's a sign nibble?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> The last 4 bits of a COMP-3 field. C = positive, D = negative, F = unsigned. Corruption of this nibble is a classic S0C7 cause.</p>
+    </div>
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>Q6. What does SYNCHRONIZED do?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Aligns binary fields on natural hardware boundaries (halfword/fullword/doubleword) by inserting padding bytes. Speeds up access on older hardware. <strong>Avoid in file record layouts</strong> — padding breaks layout matching.</p>
+    </div>
+    <div class="card" style="--accent: #ff66b3;">
+      <h4>Q7. Why declare COMP-3 with odd digits?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> COMP-3 always rounds up to the next byte. PIC S9(4) COMP-3 takes 3 bytes, same as PIC S9(5) COMP-3. So use S9(5) and get an extra digit "free". Convention: always odd digit counts in COMP-3.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q8. VALUE vs INITIALIZE?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> VALUE sets the initial value at compile time, once. INITIALIZE is a runtime statement that resets fields (numerics→0, alphas→spaces). Use VALUE for constants; INITIALIZE for runtime resets between iterations.</p>
+    </div>
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q9. Mainframe data-flow pattern for a batch program?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Read DISPLAY records from file → MOVE numeric fields to COMP-3 working storage → arithmetic in COMP-3 → MOVE results back to DISPLAY for output file, OR to NUMERIC EDITED for reports. This pattern is everywhere.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q10. Storage size of PIC S9(9) COMP?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> 4 bytes (a fullword). PIC S9(1) through S9(9) all fit in 4 bytes for COMP. Smaller (S9(1)-S9(4)) → 2 bytes; larger (S9(10)-S9(18)) → 8 bytes.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 12. SUMMARY ============= -->
+<section class="reveal" id="summary">
+  <span class="section-tag">// 12. MODULE SUMMARY</span>
+  <h2>What You <span class="highlight">Locked In</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>⚙️ USAGE Defines Storage</h4>
+      <p>USAGE controls physical bytes. PIC controls logical type. Same value, different storage formats — different speed, size, and precision.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>🌟 COMP-3 Is King</h4>
+      <p>For any decimal arithmetic (money, rates), COMP-3 is the default choice in business COBOL. Exact decimal, half the storage of DISPLAY.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>🔢 COMP for Counters</h4>
+      <p>Pure integer arithmetic — counters, subscripts, indexes. Native CPU binary, fastest possible.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>📋 The Standard Pattern</h4>
+      <p>File records: DISPLAY. Working storage math: COMP-3. Counters: COMP. Display output: NUMERIC EDITED. Memorize this — 90% of business COBOL follows it.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Coming up — Module 07:</strong> Statements & Data Movement. Deep dive on ACCEPT/DISPLAY (interactive I/O), MOVE (with all variants), MOVE CORRESPONDING (mass assignment of matching fields), INITIALIZE, and SET. We'll start touching CICS-style screen handling concepts too.
+  </div>
+</section>
+
+<div style="max-width:1100px; margin:0 auto; padding: 0 2rem;">
+  <div class="module-nav">
+    <a href="module-05-picture.html">
+      <span class="nav-label">← Previous</span>
+      <span class="nav-title">Module 05: PIC & Data Types</span>
+    </a>
+    <a href="module-07-statements.html" class="next">
+      <span class="nav-label">Next →</span>
+      <span class="nav-title">Module 07: Statements & MOVE</span>
+    </a>
+  </div>
+</div>
+
+<footer>
+  <p>⚙️ Module 06 complete · Mainframe Mastery · Senior Track</p>
+</footer>
+
+<script src="../js/main.js"></script>
+</body>
+</html>

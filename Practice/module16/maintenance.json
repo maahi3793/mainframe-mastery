@@ -1,0 +1,387 @@
+{
+  "questions": [
+    {
+      "id": "M01", "role": "maintenance", "band": "2-4", "topic": "Copybooks and impact analysis", "kind": "scenario",
+      "title": "A shared copybook changes",
+      "prompt": "Explain a copybook's purpose. In this practice extension, a customer-name field grows by ten bytes; what must you inspect before changing its shared layout?",
+      "answer": [
+        "A COPY member contributes source text during program preparation; editing it does not change an already built executable. I would find its consumers, then distinguish internal working data from persisted records and CALL interfaces. I would inspect offsets, total length, REDEFINES, hard-coded reference modifications, sort control positions, reports and external producers or consumers.",
+        "I would confirm the business length and encoding contract, identify which artifacts need rebuilding, and test old and new records deliberately. A coordinated release or a versioned layout may be needed. My evidence would include expanded compiler listings, representative records, length checks and reconciled results, rather than only a successful compilation."
+      ],
+      "followups": ["Which consumers can a source-text search miss?", "Would consuming existing FILLER always preserve compatibility?"],
+      "pitfall": "Assuming a copybook edit automatically changes every deployed program or downstream record layout.",
+      "provenance": "reported-topic", "source_ids": ["M-REPORT-SURAT"], "reference_ids": ["M-REF-COPY"]
+    },
+    {
+      "id": "M02", "role": "maintenance", "band": "2-4", "topic": "Numeric representation", "kind": "scenario",
+      "title": "Increasing a binary field's picture",
+      "prompt": "A developer changes an Enterprise COBOL field from PIC S9(4) COMP to PIC S9(5) COMP to support larger branch numbers. What could break even if every value looks numeric?",
+      "answer": [
+        "Under Enterprise COBOL's binary storage rules, that change crosses from two-byte to four-byte storage. I would check the containing group's length and subsequent offsets, then look for persisted binary records, REDEFINES, CALL parameters and non-COBOL consumers. A PICTURE change can therefore be an interface change, rather than only a larger permitted value.",
+        "I would also record relevant compiler options and distinguish PICTURE capacity from physical binary capacity. Tests would include the former limit, the new limit, invalid values and mixed old/new callers. If the field is external, I would prefer an explicit migration or compatible versioned contract over silently replacing the existing layout."
+      ],
+      "followups": ["Would changing S9(5) COMP to S9(7) COMP increase its storage?", "Why can COMP-5 and TRUNC settings affect your analysis?"],
+      "pitfall": "Treating all numeric PICTURE expansions as the same number of extra bytes.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["M-REF-COMPUTATIONAL"]
+    },
+    {
+      "id": "M03", "role": "maintenance", "band": "2-4", "topic": "Numeric data defects", "kind": "scenario",
+      "title": "The abend line is not the corrupting line",
+      "prompt": "A changed program gets a data exception while adding an amount. The input was read successfully. How would you find the defect and correct it without hiding bad data?",
+      "answer": [
+        "I would preserve the failing record and exact build, locate the failing statement using the dump and matching listing, and inspect the relevant bytes against their declared representation. READ success establishes retrieval, not numeric validity. The first invalid value might have come from the input, an incorrect offset, a group move, uninitialized data or an earlier storage overwrite.",
+        "In a reproducible test build, NUMCHECK can help locate invalid numeric sending data. I would fix the actual producer or boundary validation, then test valid signed values, zero and malformed inputs. Replacing unexpected bytes with zero is a business decision requiring an explicit reject or correction policy, not a general debugging fix."
+      ],
+      "followups": ["What if the amount was valid immediately after READ?", "Which evidence would distinguish a bad sign nibble from a shifted record layout?"],
+      "pitfall": "Changing the arithmetic statement or forcing zero without tracing where the invalid bytes originated.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["M-REF-NUMCHECK"]
+    },
+    {
+      "id": "M04", "role": "maintenance", "band": "2-4", "topic": "Rounding and arithmetic", "kind": "scenario",
+      "title": "A small rounding fix changes reconciliation",
+      "prompt": "A maintenance ticket says a fee should round to two decimals. Adding ROUNDED removes one discrepancy but changes the daily total. What do you establish before accepting the fix?",
+      "answer": [
+        "I would establish whether the contract rounds each transaction, each customer subtotal or only the final total, and which rounding rule applies to positive and negative values. Those choices are observably different. I would inspect intermediate precision, receiver PICTURE clauses, arithmetic expressions and edited output separately, using an independently calculated expected result.",
+        "Then I would test values below, at and above a half-cent, negative adjustments, maximum amounts and accumulation over many records. In Enterprise COBOL, rounding precedes size-error checking, so an apparently small rounding step can overflow a full receiver. I would handle ON SIZE ERROR and reconcile the approved rule across detail and summary outputs."
+      ],
+      "followups": ["Why can sum-of-rounded-details differ from rounding the sum?", "What should happen when 999.995 rounds beyond a receiver's capacity?"],
+      "pitfall": "Assuming that adding ROUNDED everywhere implements the business rounding policy.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["M-REF-SIZEERROR"]
+    },
+    {
+      "id": "M05", "role": "maintenance", "band": "2-4", "topic": "Date validation", "kind": "scenario",
+      "title": "Numeric dates still fail month-end",
+      "prompt": "A program accepts eight numeric date characters, but month-end processing accepts 20260230. How would you repair the validation and avoid another date defect?",
+      "answer": [
+        "I would separate representation validation from calendar validation. Eight digits are necessary for a YYYYMMDD text contract but do not prove a real date. After validating the raw format, I would use the supported date-validation facility, such as TEST-DATE-YYYYMMDD for an Enterprise COBOL integer date, and handle its nonzero result before date arithmetic.",
+        "Tests would cover leap and non-leap February, month boundaries, zero and out-of-range components, malformed raw data and any business date restrictions. A valid calendar date may still be unacceptable for the application. I would keep the processing date explicit so replay tests do not depend on the date when the test happens to run."
+      ],
+      "followups": ["Is 20000229 valid, and is 19000229 valid?", "How would you preserve repeatable results for a historical rerun?"],
+      "pitfall": "Equating IS NUMERIC with a valid calendar date or an allowed business date.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["M-REF-DATE"]
+    },
+    {
+      "id": "M06", "role": "maintenance", "band": "2-4", "topic": "Control flow", "kind": "code",
+      "title": "A new paragraph changes an old PERFORM",
+      "prompt": "A legacy caller uses PERFORM 1000-START THRU 1999-EXIT. A new paragraph is inserted inside that range and runs unexpectedly. How do you diagnose and change this safely?",
+      "answer": [
+        "I would trace the performed range, entry points, exit paths and ordinary fall-through before moving code. A performed range includes the procedures between its endpoints, so inserting a paragraph can change existing behavior even when the caller is untouched. I would also check whether other callers enter individual paragraphs or overlapping ranges.",
+        "For a limited fix, I would make the intended path explicit and place new work where existing paths cannot accidentally execute it. A larger conversion to scoped inline PERFORM or smaller procedures needs separate regression evidence. I would test both taken and untaken branches, repeated calls and end-of-file paths, rather than relying on naming conventions to indicate execution."
+      ],
+      "followups": ["Would moving the paragraph after 1999-EXIT always solve the problem?", "How would you prove that a refactor preserves every existing caller's behavior?"],
+      "pitfall": "Assuming an EXIT paragraph prevents ordinary fall-through or that paragraph names define execution boundaries.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "M07", "role": "maintenance", "band": "2-4", "topic": "Subprogram state", "kind": "scenario",
+      "title": "A helper works once and fails twice",
+      "prompt": "Discuss static and dynamic CALL. In this practice extension, a helper returns yesterday's status on its second invocation. What would you inspect?",
+      "answer": [
+        "I would inspect every output and control field for assignment on every path, then distinguish persistent WORKING-STORAGE from per-call LOCAL-STORAGE. Ordinary WORKING-STORAGE can retain its last-used contents across calls in the run unit. VALUE clauses do not mean that ordinary working data is reset for every call.",
+        "I would define the helper's state contract, initialize each response, and make any intentional cache or accumulated state explicit. INITIAL or CANCEL may affect initialization, but applying either blindly can change performance and intended behavior; calling and build rules matter. Tests would call success, failure and success again in one run unit with different inputs and poisoned output fields."
+      ],
+      "followups": ["When is LOCAL-STORAGE initialized to a defined value?", "Why is repeated-call testing different from running the executable twice?"],
+      "pitfall": "Assuming that returning from a subprogram resets its working data.",
+      "provenance": "reported-topic", "source_ids": ["M-REPORT-SURAT"], "reference_ids": ["M-REF-STORAGE"]
+    },
+    {
+      "id": "M08", "role": "maintenance", "band": "2-4", "topic": "Group moves and initialization", "kind": "code",
+      "title": "MOVE SPACES corrupts a numeric group",
+      "prompt": "A reset routine does MOVE SPACES TO WS-RECORD, whose subordinate fields include COMP-3 amounts. The program later fails. Explain why and propose a tested correction.",
+      "answer": [
+        "An alphanumeric group move treats the group as an area of characters; it does not convert or initialize each subordinate item according to that item's numeric representation. Spaces written over packed-decimal bytes do not form a valid numeric zero. I would inspect all uses of that reset routine and confirm the exact fields requiring reset.",
+        "INITIALIZE can provide category-based elementary initialization, but I would inspect its exclusions, including FILLER and redefined items, and any fields that need business defaults rather than zero or spaces. I would verify the resulting bytes and run the next arithmetic operation in a diagnostic build. A reset must also preserve deliberate headers, keys or cached values where the contract requires them."
+      ],
+      "followups": ["Does ordinary INITIALIZE necessarily process every FILLER field?", "Would moving LOW-VALUES to the whole group be an equivalent repair?"],
+      "pitfall": "Treating group movement as a collection of type-aware elementary moves.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["M-REF-GROUPMOVE", "M-REF-INITIALIZE"]
+    },
+    {
+      "id": "M09", "role": "maintenance", "band": "2-4", "topic": "File updates", "kind": "scenario",
+      "title": "A REWRITE returns status 43",
+      "prompt": "An Enterprise COBOL file update in sequential access mode returns FILE STATUS 43 after a maintenance change. What sequence of operations would you inspect?",
+      "answer": [
+        "I would inspect the file organization and access mode, the successful OPEN mode, and the last I/O operation for that same file. For sequential access, REWRITE requires the relevant preceding successful READ; an intervening operation or failed READ can invalidate that precondition. I would retain status values at the point they occur rather than inspect a status field overwritten by cleanup.",
+        "I would also check replacement length and any indexed key restrictions, because fixing one precondition may reveal another defect. The repair would preserve the intended record and update semantics. Tests would include a found record, missing record, EOF, a failed READ and multiple consecutive updates. I would not generalize this sequential-access rule to every random-access rewrite."
+      ],
+      "followups": ["Why does the file access mode change the diagnosis?", "What additional checks apply when rewriting a sequentially accessed indexed record?"],
+      "pitfall": "Memorizing status 43 without tracing the last successful operation and access mode.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["M-REF-REWRITE"]
+    },
+    {
+      "id": "M10", "role": "maintenance", "band": "2-4", "topic": "Regression and debugging", "kind": "scenario",
+      "title": "A one-line fix changes unrelated customers",
+      "prompt": "Your one-line validation fix passes the reported example, but several unrelated customers now have different output. How would you decide whether to release?",
+      "answer": [
+        "I would stop treating the original example as sufficient evidence and classify every output difference. I would reproduce both builds with the same inputs, business date, configuration and dependencies, then isolate the first divergent record or decision. Possible causes include an unintended branch, stale fields, a table-bound error or a shared dependency that changed with the build.",
+        "I would use appropriate diagnostics, such as SSRANGE for suspected table access, and add tests for the failure mechanism rather than merely assert the new output. The release needs documented expected differences and explained unchanged cases. Unexplained differences remain an open defect even if the business ticket's sample now looks correct."
+      ],
+      "followups": ["How do you avoid copying an existing defect into expected results?", "What would you include in the reviewer evidence for this small fix?"],
+      "pitfall": "Approving a fix because it changes the reported record while ignoring other output differences.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["M-REF-DEBUG"]
+    },
+    {
+      "id": "M11", "role": "maintenance", "band": "5-8", "topic": "Interface compatibility", "kind": "scenario",
+      "title": "Twenty callers cannot release together",
+      "prompt": "A service request copybook needs two fields, but twenty callers release on different dates. Design a compatible enhancement and its migration evidence.",
+      "answer": [
+        "I would inventory actual callers and layouts, including external callers and dynamically selected programs, then define supported old/new combinations. Appending bytes is not automatically safe: an old caller may pass a shorter area, and a callee must not read beyond it. I would introduce a validated length/version contract or a separate entry point or adapter where appropriate.",
+        "The migration would specify defaults for absent fields, rejection of unsupported versions and clear ownership of response storage. I would test each supported compatibility direction and malformed lengths, then deploy consumers and providers in the documented order. Usage evidence would establish when the old contract can be retired. Compilation alone cannot certify mixed-version runtime safety."
+      ],
+      "followups": ["How would you handle a caller that cannot supply a version or length?", "What observation would let you retire the old interface?"],
+      "pitfall": "Calling an appended request layout backward compatible without checking the actual passed length.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "M12", "role": "maintenance", "band": "5-8", "topic": "External records and encoding", "kind": "scenario",
+      "title": "The same record works locally and fails on z/OS",
+      "prompt": "A maintenance test passes with a text fixture on a laptop, but the mainframe input contains packed fields and an EBCDIC name. What must the test and transfer contract cover?",
+      "answer": [
+        "I would document the record's byte layout, code page for text portions, signed and packed representations, logical record length and record-format metadata. A line-delimited local text fixture does not reproduce a fixed or variable mainframe data set automatically. A whole-record text conversion can damage fields whose bytes are not character data.",
+        "I would use explicit field-aware serialization or a controlled binary-preserving transfer with the appropriate target record handling. Tests would include raw hex evidence, names outside a basic ASCII subset, signed amounts, maximum lengths and representative record formats. I would compare decoded business values and preserved binary sections separately rather than assume visible text similarity proves byte compatibility."
+      ],
+      "followups": ["Why can adding a newline be a record-format defect?", "How would you validate a transfer containing both text and COMP-3 data?"],
+      "pitfall": "Using a successful ASCII text test to certify a mixed-format mainframe interface.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "M13", "role": "maintenance", "band": "5-8", "topic": "Tables and search", "kind": "scenario",
+      "title": "SEARCH ALL misses only newly added rates",
+      "prompt": "A rates table uses SEARCH ALL. An enhancement appends new rates, and a few valid keys are now missed. How would you diagnose and repair the issue?",
+      "answer": [
+        "I would validate the actual populated table's ordering against its declared search keys, including composite key precedence, ascending or descending direction, representation and duplicates. Declaring ASCENDING KEY does not sort incoming rows. Appending records can invalidate the binary search's precondition even though each record and index is individually valid.",
+        "I would establish the valid search extent and distinguish loaded entries from unused capacity. The repair might sort and validate the loaded data, enforce ordered input, or use another lookup method appropriate to the contract. Tests would include beginning, middle and end keys, absent keys, newly appended values, duplicates and an empty table. Timing improvements must preserve lookup correctness."
+      ],
+      "followups": ["What happens when the search table has unused capacity?", "How would you define behavior for duplicate rate keys?"],
+      "pitfall": "Assuming SEARCH ALL sorts the table or that checking only individual key validity proves its preconditions.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["M-REF-SEARCH"]
+    },
+    {
+      "id": "M14", "role": "maintenance", "band": "5-8", "topic": "Db2 cursor maintenance", "kind": "scenario",
+      "title": "Adding commits breaks a cursor loop",
+      "prompt": "Explain cursor behavior around COMMIT. Practice extension: a batch enhancement adds periodic commits, then FETCH fails or rows repeat. What would you review?",
+      "answer": [
+        "I would inspect cursor declaration, SQL status handling and the attachment environment, rather than add WITH HOLD automatically. A non-held cursor closes at commit. An eligible held cursor can remain open, but that is not a durable restart position and it does not remove the need to understand current-row positioning and the next FETCH.",
+        "I would define transaction boundaries, an ordered restart key and how updates relate to that key. Tests would commit after a batch, continue fetching, fail after a commit and reopen from the recorded boundary. I would also test duplicate ordering keys and concurrent changes. The enhancement must demonstrate exactly which rows are processed once within its stated recovery contract."
+      ],
+      "followups": ["Does WITH HOLD preserve position after a process abend?", "What changes when this logic runs across CICS end-of-task boundaries?"],
+      "pitfall": "Treating a held cursor as a persistent checkpoint or a universal fix for commit changes.",
+      "provenance": "reported-topic", "source_ids": ["M-REPORT-JAN2025"], "reference_ids": ["M-REF-CURSOR"]
+    },
+    {
+      "id": "M15", "role": "maintenance", "band": "5-8", "topic": "COBOL and Db2 contracts", "kind": "scenario",
+      "title": "A query change alters program behavior",
+      "prompt": "Walk through COBOL–Db2 interaction during a maintenance change. Practice extension: a formerly unique account query returns several rows after a join is added. How do you correct the contract?",
+      "answer": [
+        "I would establish whether the business contract expects one account row, a selected preferred row or a result set. A join can change cardinality; hiding additional rows with an arbitrary first-row restriction may conceal a real ambiguity. I would inspect keys, join predicates, sample data and the actual SQL outcome before allowing host-variable values to drive processing.",
+        "If uniqueness is required, I would correct the query or data rule and test duplicate matches explicitly. If multiple rows are legitimate, the caller needs deliberate iteration and aggregation semantics. I would compare business totals, not only SQL success, and verify that zero-row and error paths cannot accidentally reuse host values left from the preceding account."
+      ],
+      "followups": ["When would a cursor be the right response?", "How would you distinguish a duplicate data defect from an intentionally one-to-many relationship?"],
+      "pitfall": "Using an arbitrary row limit to make a single-row operation appear successful.",
+      "provenance": "reported-topic", "source_ids": ["M-REPORT-MAR2025"], "reference_ids": []
+    },
+    {
+      "id": "M16", "role": "maintenance", "band": "5-8", "topic": "Db2 nullable interfaces", "kind": "scenario",
+      "title": "A nullable column changes downstream meaning",
+      "prompt": "A column becomes nullable, and a maintainer proposes mapping NULL to zero in every COBOL caller. What would your impact analysis and tests include?",
+      "answer": [
+        "I would distinguish missing or unknown data from an actual zero, then identify each query, host-variable binding, indicator and downstream calculation affected. Nullability is a semantic change as well as an interface change. The business owner must define when substitution is valid, when a record is rejected and whether the absence must be preserved in an output contract.",
+        "I would inspect the SQL interface and SQL status before consuming returned values, and explicitly test null, zero, nonzero and repeated-fetch sequences. A preceding nonnull value must not leak into a later null row. Regression evidence would include counts of nulls, rejection or substitution reasons, aggregate effects and behavior of callers that still use the former assumption."
+      ],
+      "followups": ["When would COALESCE be appropriate rather than an indicator-based application decision?", "How would you represent an unknown amount in a legacy fixed-length output?"],
+      "pitfall": "Assuming that NULL, an empty text value and numeric zero have interchangeable meanings.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "M17", "role": "maintenance", "band": "5-8", "topic": "Db2 build and deployment", "kind": "scenario",
+      "title": "The program links but gets SQLCODE -818",
+      "prompt": "After a maintenance release, a COBOL–Db2 program links successfully but fails with -818. What evidence and artifacts would you compare before taking corrective action?",
+      "answer": [
+        "I would capture the complete SQL diagnostics and identify the executed load module, selected plan or package path and release manifest. For -818, the precompiler-generated timestamp in the executable does not match the corresponding bind artifact. A successful compile and link cannot establish that the correct database artifact was prepared and selected.",
+        "I would compare the build's matching source, DBRM, object or load output and bind evidence, including which library and environment actually supplied them. The correction is to restore a matching prepared and deployed set through the release process, not blindly bind whichever DBRM is easiest to find. I would then test the relevant SQL path and verify the runtime artifact selection."
+      ],
+      "followups": ["Why might the correct artifact exist but the wrong one execute?", "How does your investigation change for -805?"],
+      "pitfall": "Treating link-edit success as proof of a coherent COBOL–Db2 deployment.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["M-REF-818"]
+    },
+    {
+      "id": "M18", "role": "maintenance", "band": "5-8", "topic": "JCL procedure changes", "kind": "scenario",
+      "title": "An override changes more than expected",
+      "prompt": "An enhancement overrides a cataloged PROC's input DD to use a new test data set. The job still allocates an unexpected volume or fails. What would you inspect?",
+      "answer": [
+        "I would inspect the expanded submitted JCL and confirm the intended procedure step and DD were overridden. An override of one parameter does not replace every other parameter on the original statement; inherited allocation attributes can remain. I would compare data-set names, disposition, UNIT, volume and relevant symbolic substitutions rather than inspect only the override line.",
+        "I would make the smallest explicit, reviewable change that produces the intended allocation, using the site's supported procedure and override conventions. The test evidence needs the resolved JCL and actual allocation messages. I would also verify that the new data set has the expected attributes and content, and that shared production callers of the PROC retain their established behavior."
+      ],
+      "followups": ["Why is editing a shared PROC riskier than a local override?", "Can an override repair invalid syntax already present in the original procedure?"],
+      "pitfall": "Reading an override as a complete replacement of the original DD statement.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["M-REF-PROC"]
+    },
+    {
+      "id": "M19", "role": "maintenance", "band": "5-8", "topic": "GDG and restart impact", "kind": "scenario",
+      "title": "New generations complicate a restart",
+      "prompt": "A job creates generations in several steps before consuming them. A middle step fails. What must a maintenance change's restart design establish before the job resumes?",
+      "answer": [
+        "I would map each created and consumed generation to its absolute data-set name for the failed execution, inspect disposition outcomes and catalog state, and establish which completed outputs are reusable. Relative references can resolve on a job or step basis depending on GDGBIAS and the environment. A new submission may therefore interpret a familiar relative reference differently.",
+        "I would provide a tested restart procedure that names the intended inputs and accounts for existing outputs, missing passed data and any already-applied updates. Tests would fail at each creation and consumption boundary. The evidence should demonstrate both correct generation selection and business reconciliation; changing RESTART alone does not recreate transient resources or undo completed work."
+      ],
+      "followups": ["When would absolute generation names make a recovery review clearer?", "How could GDGBIAS=STEP change a relative-reference assumption?"],
+      "pitfall": "Assuming that relative generation numbers and temporary resources retain the same meaning in every resubmission.",
+      "provenance": "reported-topic", "source_ids": ["M-REPORT-VIDEO"], "reference_ids": ["M-REF-GDG"]
+    },
+    {
+      "id": "M20", "role": "maintenance", "band": "5-8", "topic": "Defect ownership and regression", "kind": "scenario",
+      "title": "A hotfix repairs the symptom only",
+      "prompt": "A customer defect can be suppressed by skipping one record type, but that also drops valid records. How would you deliver a focused fix under a short deadline?",
+      "answer": [
+        "I would state the business impact, reproduce the minimal failing path and separate the failure trigger from the underlying rule. Skipping a record type changes the processing contract and requires explicit business acceptance; it is not equivalent to repairing validation or selection logic. I would identify the smallest defensible correction and document any temporary containment separately.",
+        "The test set would include the failing record, nearby valid cases, boundary values and downstream totals. I would arrange peer review of the root-cause explanation, code and release plan, with a clear rollback or corrective path. If a complete repair cannot be verified in time, I would present the remaining risk and an explicit decision, not disguise lost valid data as a clean fix."
+      ],
+      "followups": ["What would you hand over to production support?", "How do you prevent a temporary workaround from becoming an undocumented business rule?"],
+      "pitfall": "Equating the absence of the original error message with a correct business outcome.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "M21", "role": "maintenance", "band": "9-12", "topic": "Large change impact analysis", "kind": "scenario",
+      "title": "Expand account numbers across an estate",
+      "prompt": "The business expands an account identifier from ten to fourteen digits across batch, online programs and external interfaces. How would you lead discovery and choose a rollout strategy?",
+      "answer": [
+        "I would first clarify whether the value is an identifier or a number used in arithmetic, and whether leading zeros, character sets and uniqueness rules change. Discovery would cover source references, copybooks, database keys, file layouts, sort cards, reports, screens, API mappings, reconciliation jobs and operational procedures. I would validate the inventory with runtime dependencies and accountable application owners.",
+        "Then I would define compatible migration states, data conversion rules and measurable acceptance criteria. A versioned interface or expansion before contraction may allow phased rollout, but only after mixed-version behavior is proven. The release plan needs rehearsal, conversion reconciliation, rollback feasibility after new identifiers exist, and named owners for downstream readiness."
+      ],
+      "followups": ["What if an external consumer cannot accept fourteen digits this quarter?", "Why can converting the identifier to numeric storage destroy information?"],
+      "pitfall": "Estimating the change by the number of source replacements instead of the number of contracts and migration states.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "M22", "role": "maintenance", "band": "9-12", "topic": "Schema evolution", "kind": "scenario",
+      "title": "Change a database contract without a big bang",
+      "prompt": "Several releases share a Db2 table. You must replace one overloaded status column with two explicit attributes while old programs continue to run. Design the transition.",
+      "answer": [
+        "I would define the old and new meanings, valid mappings and cases that cannot be mapped without losing information. The transition needs an authoritative representation and explicit rules for writes during overlap; simply maintaining two columns can create contradictory states. I would inventory queries, packages, utilities, reports and external consumers with the database team.",
+        "A staged approach can introduce compatible structures, backfill and reconcile, move writers and readers in a controlled order, then retire the former contract after usage evidence supports it. I would test concurrent old/new activity and rollback at each stage. If new states cannot be represented by old code, that limits rollback and must be addressed before enabling those states."
+      ],
+      "followups": ["How would you detect disagreement between the old and new representations?", "At which stage could rollback cease to be a simple program restore?"],
+      "pitfall": "Calling a dual-column deployment reversible when new data cannot be interpreted by the old application.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "M23", "role": "maintenance", "band": "9-12", "topic": "Compiler migration", "kind": "scenario",
+      "title": "An optimized rebuild changes long-standing results",
+      "prompt": "A compiler upgrade changes results in a program that has run for years. The team wants to retain the old executable indefinitely. How would you investigate and plan remediation?",
+      "answer": [
+        "I would preserve the old build, exact inputs and options, then reproduce the difference before attributing it to the compiler. Legacy code may depend on invalid numeric data, out-of-range accesses, uninitialized items or mismatched parameters. A new compiler can expose such defects rather than create a new valid-language behavior.",
+        "I would use appropriate diagnostic builds with NUMCHECK, SSRANGE, PARMCHECK and initialization analysis, fix confirmed contract violations, and compare results against an independently justified business expectation. The plan would include representative workload regression, performance evidence and a controlled final build. Compatibility options may support a bounded transition, but their scope, remaining defects and retirement decision must be explicit."
+      ],
+      "followups": ["How do you distinguish an old accepted defect from the intended business rule?", "Why must the final optimized build also be tested?"],
+      "pitfall": "Assuming that a program's age or old observed output proves its data and storage usage are valid.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["M-REF-MIGRATION"]
+    },
+    {
+      "id": "M24", "role": "maintenance", "band": "9-12", "topic": "Performance change validation", "kind": "scenario",
+      "title": "A faster rewrite changes duplicate handling",
+      "prompt": "A proposed optimization replaces nested record matching with a sorted merge. It runs much faster, but input keys may repeat. What must the design review and regression prove?",
+      "answer": [
+        "I would establish the intended relationship: one-to-one, first-match, aggregate-by-key or every matching pair. A simple merge can silently change the result when equal-key groups contain multiple records. I would require an explicit duplicate and unmatched-record policy, stable tie handling where relevant, and capacity or spill behavior for large groups.",
+        "Correctness evidence would include repeated keys on either and both sides, skewed groups, no matches, empty inputs and out-of-order input rejection or sorting. I would compare identities and control totals as well as counts and timing. Performance claims need representative volume and resource measurements; an improvement that changes the matching contract is a different feature requiring approval."
+      ],
+      "followups": ["What is the expected output size for two rows matching three rows?", "How would you avoid keeping an unbounded duplicate group in working storage?"],
+      "pitfall": "Approving performance based only on elapsed time and a unique-key test set.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "M25", "role": "maintenance", "band": "9-12", "topic": "Changing recovery contracts", "kind": "scenario",
+      "title": "A new commit interval invalidates restart assumptions",
+      "prompt": "You reduce a batch commit interval to limit lock duration. Existing recovery documentation says to restart from the last input count. What must change with the enhancement?",
+      "answer": [
+        "I would map input position, business operation identity, committed database effects and output publication to the same recovery boundary. An input count alone may be ambiguous after filtering, sorting, duplicate rejection or changing inputs. A commit-interval change also changes how much work is durable when the process stops.",
+        "I would define an immutable run input, ordered restart key and checkpoint protocol, plus duplicate or replay handling for effects outside the database transaction. Tests would interrupt before and after each relevant commit and checkpoint boundary, then reconcile the resumed result against one clean execution. The code change, recovery guide, monitoring and support rehearsal belong in the same release acceptance criteria."
+      ],
+      "followups": ["What if the database commit succeeds but writing the checkpoint fails?", "How would a file output remain consistent with database updates?"],
+      "pitfall": "Changing transaction boundaries while retaining a restart procedure based on obsolete durability assumptions.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "M26", "role": "maintenance", "band": "9-12", "topic": "Historical reproduction", "kind": "scenario",
+      "title": "Reproduce a disputed month-end result",
+      "prompt": "An auditor disputes a result from six months ago. Rates, reference tables and programs have changed. How would you establish what happened and test a corrective maintenance change?",
+      "answer": [
+        "I would gather the executed build identity, input snapshots, business date, effective-dated rules, parameters, environment bindings and output or audit evidence. Running today's code against today's reference data is not reproduction. I would identify unavailable evidence and distinguish demonstrated facts from assumptions before claiming a historical result is explained.",
+        "For the correction, I would define the approved historical rule and calculate an independent expected result for the disputed cases. Controlled replay should isolate outputs and prevent live side effects. I would reconcile affected and unaffected populations, document any compensating business action separately, and improve retention of the minimum artifacts needed for future reproducibility."
+      ],
+      "followups": ["What if the historical reference data no longer exists?", "How would you prevent a diagnostic replay from sending duplicate downstream transactions?"],
+      "pitfall": "Calling a run with current dependencies a faithful reproduction of a historical execution.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "M27", "role": "maintenance", "band": "9-12", "topic": "CICS interface evolution", "kind": "scenario",
+      "title": "An online request outgrows its COMMAREA",
+      "prompt": "A CICS enhancement expands a COMMAREA used by several client programs. Some transactions now fail or show corrupted fields. How would you design and validate compatibility?",
+      "answer": [
+        "I would compare each caller's actual passed length and layout with what the receiving program reads and writes. The receiver must validate EIBCALEN before accessing the expected area; a longer local definition does not enlarge the caller's allocated storage. I would also verify any remote-link assumptions and the exact program versions selected at runtime.",
+        "I would define supported version and length combinations, preserve a compatible prefix only where that is truly safe, and use a separate contract or migration to channels and containers when justified. Tests would include absent, short, old, new and invalid requests, repeated transactions and deployment overlap. Recovery and transaction ownership remain explicit across the interface change."
+      ],
+      "followups": ["Why is testing only a new client with a new server insufficient?", "What does EIBCALEN prove, and what does it not prove about the request's semantic validity?"],
+      "pitfall": "Reading the new COMMAREA layout without validating how many bytes were actually passed.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["M-REF-CICS"]
+    },
+    {
+      "id": "M28", "role": "maintenance", "band": "9-12", "topic": "Modernization equivalence", "kind": "scenario",
+      "title": "A replacement service disagrees with COBOL",
+      "prompt": "A replacement API produces different amounts for a small fraction of customers. The new code looks cleaner. How would you lead the decision on whether those differences are defects or intended changes?",
+      "answer": [
+        "I would classify differences by rule and input pattern, including decimal precision, rounding stage, signed values, date rules, blank versus null handling, key normalization and transaction ordering. The old output is useful evidence but not automatically the correct specification. The new implementation is likewise not correct merely because its code is more readable.",
+        "I would have business owners approve explicit expected behavior, then create traceable examples and independent reconciliations for each class. Shadow comparison should avoid duplicate side effects and use equivalent effective-dated inputs. Cutover criteria would include explained differences, failure and replay behavior, workload capacity and an achievable rollback or compensation plan after new transactions have been processed."
+      ],
+      "followups": ["How would you compare two systems whose outputs use different orderings?", "When should a discovered legacy defect become a separate business change?"],
+      "pitfall": "Confusing semantic equivalence with matching source structure, successful compilation or cleaner implementation style.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "M29", "role": "maintenance", "band": "9-12", "topic": "Release orchestration", "kind": "scenario",
+      "title": "A multi-artifact release only partly completes",
+      "prompt": "A release includes copybooks, several load modules, SQL packages, JCL and a file conversion. Halfway through deployment, a validation fails. How would you design the release to handle this situation?",
+      "answer": [
+        "I would define a versioned release manifest and dependency order before deployment, with explicit compatibility states and validation gates. The plan must identify the executed artifacts and selected libraries, not only confirm that files were copied. I would avoid enabling data or interface states that unconverted programs cannot safely process.",
+        "For each gate, I would establish whether rollback means restoring artifacts, reversing data, applying compensation or stopping for controlled recovery. A file conversion can make a simple executable restore unsafe. Rehearsal would simulate partial deployment, failed conversion and interrupted rollback, with reconciled inventories and outputs. The decision to continue or reverse needs named ownership and concrete evidence from the failed gate."
+      ],
+      "followups": ["Which release step could create an irreversible compatibility boundary?", "What evidence would demonstrate that rollback restored service correctly?"],
+      "pitfall": "Promising rollback based only on retaining the previous load modules while ignoring converted data and external effects.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "M30", "role": "maintenance", "band": "9-12", "topic": "Technical leadership and business rules", "kind": "scenario",
+      "title": "Two teams disagree about a legacy rule",
+      "prompt": "A business analyst calls a legacy condition a defect; another application relies on its current result. You own maintenance delivery. How would you reach a defensible decision and guide the team?",
+      "answer": [
+        "I would make the disagreement concrete with representative inputs, current outputs, documented rules and downstream uses. I would identify who owns the business decision and quantify affected populations and financial or operational consequences. Technical analysis can show what the code does and what depends on it; it cannot alone choose which conflicting business interpretation should govern.",
+        "Once the intended rule is agreed, I would separate the behavior change from opportunistic refactoring, write acceptance examples and define migration or compensation needs. I would assign focused review and regression work, record the decision and support handover, and track any deferred compatibility work. My interview answer would distinguish my analysis and decisions from work performed by other team members."
+      ],
+      "followups": ["What would you do if the rule owner cannot decide before the release deadline?", "How would you demonstrate leadership without claiming sole ownership of the team's work?"],
+      "pitfall": "Resolving a business-rule conflict by whichever code path is easiest to modify or by overstating personal authority.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    }
+  ],
+  "sources": [
+    {"id":"M-REPORT-SURAT","title":"Anonymous Capgemini mainframe interview report — Surat, India","url":"https://www.jointaro.com/interviews/companies/capgemini/experiences/mainframe-developer-surat-city-september-1-2024-no-offer-positive-8a12f7d0/","type":"candidate-report","context":"Republished anonymous account naming copybooks and CALL questions; not employer-verified. Expanded maintenance situations are original practice.","date":"2024-09-01"},
+    {"id":"M-REPORT-JAN2025","title":"Anonymous Capgemini mainframe interview report — India, January 2025","url":"https://www.jointaro.com/interviews/companies/capgemini/experiences/mainframe-developer-india-january-1-2025-no-offer-positive-b2bbfd81/","type":"candidate-report","context":"Republished anonymous account reports a cursor situation without its details. Commit/restart scenario is an original practice extension.","date":"2025-01-01"},
+    {"id":"M-REPORT-MAR2025","title":"Anonymous Capgemini mainframe interview report — India, March 2025","url":"https://www.jointaro.com/interviews/companies/capgemini/experiences/mainframe-developer-india-march-1-2025-no-offer-negative-34485e13/","type":"candidate-report","context":"Anonymous report describes COBOL–Db2/JCL scenarios without exact questions. The query-maintenance example is original practice, not a recalled company question.","date":"2025-03-01"},
+    {"id":"M-REPORT-VIDEO","title":"Mainframe Guru — reported Capgemini interview compilation","url":"https://www.youtube.com/watch?v=l1Q_P4Kn5YU","type":"reported-compilation","context":"Creator compilation attributes multi-step GDG recovery questions to Capgemini. Not a verified candidate transcript or company policy.","date":"2023-04-15"},
+    {"id":"M-REF-COPY","title":"IBM Enterprise COBOL — COPY comparison and replacement examples","url":"https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statement-comparison-replacement-examples","type":"technical-reference","context":"COPY contributes library source during preparation.","date":null},
+    {"id":"M-REF-COMPUTATIONAL","title":"IBM Enterprise COBOL — computational items","url":"https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=clause-computational-items","type":"technical-reference","context":"Target-specific binary and packed representations, storage and numeric limits.","date":null},
+    {"id":"M-REF-NUMCHECK","title":"IBM Enterprise COBOL — NUMCHECK","url":"https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=options-numcheck","type":"technical-reference","context":"Diagnostic checks for invalid numeric sending data.","date":null},
+    {"id":"M-REF-SIZEERROR","title":"IBM Enterprise COBOL — SIZE ERROR phrases","url":"https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=operations-size-error-phrases","type":"technical-reference","context":"Rounding precedes size-error checking.","date":null},
+    {"id":"M-REF-DATE","title":"IBM Enterprise COBOL — TEST-DATE-YYYYMMDD","url":"https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=functions-test-date-yyyymmdd","type":"technical-reference","context":"Gregorian calendar validation and returned status meanings.","date":null},
+    {"id":"M-REF-STORAGE","title":"IBM Enterprise COBOL — WORKING-STORAGE and LOCAL-STORAGE","url":"https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=data-comparison-working-storage-local-storage","type":"technical-reference","context":"Lifetime and initialization rules for per-program and per-call data.","date":null},
+    {"id":"M-REF-GROUPMOVE","title":"IBM Enterprise COBOL — group moves","url":"https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statement-group-moves","type":"technical-reference","context":"Alphanumeric group moves do not convert subordinate representations.","date":null},
+    {"id":"M-REF-INITIALIZE","title":"IBM Enterprise COBOL — INITIALIZE rules","url":"https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statement-initialize-rules","type":"technical-reference","context":"Elementary initialization behavior and exclusions.","date":null},
+    {"id":"M-REF-REWRITE","title":"IBM Enterprise COBOL 6.4 Language Reference — REWRITE","url":"https://publibfp.dhe.ibm.com/epubs/pdf/igy6lr40.pdf#page=461","type":"technical-reference","context":"Access-mode-specific rewrite preconditions, length and key constraints.","date":null},
+    {"id":"M-REF-DEBUG","title":"IBM Enterprise COBOL — debugging with compiler options","url":"https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=debugging-using-compiler-options","type":"technical-reference","context":"Compiler diagnostics, listings and table-range checking.","date":null},
+    {"id":"M-REF-SEARCH","title":"IBM Enterprise COBOL — binary search with SEARCH ALL","url":"https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=table-doing-binary-search-search-all","type":"technical-reference","context":"Ordering and key requirements for binary search.","date":null},
+    {"id":"M-REF-CURSOR","title":"IBM Db2 for z/OS — held and non-held cursors","url":"https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cursors-held-non-held","type":"technical-reference","context":"Commit, termination and environment-specific cursor lifetime.","date":null},
+    {"id":"M-REF-818","title":"IBM Db2 for z/OS — SQLCODE -818","url":"https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-818","type":"technical-reference","context":"Mismatch between executable and corresponding precompile/bind timestamps.","date":null},
+    {"id":"M-REF-PROC","title":"IBM z/OS — modifying procedures","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=symbols-modifying-procedures","type":"technical-reference","context":"Parameter inheritance and supported procedure overrides.","date":null},
+    {"id":"M-REF-GDG","title":"IBM z/OS JCL Reference — GDGBIAS parameter","url":"https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=450","type":"technical-reference","context":"Relative generation resolution at job or step scope.","date":null},
+    {"id":"M-REF-MIGRATION","title":"IBM Enterprise COBOL — application developer migration tasks","url":"https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=tasks-cobol-application-developer","type":"technical-reference","context":"Invalid-data and storage diagnostics during compiler migration.","date":null},
+    {"id":"M-REF-CICS","title":"IBM CICS — distributed program link examples","url":"https://www.ibm.com/docs/en/cics-ts/6.x?topic=dpl-examples-distributed-program-link","type":"technical-reference","context":"COMMAREA lengths and receiver EIBCALEN validation.","date":null}
+  ]
+}

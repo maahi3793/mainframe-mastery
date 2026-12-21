@@ -1,0 +1,302 @@
+{
+  "jobs": [
+    {
+      "id": "J04P01",
+      "filename": "J04P01_STREAM.jcl",
+      "member": "J04P01",
+      "title": "Separate copied data, controls and utility messages",
+      "purpose": "Use the four IEBGENER DD names to distinguish input records, copied output, control input and diagnostic output within one step.",
+      "expected": "If COPY executes successfully, COPY/SYSUT2 should contain the three supplied records in order. COPY/SYSPRINT contains actual utility diagnostics, while the JES job log contains system execution evidence. The expected payload file is teaching text, not a captured run or an expected utility-message transcript.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start job J04STRM. ACCT is a literal accounting placeholder. CLASS=A and MSGCLASS=A must be adapted to local rules; the final comma continues this JOB statement."
+        },
+        {
+          "line": 2,
+          "text": "Complete the JOB statement with MSGLEVEL=(1,1), requesting detailed JCL and allocation/termination information in the job log. This setting does not define the program's output DD."
+        },
+        {
+          "line": 3,
+          "text": "Document the site edits as a standalone JCL comment. It is outside the in-stream payload."
+        },
+        {
+          "line": 4,
+          "text": "Begin step COPY and execute IEBGENER. The following four named DD statements all belong to COPY."
+        },
+        {
+          "line": 5,
+          "text": "Bind IEBGENER's SYSPRINT message destination to a spool data set. SYSOUT=* selects the job's message class; the DD remains separate from SYSUT2."
+        },
+        {
+          "line": 6,
+          "text": "Bind SYSUT1 to ordinary in-stream input. The asterisk here is the DD positional value introducing data; it is not the class-selection asterisk in SYSOUT=*."
+        },
+        {
+          "line": 7,
+          "text": "Supply the first data record. IEBGENER copies the heading; it is not a JCL comment or a utility control statement."
+        },
+        {
+          "line": 8,
+          "text": "Supply the second data record. Its mention of SYSUT1 is literal payload text and does not create another binding."
+        },
+        {
+          "line": 9,
+          "text": "Supply the third data record. Its mention of SYSUT2 describes the exercise but does not route itself."
+        },
+        {
+          "line": 10,
+          "text": "End this in-stream data set with the slash-asterisk delimiter in columns 1 and 2. The delimiter is excluded from copied output."
+        },
+        {
+          "line": 11,
+          "text": "Bind IEBGENER's copied-output DD, SYSUT2, to spool. Look at this DD for the three payload records rather than searching SYSPRINT for them."
+        },
+        {
+          "line": 12,
+          "text": "Provide an empty control-input DD named SYSIN. A simple sequential copy without editing requires no IEBGENER control records; SYSUT1 still supplies the copied data."
+        },
+        {
+          "line": 13,
+          "text": "End the job's JCL stream with a null statement after COPY's DD definitions."
+        }
+      ],
+      "output_file": "expected-stream-text.txt",
+      "preparation": [
+        "Replace ACCT and adapt the job name, execution class and message class to your training system. Preserve the physical records and input delimiter."
+      ],
+      "observations": [
+        "Identify COPY/SYSUT2, COPY/SYSPRINT and the JES job log separately even when your viewer groups them under the same job.",
+        "Compare the three visible payload records with expected-stream-text.txt. Fixed input records may contain trailing padding that a spool viewer suppresses."
+      ]
+    },
+    {
+      "id": "J04P02",
+      "filename": "J04P02_EMPTY.jcl",
+      "member": "J04P02",
+      "title": "Supply deliberate end of input with DUMMY",
+      "purpose": "Observe a simple IEBGENER copy with no input data records while supplying the DCB attributes required for dummy SYSUT1.",
+      "expected": "If EMPTY executes successfully, it should copy zero payload records to SYSUT2. expected-empty-text.txt is intentionally zero bytes. An empty SYSUT2 may be absent from, or displayed specially by, the site's spool viewer. Inspect the real step completion and SYSPRINT diagnostics before concluding that the empty result is expected.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the independent job J04EMPTY. ACCT, CLASS=A and MSGCLASS=A are site-adapted examples, and the comma continues the JOB parameters."
+        },
+        {
+          "line": 2,
+          "text": "Complete the JOB statement with detailed job-log information requested through MSGLEVEL=(1,1)."
+        },
+        {
+          "line": 3,
+          "text": "Keep the installation reminder as a JCL comment. No input data stream follows this comment."
+        },
+        {
+          "line": 4,
+          "text": "Begin step EMPTY and select IEBGENER. This utility, rather than an unspecified application, gives the exercise a known simple-copy contract."
+        },
+        {
+          "line": 5,
+          "text": "Retain real IEBGENER diagnostics on SYSPRINT even though no copied payload is expected."
+        },
+        {
+          "line": 6,
+          "text": "Define SYSUT1 as a dummy input data set. Its first read reaches end of data. The trailing comma continues this DD so that required record attributes can follow."
+        },
+        {
+          "line": 7,
+          "text": "Complete SYSUT1 with fixed blocked 80-byte logical records and an 80-byte block size. IBM requires RECFM and LRECL for dummy IEBGENER input; BLKSIZE is also explicit and valid for FB records."
+        },
+        {
+          "line": 8,
+          "text": "Define SYSUT2 as spool output using the job's message class. The comma continues this separate output DD definition."
+        },
+        {
+          "line": 9,
+          "text": "Supply matching output attributes. An FB block size of 80 is one logical record per block; these attributes describe the destination even though the simple copy has no records to write."
+        },
+        {
+          "line": 10,
+          "text": "Define the independent SYSIN control stream as DUMMY because no editing controls are needed. Two dummy DDs have different roles here: no copied input and no utility controls."
+        },
+        {
+          "line": 11,
+          "text": "Finish the job with a null statement. DUMMY did not remove the step or suppress its execution evidence."
+        }
+      ],
+      "output_file": "expected-empty-text.txt",
+      "preparation": [
+        "Make the same local JOB-card edits as for J04P01. Keep both complete DCB lists for this exercise."
+      ],
+      "observations": [
+        "Record zero copied records as a payload expectation, not as proof of successful execution.",
+        "Do not substitute this job for a method to erase or reset an existing data set; its output is spool and no existing file is opened for output.",
+        "Do not generalize IEBGENER's empty-copy behavior to a banking or other business program; consult that program's contract."
+      ]
+    },
+    {
+      "id": "J04C01",
+      "filename": "J04C01_BANKFLOW.jcl",
+      "member": "J04C01",
+      "title": "Pass a temporary banking teaching manifest between steps",
+      "purpose": "Follow five opaque teaching records from STAGE/SYSUT1 through a job-local temporary data set to SHOW/SYSUT2, using real utility bindings in both steps.",
+      "expected": "If STAGE and SHOW execute successfully, SHOW/SYSUT2 should contain the five supplied manifest records in order. STAGE/SYSUT2 names the temporary data set &&BANKDOC; SHOW/SYSUT1 reads that same data set through a new step's DD. The text proposes future banking DD names only. No account fixture is read, validated, posted or published.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start J04BANK with literal ACCT accounting metadata and example classes. This JOB continues onto its next record."
+        },
+        {
+          "line": 2,
+          "text": "Finish the JOB statement. MSGLEVEL affects job-log detail rather than the manifest's content."
+        },
+        {
+          "line": 3,
+          "text": "State the execution boundary: this job runs copy utilities and transports teaching text."
+        },
+        {
+          "line": 4,
+          "text": "Identify both classes of site adaptation: JOB-card values and the local disk/SMS allocation policy used for the temporary data set."
+        },
+        {
+          "line": 5,
+          "text": "Begin STAGE with IEBGENER. Its DD definitions continue up to the next EXEC statement."
+        },
+        {
+          "line": 6,
+          "text": "Send STAGE's utility diagnostics to its own SYSPRINT spool DD."
+        },
+        {
+          "line": 7,
+          "text": "Define STAGE/SYSUT1 as ordinary in-stream data. None of these five payload records begins with JCL syntax requiring DD DATA."
+        },
+        {
+          "line": 8,
+          "text": "Supply the manifest heading as the first opaque data record."
+        },
+        {
+          "line": 9,
+          "text": "Copy proposed future input names ACCTIN and TXNIN as text. They are not active DD definitions in this job."
+        },
+        {
+          "line": 10,
+          "text": "Copy proposed future output names from the banking reference contract. They do not redirect IEBGENER's SYSUT2 or create a banking report, reject file or audit."
+        },
+        {
+          "line": 11,
+          "text": "Supply the explicit statement that no accounts are being read or validated. This is teaching documentation, not a generated validation result."
+        },
+        {
+          "line": 12,
+          "text": "Supply the fifth record, which distinguishes transport of a manifest from production or publication of a banking proposal."
+        },
+        {
+          "line": 13,
+          "text": "End STAGE's in-stream payload. The delimiter is not stored in &&BANKDOC."
+        },
+        {
+          "line": 14,
+          "text": "Bind STAGE/SYSUT2 to job-local &&BANKDOC. NEW requests creation and PASS makes the temporary data set available to the next step after execution. Module 06 explains how temporary data sets use the second disposition even after an abend. The DD continues."
+        },
+        {
+          "line": 15,
+          "text": "Request a site-defined SYSDA disk unit and one primary track with one secondary track if required. Adapt this illustrative allocation to local SMS or unit rules. The comma continues the same DD."
+        },
+        {
+          "line": 16,
+          "text": "Finish the output DD with fixed blocked 80-byte records and an 800-byte block size. This supports the 80-byte in-stream records; 800 is a multiple of 80."
+        },
+        {
+          "line": 17,
+          "text": "Give STAGE a dummy SYSIN because its sequential copy uses no editing controls. This DD still belongs to STAGE."
+        },
+        {
+          "line": 18,
+          "text": "Begin SHOW, a new execution of IEBGENER. DD names that follow now belong to SHOW, even when their spellings repeat those in STAGE."
+        },
+        {
+          "line": 19,
+          "text": "Provide SHOW's separate SYSPRINT message DD. Inspect it alongside SHOW's actual completion evidence."
+        },
+        {
+          "line": 20,
+          "text": "Bind SHOW/SYSUT1 to the same passed &&BANKDOC temporary data set. OLD requests exclusive use of the existing data set and DELETE specifies cleanup at step end."
+        },
+        {
+          "line": 21,
+          "text": "Bind SHOW/SYSUT2 to spool. This is the final visible payload destination, separate from the temporary data set and both steps' diagnostics."
+        },
+        {
+          "line": 22,
+          "text": "Supply SHOW's own dummy utility-control input. STAGE's SYSIN does not automatically become SHOW's SYSIN."
+        },
+        {
+          "line": 23,
+          "text": "End this two-step job. The temporary data set is job-scoped rather than a permanent, cataloged banking artifact."
+        }
+      ],
+      "output_file": "expected-bankflow-text.txt",
+      "preparation": [
+        "Adapt ACCT, the job name and both class values to the training system.",
+        "Confirm UNIT=SYSDA is defined and permitted, or have the trainer supply the local SMS-compatible allocation. SPACE and DCB are a bounded preview for this tiny sequential temporary data set.",
+        "Submit the whole job so the temporary name remains within one job and is passed from STAGE to SHOW."
+      ],
+      "observations": [
+        "Compare SHOW/SYSUT2 with expected-bankflow-text.txt only after checking both steps' real execution evidence.",
+        "Map STAGE/SYSUT2 and SHOW/SYSUT1 to the same temporary data set while keeping their ddnames and step owners distinct.",
+        "This introductory job has no application return-code gate or restart policy. An unsuccessful STAGE invalidates the expected-flow conclusion even if a later step executes."
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "IBM: what the DD statement does",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=concepts-jcl-statements-what-does-dd-statement-do",
+      "context": "DD definitions bind program-facing logical names to data sets and describe attributes and disposition."
+    },
+    {
+      "title": "IBM: IEBGENER utility",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set",
+      "context": "IEBGENER uses SYSUT1 input, SYSUT2 output, SYSPRINT messages and SYSIN controls. A simple sequential copy can use dummy SYSIN."
+    },
+    {
+      "title": "IBM: IEBGENER SYSUT1 requirements",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statements-sysut1-dd-statement",
+      "context": "Dummy input requires an explicit record format and logical record length; the input block size must be available."
+    },
+    {
+      "title": "IBM: suppressing processing with DUMMY",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=control-processing-by-suppressing-processing",
+      "context": "Dummy reads immediately reach end of data; writes transmit no data; required DCB information may still be needed."
+    },
+    {
+      "title": "IBM: SYSOUT parameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statement-sysout-parameter",
+      "context": "SYSOUT defines a spool output data set and its output class; equal classes can group output with the job log."
+    },
+    {
+      "title": "IBM: job-control information on the output listing",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=reference-job-control-statements-output-listing",
+      "context": "MSGLEVEL=(1,1) requests detailed JCL and system processing information. It does not define copied payload streams."
+    },
+    {
+      "title": "IBM: temporary data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=set-temporary-data-sets",
+      "context": "Temporary data sets are job-local resources; SMS selection and end-of-job deletion apply."
+    },
+    {
+      "title": "IBM: DD parameter field",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=d-parameter-field-2",
+      "context": "DISP identifies data-set status and termination actions; SPACE requests new DASD space; the SYSOUT asterisk selects the JOB MSGCLASS."
+    },
+    {
+      "title": "IBM: IEBGENER SYSUT2 statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statements-sysut2-dd-statement",
+      "context": "A fixed unblocked input can be copied to FB output with a block size that is a multiple of LRECL."
+    },
+    {
+      "title": "IBM: preparing JCL samples",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=collection-preparing-use-jcl-samples-in-this",
+      "context": "Accounting, classes, device groups and SMS attributes must be adapted to the installation."
+    }
+  ]
+}

@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Db2 Module 04 · Tables, Keys &amp; Constraints · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · Db2</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All Db2 Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">Db2 Module 04</div>
+  <h1 class="main-title">Tables, Keys<br>&amp; Constraints</h1>
+  <p class="subtitle">Design private training tables that preserve the COBOL intake evidence and enforce the rules appropriate to accepted data.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#row-grain">Define one row before defining one table</a><a href="#keys-and-indexes">Trace a declared key to its enforcing index</a><a href="#parents-and-children">Enforce a relationship with a foreign key</a><a href="#accepted-projection">Load the recorded accepted transactions</a><a href="#diagnose-constraint">Isolate and diagnose a failed write</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Training setup</strong>
+    <p>Use the shared banking fixture before running any SQL in the lab. The supplied tables show the expected logical results.</p>
+    <a href="../Practice/bank-fixture/README.md">Banking fixture guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Describe a table&#x27;s row grain and choose a primary key, suitable alternate keys and column types.</li><li>Predict how NULL, a default and a named CHECK affect a proposed row.</li><li>Create parent and dependent tables and validate a nullable foreign-key lookup.</li><li>Build a constrained projection of the four recorded accepted transactions from the held banking fixture.</li><li>Read successful data evidence and diagnose which constraint rejected an intentionally invalid row.</li></ul></section>
+<section id="row-grain"><h2>Define one row before defining one table</h2><p>First describe what one row represents in terms of the banking work. The master snapshot contains one row per existing account. The intake contains one row per physical record delivered for the held batch. The saved outcome contains one decision for each input position. A row in the accepted projection describes an accepted input event. These descriptions explain which repeated values are legitimate and where a duplicate changes the meaning of the table.</p><p>Intake is a useful place to keep evidence that violates a downstream rule. Two records arrived with transaction ID 00000008 and both correspond to distinct input positions. A uniqueness restriction on the raw ID would prevent one record from arriving in the table and hide the reason the COBOL run rejected both occurrences. Source lines 8 and 9 remain independently traceable when the line position is the raw key. Module 04 keeps that intake and its outcome unchanged.</p><p>Physical order belongs in data if later work needs it. The value SOURCE_LINE carries the input position into the relational model. A row returned first by a client does not necessarily represent the first arriving record. Retain the source line when you select a narrower projection, then apply ORDER BY explicitly when producing an evidence table. Across multiple input files, add a batch or file identity to the grain before assuming a line number can serve as a key.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Relation</th><th>One row represents</th><th>Identity used in these labs</th></tr></thead><tbody><tr><td>Account master snapshot</td><td>One existing account</td><td>ACCOUNT_ID</td></tr><tr><td>Original intake</td><td>One physical record in the fixture</td><td>SOURCE_LINE</td></tr><tr><td>Original outcome</td><td>One decision for one input record</td><td>SOURCE_LINE</td></tr><tr><td>Accepted projection</td><td>One accepted event in the held batch</td><td>SOURCE_LINE and alternate TXN_ID</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-keys">IBM Db2 for z/OS Db2 keys</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS CREATE TABLE</a></p></section>
+<section id="types-and-missing"><h2>Map fixed records to typed SQL columns</h2><p>The original five-character account identifier and eight-character transaction identifier use positions that carry a stable string. Keep them as CHAR values in the practice tables. Converting an ID to numeric can remove leading zeros and can encourage arithmetic with what is actually an identifier. The account name varies in length after removing the source padding, so VARCHAR(20) stores the display name under the original width limit.</p><p>Money is stored as DECIMAL(9,2), which has nine digits of total precision and two digits after the decimal point. The fixture loader converted the digit positions into a decimal dollar amount. The original raw amount remains separately accessible for investigating malformed input. Line 12 has raw value 00000010X and a null parsed amount, while line 7 has a genuine zero. Those two facts answer different questions and lead to different reject reasons.</p><p>Plan which values must be present before choosing a column constraint. Every established account has an ID, a name and an opening balance in Lab 1. Every accepted event has a valid origin, a code and a positive amount in Lab 3. A deposit or withdrawal has no destination, so the destination may be null. The source fixture&#x27;s 00000 sentinel has already been mapped to SQL null for those destinations. The unknown supplied account 99999 remains a character code in intake.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS CREATE TABLE</a></p></section>
+<section id="keys-in-db2"><h2>Choose primary, alternate and composite keys</h2><p>A primary key identifies each row uniquely and uses columns declared NOT NULL in Db2 for z/OS. A table can have one primary key. Additional columns or groups of columns can form separately declared unique constraints when they identify rows in another way. In these Db2 declarations, columns of a UNIQUE constraint are also defined NOT NULL. Lab 2 shows this with operation code as the primary identifier and operation label as an alternate unique identifier.</p><p>Lab 3 uses SOURCE_LINE as the primary key and TXN_ID as an alternate key. This rule belongs to the accepted snapshot for the one held batch. It would require a documented global uniqueness guarantee before being applied to an entire history table. If business IDs are unique only inside a batch, the candidate key would include BATCH_ID and TXN_ID. Since arrival counters start again for a new batch, the physical key would likewise include BATCH_ID and SOURCE_LINE.</p><p>Composite keys compare the ordered components together. A repeated BATCH_ID is expected, and a repeated source line is expected across independent batches, while the combination can still uniquely identify a row. When declaring a composite foreign key, list the child data in the same correspondence as the parent key. Review the column order and compatible types before the load, since a pair with the same data types can still be semantically reversed.</p><div class="code-block"><div class="code-header"><span class="code-title">One key for a multi-batch intake design, on paper</span></div><pre>PRIMARY KEY (BATCH_ID, SOURCE_LINE)</pre></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-keys">IBM Db2 for z/OS Db2 keys</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS CREATE TABLE</a></p></section>
+<section id="keys-and-indexes"><h2>Trace a declared key to its enforcing index</h2><p>A key is the data contract. An index is a physical structure that Db2 can use to enforce uniqueness and obtain a particular access path. Db2 enforces a unique key through a unique index. That does not make every index a key declaration. An index used to retrieve transactions by operation code can allow duplicates, and ordering reported rows still calls for an explicit ORDER BY.</p><p>The course uses CREATE TABLE without an IN clause for its private tables. Db2 can choose implicit database and table-space placement under the site&#x27;s rules. For a table in an implicitly created table space, Db2 creates the indexes that enforce primary and unique keys. When a site instead creates tables in explicitly provisioned table spaces, the approved setup may need the enforcing indexes created separately before the tables are available. Capture the table and index names when diagnosing a failed load.</p><p>Constraint names make a change review and a diagnosis easier to follow. For example M04A_PK points to the lab account key and M04X_ID points to the alternate transaction identity. Names tell a maintainer which rule to look up, while catalog descriptions identify the columns, schema, and key sequence. An index name or identifier in a duplicate-key diagnostic can be correlated to that key through the catalog.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS CREATE TABLE</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-keys">IBM Db2 for z/OS Db2 keys</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-syskeycoluse">IBM Db2 for z/OS SYSKEYCOLUSE</a></p></section>
+<section id="defaults"><h2>Distinguish a default from a data rule</h2><p>A default supplies a value on a write when the column is omitted where a default is permitted, or the statement explicitly requests the default. Lab 2 defines REVIEW_STATE as CHAR(1) NOT NULL DEFAULT &#x27;N&#x27;. Its INSERT names SOURCE_LINE, RAW_OP and KNOWN_OP, leaving the state out. All three rows begin with N for new in that practice queue. A checked domain then confines the stored state to N or R for reviewed.</p><p>An explicit SQL NULL is a value request for an absent state. On this NOT NULL column, <code class="inline">NULL</code> attempts a state that the column rejects. A blank is a character value, which also fails the state CHECK. If an operator must explicitly mark a review as completed, the approved data change uses R and the applicable row predicate. A default cannot infer a decision about whether the raw input has passed the banking application.</p><p>Choose a default whose interpretation is the same for all statements that rely on it. A default opening balance of 0.00 would silently transform missing master data into an apparently valid balance. Lab 1 requires the balance to be supplied from the actual master. Account 30003 has an opening balance of 0.00 in that master, so the value survives the copy and the balance check. The copied balance still describes the source record.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-insert">IBM Db2 for z/OS INSERT</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS CREATE TABLE</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-407">IBM Db2 for z/OS SQLCODE -407</a></p></section>
+<section id="row-checks"><h2>Write checks for both values and missing data</h2><p>A CHECK is a search condition for the row being written. Db2 requires a check condition to evaluate true or unknown, and a false condition violates it. On a nullable AMOUNT column, AMOUNT &gt; 0.00 alone leaves a null value unknown. Combine NOT NULL and the numeric check when both presence and positivity are required. For a shape that allows missing values use IS NULL or IS NOT NULL to state exactly when the missing field is allowed.</p><p>The opening master and accepted event use different tests by design. The master opening value may be 0.00 in this training data. The amount of an accepted transaction must be above that threshold. A positive amount still says nothing about whether a debit is affordable at the instant of posting. Affordability needs the account state, the event sequence and transaction logic beyond a single row&#x27;s check condition.</p><p>Give a cross-column condition a name that describes its purpose and build it from complete branches. Lab 3 allows a transfer with a supplied destination different from its origin, or a deposit or withdrawal with no destination. Its origin and operation are required columns. The explicit TO_ACCOUNT presence test means a transfer with missing TO_ACCOUNT makes the transfer branch false even though the inequality against null alone would be unknown.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Proposed change</th><th>Rule that answers it</th><th>Result</th></tr></thead><tbody><tr><td>Account balance 0.00</td><td>OPENING_BALANCE &gt;= 0.00</td><td>Pass</td></tr><tr><td>Accepted amount 0.00</td><td>AMOUNT &gt; 0.00</td><td>Fail</td></tr><tr><td>Accepted amount NULL</td><td>AMOUNT NOT NULL</td><td>Fail</td></tr><tr><td>Transfer without destination</td><td>M04X_SHAPE</td><td>Fail</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS CREATE TABLE</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-545">IBM Db2 for z/OS SQLCODE -545</a></p></section>
+<section id="parents-and-children"><h2>Enforce a relationship with a foreign key</h2><p>A foreign key relates a dependent row to a unique parent key. When all components of the foreign key have values, those values must identify a parent row. The parent table can have many dependent rows referring to one of its keys. This is why enforcing a foreign key on a transaction origin does not prevent an account from being used for several different events and does not promise one event per account.</p><p>In Lab 2 the dependent KNOWN_OP may be null. The source operation X from line 10 has no recognized parent code. A left join yields a null confirmed code, while the review table keeps raw X for investigation. Lab 3 has a required origin and an independently nullable destination. A supplied destination of 99999 still has to match a parent account.</p><p>Populate parent keys before writing their dependent rows. Choose update and delete behavior from the business&#x27;s lifecycle rules. A relationship can block a parent deletion while active dependents remain, or under an explicitly chosen deletion rule can trigger additional changes. In a ledger-style design, review retention and foreign-key requirements before permitting deletion of an account with linked history. Use semantically correct outcomes rather than changing an enforcement rule just to complete a load.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=constraints-referential">IBM Db2 for z/OS referential constraints</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS CREATE TABLE</a></p></section>
+<section id="create-load-read"><h2>Create, load and verify an account snapshot</h2><p>Read the CREATE TABLE in Lab 1 from the inside out. First list column names, types and required values. Then read the separately named constraints. A successful CREATE creates an object with a definition yet the intended three rows still have to be loaded. The private table name is distinct from BANK_ACCOUNT so the lab can enforce and inspect its own rule without changing the original opening master.</p><p>INSERT INTO M04_ACCOUNT lists the target columns. The SELECT supplies data in corresponding positions. A target list documents the column mapping and makes review of later schema changes easier. The source SELECT can be read separately as a preflight to see its proposed keys and values. The last query reads the private target, so it verifies what was stored rather than simply repeating the source data.</p><p>If the run stops after CREATE and before the INSERT, a later SELECT can report an empty table even when the setup has partially succeeded. Capture which statement executed, its SQL diagnostics, and the state of the private table. A CREATE collision upon retry requires the original definition and the row population to be reviewed. Start a run with an unused practice name and the correct fixture resolution to make the new proof easier to reproduce.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS CREATE TABLE</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-insert">IBM Db2 for z/OS INSERT</a></p></section>
+<section id="operation-reference"><h2>Load reference codes and map incoming operations</h2><p>Lab 2 records the three allowed operation codes in a small parent table and gives each a descriptive label. The labels are useful to a reviewer and there is a unique key on each so accidentally assigning the same label to two codes is detectable. The definition is a deliberately narrow operation vocabulary for this controlled fixture. Add other codes to a maintained reference only when the owning application has defined how to interpret them.</p><p>The insert selects three actual fixture rows. Source lines 5 and 12 have known operation codes, transfer and deposit respectively. Line 10 contains X, which remains the raw operation in the review table. A left join identifies its missing reference without filtering the input row out. On the final SELECT, a second left join uses the stored confirmed code to return a label wherever one exists.</p><p>A recognized operation has limited meaning. Source line 5 still has an unknown destination and source line 12 still contains malformed amount data. The review state N is a workflow label initialized by a default and differs from the outcome R shown in BANK_OUTCOME. Keeping these fields independent gives the next analyst enough information to repeat the lookup and understand why known codes appear alongside rejected records.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-insert">IBM Db2 for z/OS INSERT</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=constraints-referential">IBM Db2 for z/OS referential constraints</a></p></section>
+<section id="accepted-projection"><h2>Load the recorded accepted transactions</h2><p>Lab 3 creates a parent with the original account identifiers and an accepted-event table with a stricter row contract. The insert joins BANK_TXN to BANK_OUTCOME on SOURCE_LINE and selects status A. That join deliberately uses the input&#x27;s physical identity. A join on the repeated business ID could multiply rows or connect the wrong result in a design that retains a row for every original input.</p><p>The query returns exactly four rows at positions 1, 2, 3 and 11. The first is a transfer from account 10001 to account 20002. The two deposits and one withdrawal carry null destinations. The validation decisions already exist in the COBOL run&#x27;s audit and reject output. The table constraints check that the approved rows also meet the declared SQL shape and reject a future invalid attempt on that table.</p><p>A test of the strict table should violate one named rule at a time. A duplicate transaction ID can use a new line number and otherwise valid values, with the rule name and diagnostic preserved. A missing-origin or unknown-origin test should use a new line and ID to isolate the presence or FK rule. A same-account transfer can use two existing account references and a positive amount to isolate the cross-column check. Treat these tests as separate from the supplied successful load.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-insert">IBM Db2 for z/OS INSERT</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS CREATE TABLE</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=constraints-referential">IBM Db2 for z/OS referential constraints</a></p></section>
+<section id="limits"><h2>Keep balance and batch controls in their proper scope</h2><p>Table constraints reject defects in individual data changes or disallowed relationships. They do not recreate the event history from before-images and after-images. Both accounts can exist and differ while a debit is unaffordable because other events already changed its balance. A transfer may also require two coordinated postings. Modules 05 and later build on these conditions by dealing with multiple data changes and their unit of work.</p><p>The held run has 12 inputs, 4 recorded accepted events and 8 rejects. Both duplicate-ID rows stay in the original data, although neither enters the constrained accepted table. Line 7 remains a parsed zero and line 12 remains a failed parse. These evidence rows are part of reconciliation even though inserting them as accepted data would violate the shape, amount or verified input selection.</p><p>A complete design keeps both the application and data safeguards observable. Check the expected event counts, confirm the input records that were selected, and retain the referential and shape rules used for the accepted snapshot. A loaded snapshot does not release the held proposal or post its amounts. The proposed closing control total remains 1673.45 according to the original batch evidence.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=constraints-referential">IBM Db2 for z/OS referential constraints</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS CREATE TABLE</a></p></section>
+<section id="catalog-and-change"><h2>Verify the actual definition and plan changes</h2><p>Use the Db2 catalog with training authority to separate the definition you intended from the objects that were actually created. Inspect SYSIBM.SYSCOLUMNS for column definitions, SYSIBM.SYSTABCONST for declared primary and unique constraints, and SYSIBM.SYSKEYCOLUSE for the columns and order of those keys. Foreign-key relations can be checked through SYSIBM.SYSRELS. Always include the actual training schema in a catalog inquiry so results from other learners do not get mixed.</p><p>Before adding a constraint to an existing installation, profile the stored rows for duplicates, missing values, unknown parents and failed check conditions. An ALTER can have dependencies on supporting indexes and on existing table-space states. The exact behavior depends on the clause and the defined check options. Use the site-approved DDL change process and the reference for that clause. CHECK DATA is one available utility for reviewing declared constraints on data where applicable.</p><p>The optional catalog query below is a Db2 host activity, independent of the three lab outputs. Replace ZTRAIN with the authorized schema. Compare M04X_PK and M04X_ID against SOURCE_LINE and TXN_ID respectively after Lab 3 has completed and the DDL is visible to your query. Save the object qualifier and the key column sequence with the evidence.</p><div class="code-block"><div class="code-header"><span class="code-title">Optional Db2 catalog inspection</span></div><pre>SELECT CONSTNAME, COLSEQ, COLNAME
+FROM SYSIBM.SYSKEYCOLUSE
+WHERE TBCREATOR = &#x27;ZTRAIN&#x27; AND TBNAME = &#x27;M04_ACCEPTED&#x27;
+ORDER BY CONSTNAME, COLSEQ;</pre></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-catalog-table-spaces">IBM Db2 for z/OS catalog tables and table spaces</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-syskeycoluse">IBM Db2 for z/OS SYSKEYCOLUSE</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-alter-table">IBM Db2 for z/OS ALTER TABLE</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=utilities-check-data">IBM Db2 for z/OS CHECK DATA</a></p></section>
+<section id="diagnose-constraint"><h2>Isolate and diagnose a failed write</h2><p>Keep the statement identity and full SQL diagnostic together when checking a rejected write. Db2 SQLCODE -803 identifies a duplicate value in a unique structure, -530 can identify a missing parent for a foreign key on insert or update, -407 can report a null assigned to a required column, and -545 identifies a table check constraint violation. The diagnostic identifies the database rule involved and still needs to be matched to the attempted row.</p><p>When more than one condition is invalid it is unhelpful to predict which will appear first. Give each optional test a unique source identity and an otherwise valid candidate row so that it targets one rule. If diagnosing a -530 from an origin account, query the relevant parent table in the same schema and compare the exact key. When the code is -803, identify the index columns and check for both an existing target row and repeated input keys.</p><p>Run a deliberate failure only as a separate exercise after collecting the successful lab evidence. Follow the training tool&#x27;s error handling and transaction settings, and inspect the actual result after an unexpected failure before proceeding. Prior successful statements may have different persistence depending on how the tool commits. Keep the failed input, messages and final readback together so another learner can repeat the test with the same definition and data.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Db2 diagnostic</th><th>Isolated test</th><th>What to inspect</th></tr></thead><tbody><tr><td>-803</td><td>Repeat TXN_ID with a fresh line</td><td>Unique key or enforcing index</td></tr><tr><td>-530</td><td>Use missing account 99999 as a required origin</td><td>Parent key and training schema</td></tr><tr><td>-407</td><td>Supply NULL for a required account name</td><td>Column and source mapping</td></tr><tr><td>-545</td><td>Use a negative opening balance</td><td>Named CHECK and attempted value</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-803">IBM Db2 for z/OS SQLCODE -803</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=codes-530">IBM Db2 for z/OS SQLCODE -530</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-407">IBM Db2 for z/OS SQLCODE -407</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-545">IBM Db2 for z/OS SQLCODE -545</a></p></section>
+<section id="repeatable-evidence"><h2>Capture enough evidence to repeat the labs</h2><p>Start each lab with the expected source and fresh module-specific tables under the approved training schema. Each script populates its own private objects. On a tool that executes scripts as a batch, confirm the SQL terminator and keep the same object-name resolution for all statements. With separate preparation and execution sessions, check that the fixture and referenced parent definitions are available where the lab is running.</p><p>Keep the readback from each script with the original inputs and the statement diagnostic. Lab 1 has three account rows including the zero opening balance. Lab 2 has three source lines, with raw X visible on line 10 and null confirmed code and label. Lab 3 has four rows in physical sequence, and only its transfer has a destination. Each output answers a distinct design question even though the scripts draw from the same dataset.</p><p>For a fresh repeat use unused practice names in an approved schema and keep the existing fixture intact. If a site requires instructor-managed cleanup, record the object dependencies so dependent test tables can be handled in the proper order. A local result checker can execute the portable DDL and verify row content, with foreign-key checking enabled. Host authority, placement, SQLCODE details and DDL behavior still belong in the Db2 for z/OS execution evidence.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS CREATE TABLE</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-insert">IBM Db2 for z/OS INSERT</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <p>Predict the result, then trace the source and compare each row. The first two labs isolate concepts and the third brings them together.</p>
+  <p>The labs create private M04_ tables. Use fresh names in your approved training schema and keep the BANK_ fixture tables available as inputs. Check statement diagnostics before comparing the last SELECT.</p>
+  <div class="download-row">
+    <a href="../Practice/module04/README.md">Module practice guide</a>
+    <a download href="../Practice/bank-fixture/setup.sql">Download shared setup SQL</a>
+  </div>
+  <article class="job-section" id="DB04L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Give the account master an enforceable key</h3>
+  <p class="job-goal">Create an independent account snapshot and load all three opening master rows. Read the column definitions and the named key and balance rules, then compare the stored rows with the source master.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use a fresh training schema or provision fresh module-specific table names consistently. Resolve the shared BANK_* names to the training fixture and treat those tables as read-only.</li><li>Check that M04_ACCOUNT is new, that the training ID can create and populate the practice object and that it has SELECT authority on BANK_ACCOUNT. Determine the expected result from the fixture before running.</li></ul>
+  <div class="download-row"><a download href="../labs/module04/DB04L01_ACCOUNT.sql">Download DB04L01_ACCOUNT.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB04L01_ACCOUNT.sql</span></div>
+  <pre data-source="DB04L01_ACCOUNT.sql">CREATE TABLE M04_ACCOUNT (
+    ACCOUNT_ID CHAR(5) NOT NULL,
+    ACCOUNT_NAME VARCHAR(20) NOT NULL,
+    OPENING_BALANCE DECIMAL(9,2) NOT NULL,
+    CONSTRAINT M04A_PK PRIMARY KEY (ACCOUNT_ID),
+    CONSTRAINT M04A_BAL CHECK (OPENING_BALANCE &gt;= 0.00)
+);
+INSERT INTO M04_ACCOUNT (ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE)
+SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE
+FROM BANK_ACCOUNT;
+SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE
+FROM M04_ACCOUNT
+ORDER BY ACCOUNT_ID;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB04L01_ACCOUNT.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">CREATE TABLE M04_ACCOUNT (</td><td>Start the definition of the new private M04_ACCOUNT table, with one row per account.</td></tr><tr><td>2</td><td class="source-line">    ACCOUNT_ID CHAR(5) NOT NULL,</td><td>Preserve the five-character account identifier and require a value.</td></tr><tr><td>3</td><td class="source-line">    ACCOUNT_NAME VARCHAR(20) NOT NULL,</td><td>Store a varying-length display name of up to twenty characters and require a value.</td></tr><tr><td>4</td><td class="source-line">    OPENING_BALANCE DECIMAL(9,2) NOT NULL,</td><td>Store opening dollars with precision nine and scale two, and require an amount.</td></tr><tr><td>5</td><td class="source-line">    CONSTRAINT M04A_PK PRIMARY KEY (ACCOUNT_ID),</td><td>Name the primary-key constraint M04A_PK and enforce a unique account ID per row.</td></tr><tr><td>6</td><td class="source-line">    CONSTRAINT M04A_BAL CHECK (OPENING_BALANCE &gt;= 0.00)</td><td>Name the M04A_BAL constraint and allow opening balances of zero and above in this teaching table.</td></tr><tr><td>7</td><td class="source-line">);</td><td>Close and terminate the CREATE TABLE statement. At this point it defines an empty table.</td></tr><tr><td>8</td><td class="source-line">INSERT INTO M04_ACCOUNT (ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE)</td><td>Name the three receiving columns explicitly in their result order.</td></tr><tr><td>9</td><td class="source-line">SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE</td><td>Select the values for those three columns in exactly the same positional order.</td></tr><tr><td>10</td><td class="source-line">FROM BANK_ACCOUNT;</td><td>Read the three original accounts from BANK_ACCOUNT to complete the insert.</td></tr><tr><td>11</td><td class="source-line">SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE</td><td>Project the three columns from the loaded private object for a content check.</td></tr><tr><td>12</td><td class="source-line">FROM M04_ACCOUNT</td><td>Verify the result from M04_ACCOUNT, the target of the insert.</td></tr><tr><td>13</td><td class="source-line">ORDER BY ACCOUNT_ID;</td><td>Order the reported rows by their character key and end the lab.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Three accounts in ID order with opening balances 1000.00, 500.00 and 0.00. Their combined opening balance is 1500.00.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-account.txt</span></div>
+  <pre data-expected="expected-account.txt">ACCOUNT_ID|ACCOUNT_NAME|OPENING_BALANCE
+10001|Grace Hopper|1000.00
+20002|Alan Turing|500.00
+30003|Ada Lovelace|0.00
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module04/expected-account.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Distinguish successful table creation and INSERT diagnostics from the three-row result of the final SELECT.</li><li>Account 30003 demonstrates that exactly 0.00 passes the nonnegative opening snapshot rule. The deposit or withdrawal amount has a different business rule.</li><li>Compare character IDs, names and amounts with the original master. A CREATE TABLE collision on rerun means the first object&#x27;s existence must be checked.</li></ul>
+</article>
+<article class="job-section" id="DB04L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Use a nullable foreign key without losing raw evidence</h3>
+  <p class="job-goal">Define a small reference table of the fixture operation codes and a review table that can preserve an unknown raw code. Compare the confirmed code, the descriptive look-up and the default review state.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use a fresh training schema or provision fresh module-specific table names consistently. Resolve the shared BANK_* names to the training fixture and treat those tables as read-only.</li><li>Use new M04_OPERATION and M04_REVIEW names in the selected training schema. Verify that the approved account can create both tables and the foreign key, and insert the reference rows before loading the dependent rows.</li></ul>
+  <div class="download-row"><a download href="../labs/module04/DB04L02_REVIEW.sql">Download DB04L02_REVIEW.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB04L02_REVIEW.sql</span></div>
+  <pre data-source="DB04L02_REVIEW.sql">CREATE TABLE M04_OPERATION (
+    OP_CODE CHAR(1) NOT NULL,
+    OP_NAME VARCHAR(12) NOT NULL,
+    CONSTRAINT M04O_PK PRIMARY KEY (OP_CODE),
+    CONSTRAINT M04O_NAME UNIQUE (OP_NAME)
+);
+INSERT INTO M04_OPERATION (OP_CODE, OP_NAME) VALUES (&#x27;D&#x27;, &#x27;DEPOSIT&#x27;);
+INSERT INTO M04_OPERATION (OP_CODE, OP_NAME) VALUES (&#x27;T&#x27;, &#x27;TRANSFER&#x27;);
+INSERT INTO M04_OPERATION (OP_CODE, OP_NAME) VALUES (&#x27;W&#x27;, &#x27;WITHDRAWAL&#x27;);
+CREATE TABLE M04_REVIEW (
+    SOURCE_LINE INTEGER NOT NULL,
+    RAW_OP CHAR(1) NOT NULL,
+    KNOWN_OP CHAR(1),
+    REVIEW_STATE CHAR(1) NOT NULL DEFAULT &#x27;N&#x27;,
+    CONSTRAINT M04R_PK PRIMARY KEY (SOURCE_LINE),
+    CONSTRAINT M04R_OP FOREIGN KEY (KNOWN_OP)
+        REFERENCES M04_OPERATION (OP_CODE),
+    CONSTRAINT M04R_STATE CHECK (REVIEW_STATE IN (&#x27;N&#x27;, &#x27;R&#x27;))
+);
+INSERT INTO M04_REVIEW (SOURCE_LINE, RAW_OP, KNOWN_OP)
+SELECT T.SOURCE_LINE, T.OPERATION, O.OP_CODE
+FROM BANK_TXN AS T
+LEFT JOIN M04_OPERATION AS O ON O.OP_CODE = T.OPERATION
+WHERE T.SOURCE_LINE IN (5, 10, 12);
+SELECT R.SOURCE_LINE, R.RAW_OP, R.KNOWN_OP, O.OP_NAME, R.REVIEW_STATE
+FROM M04_REVIEW AS R
+LEFT JOIN M04_OPERATION AS O ON O.OP_CODE = R.KNOWN_OP
+ORDER BY R.SOURCE_LINE;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB04L02_REVIEW.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">CREATE TABLE M04_OPERATION (</td><td>Start the reference table for one row per recognized banking operation.</td></tr><tr><td>2</td><td class="source-line">    OP_CODE CHAR(1) NOT NULL,</td><td>Store the one-character operation code, which must have a value.</td></tr><tr><td>3</td><td class="source-line">    OP_NAME VARCHAR(12) NOT NULL,</td><td>Store the required display label with enough length for WITHDRAWAL.</td></tr><tr><td>4</td><td class="source-line">    CONSTRAINT M04O_PK PRIMARY KEY (OP_CODE),</td><td>Name the primary key and prevent duplicate operation codes.</td></tr><tr><td>5</td><td class="source-line">    CONSTRAINT M04O_NAME UNIQUE (OP_NAME)</td><td>Name an alternate unique key so each nonnull operation label identifies at most one reference row.</td></tr><tr><td>6</td><td class="source-line">);</td><td>Complete the definition before loading the parent rows.</td></tr><tr><td>7</td><td class="source-line">INSERT INTO M04_OPERATION (OP_CODE, OP_NAME) VALUES (&#x27;D&#x27;, &#x27;DEPOSIT&#x27;);</td><td>Load the deposit code from the banking operation vocabulary.</td></tr><tr><td>8</td><td class="source-line">INSERT INTO M04_OPERATION (OP_CODE, OP_NAME) VALUES (&#x27;T&#x27;, &#x27;TRANSFER&#x27;);</td><td>Load the transfer code.</td></tr><tr><td>9</td><td class="source-line">INSERT INTO M04_OPERATION (OP_CODE, OP_NAME) VALUES (&#x27;W&#x27;, &#x27;WITHDRAWAL&#x27;);</td><td>Load the withdrawal code and finish populating the reference table.</td></tr><tr><td>10</td><td class="source-line">CREATE TABLE M04_REVIEW (</td><td>Start a dependent review table at the original source-line grain.</td></tr><tr><td>11</td><td class="source-line">    SOURCE_LINE INTEGER NOT NULL,</td><td>Require the captured one-based physical source position.</td></tr><tr><td>12</td><td class="source-line">    RAW_OP CHAR(1) NOT NULL,</td><td>Preserve the incoming operation byte even when its value is unknown to the reference.</td></tr><tr><td>13</td><td class="source-line">    KNOWN_OP CHAR(1),</td><td>Allow null in the confirmed code field when the raw operation cannot be mapped.</td></tr><tr><td>14</td><td class="source-line">    REVIEW_STATE CHAR(1) NOT NULL DEFAULT &#x27;N&#x27;,</td><td>Give omitted review states the value N for new and require a nonnull stored state.</td></tr><tr><td>15</td><td class="source-line">    CONSTRAINT M04R_PK PRIMARY KEY (SOURCE_LINE),</td><td>Use source position as the review row&#x27;s primary key.</td></tr><tr><td>16</td><td class="source-line">    CONSTRAINT M04R_OP FOREIGN KEY (KNOWN_OP)</td><td>Name the foreign key on KNOWN_OP, the confirmed code rather than the raw byte.</td></tr><tr><td>17</td><td class="source-line">        REFERENCES M04_OPERATION (OP_CODE),</td><td>Point the foreign key to the primary reference code. A nonnull confirmed code must have a matching parent row.</td></tr><tr><td>18</td><td class="source-line">    CONSTRAINT M04R_STATE CHECK (REVIEW_STATE IN (&#x27;N&#x27;, &#x27;R&#x27;))</td><td>Limit the private workflow state to N for new or R for reviewed.</td></tr><tr><td>19</td><td class="source-line">);</td><td>Close the definition of the child table.</td></tr><tr><td>20</td><td class="source-line">INSERT INTO M04_REVIEW (SOURCE_LINE, RAW_OP, KNOWN_OP)</td><td>Name three loaded columns and omit REVIEW_STATE so the default applies.</td></tr><tr><td>21</td><td class="source-line">SELECT T.SOURCE_LINE, T.OPERATION, O.OP_CODE</td><td>Select the source position and raw byte with the confirmed code from the look-up.</td></tr><tr><td>22</td><td class="source-line">FROM BANK_TXN AS T</td><td>Use the original BANK_TXN input rows as the source of evidence.</td></tr><tr><td>23</td><td class="source-line">LEFT JOIN M04_OPERATION AS O ON O.OP_CODE = T.OPERATION</td><td>Preserve selected input rows even when their raw codes have no reference match. The unmatched code projects as SQL null.</td></tr><tr><td>24</td><td class="source-line">WHERE T.SOURCE_LINE IN (5, 10, 12);</td><td>Choose one transfer, the unknown operation and the malformed-amount deposit for this focused demonstration.</td></tr><tr><td>25</td><td class="source-line">SELECT R.SOURCE_LINE, R.RAW_OP, R.KNOWN_OP, O.OP_NAME, R.REVIEW_STATE</td><td>Return the stored source identity, both operation fields, the related label and the defaulted state.</td></tr><tr><td>26</td><td class="source-line">FROM M04_REVIEW AS R</td><td>Read the three rows from the review table just populated.</td></tr><tr><td>27</td><td class="source-line">LEFT JOIN M04_OPERATION AS O ON O.OP_CODE = R.KNOWN_OP</td><td>Keep each review row even if no parent label can be joined to it.</td></tr><tr><td>28</td><td class="source-line">ORDER BY R.SOURCE_LINE;</td><td>Make the display order deterministic by ordering on each row&#x27;s source position.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Three lines in source order. Line 5 resolves T to TRANSFER and line 12 resolves D to DEPOSIT. Line 10 keeps raw X, has NULL in KNOWN_OP and OP_NAME, and remains visible. All three new rows have REVIEW_STATE N.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-review.txt</span></div>
+  <pre data-expected="expected-review.txt">SOURCE_LINE|RAW_OP|KNOWN_OP|OP_NAME|REVIEW_STATE
+5|T|T|TRANSFER|N
+10|X|NULL|NULL|N
+12|D|D|DEPOSIT|N
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module04/expected-review.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Line 10 preserves the X in RAW_OP while the validated FK column and its joined label are null.</li><li>Line 5 is a known operation with an unknown destination. Line 12 has a known operation and a malformed amount. Neither property makes the full transaction acceptable.</li><li>Review state N comes from the omitted target column&#x27;s default. This local workflow flag is separate from the capstone&#x27;s accepted and rejected outcomes.</li></ul>
+</article>
+<article class="job-section" id="DB04L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Define a constrained snapshot of accepted input</h3>
+  <p class="job-goal">Use the held run&#x27;s saved decisions to select the four accepted events. Load their source identities and values into a table with primary and alternate keys, two account foreign keys and rules for amount and transaction shape.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use a fresh training schema or provision fresh module-specific table names consistently. Resolve the shared BANK_* names to the training fixture and treat those tables as read-only.</li><li>Use new M04_POST_ACCOUNT and M04_ACCEPTED names. Check the expected accepted positions in BANK_OUTCOME and keep the account parent setup before the dependent load.</li></ul>
+  <div class="download-row"><a download href="../labs/module04/DB04L03_ACCEPTED.sql">Download DB04L03_ACCEPTED.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB04L03_ACCEPTED.sql</span></div>
+  <pre data-source="DB04L03_ACCEPTED.sql">CREATE TABLE M04_POST_ACCOUNT (
+    ACCOUNT_ID CHAR(5) NOT NULL,
+    CONSTRAINT M04P_PK PRIMARY KEY (ACCOUNT_ID)
+);
+INSERT INTO M04_POST_ACCOUNT (ACCOUNT_ID)
+SELECT ACCOUNT_ID FROM BANK_ACCOUNT;
+CREATE TABLE M04_ACCEPTED (
+    SOURCE_LINE INTEGER NOT NULL,
+    TXN_ID CHAR(8) NOT NULL,
+    OPERATION CHAR(1) NOT NULL,
+    FROM_ACCOUNT CHAR(5) NOT NULL,
+    TO_ACCOUNT CHAR(5),
+    AMOUNT DECIMAL(9,2) NOT NULL,
+    CONSTRAINT M04X_PK PRIMARY KEY (SOURCE_LINE),
+    CONSTRAINT M04X_ID UNIQUE (TXN_ID),
+    CONSTRAINT M04X_ORIGIN FOREIGN KEY (FROM_ACCOUNT)
+        REFERENCES M04_POST_ACCOUNT (ACCOUNT_ID),
+    CONSTRAINT M04X_DEST FOREIGN KEY (TO_ACCOUNT)
+        REFERENCES M04_POST_ACCOUNT (ACCOUNT_ID),
+    CONSTRAINT M04X_AMOUNT CHECK (AMOUNT &gt; 0.00),
+    CONSTRAINT M04X_SHAPE CHECK (
+        (OPERATION = &#x27;T&#x27; AND TO_ACCOUNT IS NOT NULL
+         AND FROM_ACCOUNT &lt;&gt; TO_ACCOUNT)
+        OR (OPERATION IN (&#x27;D&#x27;, &#x27;W&#x27;) AND TO_ACCOUNT IS NULL)
+    )
+);
+INSERT INTO M04_ACCEPTED
+    (SOURCE_LINE, TXN_ID, OPERATION, FROM_ACCOUNT, TO_ACCOUNT, AMOUNT)
+SELECT T.SOURCE_LINE, T.TXN_ID, T.OPERATION, T.FROM_ACCOUNT,
+       T.TO_ACCOUNT, T.AMOUNT
+FROM BANK_TXN AS T
+JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE
+WHERE O.STATUS = &#x27;A&#x27;;
+SELECT SOURCE_LINE, TXN_ID, OPERATION, FROM_ACCOUNT, TO_ACCOUNT, AMOUNT
+FROM M04_ACCEPTED
+ORDER BY SOURCE_LINE;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB04L03_ACCEPTED.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">CREATE TABLE M04_POST_ACCOUNT (</td><td>Create a narrow parent-reference table for the cumulative lab.</td></tr><tr><td>2</td><td class="source-line">    ACCOUNT_ID CHAR(5) NOT NULL,</td><td>Store the original identifiers as required character values.</td></tr><tr><td>3</td><td class="source-line">    CONSTRAINT M04P_PK PRIMARY KEY (ACCOUNT_ID)</td><td>Give the reference a primary key so either account role can use it as a target.</td></tr><tr><td>4</td><td class="source-line">);</td><td>Finish creating the parent before loading its values.</td></tr><tr><td>5</td><td class="source-line">INSERT INTO M04_POST_ACCOUNT (ACCOUNT_ID)</td><td>Declare the one receiving account column.</td></tr><tr><td>6</td><td class="source-line">SELECT ACCOUNT_ID FROM BANK_ACCOUNT;</td><td>Copy all three IDs from the original read-only master.</td></tr><tr><td>7</td><td class="source-line">CREATE TABLE M04_ACCEPTED (</td><td>Start the constrained table for the held batch&#x27;s accepted projection.</td></tr><tr><td>8</td><td class="source-line">    SOURCE_LINE INTEGER NOT NULL,</td><td>Require the original physical line position for tracing to source.</td></tr><tr><td>9</td><td class="source-line">    TXN_ID CHAR(8) NOT NULL,</td><td>Require the eight-character transaction ID, including leading zeros.</td></tr><tr><td>10</td><td class="source-line">    OPERATION CHAR(1) NOT NULL,</td><td>Require the operation code needed for the row-shape rule.</td></tr><tr><td>11</td><td class="source-line">    FROM_ACCOUNT CHAR(5) NOT NULL,</td><td>Require the originating account as a character identifier.</td></tr><tr><td>12</td><td class="source-line">    TO_ACCOUNT CHAR(5),</td><td>Allow a null destination for operations with no destination.</td></tr><tr><td>13</td><td class="source-line">    AMOUNT DECIMAL(9,2) NOT NULL,</td><td>Store a required exact amount at two decimal places.</td></tr><tr><td>14</td><td class="source-line">    CONSTRAINT M04X_PK PRIMARY KEY (SOURCE_LINE),</td><td>Label the physical source-line primary key. Each line can appear once in this projection.</td></tr><tr><td>15</td><td class="source-line">    CONSTRAINT M04X_ID UNIQUE (TXN_ID),</td><td>Enforce a second candidate key on transaction ID within this one-batch table.</td></tr><tr><td>16</td><td class="source-line">    CONSTRAINT M04X_ORIGIN FOREIGN KEY (FROM_ACCOUNT)</td><td>Define the mandatory origin&#x27;s foreign key.</td></tr><tr><td>17</td><td class="source-line">        REFERENCES M04_POST_ACCOUNT (ACCOUNT_ID),</td><td>Point origin IDs at the private account parent table.</td></tr><tr><td>18</td><td class="source-line">    CONSTRAINT M04X_DEST FOREIGN KEY (TO_ACCOUNT)</td><td>Define an independent foreign key for a supplied destination.</td></tr><tr><td>19</td><td class="source-line">        REFERENCES M04_POST_ACCOUNT (ACCOUNT_ID),</td><td>Point any nonnull destination IDs at the same account parent table.</td></tr><tr><td>20</td><td class="source-line">    CONSTRAINT M04X_AMOUNT CHECK (AMOUNT &gt; 0.00),</td><td>Require a positive amount, with the column&#x27;s NOT NULL covering the unknown value case.</td></tr><tr><td>21</td><td class="source-line">    CONSTRAINT M04X_SHAPE CHECK (</td><td>Begin the named check that couples an operation with its allowed account shape.</td></tr><tr><td>22</td><td class="source-line">        (OPERATION = &#x27;T&#x27; AND TO_ACCOUNT IS NOT NULL</td><td>For a transfer, require a nonnull destination so the comparison can validate it.</td></tr><tr><td>23</td><td class="source-line">         AND FROM_ACCOUNT &lt;&gt; TO_ACCOUNT)</td><td>Require different origin and destination IDs on the transfer branch.</td></tr><tr><td>24</td><td class="source-line">        OR (OPERATION IN (&#x27;D&#x27;, &#x27;W&#x27;) AND TO_ACCOUNT IS NULL)</td><td>For deposits and withdrawals, require a null destination. Other operation codes satisfy neither branch.</td></tr><tr><td>25</td><td class="source-line">    )</td><td>Close the table check constraint.</td></tr><tr><td>26</td><td class="source-line">);</td><td>Finish the constrained target definition.</td></tr><tr><td>27</td><td class="source-line">INSERT INTO M04_ACCEPTED</td><td>Begin the insert into the accepted projection table.</td></tr><tr><td>28</td><td class="source-line">    (SOURCE_LINE, TXN_ID, OPERATION, FROM_ACCOUNT, TO_ACCOUNT, AMOUNT)</td><td>Enumerate all six receiving columns in order.</td></tr><tr><td>29</td><td class="source-line">SELECT T.SOURCE_LINE, T.TXN_ID, T.OPERATION, T.FROM_ACCOUNT,</td><td>Project the first four corresponding transaction values, starting with the traceable line position.</td></tr><tr><td>30</td><td class="source-line">       T.TO_ACCOUNT, T.AMOUNT</td><td>Project destination and amount into their named target columns last.</td></tr><tr><td>31</td><td class="source-line">FROM BANK_TXN AS T</td><td>Use the complete original transaction fixture as the input stream.</td></tr><tr><td>32</td><td class="source-line">JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE</td><td>Match recorded outcomes by source line, preserving the distinction between duplicate business IDs.</td></tr><tr><td>33</td><td class="source-line">WHERE O.STATUS = &#x27;A&#x27;;</td><td>Use the accepted outcome code from the COBOL run to determine which rows to load.</td></tr><tr><td>34</td><td class="source-line">SELECT SOURCE_LINE, TXN_ID, OPERATION, FROM_ACCOUNT, TO_ACCOUNT, AMOUNT</td><td>Project the stored constrained values for the final evidence table.</td></tr><tr><td>35</td><td class="source-line">FROM M04_ACCEPTED</td><td>Read the accepted snapshot created by this lab.</td></tr><tr><td>36</td><td class="source-line">ORDER BY SOURCE_LINE;</td><td>Restore arrival sequence for the four accepted source records and end the script.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Four rows at original source positions 1, 2, 3 and 11. Only the transfer on line 1 has a destination. Both occurrences of rejected transaction 00000008 remain solely in the shared input and outcome evidence.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-accepted.txt</span></div>
+  <pre data-expected="expected-accepted.txt">SOURCE_LINE|TXN_ID|OPERATION|FROM_ACCOUNT|TO_ACCOUNT|AMOUNT
+1|00000003|T|10001|20002|200.00
+2|00000001|D|10001|NULL|100.00
+3|00000002|W|20002|NULL|50.00
+11|00000010|D|30003|NULL|123.45
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module04/expected-accepted.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>The result confirms the key and row-shape contract for selected accepted transactions. The INSERT source selects decisions already recorded by COBOL.</li><li>Source lines 8 and 9 both keep transaction ID 00000008 in BANK_TXN. No uniqueness rule in M04_ACCEPTED changes this input.</li><li>The four rows describe transfers, deposits and withdrawals with their original amounts. The lab does not update a balance or release the held batch.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Try each task with the banking fixture or on paper before opening its self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. State the grain</h3>
+  <p>Describe one row in BANK_ACCOUNT, BANK_TXN, BANK_OUTCOME and M04_ACCEPTED. Identify the columns that preserve a reliable link back to raw intake.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>BANK_ACCOUNT has one account per ACCOUNT_ID, BANK_TXN has one raw input per SOURCE_LINE, BANK_OUTCOME has one recorded decision per SOURCE_LINE, and M04_ACCEPTED has one accepted event per SOURCE_LINE. The last three can be compared at original source-line grain.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Protect the duplicate evidence</h3>
+  <p>Use the held fixture to explain what would happen if TXN_ID alone were the primary key of raw intake. List the input lines affected.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Source lines 8 and 9 both use 00000008. A key on TXN_ID would reject one arrival or cause the load to fail, depending on the insertion approach. Keeping SOURCE_LINE as the raw key preserves both rejected records.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Carry the design to multiple files</h3>
+  <p>Design the key for a collection that combines several banking batches with line numbers restarting at 1. The business ID is unique only within the accepted items of the same batch.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Use (BATCH_ID, SOURCE_LINE) for physical identity, and a separate unique constraint on (BATCH_ID, TXN_ID) in the accepted table when the business guarantees within-batch uniqueness. The raw intake still preserves duplicate transaction IDs in each batch.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Predict the opening balance check</h3>
+  <p>Compare opening balances 0.00, -0.01 and NULL as hypothetical values for a new M04_ACCOUNT row. Which rule allows or rejects each value?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>0.00 passes CHECK (OPENING_BALANCE &gt;= 0.00). -0.01 fails M04A_BAL. NULL fails NOT NULL, which matters because a check comparison with NULL evaluates to unknown.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Plan the insert target mapping</h3>
+  <p>In Lab 1, imagine the SELECT supplies OPENING_BALANCE immediately after ACCOUNT_ID. Which column order should the receiving list then use? Why avoid relying on implicit assignment?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Use (ACCOUNT_ID, OPENING_BALANCE, ACCOUNT_NAME) to match the SELECT by position, or restore the original SELECT order. SQL does positional assignment from the query. A matching result label alone cannot redirect values between target columns.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Explain a default result</h3>
+  <p>Before Lab 2&#x27;s load, predict REVIEW_STATE for the three rows. On paper compare omitting that column, explicitly supplying &#x27;R&#x27;, explicitly supplying NULL and explicitly supplying a blank.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Omission yields N for all three rows. R is valid and would store R. NULL fails NOT NULL and a blank fails the check that allows only N and R.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Trace an unknown operation</h3>
+  <p>Follow original source line 10 through the first Lab 2 left join, the INSERT and the final SELECT. Predict its output row.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The source operation is X and has no parent. The INSERT stores RAW_OP X, KNOWN_OP SQL null and default state N. The final join keeps its row with a null label. The output is 10|X|NULL|NULL|N.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Recognize an operation without approving it</h3>
+  <p>Compare what Lab 2 reports about source lines 5 and 12 with the original COBOL reject evidence. Name the remaining fault in each one.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The review table resolves T on line 5, which has an unknown destination 99999. It resolves D on line 12, which has malformed raw amount 00000010X. Operation matching alone leaves both reject reasons intact.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Name the parent and dependent sides</h3>
+  <p>Identify the two foreign-key roles in Lab 3. Predict the behavior if the approved transfer supplies destination 99999, and if a deposit keeps its original null destination.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>FROM_ACCOUNT and TO_ACCOUNT separately reference M04_POST_ACCOUNT.ACCOUNT_ID. A supplied 99999 lacks a parent and violates M04X_DEST. A null deposit destination satisfies the shape rule and does not require a parent row.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Test the shape rule on paper</h3>
+  <p>Compare a transfer 10001 to 10001, a transfer 10001 to NULL and a deposit 10001 to 20002. Assume the amount is positive and each supplied account exists.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Under M04X_SHAPE all three fail. A transfer needs a supplied destination different from its origin, and a deposit needs a missing destination. Valid parent rows alone do not satisfy this cross-column check.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Isolate a duplicate-key failure</h3>
+  <p>On paper propose a fifth Lab 3 row that repeats only the transaction ID of line 2. Give it a new source position and otherwise valid values. Predict the Db2 diagnostic and the expected number of accepted rows after that failed insert. If executed, use a separate private test run.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>For example, use (13, &#x27;00000001&#x27;, &#x27;D&#x27;, &#x27;10001&#x27;, NULL, 100.00) with the Lab 3 target list. M04X_ID is the only rule violated, so Db2 can report -803. Under an isolated attempt against the retained four-row baseline, the failed statement adds no fifth row.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Read a failed load report</h3>
+  <p>A Lab 3 run recorded CREATE success and then -530 inserting an otherwise valid positive withdrawal. Describe the three checks you would make before a fresh attempt.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Retain the failed statement and diagnostic, identify the named origin FK in the definition and check the exact FROM_ACCOUNT in M04_POST_ACCOUNT in the resolved training schema. Verify the parent load and inspect current target state before starting again.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Use catalog evidence</h3>
+  <p>After successful Lab 3 provisioning, identify the exact key column expected for each of M04X_PK and M04X_ID. Describe how to scope the optional catalog query.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>M04X_PK has SOURCE_LINE and M04X_ID has TXN_ID, each at COLSEQ 1. Filter SYSIBM.SYSKEYCOLUSE by the actual training schema and M04_ACCEPTED rather than using the table name alone.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Reconcile the original evidence and projection</h3>
+  <p>State the expected counts in original intake, original outcome and M04_ACCEPTED. Use the rejection file or BANK_OUTCOME to verify why the other eight are absent from the projection.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>BANK_TXN has 12 rows and BANK_OUTCOME has 12 decisions with 4 A and 8 R. M04_ACCEPTED contains lines 1, 2, 3 and 11. The load selects status A first. The original rejected rows remain in the read-only training fixture and still account for the held proposal.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module04/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module04/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>COBOL Module 15 and JCL Module 17 retain every delivered record alongside the recorded outcome. This lesson preserves that evidence and loads a separate constrained projection of its four accepted rows. A destination check against the training master has an expected meaning without changing the newly modeled table into a posting system.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Explain why source-line identity preserves duplicates in raw intake and where a unique business ID fits.</li><li>Read a primary or alternate key, a nullable foreign key, a default and a named check in a private Db2 data definition.</li><li>Predict which constraints would reject selected malformed or incompatible data changes.</li><li>Connect the constrained four-row result back to the exact held batch input and outcomes.</li></ul><h3>Boundaries to remember</h3><ul><li>DDL authority, supporting index provisioning and commit settings depend on the approved Db2 environment.</li><li>The local result check uses SQLite with foreign keys enabled. SQLite and Db2 for z/OS differ in type enforcement and diagnostics.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Column definitions, defaults, named table constraints and implicit placement. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS CREATE TABLE</a></li><li>Primary, unique, foreign and composite keys. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-keys">IBM Db2 for z/OS Db2 keys</a></li><li>Parent keys, null foreign keys, enforcement and referential actions. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=constraints-referential">IBM Db2 for z/OS referential constraints</a></li><li>Catalog tables and locations for constraints, columns and indexes. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-catalog-table-spaces">IBM Db2 for z/OS catalog tables and table spaces</a></li><li>Key column names and sequence. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-syskeycoluse">IBM Db2 for z/OS SYSKEYCOLUSE</a></li><li>Schema changes and options for existing data. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-alter-table">IBM Db2 for z/OS ALTER TABLE</a></li><li>Column lists, inserts from a query, defaults and constraint enforcement. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-insert">IBM Db2 for z/OS INSERT</a></li><li>Utility checks for declared referential and table check constraints. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=utilities-check-data">IBM Db2 for z/OS CHECK DATA</a></li><li>Duplicate unique key or unique index value. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-803">IBM Db2 for z/OS SQLCODE -803</a></li><li>An inserted or updated foreign-key value has no matching parent. <a href="https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=codes-530">IBM Db2 for z/OS SQLCODE -530</a></li><li>A missing value violates a required column. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-407">IBM Db2 for z/OS SQLCODE -407</a></li><li>A checked value fails a named table check constraint. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-545">IBM Db2 for z/OS SQLCODE -545</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-03-joins.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 03 · Joins &amp; Aggregation</span></a><a class="next" href="module-05-transactions.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 05 · Data Changes &amp; Transactions</span></a></nav>
+<footer><p>Mainframe Mastery · Db2 Module 04 · Tables, Keys &amp; Constraints</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

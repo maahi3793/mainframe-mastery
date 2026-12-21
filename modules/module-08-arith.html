@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Module 08 — Arithmetic & Conditionals · Mainframe Mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css">
+<style>
+  /* Arithmetic verb cards */
+  .verb-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem;
+    margin: 1.5rem 0;
+  }
+  .verb-card {
+    background: linear-gradient(135deg, rgba(0,212,255,0.08), rgba(121,40,202,0.08));
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 12px;
+    padding: 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .verb-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent, #00d4ff);
+  }
+  .verb-card h4 {
+    color: var(--accent, #00d4ff);
+    font-family: 'JetBrains Mono', monospace;
+    margin: 0 0 0.6rem 0;
+    font-size: 1.15rem;
+  }
+  .verb-syntax {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    color: #ffaa00;
+    background: rgba(13,2,32,0.6);
+    padding: 8px 10px;
+    border-radius: 6px;
+    margin: 0.5rem 0;
+  }
+
+  /* Comparison operator table */
+  .op-table { font-family: 'JetBrains Mono', monospace; }
+  .op-table code { font-size: 0.95rem; }
+
+  /* Decision flow */
+  .decision-flow {
+    background: #0d0220;
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 10px;
+    padding: 1.5rem;
+    margin: 1rem 0;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .flow-line { padding: 0.4rem 0; }
+  .flow-test { color: #00d4ff; }
+  .flow-action { color: #ffaa00; padding-left: 1rem; }
+  .flow-default { color: #ff66b3; padding-left: 1rem; }
+  .flow-arrow { color: #6b6b8a; margin: 0 0.5rem; }
+
+  /* Rounding visual */
+  .round-row {
+    display: grid;
+    grid-template-columns: 130px 1fr 1fr 1fr;
+    gap: 0.6rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid rgba(0,212,255,0.1);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    align-items: center;
+  }
+  .round-row.head {
+    color: #00d4ff;
+    font-weight: 700;
+    border-bottom: 2px solid rgba(0,212,255,0.3);
+  }
+  .round-row .val { color: #ffaa00; }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<nav class="top-nav">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">⚡ Mainframe Mastery</a>
+    <div class="nav-links">
+      <a href="../index.html">Home</a>
+      <a href="module-01-intro.html">M01</a>
+      <a href="module-02-structure.html">M02</a>
+      <a href="module-03-divisions.html">M03</a>
+      <a href="module-04-data.html">M04</a>
+      <a href="module-05-picture.html">M05</a>
+      <a href="module-06-usage.html">M06</a>
+      <a href="module-07-statements.html">M07</a>
+      <a href="module-08-arith.html">M08</a>
+      <a href="../index.html#roadmap">All</a>
+      <a href="../interview-prep/questions.html">Interview</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+
+<header class="hero">
+  <div class="badge">🧮 Module 08 of 15</div>
+  <h1 class="main-title">Arithmetic<br>& Conditionals</h1>
+  <p class="subtitle">The five arithmetic verbs (ADD, SUBTRACT, MULTIPLY, DIVIDE, COMPUTE) with their power clauses (ROUNDED, ON SIZE ERROR, GIVING, REMAINDER), plus IF and EVALUATE — including the legendary EVALUATE TRUE pattern.</p>
+</header>
+
+<section class="reveal">
+  <div class="section-nav">
+    <a href="#arithmetic">Arithmetic</a>
+    <a href="#add-sub">ADD / SUBTRACT</a>
+    <a href="#mul-div">MULTIPLY / DIVIDE</a>
+    <a href="#compute">COMPUTE</a>
+    <a href="#rounded">ROUNDED</a>
+    <a href="#size-error">ON SIZE ERROR</a>
+    <a href="#conditions">Conditions</a>
+    <a href="#if">IF Statement</a>
+    <a href="#evaluate">EVALUATE</a>
+    <a href="#programs">Programs</a>
+    <a href="#interview">Interview</a>
+  </div>
+</section>
+
+<!-- ============= 1. ARITHMETIC OVERVIEW ============= -->
+<section class="reveal" id="arithmetic">
+  <span class="section-tag">// 1. ARITHMETIC VERBS OVERVIEW</span>
+  <h2>The <span class="highlight">Five Arithmetic Verbs</span></h2>
+
+  <p>COBOL has five arithmetic statements. Four are basic operations; <code class="inline">COMPUTE</code> is a general expression evaluator that can do all of them in one statement using familiar operators.</p>
+
+  <div class="verb-grid">
+    <div class="verb-card" style="--accent: #ff0080;">
+      <h4>ADD</h4>
+      <div class="verb-syntax">ADD a TO b</div>
+      <div class="verb-syntax">ADD a, b GIVING c</div>
+      <p>Addition. TO form modifies in place; GIVING form computes a new value.</p>
+    </div>
+    <div class="verb-card" style="--accent: #00d4ff;">
+      <h4>SUBTRACT</h4>
+      <div class="verb-syntax">SUBTRACT a FROM b</div>
+      <div class="verb-syntax">SUBTRACT a FROM b GIVING c</div>
+      <p>Subtraction. <strong>Note: a is subtracted FROM b</strong> (b becomes b-a). Many devs flip this.</p>
+    </div>
+    <div class="verb-card" style="--accent: #ffaa00;">
+      <h4>MULTIPLY</h4>
+      <div class="verb-syntax">MULTIPLY a BY b</div>
+      <div class="verb-syntax">MULTIPLY a BY b GIVING c</div>
+      <p>Multiplication. BY form modifies b in place; GIVING stores a×b in c.</p>
+    </div>
+    <div class="verb-card" style="--accent: #7928ca;">
+      <h4>DIVIDE</h4>
+      <div class="verb-syntax">DIVIDE a INTO b</div>
+      <div class="verb-syntax">DIVIDE a BY b GIVING c</div>
+      <div class="verb-syntax">DIVIDE...REMAINDER r</div>
+      <p>Division. INTO and BY have <em>opposite</em> meanings — careful! REMAINDER captures the modulo.</p>
+    </div>
+    <div class="verb-card" style="--accent: #27c93f;">
+      <h4>COMPUTE</h4>
+      <div class="verb-syntax">COMPUTE x = a + b * c</div>
+      <p>The general-purpose verb. Uses familiar infix operators (+, -, *, /, **). One COMPUTE replaces multiple ADD/MULTIPLY/etc.</p>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <strong>Senior preference:</strong> Modern code uses <code class="inline">COMPUTE</code> for all but trivial arithmetic. Verbose ADD/SUBTRACT/MULTIPLY/DIVIDE forms are still everywhere in legacy code, and you must read them fluently. But for new code, COMPUTE is more readable.
+  </div>
+</section>
+
+<!-- ============= 2. ADD / SUBTRACT ============= -->
+<section class="reveal" id="add-sub">
+  <span class="section-tag">// 2. ADD AND SUBTRACT</span>
+  <h2><span class="highlight">ADD</span> &amp; <span class="highlight">SUBTRACT</span></h2>
+
+  <h3>ADD Variants</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">ADD syntax forms</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- TO form: result added to existing value ---</span>
+       <span class="kw">ADD</span> <span class="num">10</span> <span class="kw">TO</span> WS-COUNTER.            <span class="com">*&gt; counter := counter + 10</span>
+       <span class="kw">ADD</span> WS-A <span class="kw">TO</span> WS-B.                 <span class="com">*&gt; b := b + a</span>
+
+      <span class="com">*&gt; --- GIVING form: new value stored in target ---</span>
+       <span class="kw">ADD</span> WS-A WS-B <span class="kw">GIVING</span> WS-C.        <span class="com">*&gt; c := a + b</span>
+       <span class="kw">ADD</span> <span class="num">10</span> <span class="num">20</span> <span class="num">30</span> <span class="kw">GIVING</span> WS-TOTAL.    <span class="com">*&gt; total := 60</span>
+
+      <span class="com">*&gt; --- Multiple targets (TO form only) ---</span>
+       <span class="kw">ADD</span> <span class="num">5</span> <span class="kw">TO</span> WS-A WS-B WS-C.          <span class="com">*&gt; each += 5</span>
+
+      <span class="com">*&gt; --- ADD CORRESPONDING (matches MOVE CORR pattern) ---</span>
+       <span class="kw">ADD CORRESPONDING</span> WS-DAILY <span class="kw">TO</span> WS-MONTHLY.
+       <span class="com">*&gt; Each matching field-name in WS-DAILY gets added to its</span>
+       <span class="com">*&gt; counterpart in WS-MONTHLY.</span></pre>
+  </div>
+
+  <h3>SUBTRACT Variants</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">SUBTRACT syntax forms</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- FROM form: subtrahend FROM minuend ---</span>
+       <span class="kw">SUBTRACT</span> <span class="num">10</span> <span class="kw">FROM</span> WS-BALANCE.       <span class="com">*&gt; balance := balance - 10</span>
+       <span class="kw">SUBTRACT</span> WS-FEE <span class="kw">FROM</span> WS-BALANCE.   <span class="com">*&gt; balance := balance - fee</span>
+
+      <span class="com">*&gt; --- GIVING form ---</span>
+       <span class="kw">SUBTRACT</span> WS-FEE <span class="kw">FROM</span> WS-GROSS <span class="kw">GIVING</span> WS-NET.
+                                       <span class="com">*&gt; net := gross - fee</span>
+
+      <span class="com">*&gt; --- SUBTRACT CORR ---</span>
+       <span class="kw">SUBTRACT CORRESPONDING</span> WS-RETURNS <span class="kw">FROM</span> WS-SALES.</pre>
+  </div>
+
+  <div class="callout warn">
+    <strong>Common bug:</strong> <code class="inline">SUBTRACT A FROM B</code> means <strong>B := B - A</strong>, NOT A - B. The English reads "subtract A from B" — i.e., A is the subtrahend, B is what gets reduced. Many programmers reverse this in their head. Read it as: "remove A from B's pile."
+  </div>
+</section>
+
+<!-- ============= 3. MULTIPLY / DIVIDE ============= -->
+<section class="reveal" id="mul-div">
+  <span class="section-tag">// 3. MULTIPLY AND DIVIDE</span>
+  <h2><span class="highlight">MULTIPLY</span> &amp; <span class="highlight">DIVIDE</span></h2>
+
+  <h3>MULTIPLY</h3>
+
+  <div class="code-block">
+<pre>      <span class="com">*&gt; --- BY form: target := target × multiplier ---</span>
+       <span class="kw">MULTIPLY</span> <span class="num">3</span> <span class="kw">BY</span> WS-VALUE.          <span class="com">*&gt; value := value × 3</span>
+       <span class="kw">MULTIPLY</span> WS-RATE <span class="kw">BY</span> WS-AMOUNT.   <span class="com">*&gt; amount := amount × rate</span>
+
+      <span class="com">*&gt; --- GIVING form ---</span>
+       <span class="kw">MULTIPLY</span> WS-PRICE <span class="kw">BY</span> WS-QTY <span class="kw">GIVING</span> WS-LINE-TOTAL.</pre>
+  </div>
+
+  <h3>DIVIDE — The Two-Way Trap</h3>
+
+  <p>DIVIDE has two distinct forms with opposite meanings. <strong>Get this wrong and your interview is over.</strong></p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">DIVIDE: INTO vs BY — opposite meanings!</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- INTO form: target := target / divisor ---</span>
+       <span class="kw">DIVIDE</span> <span class="num">3</span> <span class="kw">INTO</span> WS-X.    <span class="com">*&gt; x := x / 3   (3 goes INTO x)</span>
+
+      <span class="com">*&gt; --- BY form: usually with GIVING ---</span>
+       <span class="kw">DIVIDE</span> WS-A <span class="kw">BY</span> WS-B <span class="kw">GIVING</span> WS-C.
+                                <span class="com">*&gt; c := a / b   (a divided BY b)</span>
+
+      <span class="com">*&gt; --- REMAINDER clause: capture modulo ---</span>
+       <span class="kw">DIVIDE</span> WS-A <span class="kw">BY</span> WS-B <span class="kw">GIVING</span> WS-Q <span class="kw">REMAINDER</span> WS-R.
+                                <span class="com">*&gt; q := a / b, r := a mod b</span>
+
+      <span class="com">*&gt; Example: split 17 by 5</span>
+       <span class="kw">DIVIDE</span> <span class="num">17</span> <span class="kw">BY</span> <span class="num">5</span> <span class="kw">GIVING</span> WS-Q <span class="kw">REMAINDER</span> WS-R.
+                                <span class="com">*&gt; Q = 3, R = 2</span></pre>
+  </div>
+
+  <div class="callout warn">
+    <strong>The mnemonic:</strong> "DIVIDE 3 INTO 12" reads as "fit 3 INTO 12" → 12 ÷ 3. "DIVIDE 12 BY 3" reads as "12 divided BY 3" → 12 ÷ 3. Same answer (4), opposite operand order. Pick one form and stick to it shop-wide. Most modern code uses <code class="inline">BY ... GIVING</code> for clarity.
+  </div>
+</section>
+
+<!-- ============= 4. COMPUTE ============= -->
+<section class="reveal" id="compute">
+  <span class="section-tag">// 4. THE COMPUTE STATEMENT</span>
+  <h2>The <span class="highlight">COMPUTE</span> Statement</h2>
+
+  <p>COMPUTE evaluates an arithmetic expression using familiar operators and stores the result. It's the modern, readable choice for non-trivial math.</p>
+
+  <h3>📐 Operators</h3>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Operator</th><th>Meaning</th><th>Example</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>+</code></td><td>Addition</td><td><code>COMPUTE A = B + C</code></td></tr>
+        <tr><td><code>-</code></td><td>Subtraction (or unary negate)</td><td><code>COMPUTE A = -B</code></td></tr>
+        <tr><td><code>*</code></td><td>Multiplication</td><td><code>COMPUTE A = B * C</code></td></tr>
+        <tr><td><code>/</code></td><td>Division</td><td><code>COMPUTE A = B / C</code></td></tr>
+        <tr><td><code>**</code></td><td>Exponentiation</td><td><code>COMPUTE A = B ** 2</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><strong>Precedence (highest to lowest):</strong> unary +/-, **, * /, + -. Parentheses override. Evaluation is left-to-right within the same precedence level.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">COMPUTE examples</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- Simple ---</span>
+       <span class="kw">COMPUTE</span> WS-NET = WS-GROSS - WS-TAX.
+
+      <span class="com">*&gt; --- With operator precedence ---</span>
+       <span class="kw">COMPUTE</span> WS-X = WS-A + WS-B * WS-C.
+                       <span class="com">*&gt; b*c first, then add a</span>
+
+      <span class="com">*&gt; --- Parentheses force order ---</span>
+       <span class="kw">COMPUTE</span> WS-X = (WS-A + WS-B) * WS-C.
+
+      <span class="com">*&gt; --- Multi-line for readability ---</span>
+       <span class="kw">COMPUTE</span> WS-MONTHLY-PMT =
+               (WS-PRINCIPAL * WS-RATE / <span class="num">12</span>) /
+               (<span class="num">1</span> - (<span class="num">1</span> + WS-RATE / <span class="num">12</span>) ** (-WS-MONTHS)).
+
+      <span class="com">*&gt; --- Multiple targets (same expression assigned to all) ---</span>
+       <span class="kw">COMPUTE</span> WS-A WS-B WS-C = WS-X * <span class="num">2</span>.</pre>
+  </div>
+
+  <div class="callout info">
+    <strong>Performance note:</strong> COMPUTE may use intermediate fields with extra precision. The compiler's intermediate result is at least as wide as the widest operand. For complex expressions on tight budgets, sometimes breaking into individual ADD/MULT statements gives finer control over intermediate field sizes. Rare in practice.
+  </div>
+</section>
+
+<!-- ============= 5. ROUNDED ============= -->
+<section class="reveal" id="rounded">
+  <span class="section-tag">// 5. THE ROUNDED CLAUSE</span>
+  <h2>The <span class="highlight">ROUNDED</span> Clause</h2>
+
+  <p>By default, COBOL <strong>truncates</strong> excess decimal places. Add <code class="inline">ROUNDED</code> and it rounds half-up (or per a chosen mode in COBOL 2014+).</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Default truncation vs ROUNDED</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl">01</span>  WS-RESULT  <span class="kw">PIC</span> 9(<span class="num">3</span>)V99.
+
+      <span class="com">*&gt; Default: TRUNCATES extra digits</span>
+       <span class="kw">COMPUTE</span> WS-RESULT = <span class="num">10</span> / <span class="num">3</span>.       <span class="com">*&gt; stores 3.33</span>
+
+      <span class="com">*&gt; ROUNDED: rounds half-up</span>
+       <span class="kw">COMPUTE</span> WS-RESULT <span class="kw">ROUNDED</span> = <span class="num">10</span> / <span class="num">3</span>. <span class="com">*&gt; stores 3.33 (3.333... rounds down here)</span>
+       <span class="kw">COMPUTE</span> WS-RESULT <span class="kw">ROUNDED</span> = <span class="num">20</span> / <span class="num">3</span>. <span class="com">*&gt; stores 6.67 (6.666...)</span></pre>
+  </div>
+
+  <h3>📊 Rounding Behavior Examples</h3>
+
+  <div style="background: #0d0220; border-radius: 10px; padding: 1rem 1.25rem; margin: 1rem 0;">
+    <div class="round-row head">
+      <span>Computed</span>
+      <span>PIC 9V99 truncated</span>
+      <span>PIC 9V99 ROUNDED</span>
+      <span>Δ</span>
+    </div>
+    <div class="round-row">
+      <span class="val">3.444</span>
+      <span>3.44</span>
+      <span>3.44</span>
+      <span style="color: #6b6b8a">no diff</span>
+    </div>
+    <div class="round-row">
+      <span class="val">3.445</span>
+      <span>3.44</span>
+      <span style="color: #ffaa00">3.45</span>
+      <span style="color: #27c93f">+0.01</span>
+    </div>
+    <div class="round-row">
+      <span class="val">3.456</span>
+      <span>3.45</span>
+      <span style="color: #ffaa00">3.46</span>
+      <span style="color: #27c93f">+0.01</span>
+    </div>
+    <div class="round-row">
+      <span class="val">3.499</span>
+      <span>3.49</span>
+      <span style="color: #ffaa00">3.50</span>
+      <span style="color: #27c93f">+0.01</span>
+    </div>
+    <div class="round-row">
+      <span class="val">99.999</span>
+      <span>99.99</span>
+      <span style="color: #ff5f56">overflow!</span>
+      <span style="color: #ff5f56">size error</span>
+    </div>
+  </div>
+
+  <h3>🆕 ROUNDED MODE (COBOL 2014+)</h3>
+
+  <p>Modern Enterprise COBOL allows specifying the rounding mode:</p>
+
+  <div class="code-block">
+<pre>       <span class="kw">COMPUTE</span> WS-X <span class="kw">ROUNDED MODE IS NEAREST-EVEN</span> = ...
+       <span class="kw">COMPUTE</span> WS-X <span class="kw">ROUNDED MODE IS TRUNCATION</span>     = ...
+       <span class="kw">COMPUTE</span> WS-X <span class="kw">ROUNDED MODE IS NEAREST-AWAY-FROM-ZERO</span> = ...</pre>
+  </div>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead><tr><th>Mode</th><th>Behavior</th></tr></thead>
+      <tbody>
+        <tr><td><code>NEAREST-AWAY-FROM-ZERO</code></td><td>Default ROUNDED. 0.5 rounds away from zero (3.45 → 3.5, -3.45 → -3.5)</td></tr>
+        <tr><td><code>NEAREST-EVEN</code></td><td><strong>Banker's rounding.</strong> 0.5 rounds to even digit. 3.45 → 3.4, 3.55 → 3.6. Used in financial systems.</td></tr>
+        <tr><td><code>NEAREST-TOWARD-ZERO</code></td><td>0.5 rounds toward zero (3.45 → 3.4)</td></tr>
+        <tr><td><code>TRUNCATION</code></td><td>Same as no ROUNDED clause (just truncates)</td></tr>
+        <tr><td><code>PROHIBITED</code></td><td>Raises SIZE ERROR if rounding would occur</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout info">
+    <strong>Senior interview gold:</strong> "Why is banker's rounding (NEAREST-EVEN) preferred for financial calculations?" → <strong>It eliminates statistical bias.</strong> Standard half-up rounding always rounds 0.5 up, accumulating a slight upward bias over millions of transactions. Banker's rounding splits 0.5s evenly between up and down, so the long-run bias is zero. Required by IEEE 754 and many financial regulations.
+  </div>
+</section>
+
+<!-- ============= 6. ON SIZE ERROR ============= -->
+<section class="reveal" id="size-error">
+  <span class="section-tag">// 6. ON SIZE ERROR</span>
+  <h2>The <span class="highlight">ON SIZE ERROR</span> Clause</h2>
+
+  <p>Without protection, <strong>arithmetic overflow is silent</strong>. If a result is too big for the target field, COBOL truncates the high-order digits and stores a wrong value with no warning. <code class="inline">ON SIZE ERROR</code> traps this.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">ON SIZE ERROR pattern</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl">01</span>  WS-RESULT  <span class="kw">PIC</span> 9(<span class="num">3</span>).        <span class="com">*&gt; max value 999</span>
+<span class="lvl">01</span>  WS-A       <span class="kw">PIC</span> 9(<span class="num">3</span>) <span class="kw">VALUE</span> <span class="num">500</span>.
+<span class="lvl">01</span>  WS-B       <span class="kw">PIC</span> 9(<span class="num">3</span>) <span class="kw">VALUE</span> <span class="num">700</span>.
+
+      <span class="com">*&gt; --- Without protection: silent corruption ---</span>
+       <span class="kw">COMPUTE</span> WS-RESULT = WS-A + WS-B.
+       <span class="com">*&gt; True result: 1200. Stored: 200 (high-order truncation, no error)</span>
+
+      <span class="com">*&gt; --- With protection ---</span>
+       <span class="kw">COMPUTE</span> WS-RESULT = WS-A + WS-B
+           <span class="kw">ON SIZE ERROR</span>
+               <span class="kw">DISPLAY</span> <span class="str">"OVERFLOW! Result rejected."</span>
+               <span class="kw">MOVE</span> <span class="num">999</span> <span class="kw">TO</span> WS-RESULT
+           <span class="kw">NOT ON SIZE ERROR</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Computation OK."</span>
+       <span class="kw">END-COMPUTE</span>.</pre>
+  </div>
+
+  <h3>📋 ON SIZE ERROR Behavior</h3>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>When triggered</h4>
+      <p>Result exceeds the target's PIC. The target is <strong>NOT updated</strong> — keeps prior value. Imperative statements in ON SIZE ERROR run.</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>When NOT triggered</h4>
+      <p>Result fits in target. Target updated normally. NOT ON SIZE ERROR clause runs (if present).</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Division by zero</h4>
+      <p>Always triggers ON SIZE ERROR (since result is undefined). Without the clause, a runtime abend.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Decimal overflow</h4>
+      <p>If integer portion overflows. Decimal-portion overflow is just truncation (low-order), not a SIZE ERROR.</p>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <strong>Senior pattern:</strong> Wrap <em>every</em> arithmetic operation that could overflow with ON SIZE ERROR in production code. The "I sized the field big enough" assumption fails when business volumes grow. Defensive arithmetic is mandatory in mainframe shops.
+  </div>
+</section>
+
+<!-- ============= 7. CONDITIONS ============= -->
+<section class="reveal" id="conditions">
+  <span class="section-tag">// 7. CONDITION TYPES</span>
+  <h2>COBOL <span class="highlight">Conditions</span></h2>
+
+  <p>Conditions are the test expressions inside IF, EVALUATE, PERFORM UNTIL, etc. COBOL has six categories:</p>
+
+  <h3>📋 Condition Types</h3>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Type</th><th>Example</th><th>What it tests</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Relational</strong></td><td><code>A > B</code>, <code>X = 0</code></td><td>Equality / ordering</td></tr>
+        <tr><td><strong>Class</strong></td><td><code>X IS NUMERIC</code>, <code>X IS ALPHABETIC</code></td><td>Data category</td></tr>
+        <tr><td><strong>Sign</strong></td><td><code>X IS POSITIVE</code>, <code>X IS NEGATIVE</code>, <code>X IS ZERO</code></td><td>Numeric sign</td></tr>
+        <tr><td><strong>Condition-name</strong></td><td><code>EMP-ACTIVE</code> (an 88-level)</td><td>Pre-defined value matching</td></tr>
+        <tr><td><strong>Switch-status</strong></td><td><code>UPSI-1 IS ON</code></td><td>Hardware switches (legacy/rare)</td></tr>
+        <tr><td><strong>Negated / combined</strong></td><td><code>NOT A > B</code>, <code>A > B AND C < D</code></td><td>Logical composition</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>🔢 Relational Operators</h3>
+
+  <div class="op-table">
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead><tr><th>Word form</th><th>Symbol form</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>IS EQUAL TO</code></td><td><code>=</code></td><td>Equal</td></tr>
+        <tr><td><code>IS NOT EQUAL TO</code></td><td><code>NOT =</code></td><td>Not equal</td></tr>
+        <tr><td><code>IS GREATER THAN</code></td><td><code>&gt;</code></td><td>Greater than</td></tr>
+        <tr><td><code>IS LESS THAN</code></td><td><code>&lt;</code></td><td>Less than</td></tr>
+        <tr><td><code>IS GREATER THAN OR EQUAL TO</code></td><td><code>&gt;=</code></td><td>≥ (newer COBOL)</td></tr>
+        <tr><td><code>IS LESS THAN OR EQUAL TO</code></td><td><code>&lt;=</code></td><td>≤ (newer COBOL)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  </div>
+
+  <h3>🧪 Class Tests</h3>
+
+  <div class="code-block">
+<pre>       <span class="kw">IF</span> WS-INPUT <span class="kw">IS NUMERIC</span>           <span class="com">*&gt; all chars are digits</span>
+       <span class="kw">IF</span> WS-INPUT <span class="kw">IS ALPHABETIC</span>        <span class="com">*&gt; A-Z, a-z, spaces</span>
+       <span class="kw">IF</span> WS-INPUT <span class="kw">IS ALPHABETIC-UPPER</span>  <span class="com">*&gt; A-Z, spaces only</span>
+       <span class="kw">IF</span> WS-INPUT <span class="kw">IS ALPHABETIC-LOWER</span>  <span class="com">*&gt; a-z, spaces only</span>
+       <span class="kw">IF</span> WS-INPUT <span class="kw">IS NOT NUMERIC</span>       <span class="com">*&gt; negation</span></pre>
+  </div>
+
+  <div class="callout">
+    <strong>S0C7 prevention:</strong> The classic defensive pattern is <code class="inline">IF WS-FIELD IS NUMERIC</code> before any arithmetic on data from external sources (files, screens). If the data isn't valid numeric, you skip the math and avoid the data exception.
+  </div>
+
+  <h3>🔗 Compound Conditions</h3>
+
+  <div class="code-block">
+<pre>       <span class="kw">IF</span> WS-AGE &gt;= <span class="num">18</span> <span class="kw">AND</span> WS-AGE &lt;= <span class="num">65</span>
+       <span class="kw">IF</span> WS-COUNTRY = <span class="str">"US"</span> <span class="kw">OR</span> WS-COUNTRY = <span class="str">"CA"</span>
+       <span class="kw">IF</span> <span class="kw">NOT</span> (WS-STATUS = <span class="str">"X"</span>)
+
+      <span class="com">*&gt; --- Implicit subjects (abbreviated relations) ---</span>
+       <span class="kw">IF</span> WS-AGE &gt;= <span class="num">18</span> <span class="kw">AND</span> &lt;= <span class="num">65</span>
+                <span class="com">*&gt; same as: WS-AGE &gt;= 18 AND WS-AGE &lt;= 65</span>
+       <span class="kw">IF</span> WS-X = <span class="num">1</span> <span class="kw">OR</span> <span class="num">2</span> <span class="kw">OR</span> <span class="num">3</span>
+                <span class="com">*&gt; same as: WS-X = 1 OR WS-X = 2 OR WS-X = 3</span></pre>
+  </div>
+
+  <div class="callout warn">
+    <strong>Implicit subjects can confuse:</strong> <code class="inline">IF A NOT = B AND C</code> parses as <code class="inline">A NOT = B AND A NOT = C</code> (NOT applies to both!), not <code class="inline">A NOT = B AND something-with-C</code>. Senior interview classic — always use parentheses or explicit operands when in doubt.
+  </div>
+</section>
+
+<!-- ============= 8. IF STATEMENT ============= -->
+<section class="reveal" id="if">
+  <span class="section-tag">// 8. THE IF STATEMENT</span>
+  <h2>The <span class="highlight">IF</span> Statement</h2>
+
+  <h3>📐 IF Syntax</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">IF forms</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- Simple IF ---</span>
+       <span class="kw">IF</span> WS-AMOUNT &gt; <span class="num">1000</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Big amount"</span>
+       <span class="kw">END-IF</span>.
+
+      <span class="com">*&gt; --- IF/ELSE ---</span>
+       <span class="kw">IF</span> WS-STATUS = <span class="str">"A"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Active"</span>
+       <span class="kw">ELSE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Inactive"</span>
+       <span class="kw">END-IF</span>.
+
+      <span class="com">*&gt; --- Nested IF/ELSE chain ---</span>
+       <span class="kw">IF</span> WS-TIER = <span class="str">"P"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Premium"</span>
+       <span class="kw">ELSE</span>
+           <span class="kw">IF</span> WS-TIER = <span class="str">"S"</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Standard"</span>
+           <span class="kw">ELSE</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Basic"</span>
+           <span class="kw">END-IF</span>
+       <span class="kw">END-IF</span>.</pre>
+  </div>
+
+  <h3>⚠️ The Period Trap</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Beware of stray periods!</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- BAD: stray period ends the IF prematurely ---</span>
+       <span class="kw">IF</span> WS-X &gt; <span class="num">10</span>
+           <span class="kw">DISPLAY</span> <span class="str">"big"</span>.            <span class="com">*&gt; ← period here ends IF!</span>
+           <span class="kw">DISPLAY</span> <span class="str">"continuing..."</span>.   <span class="com">*&gt; this ALWAYS executes</span>
+
+      <span class="com">*&gt; --- GOOD: use END-IF terminator ---</span>
+       <span class="kw">IF</span> WS-X &gt; <span class="num">10</span>
+           <span class="kw">DISPLAY</span> <span class="str">"big"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"continuing..."</span>
+       <span class="kw">END-IF</span>.</pre>
+  </div>
+
+  <div class="callout warn">
+    <strong>Senior rule:</strong> Always use <code class="inline">END-IF</code> (and other scope terminators: END-PERFORM, END-EVALUATE, END-COMPUTE). The single-period style was the old way; modern code uses scope terminators. Mixing the two creates impossible-to-debug bugs. Pick one — and senior shops universally pick END-IF.
+  </div>
+</section>
+
+<!-- ============= 9. EVALUATE ============= -->
+<section class="reveal" id="evaluate">
+  <span class="section-tag">// 9. THE EVALUATE STATEMENT — COBOL'S SUPERPOWER</span>
+  <h2>The <span class="highlight">EVALUATE</span> Statement</h2>
+
+  <p>EVALUATE is COBOL's switch/case — but radically more powerful than other languages' switch. It can evaluate <strong>multiple subjects simultaneously</strong> and supports ranges, conditions, and the legendary <code class="inline">EVALUATE TRUE</code> idiom.</p>
+
+  <h3>📐 EVALUATE Forms</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">EVALUATE on a single value (classic switch)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">EVALUATE</span> WS-TIER
+           <span class="kw">WHEN</span> <span class="str">"P"</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Premium customer"</span>
+           <span class="kw">WHEN</span> <span class="str">"S"</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Standard customer"</span>
+           <span class="kw">WHEN</span> <span class="str">"B"</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Basic customer"</span>
+           <span class="kw">WHEN OTHER</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Unknown tier: "</span> WS-TIER
+       <span class="kw">END-EVALUATE</span>.
+
+      <span class="com">*&gt; --- Multiple values per WHEN ---</span>
+       <span class="kw">EVALUATE</span> WS-DAY-CODE
+           <span class="kw">WHEN</span> <span class="num">1</span> <span class="kw">WHEN</span> <span class="num">2</span> <span class="kw">WHEN</span> <span class="num">3</span> <span class="kw">WHEN</span> <span class="num">4</span> <span class="kw">WHEN</span> <span class="num">5</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Weekday"</span>
+           <span class="kw">WHEN</span> <span class="num">6</span> <span class="kw">WHEN</span> <span class="num">7</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Weekend"</span>
+       <span class="kw">END-EVALUATE</span>.
+
+      <span class="com">*&gt; --- Ranges with THRU ---</span>
+       <span class="kw">EVALUATE</span> WS-AGE
+           <span class="kw">WHEN</span> <span class="num">0</span> <span class="kw">THRU</span> <span class="num">12</span>     <span class="kw">DISPLAY</span> <span class="str">"Child"</span>
+           <span class="kw">WHEN</span> <span class="num">13</span> <span class="kw">THRU</span> <span class="num">17</span>    <span class="kw">DISPLAY</span> <span class="str">"Teen"</span>
+           <span class="kw">WHEN</span> <span class="num">18</span> <span class="kw">THRU</span> <span class="num">64</span>    <span class="kw">DISPLAY</span> <span class="str">"Adult"</span>
+           <span class="kw">WHEN</span> <span class="num">65</span> <span class="kw">THRU</span> <span class="num">120</span>   <span class="kw">DISPLAY</span> <span class="str">"Senior"</span>
+           <span class="kw">WHEN OTHER</span>          <span class="kw">DISPLAY</span> <span class="str">"Invalid age"</span>
+       <span class="kw">END-EVALUATE</span>.</pre>
+  </div>
+
+  <h3>🪄 EVALUATE TRUE — The Killer Pattern</h3>
+
+  <p>This is COBOL's signature feature. <code class="inline">EVALUATE TRUE</code> turns the WHENs into <strong>arbitrary boolean expressions</strong>. The first WHEN whose condition is true wins. Cleaner than nested IF/ELSE chains.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">EVALUATE TRUE - boolean dispatch</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">EVALUATE TRUE</span>
+           <span class="kw">WHEN</span> WS-BALANCE &gt; <span class="num">100000</span>
+               <span class="kw">MOVE</span> <span class="str">"VIP"</span>      <span class="kw">TO</span> WS-CATEGORY
+           <span class="kw">WHEN</span> WS-BALANCE &gt; <span class="num">10000</span> <span class="kw">AND</span> WS-YEARS &gt; <span class="num">5</span>
+               <span class="kw">MOVE</span> <span class="str">"PREMIUM"</span>  <span class="kw">TO</span> WS-CATEGORY
+           <span class="kw">WHEN</span> WS-BALANCE &gt; <span class="num">1000</span>
+               <span class="kw">MOVE</span> <span class="str">"STANDARD"</span> <span class="kw">TO</span> WS-CATEGORY
+           <span class="kw">WHEN</span> WS-BALANCE &gt; <span class="num">0</span>
+               <span class="kw">MOVE</span> <span class="str">"BASIC"</span>    <span class="kw">TO</span> WS-CATEGORY
+           <span class="kw">WHEN OTHER</span>
+               <span class="kw">MOVE</span> <span class="str">"INACTIVE"</span> <span class="kw">TO</span> WS-CATEGORY
+       <span class="kw">END-EVALUATE</span>.</pre>
+  </div>
+
+  <h3>⚡ EVALUATE on Multiple Subjects</h3>
+
+  <p>The most advanced form: evaluate multiple values simultaneously with <code class="inline">ALSO</code>. Each WHEN must list a value (or condition) for each subject.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">EVALUATE with ALSO - decision matrix</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">EVALUATE</span> WS-TIER <span class="kw">ALSO</span> WS-AGE
+           <span class="kw">WHEN</span> <span class="str">"P"</span> <span class="kw">ALSO</span> <span class="num">0</span> <span class="kw">THRU</span> <span class="num">17</span>
+               <span class="kw">MOVE</span> <span class="str">"Premium-Junior"</span> <span class="kw">TO</span> WS-RESULT
+           <span class="kw">WHEN</span> <span class="str">"P"</span> <span class="kw">ALSO</span> <span class="num">18</span> <span class="kw">THRU</span> <span class="num">64</span>
+               <span class="kw">MOVE</span> <span class="str">"Premium-Adult"</span>  <span class="kw">TO</span> WS-RESULT
+           <span class="kw">WHEN</span> <span class="str">"P"</span> <span class="kw">ALSO</span> <span class="num">65</span> <span class="kw">THRU</span> <span class="num">120</span>
+               <span class="kw">MOVE</span> <span class="str">"Premium-Senior"</span> <span class="kw">TO</span> WS-RESULT
+           <span class="kw">WHEN</span> <span class="str">"S"</span> <span class="kw">ALSO ANY</span>
+               <span class="kw">MOVE</span> <span class="str">"Standard-AnyAge"</span> <span class="kw">TO</span> WS-RESULT
+           <span class="kw">WHEN OTHER</span>
+               <span class="kw">MOVE</span> <span class="str">"Other"</span>          <span class="kw">TO</span> WS-RESULT
+       <span class="kw">END-EVALUATE</span>.</pre>
+  </div>
+
+  <h3>📋 EVALUATE Rules</h3>
+
+  <ul>
+    <li><strong>First match wins</strong> — like switch, but no fallthrough. No BREAK needed.</li>
+    <li><strong>WHEN OTHER</strong> is the catch-all (like <code class="inline">default:</code>). Optional but recommended.</li>
+    <li><strong>WHEN ANY</strong> matches anything (used in multi-subject form to wildcard one position).</li>
+    <li><strong>END-EVALUATE</strong> required for proper scope.</li>
+  </ul>
+
+  <div class="callout">
+    <strong>Senior interview gold:</strong> "Show me a complex business rule using COBOL." → Use <code class="inline">EVALUATE TRUE</code>. It signals you know the senior idioms. Nested IFs are juniors; EVALUATE TRUE is mid-senior; EVALUATE with ALSO multi-subject is senior+.
+  </div>
+</section>
+
+<!-- ============= 10. PROGRAMS ============= -->
+<section class="reveal" id="programs">
+  <span class="section-tag">// 10. PROGRAMS FOR THIS MODULE</span>
+  <h2>Three Programs to <span class="highlight">Lock It In</span></h2>
+
+  <div class="program-list">
+    <div class="prog">
+      <div class="prog-name">📘 M08P01_ARITH.cbl</div>
+      <div class="prog-desc">Topic Program 1 — All five arithmetic verbs in action: ADD, SUBTRACT, MULTIPLY, DIVIDE (with REMAINDER), COMPUTE. Plus ROUNDED behavior, ON SIZE ERROR triggering on overflow, and division by zero detection.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">📗 M08P02_LOGIC.cbl</div>
+      <div class="prog-desc">Topic Program 2 — Conditional logic showcase. IF/ELSE with END-IF, all relational operators, class tests (IS NUMERIC), compound conditions, EVALUATE on a single value with THRU ranges, EVALUATE TRUE pattern, EVALUATE with ALSO for multi-subject dispatch.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">🏆 M08C01_LOAN.cbl</div>
+      <div class="prog-desc">Cumulative — A loan calculator combining M1-M8. Uses COMPUTE with exponentiation for monthly payment formula, ROUNDED for currency, ON SIZE ERROR for overflow protection, EVALUATE TRUE for risk classification, and the full mainframe data flow pattern.</div>
+    </div>
+  </div>
+
+  <h3>🖥️ Verified Output</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M08P01_ARITH OUTPUT (excerpt - verified GnuCOBOL 3.1.2)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>--- 6. ROUNDED behavior ---
+Computing 10 / 3 = 3.333...
+Default (truncated): 003.33
+ROUNDED            : 003.33
+Computing 20 / 3 = 6.666...
+Default (truncated): 006.66
+ROUNDED            : 006.67  (rounds 6.666 up to 6.67)
+
+--- 7. ON SIZE ERROR ---
+Adding 5000+7000 into PIC 9(3) target...
+  SIZE ERROR triggered! Target NOT updated.
+  WS-SMALL-TARGET still: 999
+Without ON SIZE ERROR (silent corruption):
+  WS-SMALL-TARGET now: 000  (5000+7000=12000, stored as 000)
+
+--- 9. ADD CORRESPONDING ---
+After ADD CORR DAILY TO MONTHLY:
+  TXN-SALES   :    $31,500.50  (+1500.50)
+  TXN-RETURNS :     $1,050.00  (+50.00)
+  TXN-TAX     :     $2,677.54  (+127.54)</pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M08P02_LOGIC OUTPUT (EVALUATE TRUE excerpt)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>--- 7. EVALUATE TRUE (boolean dispatch) ---
+Testing balance scenarios:
+  Bal=  $150,000.00 yrs=010 -> VIP
+  Bal=   $50,000.00 yrs=007 -> PREMIUM
+  Bal=    $5,000.00 yrs=002 -> STANDARD
+  Bal=      $500.00 yrs=001 -> BASIC
+  Bal=        $0.00 yrs=000 -> INACTIVE
+
+--- 8. EVALUATE with ALSO ---
+Testing tier+age combinations:
+  Tier=P Age=015 -> Premium-Junior
+  Tier=P Age=035 -> Premium-Adult
+  Tier=P Age=070 -> Premium-Senior
+  Tier=S Age=050 -> Standard-AnyAge
+  Tier=B Age=025 -> Other</pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M08C01_LOAN OUTPUT (verified)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>**********************************************************************
+======================================================================
+         LOAN CALCULATOR - M08 CUMULATIVE
+         Run Date: 2026/05/09
+======================================================================
+ 
+----------------------------------------------------------------------
+Application: APP-001     Applicant: Grace Hopper
+----------------------------------------------------------------------
+  Principal     :   $250,000.00
+  Rate (annual) : 04.50%
+  Term (years)  : 30
+  Income        :   $120,000.00
+  Credit score  : 780
+
+  Monthly Payment :  $1,266.71
+  Total Paid      :   $456,015.60
+  Total Interest  :   $206,015.60
+  DTI Ratio       : 12.67%
+  Decision        : APPROVED
+  Risk            : LOW
+
+----------------------------------------------------------------------
+Application: APP-003     Applicant: Linus Torvalds
+----------------------------------------------------------------------
+  Principal     :   $750,000.00
+  Rate (annual) : 05.50%
+  Term (years)  : 30
+  Income        :    $85,000.00
+  Credit score  : 640
+
+  Monthly Payment :  $4,258.42
+  Total Paid      : $1,533,031.20
+  Total Interest  :   $783,031.20
+  DTI Ratio       : 60.12%
+  Decision        : DENIED
+  Risk            : TOO-HIGH
+
+======================================================================
+  PORTFOLIO SUMMARY
+----------------------------------------------------------------------
+  Applications processed:   3
+  Approved              :   2
+  Denied                :   1
+======================================================================</pre>
+  </div>
+
+  <p style="font-size:0.9rem; opacity:0.8; margin-top:1rem">↑ Real loan amortization formula <code class="inline">M = P × (r/n) / (1 - (1+r/n)^(-n×y))</code> implemented with COMPUTE + exponentiation, ROUNDED for cents, ON SIZE ERROR for protection. Risk classification uses EVALUATE TRUE on credit score AND DTI ratio.</p>
+</section>
+
+<!-- ============= 11. INTERVIEW QUESTIONS ============= -->
+<section class="reveal" id="interview">
+  <span class="section-tag">// 11. INTERVIEW DRILL</span>
+  <h2>Module 8 <span class="highlight">Interview Questions</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q1. SUBTRACT A FROM B — what changes?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> B becomes B - A. The verb reads "subtract A from B" — A is the subtrahend (what you remove), B is the minuend (what gets reduced).</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q2. DIVIDE 3 INTO 12 vs DIVIDE 12 BY 3?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Both compute 12 ÷ 3 = 4, but operand order is opposite. INTO: divisor first, dividend second. BY: dividend first, divisor second. BY ... GIVING is the modern preferred form.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q3. Default behavior when computed value exceeds target?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Silent high-order truncation. No error. Wraps to a wrong value. Use ON SIZE ERROR to trap and handle.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>Q4. What does ROUNDED do, and what's banker's rounding?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> ROUNDED rounds rather than truncating. Default is half-away-from-zero. Banker's rounding (NEAREST-EVEN, COBOL 2014+) rounds 0.5 to the nearest even digit, eliminating long-run upward bias. Used in finance.</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>Q5. What's a stray period bug?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> A period in the middle of an IF body terminates the IF prematurely. Subsequent statements always execute regardless of the condition. Use END-IF to avoid this.</p>
+    </div>
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>Q6. EVALUATE TRUE — why use it?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Replaces ugly nested IF/ELSIF chains with a clean dispatch table. Each WHEN is a boolean condition. First true wins. More readable than nested IFs, and senior-level idiom.</p>
+    </div>
+    <div class="card" style="--accent: #ff66b3;">
+      <h4>Q7. Can you do arithmetic on a numeric edited field?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> No. Numeric Edited (PIC ZZ9.99) is for display only. Do math on numeric (PIC 9, possibly COMP-3), then MOVE result to numeric edited.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q8. ADD CORRESPONDING — does it exist?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Yes. Like MOVE CORR, but adds matching-named fields from source to target. Same pattern for SUBTRACT CORRESPONDING. Useful for accumulating daily totals into monthly totals.</p>
+    </div>
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q9. IS NUMERIC — what does it test?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Whether all characters in the field are valid digits 0-9 (and optional sign for signed fields). Used as the defensive guard before arithmetic on file-sourced data — prevents S0C7.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q10. EVALUATE with ALSO — what's the use case?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Multi-subject decision tables. When the result depends on combinations of multiple variables, ALSO lets you express the matrix in one statement. Cleaner than nested IF or nested EVALUATE. WHEN ANY wildcards a position.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 12. SUMMARY ============= -->
+<section class="reveal" id="summary">
+  <span class="section-tag">// 12. MODULE SUMMARY</span>
+  <h2>What You <span class="highlight">Locked In</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>🧮 Five Arithmetic Verbs</h4>
+      <p>ADD, SUBTRACT, MULTIPLY, DIVIDE, COMPUTE. TO/FROM/BY/INTO meanings. GIVING for new target. Modern code prefers COMPUTE.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>🎯 ROUNDED &amp; SIZE ERROR</h4>
+      <p>Default = truncate. ROUNDED = half-away-from-zero. ROUNDED MODE for banker's rounding. ON SIZE ERROR traps overflow.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>🔀 Conditions</h4>
+      <p>Relational, class (IS NUMERIC), sign (IS POSITIVE), 88-level. AND/OR/NOT. Implicit subjects with caution.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>🪄 EVALUATE TRUE</h4>
+      <p>The senior signature. Boolean dispatch table replaces nested IFs. Plus ALSO for multi-subject decision matrices.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Coming up — Module 09:</strong> Loops & PERFORM. The PERFORM family — simple PERFORM, PERFORM TIMES, PERFORM UNTIL, PERFORM VARYING (with AFTER for nested loops), inline PERFORM, in-line PERFORM with body. THRU. Plus EXIT, GOBACK, STOP RUN, GO TO (and why we don't).
+  </div>
+</section>
+
+<div style="max-width:1100px; margin:0 auto; padding: 0 2rem;">
+  <div class="module-nav">
+    <a href="module-07-statements.html">
+      <span class="nav-label">← Previous</span>
+      <span class="nav-title">Module 07: Statements & MOVE</span>
+    </a>
+    <a href="module-09-perform.html" class="next">
+      <span class="nav-label">Next →</span>
+      <span class="nav-title">Module 09: Loops & PERFORM</span>
+    </a>
+  </div>
+</div>
+
+<footer>
+  <p>🧮 Module 08 complete · Mainframe Mastery · Senior Track</p>
+</footer>
+
+<script src="../js/main.js"></script>
+</body>
+</html>

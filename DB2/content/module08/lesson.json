@@ -1,0 +1,632 @@
+{
+  "module": 8,
+  "slug": "module-08-compile-bind-run.html",
+  "title": "Compile, Bind & Run",
+  "hero_title": [
+    "Compile, Bind",
+    "& Run"
+  ],
+  "subtitle": "Prepare the banking lookup from one source revision, bind its static SQL, and prove which program and plan ran on Db2 for z/OS.",
+  "objectives": [
+    "Trace one Enterprise COBOL compile with the Db2 SQL coprocessor into a DBRM and object deck.",
+    "Link the executable for the TSO attachment and retain the matching DBRM with the program object.",
+    "Bind a private package and plan with explicit schema qualification and package-list evidence.",
+    "Run the exact Module 07 lookup under DSN and compare application output separately from job and SQL diagnostics.",
+    "Locate build, bind or execution failures before choosing a recovery action."
+  ],
+  "preparation": [
+    "Use an approved Db2 for z/OS training subsystem, private source/DBRM/program libraries, and distinct authorized collection and plan names. Record site substitutions before submission.",
+    "Use source DB07L01.cbl from Module 07 and the unchanged original banking fixture from COBOL Module 15 and JCL Module 17.",
+    "Ask the training installation which compiler, Db2, and Language Environment libraries, device unit, job card settings, and user identities apply to each step."
+  ],
+  "sections": [
+    {
+      "id": "follow-the-build",
+      "title": "Follow one program through three jobs",
+      "source_ids": [
+        "prep",
+        "tso-run"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "DB07L01 is the account lookup from Module 07. Its embedded SELECT statements use host variables and unqualified BANK_ACCOUNT. The exercise moves that same program through three submissions. Compile and link it in the first job. Bind the resulting DBRM to a package and put the package on a plan in the second job. Run the matched program object with the named plan in the third job."
+        },
+        {
+          "type": "p",
+          "text": "A build has two deliverables for this form of static SQL. The COBOL compiler and language interface contribute the executable side, while SQL processing produces the database request module. The first job uses the same source revision and compiler invocation for both. Keeping their origin together matters because the package created later must correspond to the static SQL references called by that executable."
+        },
+        {
+          "type": "p",
+          "text": "Track the handoffs on paper before submitting anything. An available program member proves that a build produced a member at some point. An available Db2 package proves there is a package in one catalog. Successful use of this lookup requires you to connect the current executable, the corresponding package, the plan's package list and the intended subsystem. Collect the evidence for each separately."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Lab",
+            "Primary input",
+            "Evidence produced"
+          ],
+          "rows": [
+            [
+              "DB08L01",
+              "DB07L01 COBOL source",
+              "SQL-enabled compile, DBRM and matched linked program"
+            ],
+            [
+              "DB08L02",
+              "Checked DBRM plus named training schema",
+              "Package and plan on the named subsystem"
+            ],
+            [
+              "DB08L03",
+              "Checked program library and checked plan",
+              "Two application records and run diagnostics"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fixture-and-scope",
+      "title": "Identify the training inputs and names",
+      "source_ids": [
+        "catalog",
+        "qualifier"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The tables in the training schema use the original public-example banking data. Lab 3 reads the master snapshot with three original accounts and expects account 10001 to belong to Grace Hopper with an opening balance of 1000.00. Key 99999 is absent from BANK_ACCOUNT. It appears elsewhere in the original fixture as an attempted transfer destination, so distinguish a value present in the raw input from a row present in the account master."
+        },
+        {
+          "type": "p",
+          "text": "DBT1, ZTRAIN, ZUSER.DB2B08, B08C001 and B08P001 are example names. Write down the replacement for each and carry it through all affected steps. Keep data set identities separate from Db2 names. Your HLQ is a storage naming decision, the schema qualifies the Db2 table, the collection groups packages, and the plan identifies the application run on the selected subsystem."
+        },
+        {
+          "type": "p",
+          "text": "Give the build its own new DBRM library and empty program-object library. Use an approved package collection and plan that are unused for the rehearsal. Site administration determines library permissions and who may bind or run. Recording those choices protects the same fixture from accidental use of another learner's package or stale program member while keeping the original account data available for verification."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Example name",
+            "Scope",
+            "Used by"
+          ],
+          "rows": [
+            [
+              "DBT1",
+              "Db2 subsystem or attachment name",
+              "Both bind steps and the run step"
+            ],
+            [
+              "ZTRAIN",
+              "Schema containing BANK_ACCOUNT",
+              "BIND PACKAGE QUALIFIER"
+            ],
+            [
+              "ZUSER.DB2B08",
+              "Private data set prefix",
+              "Compiler input, DBRM transfer and load library"
+            ],
+            [
+              "B08C001 / B08P001",
+              "Local collection / plan",
+              "Package add, explicit package list and RUN"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "source-and-dds",
+      "title": "Prepare the source libraries and records",
+      "source_ids": [
+        "compiler-jcl",
+        "compiler-dds",
+        "record-layout"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Upload DB07L01.cbl into the private source library as member DB07L01. Use a transfer mode that converts source text to the host's approved encoding and retains the fixed-format column positions. Allocate the source library for 80-character fixed blocked records as directed by your installation. Browse the uploaded member. Check that indicator characters, statement-area indentation and source line endings arrived intact."
+        },
+        {
+          "type": "p",
+          "text": "Allocate an empty private partitioned DBRM library with 80-byte fixed blocked members. Use the installation's approved program-object PDSE allocation separately for the load output. The sample passes only the compiler object within a single job on &&OBJ08. Plan to keep the DBRM and program object as named library members because the bind and run jobs are separate submissions."
+        },
+        {
+          "type": "p",
+          "text": "Read EXEC and DD roles while preparing the decks. CBL SYSIN consumes the program. DBRMLIB receives the SQL artifact, and SYSLIN carries object code to LKED. Work files and listing streams support processing and inspection. Confirm available device units and space policy for the work data sets. A failure allocating SYSUT15 or writing DBRMLIB belongs to the build stage regardless of what the SQL statement in the source would return."
+        }
+      ]
+    },
+    {
+      "id": "sql-coprocessor",
+      "title": "Compile with the integrated SQL coprocessor",
+      "source_ids": [
+        "coprocessor",
+        "sql-options",
+        "parm",
+        "compile-le"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The sample uses IGYCRCTL with the SQL compiler option. The integrated coprocessor processes EXEC SQL while the compiler translates the COBOL source. Db2 receives the static SQL information in the generated DBRM. The object deck contains the compiled application, including the interface calls needed during execution. Both outputs belong to the same compile even though they leave the step through different DD statements."
+        },
+        {
+          "type": "p",
+          "text": "SQL('STDSQL(NO)') selects the SQLCA-oriented mode for this source. In an apostrophe-delimited JCL PARM, internal single quotes are represented by doubled apostrophes. The compiler receives the SQL option and its enclosed suboption after JCL interprets the string. Inspect the options reported in the listing, especially when local defaults or an installer procedure also contribute compiler settings."
+        },
+        {
+          "type": "p",
+          "text": "A site might use the separate Db2 precompiler and feed the transformed source into a compiler step. The separate route also produces a DBRM. Its DD names and intermediate source are specific to that procedure. The supplied deck follows just the integrated route, so you can identify the owner and evidence for each DD. Use your site's approved alternative procedures for environments that require them."
+        },
+        {
+          "type": "code",
+          "title": "Representative JCL parameter",
+          "text": "//CBL      EXEC PGM=IGYCRCTL,\n//  PARM='SQL(''STDSQL(NO)''),OBJECT,NOMDECK,NODYNAM,OUTDD(APPLOG)'"
+        }
+      ]
+    },
+    {
+      "id": "compile-gate",
+      "title": "Read the compiler listing before the linker runs",
+      "source_ids": [
+        "compiler-jcl",
+        "compiler-dds",
+        "if"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Enterprise COBOL versions 5 and 6 require SYSUT1 through SYSUT15 for these compiles and a SYSMDECK DD. The lab requests temporary work resources and NOMDECK. The sample space amounts are appropriate starting points for the small training member. Observe the installation's requirements and use the actual compiler diagnostics when a work file or listing fails to allocate."
+        },
+        {
+          "type": "p",
+          "text": "The training gate uses IF CBL.RC = 0. A compile that returns a warning can still produce outputs at some installations. The lab requires an RC 0 compile to continue by design. Review the first failing allocation or relevant source diagnostic before changing the gate, and record when LKED was bypassed. A DBRM produced by a warning run is still separate from an executable that never linked."
+        },
+        {
+          "type": "p",
+          "text": "Confirm the listing identifies the submitted member and shows SQL processing and the intended output DD choice. Retain the processed JCL so data set substitutions can be traced to the job. Compare the new DBRM's actual member and creation evidence with the build log. If any link in the chain is missing, use a fresh build with the documented options and preserve the evidence of the unsuccessful attempt."
+        }
+      ]
+    },
+    {
+      "id": "link-and-attach",
+      "title": "Link the COBOL object for the TSO attachment",
+      "source_ids": [
+        "sample-tso",
+        "binder",
+        "display"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The binder takes the object passed from CBL and writes a program object into the approved private PDSE. The SYSLIN concatenation places the in-stream binder controls after the object stream. INCLUDE DB2LIB(DSNELI) supplies the language interface for running through TSO DSN. CEE.SCEELKED is the example binder-time Language Environment library. Its installed name and the runtime library arrangement come from your site's build standards."
+        },
+        {
+          "type": "p",
+          "text": "In this module bind has two meanings supplied by two different tools. IEWL links program object code and resolves external references. BIND PACKAGE and BIND PLAN are later DSN commands that create Db2 catalog and directory artifacts. Both produce listings. A binder diagnostic about an unresolved external is acted on at the link step. A Db2 package diagnostic is acted on at the corresponding DSN step."
+        },
+        {
+          "type": "p",
+          "text": "Check LKED SYSPRINT for the member name, included interface and unresolved-external messages. The binder NAME command identifies DB07L01 in the output library. Confirm that this private program object is paired with the DBRM from CBL in the same job. A successful link allows a loadable artifact to proceed to the later evidence gates. Actual attachment and package lookup are checked in Lab 3."
+        }
+      ]
+    },
+    {
+      "id": "matched-artifacts",
+      "title": "Keep the executable and DBRM paired",
+      "source_ids": [
+        "prep",
+        "pack-catalog",
+        "missing"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The DBRM carries information about embedded SQL statements and an identity used when the generated application calls Db2. Bind stores the matching package information on the subsystem. The program and package must match on the runtime search path, including the consistency token passed by the executable. Member names, package names and human-readable release labels are useful parts of the record and can remain unchanged across compiles."
+        },
+        {
+          "type": "p",
+          "text": "Use a versioned build note with source revision, compile/link job ID, fully qualified source, DBRM and program member identities, returned statuses and expected outputs. This is the practical link between an editor change, the binary, and the SQL metadata. Preserve versions in private libraries using your site's transfer process. Cross-check token evidence available from Db2 against the actual build or a subsequent diagnostic rather than inferring it from the member name."
+        },
+        {
+          "type": "p",
+          "text": "If a fresh compile leaves the runtime pointing at an older package, or a new bind is paired with an earlier load member, the pieces may have matching names yet represent different builds. Treat DBRMs and linked program objects as related deliverables of one verified build. When the pair is incomplete, locate the matching artifacts or produce a coherent replacement through the approved training path."
+        }
+      ]
+    },
+    {
+      "id": "bind-package",
+      "title": "Bind the verified DBRM into a private package",
+      "source_ids": [
+        "pkg",
+        "validate",
+        "sqlerror"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Lab 2 starts a TSO command processor in the PKG step. DSN SYSTEM establishes the Db2 target and BIND PACKAGE reads the named DBRM member in the explicit LIBRARY data set. It adds a package named by the DBRM identifier to collection B08C001. The private collection and create-only ACTION(ADD) make this a controlled first bind."
+        },
+        {
+          "type": "p",
+          "text": "Use VALIDATE(BIND) to require the referenced local object and authorization checks at bind for the lab's SELECT. SQLERROR(NOPACKAGE) keeps SQL errors from producing a partial package with unexecutable SQL. ISOLATION(CS) specifies cursor stability for this practice package. Review each actual option used. A package created under the wrong qualifier or with a different run-oriented error option may still have the planned package name."
+        },
+        {
+          "type": "p",
+          "text": "Read PKG SYSTSPRT alongside submitted command text, processed JCL, and any documented bind diagnostics. Compare the target subsystem and the fully qualified DBRM with Lab 1. Check the package name and options against authorized catalog evidence where available. Require normal RC 0 and an attributable package result before trusting the plan step. A job in which DSN never attached or DBRM input was unavailable cannot supply the expected package."
+        }
+      ]
+    },
+    {
+      "id": "bind-authorization",
+      "title": "Resolve names and distinguish authorization roles",
+      "source_ids": [
+        "qualifier",
+        "authorize",
+        "pkg"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The Package QUALIFIER value provides the static default qualifier for unqualified table names in this program. As a result, the SELECT of BANK_ACCOUNT in the copied COBOL source is bound to the approved training schema named in the package. The dynamic current schema used when you ran standalone SQL earlier remains useful for that session. It does not change where this already-bound static reference points."
+        },
+        {
+          "type": "p",
+          "text": "Separate the ability to read or write training data sets, the ability to add a package and plan, and authorization to execute the plan. Use your site's authorized identities, including the appropriate package owner for the embedded SELECT and the required execution identity for the named plan. You can see the compiled program in a library and still lack permission to bind or run it."
+        },
+        {
+          "type": "p",
+          "text": "A wrong qualifier can fail validation when the table is missing or inaccessible. If the wrong schema has a similarly named table and authorized data, bind might succeed and produce unexpected results later. Check the actual qualifier even after a clean command completion. For this lesson use the original master and read both the known and missing account identities to confirm the chosen layer of data."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Identity",
+            "What it controls in the lab"
+          ],
+          "rows": [
+            [
+              "Data set user",
+              "Upload and creation of private input/output members"
+            ],
+            [
+              "Approved bind identity and package owner",
+              "Command scope and bind-time static SQL validation"
+            ],
+            [
+              "Approved run identity",
+              "Access to the local plan and authorized batch execution"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bind-plan",
+      "title": "Connect the plan to the exact package",
+      "source_ids": [
+        "plan",
+        "dsn",
+        "if",
+        "catalog",
+        "pack-catalog"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The planner step in the same job has its own IKJEFT1B session and its own evidence streams. It is eligible only if PKG returned zero normally. Its BIND PLAN command adds plan B08P001 with an explicit PKLIST entry for B08C001.DB07L01. Keeping the plan name separate from the collection name makes each role visible when reading the commands and tracing a later RUN."
+        },
+        {
+          "type": "p",
+          "text": "The job's conditional group is a within-job dependency. It does not carry approval into a separate submission. Review both results before sending Lab 3. The package may already have been added successfully even if the plan step encountered an error or was never run. Check the actual package and plan objects that now exist and their identities. An unchanged repeat of both create-only commands against names used by the partial attempt can fail on the existing package."
+        },
+        {
+          "type": "p",
+          "text": "A narrow package list reduces ambiguity for this example. Compare the actual entry with the intended collection and DBRM package name. A matching plan name on a different subsystem can have a different package list. When reviewing the successful case, retain the plan and its package-list evidence with the same DBRM and program library record gathered in Lab 1."
+        },
+        {
+          "type": "p",
+          "text": "With authorized catalog read access, verify the narrow package-list entry using plan, collection and name. Read the package qualifier and consistency token from its catalog row on the same subsystem. When more than one version exists, compare all applicable identities with your retained build and command evidence. These read-only inquiries can show what persisted after a partial bind. The run still needs the actual matching library member and authorized plan."
+        },
+        {
+          "type": "code",
+          "title": "Optional authorized catalog verification",
+          "text": "SELECT PLANNAME, SEQNO, COLLID, NAME\nFROM SYSIBM.SYSPACKLIST\nWHERE PLANNAME = 'B08P001'\nORDER BY SEQNO;\n\nSELECT COLLID, NAME, VERSION, QUALIFIER,\n       HEX(CONTOKEN) AS BUILD_TOKEN\nFROM SYSIBM.SYSPACKAGE\nWHERE COLLID = 'B08C001' AND NAME = 'DB07L01'\nORDER BY VERSION;"
+        }
+      ]
+    },
+    {
+      "id": "run-dsn",
+      "title": "Launch the program under the checked Db2 plan",
+      "source_ids": [
+        "tso-run",
+        "dsn",
+        "tmp"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Lab 3 uses a batch TSO terminal monitor under IKJEFT1B. The submitted SYSTSIN input tells DSN which subsystem to attach. RUN selects three things explicitly: program member, application plan and authorized library. Keep the selected subsystem and plan consistent with the bind listing and the program library consistent with the matched Lab 1 build."
+        },
+        {
+          "type": "p",
+          "text": "IKJEFT1B is the alternate TSO entry point used here to surface command completion. IBM documents DSN returning the highest returned value from its subcommands and RUN applications when its session ends normally. A TSO/JES step result, a program return code and an SQLCODE have different scopes. Inspect the DSN output and the COBOL payload as well as the step status when diagnosing a result."
+        },
+        {
+          "type": "p",
+          "text": "Use the Db2 and Language Environment libraries required by your installation. The sample concatenates the Db2 exit and load libraries followed by example LE runtime libraries. Verify which libraries are in system search scope and which local concatenations are supported. Match the attachment chosen at link to this run route. CAF, CICS and other attachment paths have their own interface and setup."
+        }
+      ]
+    },
+    {
+      "id": "read-run-evidence",
+      "title": "Compare the program records with the original fixture",
+      "source_ids": [
+        "display",
+        "dsn"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The compiler OUTDD(APPLOG) option directs ordinary COBOL DISPLAY into APPLOG supplied in the run deck. The run also allocates SYSTSPRT for TSO and DSN commands and SYSOUT for the ordinary LE message stream. Inspect these outputs with the processed JCL and job log. This arrangement preserves two clean logical application records alongside evidence of subsystem, command flow and any platform issues."
+        },
+        {
+          "type": "p",
+          "text": "In the first line the key, trimmed account name and zero-padded displayed amount belong to the original opening master. The second line shows the intentional missing-key branch. SQLCODE +100 is a known result of that singleton SELECT when no row qualifies. The program handles it for this test and returns zero on the expected path after both findings. Keep the application format stable when comparing saved text."
+        },
+        {
+          "type": "p",
+          "text": "For this lab, compare key and amount as emitted, including the padding and both decimals. An unreviewed line matching the visible value 1000.00 somewhere in a long job log is inadequate evidence. Record the actual DD, the two lines in order, relevant diagnostics and the job completion. The downloadable expected file is a reference result for this program and dataset."
+        },
+        {
+          "type": "code",
+          "title": "Expected APPLOG",
+          "text": "ACCOUNT|10001|Grace Hopper|0001000.00\nNO ACCOUNT|99999"
+        }
+      ]
+    },
+    {
+      "id": "diagnose-by-layer",
+      "title": "Diagnose the first failing layer",
+      "source_ids": [
+        "missing",
+        "dsn",
+        "pack-catalog"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start by finding the last completed stage and the first unmet gate. A failed CBL or missing DBRM sends you to the build listing. An unresolved interface during link sends you to LKED and the selected library. Missing object or authorization at bind sends you to the named target, qualifier, owner and BIND diagnostics. A failure before RUN loads the program calls for attaching and library-selection evidence."
+        },
+        {
+          "type": "p",
+          "text": "If the program reports SQLCODE -805, record the complete reported package identity, consistency token, plan and reason before editing any paths. Check that the run load library contains the intended program, that the plan includes the intended collection/package, and that the bound package matches the build token. IBM documents the reason distinctions and catalog inquiries. Use only authorized catalog access when verifying the package and plan."
+        },
+        {
+          "type": "p",
+          "text": "When the run completes but records differ, compare the actual static schema, fixture and application source revision. Inspect the affected branch and SQLCODE rather than rerunning reflexively. This case intentionally expects one success and one no-data result. A plan can be present and a package can be valid while the program is pulling from a different valid account master than the exercise expects."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Signal",
+            "Check first"
+          ],
+          "rows": [
+            [
+              "CBL warning with bypassed LKED",
+              "Compiler listing and both actual build outputs"
+            ],
+            [
+              "PKG completed, PLAN bypassed or failed",
+              "Package persistence and the separate plan command"
+            ],
+            [
+              "-805 from the program",
+              "Complete package identity, reason, token, plan and load source"
+            ],
+            [
+              "Expected account differs",
+              "Qualifier, baseline data and application revision"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "handoff-and-rerun",
+      "title": "Plan a deliberate repeat and evidence handoff",
+      "source_ids": [
+        "pkg",
+        "plan",
+        "binder"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "For a repeat, choose fresh approved training library locations and unused bind names. Retain the previous evidence and keep all program member and package references consistent with the new selections. A partial add can leave a package in its collection. Learn what exists before retrying or escalating. The lab avoids replacement of shared artifacts and does not ask you to free existing packages or plans."
+        },
+        {
+          "type": "p",
+          "text": "Save a single learner evidence package with submitted decks, the actual substituted parameters, separate job identities, SQL/compile diagnostics, binder map, bound identity, plan list, and the two application records. Include the source revision and fixture version so an instructor can reproduce your reasoning. Expectation files can guide that comparison. Actual JES timestamps, Db2 return messages, and consistency tokens come from your run."
+        },
+        {
+          "type": "p",
+          "text": "The static source walkthrough can validate record widths, in-stream commands and consistency of the declared artifact names. A Db2 z/OS run supplies the authority, loader, package and attachment evidence. The next module reuses this preparation chain for programs that open, fetch and close cursors. Keep the same banking fixture so the added application behavior can be judged against known input rows and reconciled outcomes."
+        }
+      ]
+    }
+  ],
+  "run_steps": [
+    "Run DB08L01 only after the private libraries and verified source are ready. Require normal RC 0 for CBL and LKED and retain the two generated members from this build.",
+    "After checking the Lab 1 artifacts, run DB08L02. Require normal RC 0 for PKG and PLAN, confirm the actual qualifier, DBRM input, subsystem, package and package list from the listings and authorized evidence.",
+    "After both checks, run DB08L03. Compare APPLOG with the reference and inspect RUNDB step status, SYSTSPRT and SYSOUT separately."
+  ],
+  "notes": [
+    "The JOB, device, schema, subsystem and library names are training placeholders. Their approved replacements and commit/authorization policies come from the target installation.",
+    "Preserve the three separate run identities because JES state is not shared across submissions."
+  ],
+  "recap": [
+    "Trace SYSIN to the matched DBRM and object, then follow the object through the language-interface link.",
+    "Describe how MEMBER, LIBRARY, QUALIFIER, collection, PKLIST and PLAN establish the static run path.",
+    "Prove the found account and the intentional missing account separately from compilation, bind, attachment and job completion.",
+    "Use the first unmet evidence gate to decide which recorded build or bind artifact needs investigation."
+  ],
+  "limitations": [
+    "Listings and success checklists specify expected behavior. Host program and package generation, authorization and execution require an approved Db2 for z/OS training target.",
+    "The programs read the supplied banking master snapshot. The qualification and package examples apply to this static SQL and TSO attachment route."
+  ],
+  "sources": [
+    {
+      "id": "prep",
+      "title": "Preparing an application to run on Db2 for z/OS",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=zos-preparing-application-run-db2",
+      "context": "Program preparation, SQL processing and the application-loading path."
+    },
+    {
+      "id": "coprocessor",
+      "title": "Processing SQL statements by using the Db2 coprocessor",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=preparation-processing-sql-statements-by-using-db2-coprocessor",
+      "context": "Integrated SQL processing and DBRM output."
+    },
+    {
+      "id": "sql-options",
+      "title": "Db2 SQL processing options",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=preparation-options-sql-statement-processing",
+      "context": "Where to specify the COBOL SQL coprocessor options."
+    },
+    {
+      "id": "parm",
+      "title": "IBM Enterprise COBOL SQL coprocessor PARM quoting",
+      "url": "https://www.ibm.com/support/pages/what-correct-syntax-sql-coprocessor-option-exec-parm-statement-using-ibm-enterprise-cobol",
+      "context": "Nested apostrophes in a JCL PARM."
+    },
+    {
+      "id": "compiler-jcl",
+      "title": "Writing JCL to compile Enterprise COBOL programs",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=jcl-writing-compile-programs",
+      "context": "Compiler load module and required DD examples."
+    },
+    {
+      "id": "compiler-dds",
+      "title": "Enterprise COBOL 5 and 6 JCL and packaging changes",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=6-jcl-packaging-changes-enterprise-cobol-5",
+      "context": "SYSUT1 through SYSUT15 and temporary SYSMDECK with NOMDECK."
+    },
+    {
+      "id": "binder",
+      "title": "IBM Binder NAME control statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=reference-name-statement",
+      "context": "Naming and explicit replacement behavior in the binder output library."
+    },
+    {
+      "id": "sample-tso",
+      "title": "Db2 sample applications in TSO",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=zos-sample-applications-in-tso",
+      "context": "The sample COBOL batch application uses DSNELI."
+    },
+    {
+      "id": "pkg",
+      "title": "BIND PACKAGE subcommand",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=commands-bind-package-dsn",
+      "context": "Package creation from a DBRM and required authorization."
+    },
+    {
+      "id": "qualifier",
+      "title": "Db2 unqualified object name resolution",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-unqualified-object-name-resolution",
+      "context": "Static schema qualification when SQL is bound."
+    },
+    {
+      "id": "validate",
+      "title": "VALIDATE bind option",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=services-validate",
+      "context": "Local object and privilege validation at bind or run."
+    },
+    {
+      "id": "sqlerror",
+      "title": "SQLERROR bind option",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=services-sqlerror",
+      "context": "Package creation policy when SQL errors occur."
+    },
+    {
+      "id": "authorize",
+      "title": "Validating authorization to execute plans or packages",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=ownership-validating-authorization-executing-plans-packages",
+      "context": "Static SQL authorization and bind validation."
+    },
+    {
+      "id": "catalog",
+      "title": "SYSPACKLIST catalog table",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=tables-syspacklist",
+      "context": "Authoritative package-list evidence when catalog access is available."
+    },
+    {
+      "id": "pack-catalog",
+      "title": "SYSPACKAGE catalog table",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-syspackage",
+      "context": "Package qualifiers, identity, consistency token and options."
+    },
+    {
+      "id": "plan",
+      "title": "BIND PLAN subcommand",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=commands-bind-plan-dsn",
+      "context": "Plan add and explicit package-list setup."
+    },
+    {
+      "id": "if",
+      "title": "JCL IF/THEN/ELSE/ENDIF statement constructs",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=steps-using-ifthenelseendif-statement-construct",
+      "context": "Conditional execution of subsequent job steps."
+    },
+    {
+      "id": "tso-run",
+      "title": "Running TSO application programs",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=db2-running-tso-application-programs",
+      "context": "DSN attaches to a subsystem and runs a named program, plan and library."
+    },
+    {
+      "id": "tmp",
+      "title": "TSO/E EXEC statement and TMP entry points",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=execution-exec-statement",
+      "context": "IKJEFT1B termination and return-code behavior."
+    },
+    {
+      "id": "dsn",
+      "title": "The DSN command processor",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=zos-dsn-command-processor",
+      "context": "DSN attachment and returned status of commands and RUN applications."
+    },
+    {
+      "id": "display",
+      "title": "Displaying COBOL values using DISPLAY",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=data-displaying-values-screen-in-file-display",
+      "context": "COBOL DISPLAY routed to the OUTDD destination."
+    },
+    {
+      "id": "missing",
+      "title": "SQLCODE -805",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-805",
+      "context": "Missing package diagnosis, token and plan evidence."
+    },
+    {
+      "id": "compile-le",
+      "title": "Enterprise COBOL compiler library requirements",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=compilers-changes-in-enterprise-cobol-zos-51",
+      "context": "SCEERUN and SCEERUN2 at compile when outside system library search scope."
+    },
+    {
+      "id": "record-layout",
+      "title": "COBOL compiler data set record lengths and block sizes",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=zos-logical-record-length-block-size",
+      "context": "Required fixed record layouts for SYSIN and the compiled object deck."
+    }
+  ],
+  "capstone_connection": "The run deck compiles and executes the Module 07 lookup against the original accounts from COBOL Module 15 and JCL Module 17. It proves that host and database artifacts are ready to read the same opening snapshot. Modules 09 and later use the preparation chain for cursor scans and reconcile the original twelve physical transactions against their known outcomes."
+}

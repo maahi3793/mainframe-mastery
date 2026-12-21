@@ -1,0 +1,951 @@
+{
+  "execution": "transaction",
+  "jobs": [
+    {
+      "id": "DB12L01",
+      "member": "DB12L01",
+      "filename": "DB12L01_CHECKPOINT.sql",
+      "title": "Commit an accepted journal entry and its checkpoint together",
+      "purpose": "Start the held fixture at zero, verify the first accepted transfer, and make its private journal row and progress marker durable in one unit.",
+      "expected": "Expect one durable journal row for source line 1 and transaction 00000003. The transfer amount is 200.00 and the checkpoint is 1.",
+      "output_file": "expected-checkpoint.txt",
+      "decimal_columns": [
+        "AMOUNT"
+      ],
+      "preparation": [
+        "Use a fresh authorized schema with the read-only BANK fixture, private M12_A tables, and one manual-commit connection.",
+        "Bind HELD001 to the original held 12-row input. Preview line 1 and verify T and accepted status before starting.",
+        "Run one statement at a time. Execute the next statement only after checking the result or affected count."
+      ],
+      "observations": [
+        "Initialization inserts one mark. After the first COMMIT the journal is empty and LAST_LINE is 0.",
+        "The transition expects exactly one journal insert and one mark update. If either statement fails or its count differs, immediately roll back the pending unit and stop.",
+        "After the second COMMIT compare both input and checkpoint positions. Record the actual commit result and verify the durable evidence through a committed read if needed."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Require dedicated training targets and expose each manual gate."
+        },
+        {
+          "line": 2,
+          "text": "Define the checkpoint table for Lab 1."
+        },
+        {
+          "line": 3,
+          "text": "Use one unique marker row per immutable batch identity."
+        },
+        {
+          "line": 4,
+          "text": "Store the highest durable source line the training application may skip."
+        },
+        {
+          "line": 5,
+          "text": "Complete the checkpoint definition."
+        },
+        {
+          "line": 6,
+          "text": "Define a separate table for durable transfer evidence."
+        },
+        {
+          "line": 7,
+          "text": "Save the batch identity in every journal record."
+        },
+        {
+          "line": 8,
+          "text": "Save the input position within that batch."
+        },
+        {
+          "line": 9,
+          "text": "Retain the original eight-character transaction identifier."
+        },
+        {
+          "line": 10,
+          "text": "Record the original operation code."
+        },
+        {
+          "line": 11,
+          "text": "Use a required two-decimal amount for this accepted transfer."
+        },
+        {
+          "line": 12,
+          "text": "Enforce one journal row per batch and source line."
+        },
+        {
+          "line": 13,
+          "text": "Complete the journal definition."
+        },
+        {
+          "line": 14,
+          "text": "Start the held fixture at durable line zero."
+        },
+        {
+          "line": 15,
+          "text": "Confirm the initialization affected one row."
+        },
+        {
+          "line": 16,
+          "text": "Make the initial checkpoint and schema durable before processing."
+        },
+        {
+          "line": 17,
+          "text": "Begin the unit by writing the accepted transfer to the private journal."
+        },
+        {
+          "line": 18,
+          "text": "List the columns in the order of the following SELECT."
+        },
+        {
+          "line": 19,
+          "text": "Copy the current batch identity and exact source facts into the journal."
+        },
+        {
+          "line": 20,
+          "text": "Read the current progress row."
+        },
+        {
+          "line": 21,
+          "text": "Choose only the single source position immediately after the last marker."
+        },
+        {
+          "line": 22,
+          "text": "Require the original outcome for that same position."
+        },
+        {
+          "line": 23,
+          "text": "Limit the rehearsal to the expected batch and initial checkpoint."
+        },
+        {
+          "line": 24,
+          "text": "Accept only the source transfer with a recorded accepted outcome."
+        },
+        {
+          "line": 25,
+          "text": "Require one insert, with a full rollback if it failed or was not unique."
+        },
+        {
+          "line": 26,
+          "text": "Target the checkpoint in the same still-pending unit."
+        },
+        {
+          "line": 27,
+          "text": "Set the durable target to source line one."
+        },
+        {
+          "line": 28,
+          "text": "Require the original checkpoint so stale progress cannot advance it."
+        },
+        {
+          "line": 29,
+          "text": "Require matching journal evidence before changing the marker."
+        },
+        {
+          "line": 30,
+          "text": "Test only for presence of the journal row."
+        },
+        {
+          "line": 31,
+          "text": "Match exact batch and source identities, including this unit's pending row."
+        },
+        {
+          "line": 32,
+          "text": "Finish the existence test and marker update."
+        },
+        {
+          "line": 33,
+          "text": "Check that the advance affected one row before committing."
+        },
+        {
+          "line": 34,
+          "text": "Make the transfer evidence and the new checkpoint durable together."
+        },
+        {
+          "line": 35,
+          "text": "Return the original source identity and journaled transfer details."
+        },
+        {
+          "line": 36,
+          "text": "Expose the recorded durable input position beside the journal position."
+        },
+        {
+          "line": 37,
+          "text": "Read the checkpoint evidence."
+        },
+        {
+          "line": 38,
+          "text": "Join the transfer records to their own batch marker."
+        },
+        {
+          "line": 39,
+          "text": "Constrain the proof to the held source identity."
+        },
+        {
+          "line": 40,
+          "text": "Order the verification by immutable source line."
+        }
+      ]
+    },
+    {
+      "id": "DB12L02",
+      "member": "DB12L02",
+      "filename": "DB12L02_RESTART.sql",
+      "title": "Roll back an interrupted unit and resume after its durable predecessor",
+      "purpose": "Hold the first accepted line in a prior commit, interrupt the next accepted deposit after both changes, inspect what survived, and repeat the missing unit.",
+      "expected": "The final row records a checkpoint of 1 and zero line-two receipts before retry, then a final marker of 2 with one new journal row for source 2 and amount 100.00.",
+      "output_file": "expected-restart.txt",
+      "decimal_columns": [
+        "AMOUNT"
+      ],
+      "preparation": [
+        "Open a fresh private training schema with the fixture and no M12_B targets. Use one authorized connection with autocommit disabled.",
+        "Preview both accepted source lines. Position 1 is 00000003 and position 2 is 00000001. This rehearsal follows original arrival position.",
+        "Execute each statement separately. Inspect the baseline, pending write counts, deliberate rollback and retry gates in order. Stop and roll back on unexpected results."
+      ],
+      "observations": [
+        "Before simulating the failure, expect exactly one journal INSERT and one marker UPDATE after the baseline commit. Roll back the whole pending unit at the indicated point.",
+        "The probe inspects the restored durable state. If the restored marker differs from 1 or line 2 is present already, the retry must not proceed as the successful training path.",
+        "Before the final COMMIT expect one probe row, one resumed journal insert and one marker update. Finish by comparing the post-rollback observation with the committed marker and original input fields."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Select a new training namespace and keep autocommit disabled."
+        },
+        {
+          "line": 2,
+          "text": "Define the restart marker table."
+        },
+        {
+          "line": 3,
+          "text": "Give the training batch a unique marker row."
+        },
+        {
+          "line": 4,
+          "text": "Store its last durably handled input position."
+        },
+        {
+          "line": 5,
+          "text": "Finish defining the marker table."
+        },
+        {
+          "line": 6,
+          "text": "Define the restart practice journal."
+        },
+        {
+          "line": 7,
+          "text": "Store the batch identity beside each applied line."
+        },
+        {
+          "line": 8,
+          "text": "Keep physical input sequence as part of the key."
+        },
+        {
+          "line": 9,
+          "text": "Keep the original transaction identifier as evidence."
+        },
+        {
+          "line": 10,
+          "text": "Require the baseline and retried amounts to have two decimal places."
+        },
+        {
+          "line": 11,
+          "text": "Reject a second durable row for one input identity."
+        },
+        {
+          "line": 12,
+          "text": "Finish defining the journal."
+        },
+        {
+          "line": 13,
+          "text": "Define the probe that will record what is observable after rollback."
+        },
+        {
+          "line": 14,
+          "text": "Keep one such observation for this batch."
+        },
+        {
+          "line": 15,
+          "text": "Store the marker observed before any retry writes."
+        },
+        {
+          "line": 16,
+          "text": "Store the count of source-line-two journal rows before retry."
+        },
+        {
+          "line": 17,
+          "text": "Finish defining the probe."
+        },
+        {
+          "line": 18,
+          "text": "Begin initialization by copying the already handled first entry."
+        },
+        {
+          "line": 19,
+          "text": "Pair its immutable input position and original data with the lab batch."
+        },
+        {
+          "line": 20,
+          "text": "Read the original transaction snapshot."
+        },
+        {
+          "line": 21,
+          "text": "Match the original disposition by source line."
+        },
+        {
+          "line": 22,
+          "text": "Select only the first accepted record to seed a prior commit."
+        },
+        {
+          "line": 23,
+          "text": "Create the initial durable checkpoint from its actual journal row."
+        },
+        {
+          "line": 24,
+          "text": "Use the same batch and source values for the marker."
+        },
+        {
+          "line": 25,
+          "text": "Match the accepted baseline entry for the exact lab batch."
+        },
+        {
+          "line": 26,
+          "text": "Verify that initialization inserted a single row in each table."
+        },
+        {
+          "line": 27,
+          "text": "Commit the already processed source line and its marker."
+        },
+        {
+          "line": 28,
+          "text": "Begin the provisional attempt to journal the next source row."
+        },
+        {
+          "line": 29,
+          "text": "Carry the same input identity and amount across the operation."
+        },
+        {
+          "line": 30,
+          "text": "Start from the batch checkpoint."
+        },
+        {
+          "line": 31,
+          "text": "Pick the next physical line beyond the durable baseline."
+        },
+        {
+          "line": 32,
+          "text": "Read that line's corresponding disposition."
+        },
+        {
+          "line": 33,
+          "text": "Guard the controlled attempt by the exact batch, old marker and acceptance."
+        },
+        {
+          "line": 34,
+          "text": "Begin to advance the progress marker in the same pending unit."
+        },
+        {
+          "line": 35,
+          "text": "Set the provisional marker to source line two."
+        },
+        {
+          "line": 36,
+          "text": "Require that progress still stands at the committed baseline."
+        },
+        {
+          "line": 37,
+          "text": "Test for the uncommitted journal evidence before writing the marker."
+        },
+        {
+          "line": 38,
+          "text": "Only the presence of the new journal record is required."
+        },
+        {
+          "line": 39,
+          "text": "Look for line two in this same batch."
+        },
+        {
+          "line": 40,
+          "text": "Finish the advancement guard."
+        },
+        {
+          "line": 41,
+          "text": "Validate the provisional counts and stop at the rehearsed failure boundary."
+        },
+        {
+          "line": 42,
+          "text": "Back out both provisional changes while retaining the earlier commit."
+        },
+        {
+          "line": 43,
+          "text": "Capture the first evidence in the new unit before retrying the work."
+        },
+        {
+          "line": 44,
+          "text": "Read the batch, visible marker and current line-two journal count."
+        },
+        {
+          "line": 45,
+          "text": "Count the matching journal rows after full rollback."
+        },
+        {
+          "line": 46,
+          "text": "Limit this count to the exact batch and expected aborted source line."
+        },
+        {
+          "line": 47,
+          "text": "Close the scalar count expression."
+        },
+        {
+          "line": 48,
+          "text": "Read the surviving durable checkpoint as the base of the probe."
+        },
+        {
+          "line": 49,
+          "text": "Record evidence only for this training batch."
+        },
+        {
+          "line": 50,
+          "text": "Begin the resumed write of the first unhandled original record."
+        },
+        {
+          "line": 51,
+          "text": "Use the same identity and payload selected before the failure."
+        },
+        {
+          "line": 52,
+          "text": "Consult the restored batch checkpoint."
+        },
+        {
+          "line": 53,
+          "text": "Require probe data for the same batch."
+        },
+        {
+          "line": 54,
+          "text": "Resume from the next source line beyond the surviving checkpoint."
+        },
+        {
+          "line": 55,
+          "text": "Attach the original outcome for that line."
+        },
+        {
+          "line": 56,
+          "text": "Require the baseline checkpoint and expected accepted disposition."
+        },
+        {
+          "line": 57,
+          "text": "Require proof that the previous interrupted work left no durable line two."
+        },
+        {
+          "line": 58,
+          "text": "Update the marker in the same unit as the successful resumed entry."
+        },
+        {
+          "line": 59,
+          "text": "Record progress through source line two."
+        },
+        {
+          "line": 60,
+          "text": "Require the original durable marker as the transition's starting state."
+        },
+        {
+          "line": 61,
+          "text": "Check that the expected entry exists before changing progress."
+        },
+        {
+          "line": 62,
+          "text": "Use a simple presence query for the gate."
+        },
+        {
+          "line": 63,
+          "text": "Match the exact resumed source identity."
+        },
+        {
+          "line": 64,
+          "text": "Finish the marker gate."
+        },
+        {
+          "line": 65,
+          "text": "Use the client diagnostics to verify the expected affected counts."
+        },
+        {
+          "line": 66,
+          "text": "Back out the new unit if its outcomes differ from the contract."
+        },
+        {
+          "line": 67,
+          "text": "Commit the retry observation, resumed entry and marker together."
+        },
+        {
+          "line": 68,
+          "text": "Show what was observed before any retry processing."
+        },
+        {
+          "line": 69,
+          "text": "Compare the final marker with the specific line that was resumed."
+        },
+        {
+          "line": 70,
+          "text": "Display the original transaction identifier and amount."
+        },
+        {
+          "line": 71,
+          "text": "Use the final marker as the evidence anchor."
+        },
+        {
+          "line": 72,
+          "text": "Bring in the snapshot of the post-rollback state."
+        },
+        {
+          "line": 73,
+          "text": "Bring in the durable journal keyed to the same batch."
+        },
+        {
+          "line": 74,
+          "text": "Show only the resumed work item for this rehearsal."
+        },
+        {
+          "line": 75,
+          "text": "Give the single proof row a deterministic ordering."
+        }
+      ]
+    },
+    {
+      "id": "DB12L03",
+      "member": "DB12L03",
+      "filename": "DB12L03_RERUN.sql",
+      "title": "Replay the same held batch and reconcile one set of effects",
+      "purpose": "Use one receipt per physical source record, commit the completed marker, repeat the two guarded writes with the same identity, and calculate the proposal from unique accepted receipts.",
+      "expected": "The final report shows checkpoint 12, twelve receipts, four accepted, and eight rejected. The proposed balances are 900.00, 650.00, and 123.45, totaling 1673.45 after the no-change replay.",
+      "output_file": "expected-rerun.txt",
+      "decimal_columns": [
+        "OPENING_BALANCE",
+        "PROPOSED_BALANCE"
+      ],
+      "preparation": [
+        "Use one authorized, manual-commit connection and fresh private M12_C targets. The replay has exactly one worker in this demonstration.",
+        "Verify HELD001 against the original held records, their ordering, and the outcome snapshot. These examples assume both inputs stay stable throughout.",
+        "Preview the join by SOURCE_LINE. Check the twelve original positions, accepted lines 1, 2, 3, and 11, eight rejects, and both records carrying ID 00000008.",
+        "Run the statements individually and check all write counts before crossing the next commit boundary."
+      ],
+      "observations": [
+        "The first work unit inserts twelve receipts and advances one marker. Coverage confirms the full contiguous interval 1–12. Roll back and stop if the diagnostics or the controls disagree.",
+        "The deliberate replay at the same batch identity expects zero journal inserts and zero marker updates. Any difference requires rollback and investigation.",
+        "The code calculates accepted balance legs from the immutable journal and original opening master. Rejected receipts still count toward completed input coverage. Compare the final proposal with the COBOL held evidence before inferring any monetary result."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Tie the teaching batch identity to the verified original twelve input rows."
+        },
+        {
+          "line": 2,
+          "text": "Define the batch checkpoint table."
+        },
+        {
+          "line": 3,
+          "text": "Allow one progress marker per input batch."
+        },
+        {
+          "line": 4,
+          "text": "Store the highest contiguous handled source position."
+        },
+        {
+          "line": 5,
+          "text": "Finish defining the checkpoint table."
+        },
+        {
+          "line": 6,
+          "text": "Define the receipt journal for every input occurrence, including rejections."
+        },
+        {
+          "line": 7,
+          "text": "Save the externally chosen immutable batch identity."
+        },
+        {
+          "line": 8,
+          "text": "Preserve the original one-based physical source position."
+        },
+        {
+          "line": 9,
+          "text": "Store the original transaction identifier without imposing uniqueness on it."
+        },
+        {
+          "line": 10,
+          "text": "Preserve the operation even for rejected source rows."
+        },
+        {
+          "line": 11,
+          "text": "Keep the original source account identifier."
+        },
+        {
+          "line": 12,
+          "text": "Keep the submitted destination, including NULL for rows with no destination."
+        },
+        {
+          "line": 13,
+          "text": "Keep the parsed amount nullable so the bad original value remains visible."
+        },
+        {
+          "line": 14,
+          "text": "Record the COBOL A or R classification beside the receipt."
+        },
+        {
+          "line": 15,
+          "text": "Retain the exact transaction record for source identity reconciliation."
+        },
+        {
+          "line": 16,
+          "text": "Enforce one receipt for each batch and physical source position."
+        },
+        {
+          "line": 17,
+          "text": "Finish defining the journal table."
+        },
+        {
+          "line": 18,
+          "text": "Initialize the marker at zero for a new held batch."
+        },
+        {
+          "line": 19,
+          "text": "Check the single marker insert before making the empty state durable."
+        },
+        {
+          "line": 20,
+          "text": "Commit the setup as a separate unit."
+        },
+        {
+          "line": 21,
+          "text": "Begin the receipt insert for the held source snapshot."
+        },
+        {
+          "line": 22,
+          "text": "Name the batch, source and transaction identity columns."
+        },
+        {
+          "line": 23,
+          "text": "Name the remaining input and outcome columns written into the receipt."
+        },
+        {
+          "line": 24,
+          "text": "Attach the batch identity to the exact original source-line facts."
+        },
+        {
+          "line": 25,
+          "text": "Keep both original account references, parsed amount, disposition and raw text."
+        },
+        {
+          "line": 26,
+          "text": "Read from the shared transaction fixture without changing it."
+        },
+        {
+          "line": 27,
+          "text": "Join the existing outcome at its original source position."
+        },
+        {
+          "line": 28,
+          "text": "Use only recognized accepted and rejected outcomes."
+        },
+        {
+          "line": 29,
+          "text": "Skip a candidate if this same batch and position already have a receipt."
+        },
+        {
+          "line": 30,
+          "text": "Check whether an existing journal entry matches the proposed key."
+        },
+        {
+          "line": 31,
+          "text": "Use both identity fields so a matching transaction ID alone cannot hide a row."
+        },
+        {
+          "line": 32,
+          "text": "Finish the anti-match predicate before the next statement."
+        },
+        {
+          "line": 33,
+          "text": "Prepare to record advancement through the completed held input."
+        },
+        {
+          "line": 34,
+          "text": "Set the expected terminal source-line position."
+        },
+        {
+          "line": 35,
+          "text": "Allow the transition only from the untouched marker for this batch."
+        },
+        {
+          "line": 36,
+          "text": "Require complete contiguous input coverage before advancing the checkpoint."
+        },
+        {
+          "line": 37,
+          "text": "Aggregate the received population for the existence test."
+        },
+        {
+          "line": 38,
+          "text": "Count only receipts for the held source identity."
+        },
+        {
+          "line": 39,
+          "text": "Group the existing receipts by batch before testing full source coverage."
+        },
+        {
+          "line": 40,
+          "text": "Require twelve distinct positions with the first at one."
+        },
+        {
+          "line": 41,
+          "text": "Check that the last observed position is twelve as well."
+        },
+        {
+          "line": 42,
+          "text": "Finish the advancement guard."
+        },
+        {
+          "line": 43,
+          "text": "Gate the first commit on twelve inserted receipts and one marker update."
+        },
+        {
+          "line": 44,
+          "text": "Commit the complete receipt journal and checkpoint together."
+        },
+        {
+          "line": 45,
+          "text": "Check the input version again and rehearse repeating the same work."
+        },
+        {
+          "line": 46,
+          "text": "Begin the receipt insert for the held source snapshot."
+        },
+        {
+          "line": 47,
+          "text": "Name the batch, source and transaction identity columns."
+        },
+        {
+          "line": 48,
+          "text": "Name the remaining input and outcome columns written into the receipt."
+        },
+        {
+          "line": 49,
+          "text": "Attach the batch identity to the exact original source-line facts."
+        },
+        {
+          "line": 50,
+          "text": "Keep both original account references, parsed amount, disposition and raw text."
+        },
+        {
+          "line": 51,
+          "text": "Read from the shared transaction fixture without changing it."
+        },
+        {
+          "line": 52,
+          "text": "Join the existing outcome at its original source position."
+        },
+        {
+          "line": 53,
+          "text": "Use only recognized accepted and rejected outcomes."
+        },
+        {
+          "line": 54,
+          "text": "Skip a candidate if this same batch and position already have a receipt."
+        },
+        {
+          "line": 55,
+          "text": "Check whether an existing journal entry matches the proposed key."
+        },
+        {
+          "line": 56,
+          "text": "Use both identity fields so a matching transaction ID alone cannot hide a row."
+        },
+        {
+          "line": 57,
+          "text": "Finish the anti-match predicate before the next statement."
+        },
+        {
+          "line": 58,
+          "text": "Prepare to record advancement through the completed held input."
+        },
+        {
+          "line": 59,
+          "text": "Set the expected terminal source-line position."
+        },
+        {
+          "line": 60,
+          "text": "Allow the transition only from the untouched marker for this batch."
+        },
+        {
+          "line": 61,
+          "text": "Require complete contiguous input coverage before advancing the checkpoint."
+        },
+        {
+          "line": 62,
+          "text": "Aggregate the received population for the existence test."
+        },
+        {
+          "line": 63,
+          "text": "Count only receipts for the held source identity."
+        },
+        {
+          "line": 64,
+          "text": "Group the existing receipts by batch before testing full source coverage."
+        },
+        {
+          "line": 65,
+          "text": "Require twelve distinct positions with the first at one."
+        },
+        {
+          "line": 66,
+          "text": "Check that the last observed position is twelve as well."
+        },
+        {
+          "line": 67,
+          "text": "Finish the advancement guard."
+        },
+        {
+          "line": 68,
+          "text": "Record zero inserted receipts and zero checkpoint updates on replay."
+        },
+        {
+          "line": 69,
+          "text": "End the verified no-change replay unit."
+        },
+        {
+          "line": 70,
+          "text": "Define a reusable outcome-count result for the finished batch."
+        },
+        {
+          "line": 71,
+          "text": "Count the combined accepted and rejected receipt population."
+        },
+        {
+          "line": 72,
+          "text": "Count only rows whose original outcome is accepted."
+        },
+        {
+          "line": 73,
+          "text": "Name the accepted control total."
+        },
+        {
+          "line": 74,
+          "text": "Count only rows whose original outcome is rejected."
+        },
+        {
+          "line": 75,
+          "text": "Name the rejected control total."
+        },
+        {
+          "line": 76,
+          "text": "Read those dispositions from the durable receipt journal."
+        },
+        {
+          "line": 77,
+          "text": "Restrict the count to this exact input identity."
+        },
+        {
+          "line": 78,
+          "text": "Define the separate set of accepted signed balance legs."
+        },
+        {
+          "line": 79,
+          "text": "Place each original from-account on its outgoing or deposit leg."
+        },
+        {
+          "line": 80,
+          "text": "Add deposits and subtract withdrawals or transfers at the source account."
+        },
+        {
+          "line": 81,
+          "text": "Read the source facts from the committed receipt journal."
+        },
+        {
+          "line": 82,
+          "text": "Select only the held batch's accepted entries for money effects."
+        },
+        {
+          "line": 83,
+          "text": "Limit source legs to the three recognized banking operations."
+        },
+        {
+          "line": 84,
+          "text": "Combine the source side with destination credits while retaining all legs."
+        },
+        {
+          "line": 85,
+          "text": "Generate a separate credit at each accepted transfer destination."
+        },
+        {
+          "line": 86,
+          "text": "Use exactly the same receipt journal as the source side."
+        },
+        {
+          "line": 87,
+          "text": "Restrict the destination side to accepted entries from the held batch."
+        },
+        {
+          "line": 88,
+          "text": "Use only transfers for destination credits."
+        },
+        {
+          "line": 89,
+          "text": "Start the grouping that reduces the legs to one change per account."
+        },
+        {
+          "line": 90,
+          "text": "Sum the signed legs by account."
+        },
+        {
+          "line": 91,
+          "text": "Read the legs, including both sides of every accepted transfer."
+        },
+        {
+          "line": 92,
+          "text": "Get exactly one net change for each affected account."
+        },
+        {
+          "line": 93,
+          "text": "Finish the grouping result."
+        },
+        {
+          "line": 94,
+          "text": "Report the durable batch marker and receipt controls."
+        },
+        {
+          "line": 95,
+          "text": "List account identity and its unchanged original opening balance."
+        },
+        {
+          "line": 96,
+          "text": "Add the single calculated change per account, using zero if there is none."
+        },
+        {
+          "line": 97,
+          "text": "Label this calculated value as a proposed balance."
+        },
+        {
+          "line": 98,
+          "text": "Start with all three original master accounts."
+        },
+        {
+          "line": 99,
+          "text": "Preserve every master account even if there is no journaled money effect."
+        },
+        {
+          "line": 100,
+          "text": "Include the durable checkpoint identity with each account result."
+        },
+        {
+          "line": 101,
+          "text": "Include the one-row control totals without joining all receipts to all legs."
+        },
+        {
+          "line": 102,
+          "text": "Select the one marker for the verified held input."
+        },
+        {
+          "line": 103,
+          "text": "Sort the proposed account values by the original account identifier."
+        }
+      ]
+    }
+  ]
+}

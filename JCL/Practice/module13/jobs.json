@@ -1,0 +1,407 @@
+{
+  "jobs": [
+    {
+      "id": "J13P01",
+      "filename": "J13P01_KEYMAP.jcl",
+      "member": "J13P01",
+      "title": "Select, reformat and sort by three keys",
+      "purpose": "Trace a selection on the original position, a shorter working layout, an ascending account with descending amount and a final display layout.",
+      "expected": "KEYMAP SORTOUT contains five fixed 17-byte records in the supplied expected order. Reference R101 precedes R102 on the amount tie. The status N row is absent.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the job with the course accounting placeholder and training spool class. The comma continues the card."
+        },
+        {
+          "line": 2,
+          "text": "Request the statement listing and allocation messages to support the trace."
+        },
+        {
+          "line": 3,
+          "text": "Mark the settings and IBM DFSORT implementation to confirm before submission."
+        },
+        {
+          "line": 4,
+          "text": "Invoke the site entry for IBM DFSORT. The control cards select a sort application."
+        },
+        {
+          "line": 5,
+          "text": "Route DFSORT messages to the job message class. Sorted records appear in a different DD."
+        },
+        {
+          "line": 6,
+          "text": "Start the in-stream input. The useful bytes are columns 1 through 16 of the 80-byte input records."
+        },
+        {
+          "line": 7,
+          "text": "Supply account 10002, amount digits 001420, status Y and reference R203."
+        },
+        {
+          "line": 8,
+          "text": "Supply the earlier input occurrence of amount 050000 for account 10001, with reference R102."
+        },
+        {
+          "line": 9,
+          "text": "Supply the larger amount 012000 for account 10002. The descending secondary key moves it ahead of R203."
+        },
+        {
+          "line": 10,
+          "text": "Supply the N record. The original position 12 selects it out before the layout changes."
+        },
+        {
+          "line": 11,
+          "text": "Supply another 050000 for account 10001. Reference R101 sorts before R102 despite arriving after it."
+        },
+        {
+          "line": 12,
+          "text": "Supply amount 004000 for account 10001 to distinguish numeric descending order from arrival order."
+        },
+        {
+          "line": 13,
+          "text": "End SORTIN data before starting the output binding."
+        },
+        {
+          "line": 14,
+          "text": "Send fixed-block output to spool. Each record is 17 bytes, and the requested block holds up to ten records."
+        },
+        {
+          "line": 15,
+          "text": "Start a separate in-stream control data set read by DFSORT."
+        },
+        {
+          "line": 16,
+          "text": "Request dynamic allocation with SYSDA and a work-data-set count of two if work storage is required. Confirm the approved disk unit."
+        },
+        {
+          "line": 17,
+          "text": "Compare the original one-byte status at position 12 with upper-case Y. Retain matching rows."
+        },
+        {
+          "line": 18,
+          "text": "Build 15-byte work records. Move amount to 1–6, account to 7–11 and reference to 12–15."
+        },
+        {
+          "line": 19,
+          "text": "Sort the work records by ascending character account, descending zoned-decimal amount and ascending character reference."
+        },
+        {
+          "line": 20,
+          "text": "Build the final account, space, amount, space and reference layout from the sorted work record."
+        },
+        {
+          "line": 21,
+          "text": "End the DFSORT control stream."
+        },
+        {
+          "line": 22,
+          "text": "Terminate the job input deck with a null JCL statement."
+        }
+      ],
+      "output_file": "expected-keymap-text.txt",
+      "preparation": [
+        "Apply the approved training JOB card and message class. Confirm that PGM=SORT resolves to IBM DFSORT and that SYSDA is an approved work unit. Keep the in-stream columns fixed.",
+        "Record the three WORK fields before reading the SORT specification. The original and working offsets differ."
+      ],
+      "observations": [
+        "Compare the five records in KEYMAP SORTOUT with the expected file. Identify the N row that was excluded, and trace R101 and R102 through the key hierarchy.",
+        "Inspect KEYMAP SYSOUT separately for the DFSORT banner, controls and record counts. The successful path reads six records and produces five output records."
+      ]
+    },
+    {
+      "id": "J13P02",
+      "filename": "J13P02_MERGESUM.jcl",
+      "member": "J13P02",
+      "title": "Merge ordered sources and summarize quantities",
+      "purpose": "Combine two presorted training inventory streams and use equal-key summation to produce one positive quantity per location code.",
+      "expected": "COMBINE SORTOUT contains four FB9 records, with A01 totaling 20 and B02 totaling 25. Six eight-byte input payloads become four summaries. The total input and output quantity is 92 units.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the merge exercise with the site accounting placeholder and training output class."
+        },
+        {
+          "line": 2,
+          "text": "Continue the JOB card and request JCL and allocation messages."
+        },
+        {
+          "line": 3,
+          "text": "Capture the same-key, same-order precondition for both streams."
+        },
+        {
+          "line": 4,
+          "text": "Invoke the sort entry point. The MERGE control card selects the merge operation."
+        },
+        {
+          "line": 5,
+          "text": "Route completion and diagnostic messages separately from the merged records."
+        },
+        {
+          "line": 6,
+          "text": "Supply the first independently ordered input. Its 80-byte records contain a three-byte key and five useful quantity digits."
+        },
+        {
+          "line": 7,
+          "text": "Read location A01 with 12 units from source 01."
+        },
+        {
+          "line": 8,
+          "text": "Read location A03 with seven units. A03 follows A01 in ascending key order."
+        },
+        {
+          "line": 9,
+          "text": "Read location B02 with 20 units, the final key in source 01."
+        },
+        {
+          "line": 10,
+          "text": "End the first input stream without combining it with the next DD through concatenation."
+        },
+        {
+          "line": 11,
+          "text": "Supply the second independently ordered input using a distinct merge-input DD."
+        },
+        {
+          "line": 12,
+          "text": "Read location A01 with eight more units. It will meet the A01 group from source 01."
+        },
+        {
+          "line": 13,
+          "text": "Read location A02 with 40 units, which contributes a standalone group."
+        },
+        {
+          "line": 14,
+          "text": "Read location B02 with five more units. It will meet the B02 group from source 01."
+        },
+        {
+          "line": 15,
+          "text": "End the second input stream."
+        },
+        {
+          "line": 16,
+          "text": "Write the summary records to spool as fixed nine-byte records. The nominated block holds up to ten records."
+        },
+        {
+          "line": 17,
+          "text": "Start the utility controls that define the merge and its result format."
+        },
+        {
+          "line": 18,
+          "text": "Request printable positive signs for summed zoned values so their last digit displays as a digit."
+        },
+        {
+          "line": 19,
+          "text": "Interleave the two sorted inputs by the same ascending three-character key at position 1."
+        },
+        {
+          "line": 20,
+          "text": "For equal merge keys, add the five-byte zoned quantity and reduce the group to one record when the sum fits."
+        },
+        {
+          "line": 21,
+          "text": "Write the group key, a separator space and the summarized five-byte quantity after merging and summation."
+        },
+        {
+          "line": 22,
+          "text": "End the utility control records."
+        },
+        {
+          "line": 23,
+          "text": "Terminate the submitted job."
+        }
+      ],
+      "output_file": "expected-mergesum-text.txt",
+      "preparation": [
+        "Apply the approved training JOB card and message class. Keep each numbered input in ascending order by its three-byte key and supply IBM DFSORT at PGM=SORT.",
+        "Reconcile source quantities independently before reading the merged results. A smaller record count is intended only for this synthetic summary."
+      ],
+      "observations": [
+        "Compare COMBINE SORTOUT against all four expected records. Reconcile input quantities 39 and 53 with output quantity 92.",
+        "Inspect COMBINE SYSOUT for records read and written, the merge/sum messages and any code or conversion warnings. If an input is out of sequence, check that individual numbered DD before changing output logic."
+      ]
+    },
+    {
+      "id": "J13C01",
+      "filename": "J13C01_BANKORDER.jcl",
+      "member": "J13C01",
+      "title": "Make an ordered banking review copy without dropping rows",
+      "purpose": "Use the exact twelve-transaction training fixture from COBOL Module 15 to copy an FB28 snapshot and order a review view with ties preserved.",
+      "expected": "COPYRAW stages twelve records. If it returns zero, ORDER SORTOUT contains all twelve FB28 records in ID order. The two 00000008 rows remain deposit then withdrawal, and the invalid amount ending X remains evidence.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the banking training job using a site-approved accounting operand and message class."
+        },
+        {
+          "line": 2,
+          "text": "Request the processed JCL and allocation evidence for both steps."
+        },
+        {
+          "line": 3,
+          "text": "Declare the intended record preservation policy. No banking posting is performed."
+        },
+        {
+          "line": 4,
+          "text": "Invoke DFSORT for a same-order copy of the fixture, with no key-based reorder in this step."
+        },
+        {
+          "line": 5,
+          "text": "Route COPYRAW messages to the job message class."
+        },
+        {
+          "line": 6,
+          "text": "Start the exact COBOL fixture records in arrival order. JES supplies 80-byte input-stream records."
+        },
+        {
+          "line": 7,
+          "text": "Keep the first arrived row with ID 00000003. It will move behind IDs 1 and 2 in ORDER."
+        },
+        {
+          "line": 8,
+          "text": "Keep the second arrived row, ID 00000001, whose fixed-width key sorts first."
+        },
+        {
+          "line": 9,
+          "text": "Keep ID 00000002 at its original COPYRAW position. ORDER moves it to the second slot."
+        },
+        {
+          "line": 10,
+          "text": "Supply ID 00000004 for the original 28-byte fixture population."
+        },
+        {
+          "line": 11,
+          "text": "Preserve both account fields for ID 00000005. This utility does not look up the destination account."
+        },
+        {
+          "line": 12,
+          "text": "Preserve the same-account transfer fields in ID 00000006 for later application validation."
+        },
+        {
+          "line": 13,
+          "text": "Preserve the zero amount for ID 00000007. COPYRAW does not interpret it as a number."
+        },
+        {
+          "line": 14,
+          "text": "Preserve the first ID 00000008 row, the deposit. Both rows in this group must reach the later validation contract."
+        },
+        {
+          "line": 15,
+          "text": "Preserve the second ID 00000008 row, the withdrawal. EQUALS will retain its position after the deposit within the tied group."
+        },
+        {
+          "line": 16,
+          "text": "Keep the X operation at ID 00000009 so the application can evaluate the original record."
+        },
+        {
+          "line": 17,
+          "text": "Supply ID 00000010 and preserve its nine-character display amount exactly."
+        },
+        {
+          "line": 18,
+          "text": "Keep the source ending X at ID 00000011. Only the eight-character ID is a sort key."
+        },
+        {
+          "line": 19,
+          "text": "End the original fixture data segment."
+        },
+        {
+          "line": 20,
+          "text": "Create a job-local training snapshot on the approved disk unit and pass it to a subsequent step."
+        },
+        {
+          "line": 21,
+          "text": "Request a track of initial space and a track per secondary allocation when needed."
+        },
+        {
+          "line": 22,
+          "text": "Allocate a sequential fixed-block data set with 28-byte logical records and up to ten per block."
+        },
+        {
+          "line": 23,
+          "text": "Begin the COPYRAW controls."
+        },
+        {
+          "line": 24,
+          "text": "Select copy behavior, retaining input order and making no key-based groups."
+        },
+        {
+          "line": 25,
+          "text": "Copy positions 1 through 28 into each output record and drop only the known training transport padding."
+        },
+        {
+          "line": 26,
+          "text": "End COPYRAW controls."
+        },
+        {
+          "line": 27,
+          "text": "Require a normal zero producer result before attempting to read its passed data set."
+        },
+        {
+          "line": 28,
+          "text": "Start the second DFSORT execution and switch from copy to sort with the following controls."
+        },
+        {
+          "line": 29,
+          "text": "Route ORDER messages separately from the ordered record display."
+        },
+        {
+          "line": 30,
+          "text": "Read COPYRAW output and request deletion on final use of this job-local work copy."
+        },
+        {
+          "line": 31,
+          "text": "Write the ordered view to spool with the original 28-byte payload width."
+        },
+        {
+          "line": 32,
+          "text": "Start the ORDER control cards."
+        },
+        {
+          "line": 33,
+          "text": "Preserve arrival order for tied keys and request dynamic work on the approved disk unit when needed."
+        },
+        {
+          "line": 34,
+          "text": "Sort ascending on the fixed eight-digit ID as a character field. Leave type, account and amount bytes unchanged."
+        },
+        {
+          "line": 35,
+          "text": "End the ORDER control data."
+        },
+        {
+          "line": 36,
+          "text": "Close the COPYRAW success guard."
+        },
+        {
+          "line": 37,
+          "text": "Terminate the submitted job."
+        }
+      ],
+      "output_file": "expected-bank-order-text.txt",
+      "preparation": [
+        "Apply the approved training JOB card and substitute the approved disk unit consistently in UNIT and DYNALLOC. Keep the exact training fixture, including both duplicate-ID rows and the bad final amount byte.",
+        "Read this as a copy plus sort trace on already confirmed 28-character practice payloads. Validate lengths before normalizing other sources and retain the untouched inbound data under the Module 17 plan."
+      ],
+      "observations": [
+        "Inspect COPYRAW and ORDER separately. Compare ORDER SORTOUT with the supplied twelve expected rows and record each step’s input and output counts.",
+        "Inspect both 00000008 records and the final amount ending X. A zero sort result shows the key/order operation completed. The real COBOL fixture still yields business rejections.",
+        "If ORDER did not run, inspect COPYRAW SYSOUT and the gate before diagnosing any missing payload."
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "IBM — JCL for sorting data sets directly",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-jcl-sorting-data-directly",
+      "context": "Direct IBM DFSORT invocation, DD roles, SORT control and work allocation."
+    },
+    {
+      "title": "IBM — JCL for merging data sets directly",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=sets-jcl-merging-data-directly",
+      "context": "Individually sorted inputs and numbered SORTINnn statements."
+    },
+    {
+      "title": "IBM — SUM control statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statements-sum-control-statement",
+      "context": "Equal-key accumulation and printable positive zoned sums."
+    }
+  ]
+}

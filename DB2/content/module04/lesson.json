@@ -1,0 +1,532 @@
+{
+  "module": 4,
+  "slug": "module-04-tables.html",
+  "title": "Tables, Keys & Constraints",
+  "hero_title": [
+    "Tables, Keys",
+    "& Constraints"
+  ],
+  "subtitle": "Design private training tables that preserve the COBOL intake evidence and enforce the rules appropriate to accepted data.",
+  "objectives": [
+    "Describe a table's row grain and choose a primary key, suitable alternate keys and column types.",
+    "Predict how NULL, a default and a named CHECK affect a proposed row.",
+    "Create parent and dependent tables and validate a nullable foreign-key lookup.",
+    "Build a constrained projection of the four recorded accepted transactions from the held banking fixture.",
+    "Read successful data evidence and diagnose which constraint rejected an intentionally invalid row."
+  ],
+  "preparation": [
+    "Load the shared COBOL banking fixture or use the instructor's existing training setup. Verify the 3 master accounts, 12 input lines and 4 accepted outcomes before loading examples.",
+    "Choose an approved training schema with permission to create private tables. Reserve the M04 names independently for each lab and keep the BANK_* tables read-only.",
+    "For a site-managed database or explicit table spaces, have the instructor confirm placement and creation of the primary and unique indexes required by the examples."
+  ],
+  "sections": [
+    {
+      "id": "row-grain",
+      "title": "Define one row before defining one table",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "First describe what one row represents in terms of the banking work. The master snapshot contains one row per existing account. The intake contains one row per physical record delivered for the held batch. The saved outcome contains one decision for each input position. A row in the accepted projection describes an accepted input event. These descriptions explain which repeated values are legitimate and where a duplicate changes the meaning of the table."
+        },
+        {
+          "type": "p",
+          "text": "Intake is a useful place to keep evidence that violates a downstream rule. Two records arrived with transaction ID 00000008 and both correspond to distinct input positions. A uniqueness restriction on the raw ID would prevent one record from arriving in the table and hide the reason the COBOL run rejected both occurrences. Source lines 8 and 9 remain independently traceable when the line position is the raw key. Module 04 keeps that intake and its outcome unchanged."
+        },
+        {
+          "type": "p",
+          "text": "Physical order belongs in data if later work needs it. The value SOURCE_LINE carries the input position into the relational model. A row returned first by a client does not necessarily represent the first arriving record. Retain the source line when you select a narrower projection, then apply ORDER BY explicitly when producing an evidence table. Across multiple input files, add a batch or file identity to the grain before assuming a line number can serve as a key."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Relation",
+            "One row represents",
+            "Identity used in these labs"
+          ],
+          "rows": [
+            [
+              "Account master snapshot",
+              "One existing account",
+              "ACCOUNT_ID"
+            ],
+            [
+              "Original intake",
+              "One physical record in the fixture",
+              "SOURCE_LINE"
+            ],
+            [
+              "Original outcome",
+              "One decision for one input record",
+              "SOURCE_LINE"
+            ],
+            [
+              "Accepted projection",
+              "One accepted event in the held batch",
+              "SOURCE_LINE and alternate TXN_ID"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "keys",
+        "create"
+      ]
+    },
+    {
+      "id": "types-and-missing",
+      "title": "Map fixed records to typed SQL columns",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The original five-character account identifier and eight-character transaction identifier use positions that carry a stable string. Keep them as CHAR values in the practice tables. Converting an ID to numeric can remove leading zeros and can encourage arithmetic with what is actually an identifier. The account name varies in length after removing the source padding, so VARCHAR(20) stores the display name under the original width limit."
+        },
+        {
+          "type": "p",
+          "text": "Money is stored as DECIMAL(9,2), which has nine digits of total precision and two digits after the decimal point. The fixture loader converted the digit positions into a decimal dollar amount. The original raw amount remains separately accessible for investigating malformed input. Line 12 has raw value 00000010X and a null parsed amount, while line 7 has a genuine zero. Those two facts answer different questions and lead to different reject reasons."
+        },
+        {
+          "type": "p",
+          "text": "Plan which values must be present before choosing a column constraint. Every established account has an ID, a name and an opening balance in Lab 1. Every accepted event has a valid origin, a code and a positive amount in Lab 3. A deposit or withdrawal has no destination, so the destination may be null. The source fixture's 00000 sentinel has already been mapped to SQL null for those destinations. The unknown supplied account 99999 remains a character code in intake."
+        }
+      ],
+      "source_ids": [
+        "create"
+      ]
+    },
+    {
+      "id": "keys-in-db2",
+      "title": "Choose primary, alternate and composite keys",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A primary key identifies each row uniquely and uses columns declared NOT NULL in Db2 for z/OS. A table can have one primary key. Additional columns or groups of columns can form separately declared unique constraints when they identify rows in another way. In these Db2 declarations, columns of a UNIQUE constraint are also defined NOT NULL. Lab 2 shows this with operation code as the primary identifier and operation label as an alternate unique identifier."
+        },
+        {
+          "type": "p",
+          "text": "Lab 3 uses SOURCE_LINE as the primary key and TXN_ID as an alternate key. This rule belongs to the accepted snapshot for the one held batch. It would require a documented global uniqueness guarantee before being applied to an entire history table. If business IDs are unique only inside a batch, the candidate key would include BATCH_ID and TXN_ID. Since arrival counters start again for a new batch, the physical key would likewise include BATCH_ID and SOURCE_LINE."
+        },
+        {
+          "type": "p",
+          "text": "Composite keys compare the ordered components together. A repeated BATCH_ID is expected, and a repeated source line is expected across independent batches, while the combination can still uniquely identify a row. When declaring a composite foreign key, list the child data in the same correspondence as the parent key. Review the column order and compatible types before the load, since a pair with the same data types can still be semantically reversed."
+        },
+        {
+          "type": "code",
+          "title": "One key for a multi-batch intake design, on paper",
+          "text": "PRIMARY KEY (BATCH_ID, SOURCE_LINE)"
+        }
+      ],
+      "source_ids": [
+        "keys",
+        "create"
+      ]
+    },
+    {
+      "id": "keys-and-indexes",
+      "title": "Trace a declared key to its enforcing index",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A key is the data contract. An index is a physical structure that Db2 can use to enforce uniqueness and obtain a particular access path. Db2 enforces a unique key through a unique index. That does not make every index a key declaration. An index used to retrieve transactions by operation code can allow duplicates, and ordering reported rows still calls for an explicit ORDER BY."
+        },
+        {
+          "type": "p",
+          "text": "The course uses CREATE TABLE without an IN clause for its private tables. Db2 can choose implicit database and table-space placement under the site's rules. For a table in an implicitly created table space, Db2 creates the indexes that enforce primary and unique keys. When a site instead creates tables in explicitly provisioned table spaces, the approved setup may need the enforcing indexes created separately before the tables are available. Capture the table and index names when diagnosing a failed load."
+        },
+        {
+          "type": "p",
+          "text": "Constraint names make a change review and a diagnosis easier to follow. For example M04A_PK points to the lab account key and M04X_ID points to the alternate transaction identity. Names tell a maintainer which rule to look up, while catalog descriptions identify the columns, schema, and key sequence. An index name or identifier in a duplicate-key diagnostic can be correlated to that key through the catalog."
+        }
+      ],
+      "source_ids": [
+        "create",
+        "keys",
+        "key-columns"
+      ]
+    },
+    {
+      "id": "defaults",
+      "title": "Distinguish a default from a data rule",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A default supplies a value on a write when the column is omitted where a default is permitted, or the statement explicitly requests the default. Lab 2 defines REVIEW_STATE as CHAR(1) NOT NULL DEFAULT 'N'. Its INSERT names SOURCE_LINE, RAW_OP and KNOWN_OP, leaving the state out. All three rows begin with N for new in that practice queue. A checked domain then confines the stored state to N or R for reviewed."
+        },
+        {
+          "type": "p",
+          "text": "An explicit SQL NULL is a value request for an absent state. On this NOT NULL column, `NULL` attempts a state that the column rejects. A blank is a character value, which also fails the state CHECK. If an operator must explicitly mark a review as completed, the approved data change uses R and the applicable row predicate. A default cannot infer a decision about whether the raw input has passed the banking application."
+        },
+        {
+          "type": "p",
+          "text": "Choose a default whose interpretation is the same for all statements that rely on it. A default opening balance of 0.00 would silently transform missing master data into an apparently valid balance. Lab 1 requires the balance to be supplied from the actual master. Account 30003 has an opening balance of 0.00 in that master, so the value survives the copy and the balance check. The copied balance still describes the source record."
+        }
+      ],
+      "source_ids": [
+        "insert",
+        "create",
+        "null"
+      ]
+    },
+    {
+      "id": "row-checks",
+      "title": "Write checks for both values and missing data",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A CHECK is a search condition for the row being written. Db2 requires a check condition to evaluate true or unknown, and a false condition violates it. On a nullable AMOUNT column, AMOUNT > 0.00 alone leaves a null value unknown. Combine NOT NULL and the numeric check when both presence and positivity are required. For a shape that allows missing values use IS NULL or IS NOT NULL to state exactly when the missing field is allowed."
+        },
+        {
+          "type": "p",
+          "text": "The opening master and accepted event use different tests by design. The master opening value may be 0.00 in this training data. The amount of an accepted transaction must be above that threshold. A positive amount still says nothing about whether a debit is affordable at the instant of posting. Affordability needs the account state, the event sequence and transaction logic beyond a single row's check condition."
+        },
+        {
+          "type": "p",
+          "text": "Give a cross-column condition a name that describes its purpose and build it from complete branches. Lab 3 allows a transfer with a supplied destination different from its origin, or a deposit or withdrawal with no destination. Its origin and operation are required columns. The explicit TO_ACCOUNT presence test means a transfer with missing TO_ACCOUNT makes the transfer branch false even though the inequality against null alone would be unknown."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Proposed change",
+            "Rule that answers it",
+            "Result"
+          ],
+          "rows": [
+            [
+              "Account balance 0.00",
+              "OPENING_BALANCE >= 0.00",
+              "Pass"
+            ],
+            [
+              "Accepted amount 0.00",
+              "AMOUNT > 0.00",
+              "Fail"
+            ],
+            [
+              "Accepted amount NULL",
+              "AMOUNT NOT NULL",
+              "Fail"
+            ],
+            [
+              "Transfer without destination",
+              "M04X_SHAPE",
+              "Fail"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "create",
+        "check"
+      ]
+    },
+    {
+      "id": "parents-and-children",
+      "title": "Enforce a relationship with a foreign key",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A foreign key relates a dependent row to a unique parent key. When all components of the foreign key have values, those values must identify a parent row. The parent table can have many dependent rows referring to one of its keys. This is why enforcing a foreign key on a transaction origin does not prevent an account from being used for several different events and does not promise one event per account."
+        },
+        {
+          "type": "p",
+          "text": "In Lab 2 the dependent KNOWN_OP may be null. The source operation X from line 10 has no recognized parent code. A left join yields a null confirmed code, while the review table keeps raw X for investigation. Lab 3 has a required origin and an independently nullable destination. A supplied destination of 99999 still has to match a parent account."
+        },
+        {
+          "type": "p",
+          "text": "Populate parent keys before writing their dependent rows. Choose update and delete behavior from the business's lifecycle rules. A relationship can block a parent deletion while active dependents remain, or under an explicitly chosen deletion rule can trigger additional changes. In a ledger-style design, review retention and foreign-key requirements before permitting deletion of an account with linked history. Use semantically correct outcomes rather than changing an enforcement rule just to complete a load."
+        }
+      ],
+      "source_ids": [
+        "references",
+        "create"
+      ]
+    },
+    {
+      "id": "create-load-read",
+      "title": "Create, load and verify an account snapshot",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Read the CREATE TABLE in Lab 1 from the inside out. First list column names, types and required values. Then read the separately named constraints. A successful CREATE creates an object with a definition yet the intended three rows still have to be loaded. The private table name is distinct from BANK_ACCOUNT so the lab can enforce and inspect its own rule without changing the original opening master."
+        },
+        {
+          "type": "p",
+          "text": "INSERT INTO M04_ACCOUNT lists the target columns. The SELECT supplies data in corresponding positions. A target list documents the column mapping and makes review of later schema changes easier. The source SELECT can be read separately as a preflight to see its proposed keys and values. The last query reads the private target, so it verifies what was stored rather than simply repeating the source data."
+        },
+        {
+          "type": "p",
+          "text": "If the run stops after CREATE and before the INSERT, a later SELECT can report an empty table even when the setup has partially succeeded. Capture which statement executed, its SQL diagnostics, and the state of the private table. A CREATE collision upon retry requires the original definition and the row population to be reviewed. Start a run with an unused practice name and the correct fixture resolution to make the new proof easier to reproduce."
+        }
+      ],
+      "source_ids": [
+        "create",
+        "insert"
+      ]
+    },
+    {
+      "id": "operation-reference",
+      "title": "Load reference codes and map incoming operations",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Lab 2 records the three allowed operation codes in a small parent table and gives each a descriptive label. The labels are useful to a reviewer and there is a unique key on each so accidentally assigning the same label to two codes is detectable. The definition is a deliberately narrow operation vocabulary for this controlled fixture. Add other codes to a maintained reference only when the owning application has defined how to interpret them."
+        },
+        {
+          "type": "p",
+          "text": "The insert selects three actual fixture rows. Source lines 5 and 12 have known operation codes, transfer and deposit respectively. Line 10 contains X, which remains the raw operation in the review table. A left join identifies its missing reference without filtering the input row out. On the final SELECT, a second left join uses the stored confirmed code to return a label wherever one exists."
+        },
+        {
+          "type": "p",
+          "text": "A recognized operation has limited meaning. Source line 5 still has an unknown destination and source line 12 still contains malformed amount data. The review state N is a workflow label initialized by a default and differs from the outcome R shown in BANK_OUTCOME. Keeping these fields independent gives the next analyst enough information to repeat the lookup and understand why known codes appear alongside rejected records."
+        }
+      ],
+      "source_ids": [
+        "insert",
+        "references"
+      ]
+    },
+    {
+      "id": "accepted-projection",
+      "title": "Load the recorded accepted transactions",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Lab 3 creates a parent with the original account identifiers and an accepted-event table with a stricter row contract. The insert joins BANK_TXN to BANK_OUTCOME on SOURCE_LINE and selects status A. That join deliberately uses the input's physical identity. A join on the repeated business ID could multiply rows or connect the wrong result in a design that retains a row for every original input."
+        },
+        {
+          "type": "p",
+          "text": "The query returns exactly four rows at positions 1, 2, 3 and 11. The first is a transfer from account 10001 to account 20002. The two deposits and one withdrawal carry null destinations. The validation decisions already exist in the COBOL run's audit and reject output. The table constraints check that the approved rows also meet the declared SQL shape and reject a future invalid attempt on that table."
+        },
+        {
+          "type": "p",
+          "text": "A test of the strict table should violate one named rule at a time. A duplicate transaction ID can use a new line number and otherwise valid values, with the rule name and diagnostic preserved. A missing-origin or unknown-origin test should use a new line and ID to isolate the presence or FK rule. A same-account transfer can use two existing account references and a positive amount to isolate the cross-column check. Treat these tests as separate from the supplied successful load."
+        }
+      ],
+      "source_ids": [
+        "insert",
+        "create",
+        "references"
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Keep balance and batch controls in their proper scope",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Table constraints reject defects in individual data changes or disallowed relationships. They do not recreate the event history from before-images and after-images. Both accounts can exist and differ while a debit is unaffordable because other events already changed its balance. A transfer may also require two coordinated postings. Modules 05 and later build on these conditions by dealing with multiple data changes and their unit of work."
+        },
+        {
+          "type": "p",
+          "text": "The held run has 12 inputs, 4 recorded accepted events and 8 rejects. Both duplicate-ID rows stay in the original data, although neither enters the constrained accepted table. Line 7 remains a parsed zero and line 12 remains a failed parse. These evidence rows are part of reconciliation even though inserting them as accepted data would violate the shape, amount or verified input selection."
+        },
+        {
+          "type": "p",
+          "text": "A complete design keeps both the application and data safeguards observable. Check the expected event counts, confirm the input records that were selected, and retain the referential and shape rules used for the accepted snapshot. A loaded snapshot does not release the held proposal or post its amounts. The proposed closing control total remains 1673.45 according to the original batch evidence."
+        }
+      ],
+      "source_ids": [
+        "references",
+        "create"
+      ]
+    },
+    {
+      "id": "catalog-and-change",
+      "title": "Verify the actual definition and plan changes",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use the Db2 catalog with training authority to separate the definition you intended from the objects that were actually created. Inspect SYSIBM.SYSCOLUMNS for column definitions, SYSIBM.SYSTABCONST for declared primary and unique constraints, and SYSIBM.SYSKEYCOLUSE for the columns and order of those keys. Foreign-key relations can be checked through SYSIBM.SYSRELS. Always include the actual training schema in a catalog inquiry so results from other learners do not get mixed."
+        },
+        {
+          "type": "p",
+          "text": "Before adding a constraint to an existing installation, profile the stored rows for duplicates, missing values, unknown parents and failed check conditions. An ALTER can have dependencies on supporting indexes and on existing table-space states. The exact behavior depends on the clause and the defined check options. Use the site-approved DDL change process and the reference for that clause. CHECK DATA is one available utility for reviewing declared constraints on data where applicable."
+        },
+        {
+          "type": "p",
+          "text": "The optional catalog query below is a Db2 host activity, independent of the three lab outputs. Replace ZTRAIN with the authorized schema. Compare M04X_PK and M04X_ID against SOURCE_LINE and TXN_ID respectively after Lab 3 has completed and the DDL is visible to your query. Save the object qualifier and the key column sequence with the evidence."
+        },
+        {
+          "type": "code",
+          "title": "Optional Db2 catalog inspection",
+          "text": "SELECT CONSTNAME, COLSEQ, COLNAME\nFROM SYSIBM.SYSKEYCOLUSE\nWHERE TBCREATOR = 'ZTRAIN' AND TBNAME = 'M04_ACCEPTED'\nORDER BY CONSTNAME, COLSEQ;"
+        }
+      ],
+      "source_ids": [
+        "catalog",
+        "key-columns",
+        "alter",
+        "check-data"
+      ]
+    },
+    {
+      "id": "diagnose-constraint",
+      "title": "Isolate and diagnose a failed write",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Keep the statement identity and full SQL diagnostic together when checking a rejected write. Db2 SQLCODE -803 identifies a duplicate value in a unique structure, -530 can identify a missing parent for a foreign key on insert or update, -407 can report a null assigned to a required column, and -545 identifies a table check constraint violation. The diagnostic identifies the database rule involved and still needs to be matched to the attempted row."
+        },
+        {
+          "type": "p",
+          "text": "When more than one condition is invalid it is unhelpful to predict which will appear first. Give each optional test a unique source identity and an otherwise valid candidate row so that it targets one rule. If diagnosing a -530 from an origin account, query the relevant parent table in the same schema and compare the exact key. When the code is -803, identify the index columns and check for both an existing target row and repeated input keys."
+        },
+        {
+          "type": "p",
+          "text": "Run a deliberate failure only as a separate exercise after collecting the successful lab evidence. Follow the training tool's error handling and transaction settings, and inspect the actual result after an unexpected failure before proceeding. Prior successful statements may have different persistence depending on how the tool commits. Keep the failed input, messages and final readback together so another learner can repeat the test with the same definition and data."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Db2 diagnostic",
+            "Isolated test",
+            "What to inspect"
+          ],
+          "rows": [
+            [
+              "-803",
+              "Repeat TXN_ID with a fresh line",
+              "Unique key or enforcing index"
+            ],
+            [
+              "-530",
+              "Use missing account 99999 as a required origin",
+              "Parent key and training schema"
+            ],
+            [
+              "-407",
+              "Supply NULL for a required account name",
+              "Column and source mapping"
+            ],
+            [
+              "-545",
+              "Use a negative opening balance",
+              "Named CHECK and attempted value"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "dup",
+        "fk",
+        "null",
+        "check"
+      ]
+    },
+    {
+      "id": "repeatable-evidence",
+      "title": "Capture enough evidence to repeat the labs",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start each lab with the expected source and fresh module-specific tables under the approved training schema. Each script populates its own private objects. On a tool that executes scripts as a batch, confirm the SQL terminator and keep the same object-name resolution for all statements. With separate preparation and execution sessions, check that the fixture and referenced parent definitions are available where the lab is running."
+        },
+        {
+          "type": "p",
+          "text": "Keep the readback from each script with the original inputs and the statement diagnostic. Lab 1 has three account rows including the zero opening balance. Lab 2 has three source lines, with raw X visible on line 10 and null confirmed code and label. Lab 3 has four rows in physical sequence, and only its transfer has a destination. Each output answers a distinct design question even though the scripts draw from the same dataset."
+        },
+        {
+          "type": "p",
+          "text": "For a fresh repeat use unused practice names in an approved schema and keep the existing fixture intact. If a site requires instructor-managed cleanup, record the object dependencies so dependent test tables can be handled in the proper order. A local result checker can execute the portable DDL and verify row content, with foreign-key checking enabled. Host authority, placement, SQLCODE details and DDL behavior still belong in the Db2 for z/OS execution evidence."
+        }
+      ],
+      "source_ids": [
+        "create",
+        "insert"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Check current-schema name resolution and the original fixture counts, then execute one lab in its supplied statement order. Review every CREATE and INSERT diagnostic before comparing its final SELECT.",
+    "Compare the ordered results with the expected files. Treat the pipe, decimal and NULL formatting in those files as a logical comparison convention.",
+    "Record the approved transaction settings of the client and the SQL messages. Optional error probes belong in isolated practice runs after the successful result is recorded."
+  ],
+  "notes": [
+    "Lab 02's review state N records a local queue status. It does not replace the saved original outcome.",
+    "Lab 03 models the accepted subset of this specific fixture. It makes no balance changes and cannot decide whether an entire held batch can be released."
+  ],
+  "recap": [
+    "Explain why source-line identity preserves duplicates in raw intake and where a unique business ID fits.",
+    "Read a primary or alternate key, a nullable foreign key, a default and a named check in a private Db2 data definition.",
+    "Predict which constraints would reject selected malformed or incompatible data changes.",
+    "Connect the constrained four-row result back to the exact held batch input and outcomes."
+  ],
+  "limitations": [
+    "DDL authority, supporting index provisioning and commit settings depend on the approved Db2 environment.",
+    "The local result check uses SQLite with foreign keys enabled. SQLite and Db2 for z/OS differ in type enforcement and diagnostics."
+  ],
+  "sources": [
+    {
+      "id": "create",
+      "title": "IBM Db2 for z/OS CREATE TABLE",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table",
+      "context": "Column definitions, defaults, named table constraints and implicit placement."
+    },
+    {
+      "id": "keys",
+      "title": "IBM Db2 for z/OS Db2 keys",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-keys",
+      "context": "Primary, unique, foreign and composite keys."
+    },
+    {
+      "id": "references",
+      "title": "IBM Db2 for z/OS referential constraints",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=constraints-referential",
+      "context": "Parent keys, null foreign keys, enforcement and referential actions."
+    },
+    {
+      "id": "catalog",
+      "title": "IBM Db2 for z/OS catalog tables and table spaces",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-catalog-table-spaces",
+      "context": "Catalog tables and locations for constraints, columns and indexes."
+    },
+    {
+      "id": "key-columns",
+      "title": "IBM Db2 for z/OS SYSKEYCOLUSE",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-syskeycoluse",
+      "context": "Key column names and sequence."
+    },
+    {
+      "id": "alter",
+      "title": "IBM Db2 for z/OS ALTER TABLE",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-alter-table",
+      "context": "Schema changes and options for existing data."
+    },
+    {
+      "id": "insert",
+      "title": "IBM Db2 for z/OS INSERT",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-insert",
+      "context": "Column lists, inserts from a query, defaults and constraint enforcement."
+    },
+    {
+      "id": "check-data",
+      "title": "IBM Db2 for z/OS CHECK DATA",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=utilities-check-data",
+      "context": "Utility checks for declared referential and table check constraints."
+    },
+    {
+      "id": "dup",
+      "title": "IBM Db2 for z/OS SQLCODE -803",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-803",
+      "context": "Duplicate unique key or unique index value."
+    },
+    {
+      "id": "fk",
+      "title": "IBM Db2 for z/OS SQLCODE -530",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=codes-530",
+      "context": "An inserted or updated foreign-key value has no matching parent."
+    },
+    {
+      "id": "null",
+      "title": "IBM Db2 for z/OS SQLCODE -407",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-407",
+      "context": "A missing value violates a required column."
+    },
+    {
+      "id": "check",
+      "title": "IBM Db2 for z/OS SQLCODE -545",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-545",
+      "context": "A checked value fails a named table check constraint."
+    }
+  ],
+  "capstone_connection": "COBOL Module 15 and JCL Module 17 retain every delivered record alongside the recorded outcome. This lesson preserves that evidence and loads a separate constrained projection of its four accepted rows. A destination check against the training master has an expected meaning without changing the newly modeled table into a posting system."
+}

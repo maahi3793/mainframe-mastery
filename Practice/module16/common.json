@@ -1,0 +1,535 @@
+{
+  "questions": [
+    {
+      "id": "C01",
+      "role": "common",
+      "band": "2-4",
+      "topic": "Project explanation",
+      "kind": "scenario",
+      "title": "Explain your actual contribution",
+      "prompt": "Walk me through one COBOL application you worked on. What did you personally build, change or support?",
+      "answer": [
+        "Start with the business purpose, the input and output contracts, and where the program runs. Describe one flow from the incoming record through validation and processing to the database, file or report. Identify the COBOL, JCL and data resources you actually used.",
+        "Separate your own work from the team's work. Give one concrete decision, the evidence used to validate it and the result. If you have only course experience, describe the banking capstone as a training project and explain its limits. Do not invent production incidents or claim tools you cannot explain."
+      ],
+      "followups": [
+        "Which paragraph or interface did you change, and why?",
+        "What would you inspect if tomorrow's output differed?"
+      ],
+      "pitfall": "Listing technologies without explaining a business flow or personal contribution.",
+      "provenance": "reported-topic",
+      "source_ids": [
+        "C-TECHM"
+      ],
+      "reference_ids": []
+    },
+    {
+      "id": "C02",
+      "role": "common",
+      "band": "2-4",
+      "topic": "Numeric storage",
+      "kind": "concept",
+      "title": "Calculate storage, then explain the bytes",
+      "prompt": "On IBM Enterprise COBOL, how much storage do PIC S9(7)V99 COMP-3 and PIC S9(7)V99 COMP require? What does V store?",
+      "answer": [
+        "There are nine decimal digits. Packed decimal needs five bytes: nine digit nibbles and a sign nibble. V identifies an implied decimal position; it does not occupy a stored byte. A COMP/BINARY item with nine digits uses four bytes on IBM Enterprise COBOL.",
+        "The same mathematical value has different physical encodings in DISPLAY, binary and packed decimal. State the compiler and target before answering a byte-size question. Also distinguish physical binary capacity from the picture and the effect of TRUNC; changing USAGE in an external record changes its byte contract."
+      ],
+      "followups": [
+        "What happens to a file layout if COMP-3 is replaced with DISPLAY?",
+        "Why is a hex dump more useful than DISPLAY for a damaged packed field?"
+      ],
+      "pitfall": "Counting V or S as an extra COMP-3 byte, or treating binary storage sizes as universal across compilers.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "C-STORAGE"
+      ]
+    },
+    {
+      "id": "C03",
+      "role": "common",
+      "band": "2-4",
+      "topic": "REDEFINES",
+      "kind": "scenario",
+      "title": "An overlay is not a conversion",
+      "prompt": "A text field is redefined as packed decimal. A teammate says REDEFINES converts its contents. How do you respond?",
+      "answer": [
+        "REDEFINES supplies another description of shared storage. It does not convert ASCII or EBCDIC text digits into packed decimal and does not allocate an independent copy. The current bytes must already satisfy the selected interpretation before arithmetic is safe.",
+        "Use the record discriminator and documented layout to select a valid view. If the requirement is conversion, validate the original text, then use a suitable numeric conversion into separate storage. Keep the raw record for diagnostics. Test wrong record types and invalid bytes rather than relying on a successful run with one well-formed record."
+      ],
+      "followups": [
+        "Can changing the redefining field change the original view?",
+        "How would you validate a file with several record types?"
+      ],
+      "pitfall": "Assuming an overlay both validates and converts external data.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "C-REDEFINES"
+      ]
+    },
+    {
+      "id": "C04",
+      "role": "common",
+      "band": "2-4",
+      "topic": "Condition names",
+      "kind": "code",
+      "title": "Two 88-level names share one flag",
+      "prompt": "After SET ACCOUNT-ACTIVE TO TRUE, which value changes? Can you always write SET ACCOUNT-ACTIVE TO FALSE?",
+      "code": "01 ACCOUNT-STATE PIC X VALUE 'N'.\n   88 ACCOUNT-ACTIVE VALUE 'Y'.\n   88 ACCOUNT-INACTIVE VALUE 'N'.",
+      "answer": [
+        "The underlying ACCOUNT-STATE receives Y. The 88-level names describe conditions on that storage; they do not each allocate a Boolean field. ACCOUNT-ACTIVE is true and ACCOUNT-INACTIVE is false for that value.",
+        "With this declaration, set ACCOUNT-INACTIVE to true or move the agreed inactive value to ACCOUNT-STATE. SET ... TO FALSE needs a corresponding false-value declaration supported by the target syntax; no such declaration appears here. Also consider invalid values such as X: both named conditions can be false, which should not silently mean a valid inactive account."
+      ],
+      "followups": [
+        "What if two 88-level ranges overlap?",
+        "How do you reject an unknown status value?"
+      ],
+      "pitfall": "Treating separate condition names as separate stored flags or assuming every false condition has the same underlying value.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "C-88"
+      ]
+    },
+    {
+      "id": "C05",
+      "role": "common",
+      "band": "2-4",
+      "topic": "INITIALIZE",
+      "kind": "code",
+      "title": "Default values versus initial values",
+      "prompt": "A developer expects plain INITIALIZE WS-REC to restore the VALUE clauses below. Is that expectation correct?",
+      "code": "01 WS-REC.\n   05 WS-TYPE PIC X VALUE 'D'.\n   05 WS-COUNT PIC 9(3) VALUE 123.\n   05 FILLER PIC X VALUE '|'.\n...\nINITIALIZE WS-REC",
+      "answer": [
+        "Plain INITIALIZE uses category defaults for eligible receiving elementary items. In this example WS-TYPE becomes a space and WS-COUNT becomes numeric zero; it does not restore D and 123 merely because VALUE clauses exist. The unnamed FILLER is excluded by the plain form.",
+        "Use explicit assignments or the applicable INITIALIZE VALUE and FILLER phrases when those semantics are intended, checking the compiler version and syntax. Resetting a structure should follow its record contract. Add a test that starts from dirty storage so an already-correct initial record cannot hide a missing reset."
+      ],
+      "followups": [
+        "Why can a reused output record retain yesterday's flag?",
+        "How would you preserve a required record-type literal while clearing amounts?"
+      ],
+      "pitfall": "Saying INITIALIZE always restores every VALUE clause and every byte.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "C-INITIALIZE"
+      ]
+    },
+    {
+      "id": "C06",
+      "role": "common",
+      "band": "2-4",
+      "topic": "PERFORM",
+      "kind": "code",
+      "title": "An empty input still reaches the loop body",
+      "prompt": "EOF is already true. Compare PERFORM WITH TEST BEFORE UNTIL EOF with the TEST AFTER form. Which is suitable for a loop that must not process an absent record?",
+      "answer": [
+        "TEST BEFORE checks the condition before entering and executes zero times when EOF is already true. TEST AFTER executes the body once before testing. The default UNTIL behavior is TEST BEFORE when neither phrase is specified.",
+        "For file processing, connect that fact to the read contract: process a record only after a successful read and distinguish EOF from another read failure. A priming read plus a TEST BEFORE loop is one valid structure; an inline READ with explicit success handling is another. Test empty, one-record and error cases, not only a large input."
+      ],
+      "followups": [
+        "Where is the next READ in your loop?",
+        "What prevents an infinite loop when a read fails without EOF?"
+      ],
+      "pitfall": "Explaining loop syntax without showing how a valid record becomes available.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "C-LOOP"
+      ]
+    },
+    {
+      "id": "C07",
+      "role": "common",
+      "band": "5-8",
+      "topic": "Data validation",
+      "kind": "scenario",
+      "title": "Numeric picture, invalid contents",
+      "prompt": "A file field is declared PIC 9(6), yet arithmetic abends. Why did its declaration not prevent bad data?",
+      "answer": [
+        "The declaration describes the expected representation; it does not certify every byte arriving from a file, a caller or an overlay. Inspect the failing operation, field boundaries, raw bytes and the producer's layout. A successful READ proves retrieval, not numeric validity.",
+        "Validate against the actual transport contract before conversion or arithmetic. A six-character unsigned digit field can be checked in raw character storage; signed and packed fields need appropriate representation-aware checks. Preserve rejection evidence, distinguish invalid input from an overwrite, and reproduce the bad record. Do not cure an unexplained amount by moving zero to it."
+      ],
+      "followups": [
+        "Which diagnostic build options could help reproduce the fault?",
+        "Could an earlier table overwrite be the real cause?"
+      ],
+      "pitfall": "Believing PIC 9 guarantees valid runtime contents or converting data before preserving the offending bytes.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "C-NUMERIC"
+      ]
+    },
+    {
+      "id": "C08",
+      "role": "common",
+      "band": "5-8",
+      "topic": "Group MOVE",
+      "kind": "code",
+      "title": "Group compatibility hides elementary incompatibility",
+      "prompt": "Two groups are both twenty bytes long, but one has DISPLAY amounts and the other COMP-3 amounts. Is a group MOVE a safe data conversion?",
+      "answer": [
+        "An ordinary alphanumeric group MOVE treats the group as character data and does not perform elementary numeric representation conversions. Equal total length says nothing about compatible field boundaries or numeric encodings. The receiving packed field can therefore contain invalid bytes even though the statement completes.",
+        "Map and convert corresponding business fields deliberately, or use an agreed identical byte layout when a byte copy is intended. Check signs, scale and truncation in the converted values. Test with distinct sentinel values in neighboring fields so a shifted offset cannot accidentally look like a plausible number."
+      ],
+      "followups": [
+        "How does MOVE CORRESPONDING differ?",
+        "What test would expose a one-byte shift?"
+      ],
+      "pitfall": "Using equal record length as proof that two schemas are compatible.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "C-GROUP"
+      ]
+    },
+    {
+      "id": "C09",
+      "role": "common",
+      "band": "5-8",
+      "topic": "Control flow",
+      "kind": "scenario",
+      "title": "A period changes the execution path",
+      "prompt": "A small edit adds a period inside nested IF statements. Code outside the intended branch starts running. How do you analyse the change?",
+      "answer": [
+        "A separator period ends the sentence and closes the scopes of previously unclosed statements. Indentation does not define COBOL scope. Compare the actual compiler-parsed statements with the old version and identify which conditions stopped protecting the affected operations.",
+        "Use explicit END-IF and other scope terminators to make the intended boundary visible, then run cases for every relevant combination of conditions. If NEXT SENTENCE is involved, trace the next separator period; it is not interchangeable with a no-op CONTINUE. A cosmetic-looking punctuation change deserves behavioral regression evidence."
+      ],
+      "followups": [
+        "Which paths must your regression cases cover?",
+        "Would replacing NEXT SENTENCE with CONTINUE preserve behavior here?"
+      ],
+      "pitfall": "Reading indentation as syntax or making a global replacement without tracing the control flow.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "C-SCOPE",
+        "C-CONTROL"
+      ]
+    },
+    {
+      "id": "C10",
+      "role": "common",
+      "band": "5-8",
+      "topic": "Table search",
+      "kind": "scenario",
+      "title": "SEARCH ALL misses an existing customer",
+      "prompt": "The table declares ASCENDING KEY, but it was loaded in arrival order. SEARCH ALL sometimes returns AT END for a customer you can see. Explain the defect.",
+      "answer": [
+        "Declaring the key documents the required ordering; it does not sort incoming rows. Binary search requires the populated table to be ordered according to the declared keys. Validate or create that order before SEARCH ALL, and ensure the active occurrence count and comparison key are correct.",
+        "Decide how duplicate keys should behave and test first, last, absent and repeated keys. If the business needs an entire equal-key group, finding an arbitrary matching occurrence is insufficient. Use a suitable bounded group scan or another design. Do not diagnose this solely as a compiler or index initialization problem."
+      ],
+      "followups": [
+        "How would you prove the table is ordered at load time?",
+        "Would serial SEARCH require sorted input?"
+      ],
+      "pitfall": "Claiming ASCENDING KEY sorts the table automatically.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "C-SEARCH"
+      ]
+    },
+    {
+      "id": "C11",
+      "role": "common",
+      "band": "5-8",
+      "topic": "Status contracts",
+      "kind": "scenario",
+      "title": "Three different things called status",
+      "prompt": "A program sees FILE STATUS 23, a lookup outcome of NOT-FOUND and a process return code 4. Are these interchangeable?",
+      "answer": [
+        "They belong to different interfaces. Interpret FILE STATUS in the context of the exact file operation and organization; interpret NOT-FOUND according to the service contract; interpret return code 4 according to the application's batch policy. Preserve the underlying technical evidence while mapping it to an explicit application outcome.",
+        "A missing optional account may be a business exception while a missing required master is fatal. Define precedence if several conditions occur, and ensure cleanup does not replace the most serious result. In an interview, ask what the program's documented code policy is rather than assuming every shop uses identical values."
+      ],
+      "followups": [
+        "Who decides whether a downstream job may continue?",
+        "How do you retain a severe error if CLOSE also fails?"
+      ],
+      "pitfall": "Treating every nonzero status as the same error or assuming code 4 universally permits continuation.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": []
+    },
+    {
+      "id": "C12",
+      "role": "common",
+      "band": "5-8",
+      "topic": "Defect explanation",
+      "kind": "scenario",
+      "title": "Explain a difficult defect without guessing",
+      "prompt": "Tell me about a difficult COBOL problem and how you established its cause. What did you rule out?",
+      "answer": [
+        "Choose an example you actually understand. Explain the symptom, business impact, expected behavior and the first evidence that narrowed the search. Walk through a hypothesis and the specific dump, listing, record, query result or comparison that supported or disproved it.",
+        "Separate recovery from the permanent fix. Describe the regression case, the change review and how you verified the outcome. If you have no production example, a reproduced training defect is acceptable when labelled honestly. The interviewer should be able to distinguish what you observed from what you initially suspected."
+      ],
+      "followups": [
+        "What evidence would have disproved your conclusion?",
+        "Which preventive change stopped recurrence?"
+      ],
+      "pitfall": "Telling a confident incident story without a causal chain or evidence.",
+      "provenance": "reported-topic",
+      "source_ids": [
+        "C-IBM-EXP"
+      ],
+      "reference_ids": []
+    },
+    {
+      "id": "C13",
+      "role": "common",
+      "band": "9-12",
+      "topic": "Compiler migration",
+      "kind": "scenario",
+      "title": "The new compiler exposes an old defect",
+      "prompt": "The old build appears correct, but a compiler migration changes results on a small set of records. How do you lead the investigation?",
+      "answer": [
+        "Freeze comparable source, expanded copybooks, options, dependencies and input bytes. Establish whether the difference comes from undefined or invalid data, a parameter mismatch, bounds misuse, documented option semantics, or a reproducible compiler issue. A historical output is a baseline, not automatic proof of correct business behavior.",
+        "Use a controlled diagnostic build with relevant NUMCHECK, SSRANGE, PARMCHECK and initialization diagnostics supported by that release. Keep business reconciliation, edge cases and performance comparisons separate. Agree any intentional corrections with the business, then verify the final production-option build and retain a reproducible rollback and deployment record."
+      ],
+      "followups": [
+        "How would you handle a baseline that contains a known wrong calculation?",
+        "What evidence belongs in a compiler defect report?"
+      ],
+      "pitfall": "Changing compiler options until a symptom disappears without establishing why.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "C-MIGRATE"
+      ]
+    },
+    {
+      "id": "C14",
+      "role": "common",
+      "band": "9-12",
+      "topic": "Bounds diagnostics",
+      "kind": "scenario",
+      "title": "What SSRANGE does and does not prove",
+      "prompt": "A diagnostic run has no SSRANGE failures. Does that establish that every table lookup uses the correct business occurrence?",
+      "answer": [
+        "No. SSRANGE detects specified out-of-range storage references; it cannot prove that an in-range occurrence is the intended customer. IBM's checks use the effective address against the associated storage region rather than independently certifying every index or subscript as a business-valid value.",
+        "Validate loaded counts, search order, key agreement and every relevant dimension. An in-bounds access can still retrieve an unpopulated row or another customer's row. Add semantic assertions and targeted boundary tests alongside runtime diagnostics, and avoid presenting a clean diagnostic run as proof of complete correctness."
+      ],
+      "followups": [
+        "What if the occurrence is within maximum capacity but beyond the loaded count?",
+        "Which test could expose two dimensions being swapped?"
+      ],
+      "pitfall": "Claiming a runtime bounds option validates all table semantics.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "C-SSRANGE"
+      ]
+    },
+    {
+      "id": "C15",
+      "role": "common",
+      "band": "9-12",
+      "topic": "Ownership and interfaces",
+      "kind": "scenario",
+      "title": "Own the system boundary",
+      "prompt": "You inherit a settlement application with COBOL, JCL, Db2 and flat-file exports. What must you understand before approving its first change?",
+      "answer": [
+        "Map the business transaction, producing and consuming systems, deployed program/package versions, record and schema contracts, scheduler dependencies and the durable commit boundaries. Identify who owns rejected data, restarts and downstream release. Use current execution evidence and stakeholder confirmation to check documentation against reality.",
+        "Then make the proposed change concrete: affected interfaces, compatibility requirements, regression data, reconciliation, rollout sequence and a recovery plan that accounts for already-written data. Delegate domain review where needed and record unresolved assumptions. Seniority means making uncertainty visible and controlled, not claiming to know every subsystem immediately."
+      ],
+      "followups": [
+        "Which dependency would you investigate first if the documentation is stale?",
+        "Who signs off a changed reconciliation rule?"
+      ],
+      "pitfall": "Approving a source-only change without considering data and downstream contracts.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": []
+    },
+    {
+      "id": "C16",
+      "role": "common",
+      "band": "9-12",
+      "topic": "Evidence and testing",
+      "kind": "scenario",
+      "title": "A green return code, a wrong ledger",
+      "prompt": "All steps return zero, but the closing balance is wrong. What evidence would convince you the corrected batch is safe?",
+      "answer": [
+        "A completion code reports the program's declared outcome, not an independent audit of the business result. Trace the control totals and transaction population: records read, accepted, rejected, duplicated and omitted, plus opening balances, legitimate movements and closing balances. Check cut-off time and the exact input versions before comparing totals.",
+        "Reproduce the discrepancy and use an independent expected result rather than reusing the faulty algorithm as the oracle. Reconcile by account and currency where required, including rejected and partial transactions. A valid fix needs an explained difference, tested edge cases and the evidence required by the business owner before downstream release."
+      ],
+      "followups": [
+        "Can the grand total match while two customer balances are wrong?",
+        "How would you test that rejected transfers change neither account?"
+      ],
+      "pitfall": "Equating zero return code or a matching grand total with complete correctness.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": []
+    },
+    {
+      "id": "C17",
+      "role": "common",
+      "band": "9-12",
+      "topic": "State and reentrancy",
+      "kind": "scenario",
+      "title": "RENT is not a fresh-state policy",
+      "prompt": "A shared subprogram is compiled RENT. A reviewer concludes that repeated calls can never leak business state. What else must be examined?",
+      "answer": [
+        "RENT generates reentrant program code; it does not define the intended business lifecycle of every data item or make every external resource safe for arbitrary concurrent use. Inspect WORKING-STORAGE state, initialization, caller-owned parameters, shared or EXTERNAL data, files and the actual runtime/task model.",
+        "Specify which state persists and which must be reset on each invocation. LOCAL-STORAGE provides invocation-local storage where appropriate, but choosing it is not a substitute for a complete interface contract. Test repeated calls, error-then-success sequences and the supported concurrency model. Do not infer thread safety merely from the compiler option."
+      ],
+      "followups": [
+        "What should remain stable between calls to a pricing service?",
+        "How would you test that a previous failure does not contaminate a new request?"
+      ],
+      "pitfall": "Treating reentrant code, state reset and thread safety as interchangeable promises.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "C-RENT"
+      ]
+    },
+    {
+      "id": "C18",
+      "role": "common",
+      "band": "9-12",
+      "topic": "Technical leadership",
+      "kind": "scenario",
+      "title": "Answer honestly when the environment is unfamiliar",
+      "prompt": "The panel asks how you recovered a CICS or IMS failure, but your experience is COBOL batch. How do you answer without bluffing?",
+      "answer": [
+        "State the experience boundary plainly, then explain the relevant principles you do understand: identify the failed operation, preserve status and evidence, establish the unit of work and avoid repeating committed work. Ask which transaction manager, data resources and recovery contract apply before proposing specific commands.",
+        "Use an actual batch example to demonstrate investigation and decision-making, and distinguish any lab knowledge from production ownership. For a senior role, identify which specialist or runbook you would involve and what information you would bring. A precise bounded answer gives the panel more useful evidence than a fabricated recovery story."
+      ],
+      "followups": [
+        "Which questions would you ask the transaction specialist?",
+        "What would you learn first before taking on-call ownership?"
+      ],
+      "pitfall": "Inventing production experience or transferring batch restart commands into another runtime without checking its semantics.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": []
+    }
+  ],
+  "sources": [
+    {
+      "id": "C-TECHM",
+      "title": "Tech Mahindra mainframe developer candidate reports · India",
+      "url": "https://www.glassdoor.co.in/Interview/Tech-Mahindra-Mainframe-Developer-Interview-Questions-EI_IE135932.0%2C13_KO14%2C33.htm",
+      "type": "candidate-report",
+      "context": "Search-indexed anonymous Chennai and Bengaluru accounts describe project responsibilities and technical questioning. Full-page retrieval was unavailable; dates vary by individual report.",
+      "date": null
+    },
+    {
+      "id": "C-IBM-EXP",
+      "title": "IBM India interview question report · former project lead, Kolkata",
+      "url": "https://www.indeed.com/cmp/IBM-India%28p%29ltd/faq/what-questions-did-they-ask-during-your-interview-at-ibm-india-p-ltd?quid=1gieuv6sohbiv800",
+      "type": "candidate-report",
+      "context": "Search-indexed contributor answer mentions mainframe development difficulties and how they were overcome. It provides a broad theme rather than an exact question transcript.",
+      "date": "2022-11-22"
+    },
+    {
+      "id": "C-STORAGE",
+      "title": "IBM Enterprise COBOL 6.4 · numeric storage formats",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=arithmetic-formats-numeric-data",
+      "type": "technical-reference",
+      "context": "Binary and packed-decimal storage, implied scale and native binary distinctions.",
+      "date": null
+    },
+    {
+      "id": "C-REDEFINES",
+      "title": "IBM Enterprise COBOL · REDEFINES clause",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=entry-redefines-clause",
+      "type": "technical-reference",
+      "context": "Alternate descriptions of the same storage area.",
+      "date": null
+    },
+    {
+      "id": "C-88",
+      "title": "IBM Enterprise COBOL 6.4 · condition-name VALUE format",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=vc-format-2",
+      "type": "technical-reference",
+      "context": "Condition-name storage association and false-value declarations.",
+      "date": null
+    },
+    {
+      "id": "C-INITIALIZE",
+      "title": "IBM Enterprise COBOL · INITIALIZE statement",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statements-initialize-statement",
+      "type": "technical-reference",
+      "context": "Eligible receiving items, FILLER, VALUE and replacement phrases.",
+      "date": null
+    },
+    {
+      "id": "C-LOOP",
+      "title": "IBM Enterprise COBOL 6.4 · coding a loop",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=actions-coding-loop",
+      "type": "technical-reference",
+      "context": "TEST BEFORE and TEST AFTER behavior.",
+      "date": null
+    },
+    {
+      "id": "C-NUMERIC",
+      "title": "IBM Enterprise COBOL · checking incompatible numeric data",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=arithmetic-checking-incompatible-data-numeric-class-test",
+      "type": "technical-reference",
+      "context": "Expected representation, invalid bytes and numeric class tests.",
+      "date": null
+    },
+    {
+      "id": "C-GROUP",
+      "title": "IBM Enterprise COBOL 6.4 · classes and categories of group items",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=relationships-classes-categories-group-items",
+      "type": "technical-reference",
+      "context": "Group operations and the absence of elementary conversion.",
+      "date": null
+    },
+    {
+      "id": "C-SCOPE",
+      "title": "IBM Enterprise COBOL · scope terminators",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=division-scope-terminators",
+      "type": "technical-reference",
+      "context": "Explicit terminators and separator-period scope.",
+      "date": null
+    },
+    {
+      "id": "C-CONTROL",
+      "title": "IBM Enterprise COBOL 6.4 · transferring control",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=statement-transferring-control",
+      "type": "technical-reference",
+      "context": "NEXT SENTENCE and IF control transfer.",
+      "date": null
+    },
+    {
+      "id": "C-SEARCH",
+      "title": "IBM Enterprise COBOL 6.4 · binary search prerequisites",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=table-doing-binary-search-search-all",
+      "type": "technical-reference",
+      "context": "Declared keys and actual table ordering.",
+      "date": null
+    },
+    {
+      "id": "C-MIGRATE",
+      "title": "IBM Enterprise COBOL 6.4 · migration regression and invalid-data diagnostics",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=tasks-cobol-application-developer",
+      "type": "technical-reference",
+      "context": "Diagnostic builds and comparison with final compiler settings.",
+      "date": null
+    },
+    {
+      "id": "C-SSRANGE",
+      "title": "IBM Enterprise COBOL 6.4 · SSRANGE",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=options-ssrange",
+      "type": "technical-reference",
+      "context": "Effective-address checks and limits of range diagnosis.",
+      "date": null
+    },
+    {
+      "id": "C-RENT",
+      "title": "IBM Enterprise COBOL 6.4 · program residence and storage considerations",
+      "url": "https://www.ibm.com/docs/en/SS6SG3_6.4.0/pdf/perfguide.pdf#page=41",
+      "type": "technical-reference",
+      "context": "RENT and storage considerations; business state and concurrency still need explicit contracts.",
+      "date": null
+    }
+  ]
+}

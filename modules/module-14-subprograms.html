@@ -1,0 +1,1884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Module 14 — Subprograms &amp; Communication · Mainframe Mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css">
+<style>
+  .section-nav { display:flex; flex-wrap:wrap; gap:.6rem; }
+  .section-nav a { color:#00d4ff; text-decoration:none; border:1px solid rgba(0,212,255,.25); border-radius:20px; padding:.4rem .8rem; font-size:.9rem; }
+  .section-nav a:hover, .section-nav a:focus-visible { background:rgba(0,212,255,.12); }
+  .download-row a, .source-note a, section p a, section li a { color:#7fffd4; }
+  .file-flow { display:grid; grid-template-columns:1fr auto 1fr auto 1fr; align-items:stretch; gap:.75rem; margin:1.5rem 0; }
+  .file-node { background:#0d0220; border:1px solid rgba(0,212,255,.35); border-radius:10px; padding:1.1rem; }
+  .file-node h4 { color:#00d4ff; margin-bottom:.5rem; font-family:'JetBrains Mono',monospace; }
+  .file-node p { margin:0; font-size:.9rem; }
+  .file-arrow { align-self:center; color:#ffaa00; font-size:1.8rem; }
+  .table-wrap { overflow-x:auto; margin:1.2rem 0; }
+  .table-wrap .tbl { margin:0; min-width:580px; }
+  .source-note { font-size:.82rem; opacity:.8; line-height:1.6; }
+  .source-note a { text-decoration:underline; text-underline-offset:3px; }
+  .record-strip { font-family:'JetBrains Mono',monospace; display:flex; flex-wrap:wrap; margin:1rem 0; gap:.4rem; }
+  .record-part { padding:.75rem; background:rgba(0,212,255,.08); border:1px solid rgba(0,212,255,.4); border-radius:6px; color:#00d4ff; }
+  .record-part.name { color:#ff66b3; border-color:rgba(255,102,179,.5); background:rgba(255,102,179,.08); }
+  .record-part.money { color:#ffaa00; border-color:rgba(255,170,0,.5); background:rgba(255,170,0,.08); }
+  .record-part small { display:block; color:#e0d4ff; font-size:.75rem; margin-top:.3rem; }
+  .lab-steps { padding-left:1.4rem; }
+  .lab-steps li { margin:.7rem 0; }
+  .download-row { display:flex; flex-wrap:wrap; gap:.6rem; margin:1rem 0; }
+  .download-row a { border:1px solid rgba(255,170,0,.4); border-radius:7px; padding:.45rem .7rem; font-size:.9rem; }
+  .source-listing summary { cursor:pointer; color:#00d4ff; padding:.8rem 0; font-family:'JetBrains Mono',monospace; }
+  .file-checklist { padding-left:1.4rem; }
+  .file-checklist li { margin:.55rem 0; }
+  .code-block pre { overflow-x:auto; }
+  .module-nav { max-width:1100px; margin:3rem auto 2rem; padding:0 2rem; }
+  section[id] { scroll-margin-top:105px; }
+  @media (max-width:760px) {
+    .file-flow { grid-template-columns:1fr; }
+    .file-arrow { text-align:center; transform:rotate(90deg); }
+    .record-part { flex:1 1 100%; }
+    .code-title { overflow-wrap:anywhere; }
+    section[id] { scroll-margin-top:230px; }
+  }
+  @media (max-width:400px) {
+    h1.main-title { font-size:clamp(1.9rem,8.5vw,2.5rem); }
+    section[id] { scroll-margin-top:280px; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<nav class="top-nav">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">⚡ Mainframe Mastery</a>
+    <div class="nav-links">
+      <a href="../index.html">Home</a>
+      <a href="module-01-intro.html">M01</a>
+      <a href="module-02-structure.html">M02</a>
+      <a href="module-03-divisions.html">M03</a>
+      <a href="module-04-data.html">M04</a>
+      <a href="module-05-picture.html">M05</a>
+      <a href="module-06-usage.html">M06</a>
+      <a href="module-07-statements.html">M07</a>
+      <a href="module-08-arith.html">M08</a>
+      <a href="module-09-perform.html">M09</a>
+      <a href="module-10-tables.html">M10</a>
+      <a href="module-11-memory.html">M11</a>
+      <a href="module-12-files.html">M12</a>
+      <a href="module-13-sort.html">M13</a>
+      <a href="module-14-subprograms.html">M14</a>
+      <a href="module-15-integration.html">M15</a>
+      <a href="../index.html#roadmap">All</a>
+      <a href="../interview-prep/questions.html">Interview</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+
+<header class="hero">
+  <div class="badge">🧩 Module 14 of 15</div>
+  <h1 class="main-title">Subprograms<br>&amp; Communication</h1>
+  <p class="subtitle">Give a program a clear interface, pass data deliberately, return useful outcomes, and make repeated calls predictable. Then combine the file and sort pipeline with a separately built pricing service and shared copybook contracts.</p>
+</header>
+
+<section class="reveal">
+  <div class="section-nav">
+    <a href="#call-perform">CALL vs PERFORM</a>
+    <a href="#program-boundaries">Program Boundaries</a>
+    <a href="#interface">LINKAGE &amp; USING</a>
+    <a href="#modes">Passing Modes</a>
+    <a href="#by-value">BY VALUE &amp; ABI</a>
+    <a href="#results">Results &amp; Status</a>
+    <a href="#exceptions">ON EXCEPTION</a>
+    <a href="#binding">Static &amp; Dynamic</a>
+    <a href="#loading">Module Loading</a>
+    <a href="#state">State &amp; CANCEL</a>
+    <a href="#termination">Program Exit</a>
+    <a href="#copybooks">COPY &amp; Directives</a>
+    <a href="#contracts">Interface Contracts</a>
+    <a href="#ownership">Resource Ownership</a>
+    <a href="#programs">Programs</a>
+    <a href="#run">Run &amp; Experiment</a>
+    <a href="#interview">Interview</a>
+  </div>
+</section>
+
+<!-- ============= 1. CALL VERSUS PERFORM ============= -->
+<section class="reveal" id="call-perform">
+  <span class="section-tag">// 1. CHOOSE A BOUNDARY</span>
+  <h2><span class="highlight">CALL</span> versus PERFORM</h2>
+  <p>PERFORM runs a paragraph, section, or inline block inside the current program. CALL enters another program through an interface. Both can return control, but a subprogram has its own program identity, storage rules, and deployment choices.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Question</th><th>PERFORM</th><th>CALL</th></tr></thead>
+      <tbody>
+        <tr><td>Where is the logic?</td><td>Within the current program</td><td>In another program</td></tr>
+        <tr><td>How does it receive input?</td><td>Current program's accessible fields</td><td>Explicit USING arguments, plus any deliberately shared state</td></tr>
+        <tr><td>What identifies the target?</td><td>Paragraph/section name</td><td>Program entry name</td></tr>
+        <tr><td>Can it be separately built?</td><td>No separate program boundary</td><td>Yes, for a separate program</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="file-flow" aria-label="Caller supplies request, service calculates, response returns">
+    <div class="file-node">
+      <h4>Invoice driver</h4>
+      <p>Reads and sorts records. Builds a pricing request and owns report/reject files.</p>
+    </div>
+    <div class="file-arrow" aria-hidden="true">→</div>
+    <div class="file-node">
+      <h4>M14PRICER</h4>
+      <p>Validates the agreed request and calculates gross, discount, and net amounts.</p>
+    </div>
+    <div class="file-arrow" aria-hidden="true">→</div>
+    <div class="file-node">
+      <h4>Explicit response</h4>
+      <p>Returns a status, message, and amounts. The driver decides whether to accept the line.</p>
+    </div>
+  </div>
+  <div class="callout info">
+    <strong>Extract a coherent responsibility:</strong> the pricing service does not need to know an input path, sort work record, or report filename. A small request/response interface makes it easier to reuse and verify the calculation.
+  </div>
+</section>
+
+<!-- ============= 2. PROGRAM BOUNDARIES ============= -->
+<section class="reveal" id="program-boundaries">
+  <span class="section-tag">// 2. ONE FILE CAN HOLD SEVERAL PROGRAMS</span>
+  <h2>Separate versus <span class="highlight">Contained</span> Programs</h2>
+  <p>“Same source file” does not mean “nested.” A separate program can follow another program's END PROGRAM. A contained program is written before its containing program's END PROGRAM and follows the dialect's visibility rules.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">SEPARATE PROGRAMS IN ONE SOURCE COLLECTION</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">IDENTIFICATION DIVISION.</span>
+       <span class="kw">PROGRAM-ID.</span> DRIVER.
+      <span class="com">*&gt; Driver's data and logic...</span>
+       <span class="kw">END PROGRAM</span> DRIVER.
+
+       <span class="kw">IDENTIFICATION DIVISION.</span>
+       <span class="kw">PROGRAM-ID.</span> HELPER.
+      <span class="com">*&gt; Separate helper's data and logic...</span>
+       <span class="kw">END PROGRAM</span> HELPER.</pre>
+  </div>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">CONTAINED PROGRAM — THE OUTER END COMES LAST</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">PROGRAM-ID.</span> OUTER-PROGRAM.
+      <span class="com">*&gt; Outer program's divisions and executable logic...</span>
+
+       <span class="kw">IDENTIFICATION DIVISION.</span>
+       <span class="kw">PROGRAM-ID.</span> INNER-PROGRAM.
+      <span class="com">*&gt; Contained program's divisions and logic...</span>
+       <span class="kw">END PROGRAM</span> INNER-PROGRAM.
+       <span class="kw">END PROGRAM</span> OUTER-PROGRAM.</pre>
+  </div>
+  <p>P1 places M14ADDREF and M14ADDVALUE after the driver's END PROGRAM. They are separate programs packaged with that driver. P2 and C1 go further: their services live in separate source files and loadable modules.</p>
+  <p class="source-note">Containment reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=program-calling-nested-cobol-programs">IBM — calling nested COBOL programs</a>. This lesson's full programs use explicit END PROGRAM boundaries.</p>
+</section>
+
+<!-- ============= 3. POSITIONAL INTERFACE ============= -->
+<section class="reveal" id="interface">
+  <span class="section-tag">// 3. TWO VIEWS OF ONE INTERFACE</span>
+  <h2>LINKAGE &amp; <span class="highlight">PROCEDURE DIVISION USING</span></h2>
+  <p>The caller names actual arguments on CALL USING. The callee describes parameters in LINKAGE SECTION and lists them on PROCEDURE DIVISION USING. Correspondence is positional, not based on the spelling of the names.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">CALLER AND CALLEE MUST AGREE ON BOTH POSITIONS</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; Caller:</span>
+           <span class="kw">CALL</span> <span class="str">"M14ADDREF"</span>
+               <span class="kw">USING BY REFERENCE</span> WS-NUMBER WS-RESULT
+           <span class="kw">END-CALL</span>
+
+      <span class="com">*&gt; Callee: names can differ; order and representation cannot.</span>
+       <span class="kw">LINKAGE SECTION.</span>
+       <span class="num">01</span> LK-NUMBER <span class="kw">USAGE BINARY-LONG</span>.
+       <span class="num">01</span> LK-RESULT <span class="kw">USAGE BINARY-LONG</span>.
+       <span class="kw">PROCEDURE DIVISION USING BY REFERENCE</span>
+           LK-NUMBER LK-RESULT.
+           <span class="kw">ADD</span> <span class="num">5</span> <span class="kw">TO</span> LK-NUMBER
+           <span class="kw">MOVE</span> LK-NUMBER <span class="kw">TO</span> LK-RESULT
+           <span class="kw">GOBACK</span>.</pre>
+  </div>
+  <p>The snippet illustrates the interface pattern; the full P1 also validates input and verifies the expected outcomes. Swapping the two arguments can still compile while changing which caller field receives the mutation.</p>
+  <p>LINKAGE supplies names and descriptions for data made available by the call; it does not reserve an independent application buffer for each ordinary by-reference parameter. Do not access a parameter whose required storage was never supplied.</p>
+  <p class="source-note">References: <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=data-coding-procedure-division-passing-arguments">IBM — coding the procedure interface</a>; <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=overview-linkage-section">IBM — LINKAGE SECTION</a>.</p>
+  <div class="callout warn">
+    <strong>Names do not create type safety:</strong> agree on argument count, order, passing mode, length, PIC/USAGE, signedness, scale, and calling convention. A copybook helps keep declarations consistent, but a runtime CALL is not a schema negotiation protocol.
+  </div>
+</section>
+
+<!-- ============= 4. PASSING MODES ============= -->
+<section class="reveal" id="modes">
+  <span class="section-tag">// 4. BE EXPLICIT ABOUT MUTATION</span>
+  <h2>BY REFERENCE, CONTENT &amp; <span class="highlight">VALUE</span></h2>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Caller mode</th><th>What the callee receives</th><th>Mutating its parameter changes original?</th><th>Callee header</th></tr></thead>
+      <tbody>
+        <tr><td>BY REFERENCE</td><td>Access to caller's data area</td><td>Yes</td><td>BY REFERENCE</td></tr>
+        <tr><td>BY CONTENT</td><td>Reference to a temporary copy</td><td>No</td><td>BY REFERENCE</td></tr>
+        <tr><td>BY VALUE</td><td>Value under the agreed call convention</td><td>No</td><td>BY VALUE</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>BY CONTENT is a caller-side copying choice. The callee receives its copy through an ordinary by-reference formal parameter. Do not put BY CONTENT in the callee header merely because the caller used it.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">CONTENT INPUT; SEPARATE REFERENCE OUTPUT</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">MOVE</span> <span class="num">10</span> <span class="kw">TO</span> WS-NUMBER
+           <span class="kw">CALL</span> <span class="str">"M14ADDREF"</span>
+               <span class="kw">USING BY CONTENT</span> WS-NUMBER
+                     <span class="kw">BY REFERENCE</span> WS-RESULT
+           <span class="kw">END-CALL</span>
+      <span class="com">*&gt; Callee changes its temporary input from 10 to 15.</span>
+      <span class="com">*&gt; Caller input remains 10; explicit result becomes 15.</span></pre>
+  </div>
+  <p class="source-note">References: <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=data-passing">IBM — passing data</a>; <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=program-processing-data">IBM — receiving reference/content/value parameters</a>.</p>
+  <div class="callout info">
+    <strong>Spell out each role:</strong> mode phrases can apply to following arguments until another mode is stated. Explicit BY CONTENT request and BY REFERENCE response avoids accidentally protecting a response copy that the caller expected to receive.
+  </div>
+  <p>Copying a group containing a pointer copies the pointer value, not the pointed-to object graph. CONTENT protects the copied group bytes; it is not a deep-copy or isolation mechanism for memory reachable through addresses.</p>
+</section>
+
+<!-- ============= 5. BY VALUE AND ABI ============= -->
+<section class="reveal" id="by-value">
+  <span class="section-tag">// 5. REPRESENTATION IS PART OF THE CALL</span>
+  <h2>BY VALUE &amp; the <span class="highlight">ABI</span></h2>
+  <p>P1 uses matching BINARY-LONG declarations for its BY VALUE number. The caller sends the numeric value, the callee changes its own received value, and a separate reference result returns the calculation. This makes the ownership difference visible without relying on a formatted display field.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">MATCH THE VALUE PARAMETER ON BOTH SIDES</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; Caller data:</span>
+       <span class="num">01</span> WS-NUMBER <span class="kw">USAGE BINARY-LONG</span>.
+       <span class="num">01</span> WS-RESULT <span class="kw">USAGE BINARY-LONG</span>.
+      <span class="com">*&gt; Caller statement:</span>
+           <span class="kw">CALL</span> <span class="str">"M14ADDVALUE"</span>
+               <span class="kw">USING BY VALUE</span> WS-NUMBER
+                     <span class="kw">BY REFERENCE</span> WS-RESULT
+           <span class="kw">END-CALL</span>
+
+      <span class="com">*&gt; Callee header for corresponding LINKAGE items:</span>
+       <span class="kw">PROCEDURE DIVISION USING BY VALUE</span> LK-NUMBER
+           <span class="kw">BY REFERENCE</span> LK-RESULT.</pre>
+  </div>
+  <p>The application binary interface, or ABI, governs details such as value widths, signedness, register/stack placement, and return conventions. Match the actual compiler, platform, and called routine. A C int, C long, pointer, packed decimal, and PIC 9 display field are not interchangeable because their printed values look similar.</p>
+  <p>Do not memorize “BY VALUE is always COMP-only.” Legal categories and size controls are dialect-dependent; interoperability can also involve pointer values. This lab demonstrates one agreed binary integer interface, not a universal ABI for IBM COBOL, GnuCOBOL, and C.</p>
+  <p class="source-note">Local limitations and call-frame considerations: <a href="https://gnucobol.sourceforge.io/faq/">GnuCOBOL FAQ — BY VALUE and interoperability</a>. Statement reference: <a href="https://gnucobol.sourceforge.io/HTML/gnucobpg.html#CALL">GnuCOBOL — CALL</a>.</p>
+  <div class="callout warn">
+    <strong>Compiler evidence from this lab:</strong> the BINARY-LONG example produces the expected results on GnuCOBOL 3.1.2, but that compiler emits a <code class="inline">-Wunfinished</code> warning for the callee's BY VALUE formal parameter. Its implementation is marked unfinished and may change. Keep the warning visible; a passing local example is not certification of a portable ABI.
+  </div>
+  <div class="callout warn">
+    <strong>A passing-mode mismatch is not conversion:</strong> if the caller sends a value while the callee treats it as an address, neither ON EXCEPTION nor a shared business field name repairs the call frame. Keep both sides and the build configuration under the same contract.
+  </div>
+</section>
+
+<!-- ============= 6. RETURNING AND BUSINESS RESPONSE ============= -->
+<section class="reveal" id="results">
+  <span class="section-tag">// 6. DEFINE WHAT SUCCESS MEANS</span>
+  <h2>RETURNING &amp; <span class="highlight">Response Status</span></h2>
+  <p>CALL RETURNING captures a callee return value in an agreed representation. It is different from the output fields in a USING response group and from the driver's final process RETURN-CODE. Document what each one means.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Signal</th><th>Role in the invoice lab</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td>ON EXCEPTION flag</td><td>Target could not be made available</td><td>M14PRICER module missing</td></tr>
+        <tr><td>RETURNING call status</td><td>Service-level success/failure result</td><td>0 accepted request; nonzero rejected request</td></tr>
+        <tr><td>Response status / message</td><td>Specific domain outcome</td><td>Discount out of range</td></tr>
+        <tr><td>Process RETURN-CODE</td><td>Complete driver's outcome</td><td>1 if any invoice lines were rejected</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Initialize the caller's response and call-status storage before invoking the service. The service initializes every response field on every call. Consume amounts only when the required outcome checks succeed; a previous successful response must not leak into a rejected line.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">REQUEST COPY IN; RESPONSE IN CALLER STORAGE</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">CALL</span> WS-SERVICE
+               <span class="kw">USING BY CONTENT</span> WS-REQUEST
+                     <span class="kw">BY REFERENCE</span> WS-RESPONSE
+               <span class="kw">RETURNING</span> WS-CALL-STATUS
+               <span class="kw">ON EXCEPTION</span>
+                   <span class="kw">SET</span> CALL-FAILED <span class="kw">TO TRUE</span>
+           <span class="kw">END-CALL</span>
+      <span class="com">*&gt; Check CALL-FAILED first, then agreed status/response fields.</span></pre>
+  </div>
+  <p class="source-note">RETURNING and exception behavior: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statements-call-statement">IBM — CALL statement</a>. The GnuCOBOL sample's BINARY-LONG return contract is built and tested as a local interface; do not assume a different compiler uses the same return ABI.</p>
+</section>
+
+<!-- ============= 7. EXCEPTIONS ============= -->
+<section class="reveal" id="exceptions">
+  <span class="section-tag">// 7. HANDLE LOOKUP FAILURE AT THE BOUNDARY</span>
+  <h2>What <span class="highlight">ON EXCEPTION</span> Handles</h2>
+  <p>For these dynamic calls, ON EXCEPTION handles a target that cannot be made available. A missing module, wrong entry name, or incorrect search path is an availability problem. A validly called service returning “discount too high” is a business response.</p>
+  <div class="callout warn">
+    <strong>It is not a general exception sandbox:</strong> ON EXCEPTION does not promise to catch every arithmetic failure, bad address, ABI mismatch, or runtime error inside the service. Validate the interface, implement explicit service error responses, and diagnose runtime failures using their actual messages.
+  </div>
+  <p>Do not inspect a stale RETURNING value after lookup failure. Record the requested module name, the failure category, and the effective deployment path; then finish with a failing driver outcome.</p>
+  <p class="source-note">Availability condition: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statements-call-statement">IBM — CALL ON EXCEPTION</a>.</p>
+  <h3>Reproduce an availability failure deliberately</h3>
+  <p>In a copied lab directory, place the service modules outside the configured module search location, run the driver from that copy, and verify its failure diagnostic and return code 2. Restore the library path and rerun. The key evidence is that the caller regained control through the documented failure branch.</p>
+</section>
+
+<!-- ============= 8. STATIC AND DYNAMIC ============= -->
+<section class="reveal" id="binding">
+  <span class="section-tag">// 8. SYNTAX ALONE DOES NOT DESCRIBE THE BUILD</span>
+  <h2>Static &amp; <span class="highlight">Dynamic</span> Calls</h2>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Environment</th><th>Literal program name</th><th>Program name in a data item</th></tr></thead>
+      <tbody>
+        <tr><td>IBM Enterprise COBOL</td><td>Binding depends on options such as DYNAM/NODYNAM and the call interface</td><td>Runtime target; DYNAM does not select a fixed literal target for it</td></tr>
+        <tr><td>GnuCOBOL</td><td>Normally runtime resolution; -fstatic-call changes literal-call generation</td><td>Still resolved dynamically with -fstatic-call</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>A CALL literal is not automatically static on every compiler. GnuCOBOL can resolve even a literal call at runtime when the called program was linked into the executable. Conversely, its -fstatic-call option changes the generated call for literal names.</p>
+  <p class="source-note">Build references: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=options-dynam">IBM — DYNAM and literal/identifier calls</a>; <a href="https://gnucobol.sourceforge.io/doc/gnucobol.html#Multiple-sources">GnuCOBOL Manual — multiple sources and -fstatic-call</a>.</p>
+  <h3>The lab demonstrates both packaging choices</h3>
+  <p>P1's helpers are packaged with its executable. P2's M14COUNTER and C1's M14PRICER are built separately with <code class="inline">cobc -m</code>. The drivers keep their service names in data items so the runtime resolves the target.</p>
+  <div class="callout info">
+    <strong>Discuss the actual build:</strong> source organization, link command, compiler options, module naming, and runtime search path together explain how a call is resolved. IBM DYNAM is not the name of a GnuCOBOL flag, and a GNU shared module is not an IBM program object.
+  </div>
+</section>
+
+<!-- ============= 9. DYNAMIC LOADING ============= -->
+<section class="reveal" id="loading">
+  <span class="section-tag">// 9. LOCATE THE RIGHT SERVICE</span>
+  <h2>Variable-Name CALL &amp; <span class="highlight">COB_LIBRARY_PATH</span></h2>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">LOCAL GNUCOBOL SERVICE NAME</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="num">01</span> WS-SERVICE <span class="kw">PIC</span> X(<span class="num">9</span>) <span class="kw">VALUE</span> <span class="str">"M14PRICER"</span>.
+
+           <span class="kw">CALL</span> WS-SERVICE
+               <span class="kw">USING BY CONTENT</span> WS-REQUEST
+                     <span class="kw">BY REFERENCE</span> WS-RESPONSE
+               <span class="kw">RETURNING</span> WS-CALL-STATUS
+               <span class="kw">ON EXCEPTION SET</span> CALL-FAILED <span class="kw">TO TRUE</span>
+           <span class="kw">END-CALL</span></pre>
+  </div>
+  <p>Build the separate service under the expected name and point COB_LIBRARY_PATH at its module directory. Preserve the case used by the local build and call name. Call the program entry name, not a source pathname.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">FROM Practice/module14 — LOCAL RUNTIME EXAMPLES</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="com"># Linux / WSL:</span>
+export COB_LIBRARY_PATH="$PWD/lib"
+./M14P02_STATE
+
+<span class="com"># Native Windows PowerShell, with matching native builds:</span>
+$env:COB_LIBRARY_PATH = (Resolve-Path .\lib).Path
+.\M14P02_STATE.exe</pre>
+  </div>
+  <p>The environment setting belongs to the current shell session and its child processes. A native Windows executable cannot load a Linux .so built inside WSL; build each driver and service for the same runtime and platform.</p>
+  <p class="source-note">Local loading configuration: <a href="https://gnucobol.sourceforge.io/doc/gnucobol.html#Runtime-Configuration">GnuCOBOL Manual — call environment</a>. Mainframe program-object lookup is a separate deployment model: <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=program-making-dynamic-calls">IBM — making dynamic calls</a>.</p>
+</section>
+
+<!-- ============= 10. STORAGE STATE ============= -->
+<section class="reveal" id="state">
+  <span class="section-tag">// 10. REPEATED CALLS ARE A LIFECYCLE TEST</span>
+  <h2>WORKING-STORAGE, LOCAL-STORAGE &amp; <span class="highlight">CANCEL</span></h2>
+  <p>An ordinary subprogram can retain WORKING-STORAGE between calls in the run unit. LOCAL-STORAGE is recreated/initialized for each invocation according to its declarations. An INITIAL program is reinitialized on entry; CANCEL makes a supported previously called subprogram enter its initial state on the next call.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>P2 command</th><th>Action</th><th>Returned WS count</th><th>Returned local count</th></tr></thead>
+      <tbody>
+        <tr><td>C</td><td>Call counter</td><td>1</td><td>1</td></tr>
+        <tr><td>C</td><td>Call counter again</td><td>2</td><td>1</td></tr>
+        <tr><td>R</td><td>CANCEL counter; no service call</td><td>—</td><td>—</td></tr>
+        <tr><td>C</td><td>Call after CANCEL</td><td>1</td><td>1</td></tr>
+        <tr><td>C</td><td>Call again</td><td>2</td><td>1</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="source-note">Storage lifecycle: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=subprograms-ending-reentering-main-programs">IBM — ending and reentering subprograms</a>. Reset semantics: <a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=statements-cancel-statement">IBM — CANCEL statement</a>.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">RESET THE INACTIVE SERVICE BY THE SAME PROGRAM NAME</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">CALL</span> WS-COUNTER-NAME
+               <span class="kw">USING BY REFERENCE</span> WS-COUNT WS-LOCAL-COUNT
+               <span class="kw">RETURNING</span> WS-CALL-STATUS
+               <span class="kw">ON EXCEPTION SET</span> CALL-FAILED <span class="kw">TO TRUE</span>
+           <span class="kw">END-CALL</span>
+
+      <span class="com">*&gt; Later, after the call has returned:</span>
+           <span class="kw">CANCEL</span> WS-COUNTER-NAME</pre>
+  </div>
+  <p>CANCEL is a logical lifecycle operation, not a portable guarantee of physical library unloading. GnuCOBOL has runtime configuration governing physical cancellation. Do not make correctness depend on a library being removed from the operating system's memory map.</p>
+  <p class="source-note">Physical-cancel setting: <a href="https://gnucobol.sourceforge.io/doc/gnucobol.html#Runtime-Configuration">GnuCOBOL Manual — COB_PHYSICAL_CANCEL</a>.</p>
+  <div class="callout warn">
+    <strong>Persistent state is part of the interface:</strong> decide whether repeated requests should be independent. M14COUNTER is intentionally stateful. M14PRICER initializes its response and performs one calculation per call; it does not use an accumulating customer total hidden inside the service.
+  </div>
+</section>
+
+<!-- ============= 11. TERMINATION ============= -->
+<section class="reveal" id="termination">
+  <span class="section-tag">// 11. RETURN TO THE RIGHT LEVEL</span>
+  <h2>STOP RUN, GOBACK, <span class="highlight">EXIT PROGRAM &amp; EXIT</span></h2>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Statement</th><th>Meaning to use here</th><th>Subprogram consequence</th></tr></thead>
+      <tbody>
+        <tr><td>STOP RUN</td><td>Terminate the run unit</td><td>Ends the caller's application too</td></tr>
+        <tr><td>GOBACK</td><td>Return from a called program; finish a main program</td><td>Caller resumes after CALL</td></tr>
+        <tr><td>EXIT PROGRAM</td><td>Return from a called program</td><td>Caller resumes; not a main-program stop</td></tr>
+        <tr><td>Plain EXIT</td><td>Named endpoint / no-op</td><td>Does not return from the program</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Do not put STOP RUN into a reusable service merely to finish its calculation. Use an explicit return and let the driver own the final process outcome. Plain EXIT is distinct from EXIT PROGRAM, EXIT PARAGRAPH, EXIT SECTION, and EXIT PERFORM.</p>
+  <p class="source-note">References: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statements-goback-statement">IBM — GOBACK</a>; <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=statements-exit-statement">IBM — EXIT forms</a>; <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=subprograms-ending-reentering-main-programs">IBM — termination behavior</a>.</p>
+  <div class="callout warn">
+    <strong>Program return and procedure return are different:</strong> a sort input/output paragraph must finish back into its active SORT operation. A helper program called from that paragraph returns through its own GOBACK. Keep those levels visible in the source.
+  </div>
+</section>
+
+<!-- ============= 12. COPYBOOKS AND DIRECTIVES ============= -->
+<section class="reveal" id="copybooks">
+  <span class="section-tag">// 12. SHARE THE DECLARATION AT COMPILE TIME</span>
+  <h2><span class="highlight">COPY REPLACING</span> &amp; Compiler Directives</h2>
+  <p>COPY inserts library text during compilation. It does not load a service at runtime. In the invoice lab, caller and service compile the same request and response field definitions under different group names.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">REPLACE WHOLE GROUP NAMES; PRESERVE SHARED FIELD LAYOUT</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; Caller WORKING-STORAGE:</span>
+           <span class="kw">COPY</span> <span class="str">"M14-REQUEST.cpy"</span>
+               <span class="kw">REPLACING</span> ==M14-REQUEST== <span class="kw">BY</span> ==WS-REQUEST==.
+           <span class="kw">COPY</span> <span class="str">"M14-RESPONSE.cpy"</span>
+               <span class="kw">REPLACING</span> ==M14-RESPONSE== <span class="kw">BY</span> ==WS-RESPONSE==.
+
+      <span class="com">*&gt; Callee LINKAGE:</span>
+           <span class="kw">COPY</span> <span class="str">"M14-REQUEST.cpy"</span>
+               <span class="kw">REPLACING</span> ==M14-REQUEST== <span class="kw">BY</span> ==LK-REQUEST==.
+           <span class="kw">COPY</span> <span class="str">"M14-RESPONSE.cpy"</span>
+               <span class="kw">REPLACING</span> ==M14-RESPONSE== <span class="kw">BY</span> ==LK-RESPONSE==.</pre>
+  </div>
+  <p>The pseudo-text replacement shown matches the complete group name. It does not mean “replace every prefix starting with M14-.” Changing a whole group name lets subordinate RQ-/RS- fields retain their shared declarations and be qualified by that group where needed.</p>
+  <p class="source-note">Replacement rules: <a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=statements-copy-statement">IBM — COPY statement</a>; <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statement-comparison-replacement-examples">IBM — comparison and replacement examples</a>.</p>
+  <h3>Compile-time choice versus runtime choice</h3>
+  <p>Compiler directives can select source or compiler behavior. A runtime IF selects a path in the compiled program. Keep those roles separate, and check the dialect's syntax rather than assuming a GNU directive and IBM compiler option are interchangeable.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">GNUCOBOL CONDITIONAL COMPILATION — ILLUSTRATIVE</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">&gt;&gt;DEFINE</span> DEMO-TRACE <span class="kw">AS</span> <span class="num">1</span>
+       <span class="kw">&gt;&gt;IF</span> DEMO-TRACE = <span class="num">1</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Trace code included by the compiler"</span>
+       <span class="kw">&gt;&gt;END-IF</span></pre>
+  </div>
+  <p class="source-note">References: <a href="https://gnucobol.sourceforge.io/HTML/gnucobpg.html#CDF-_002d-Compiler-Directing-Facility">GnuCOBOL — compiler-directing facility</a>; <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=program-compiler-directing-statements">IBM — compiler-directing statements</a>.</p>
+  <div class="callout info">
+    <strong>Build dependency:</strong> change a shared copybook, then rebuild every dependent caller and service together. A stale module can still load successfully while describing incompatible storage.
+  </div>
+</section>
+
+<!-- ============= 13. REQUEST AND RESPONSE CONTRACT ============= -->
+<section class="reveal" id="contracts">
+  <span class="section-tag">// 13. MAKE COMPATIBILITY EXPLICIT</span>
+  <h2>Version, Length &amp; <span class="highlight">Pricing Status</span></h2>
+  <p>The local invoice service uses a request version and length to detect a supported declared contract. It also returns response version, length, status, message, and amounts. The length is set with LENGTH OF the actual compiled group rather than a guessed byte count.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Request field</th><th>Purpose</th><th>Response field</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td>RQ-VERSION</td><td>Supported interface version</td><td>RS-VERSION</td><td>Returned contract version</td></tr>
+        <tr><td>RQ-LENGTH</td><td>Compiled request group length</td><td>RS-LENGTH</td><td>Compiled response group length</td></tr>
+        <tr><td>RQ-ITEM</td><td>Item identity</td><td>RS-STATUS / RS-MESSAGE</td><td>Specific outcome</td></tr>
+        <tr><td>RQ-QUANTITY</td><td>Requested quantity</td><td>RS-GROSS</td><td>Quantity × unit price</td></tr>
+        <tr><td>RQ-UNIT-PRICE</td><td>Unit price with two decimal places</td><td>RS-DISCOUNT</td><td>Rounded discount amount</td></tr>
+        <tr><td>RQ-DISCOUNT-PCT</td><td>Discount percentage</td><td>RS-NET</td><td>Gross less rounded discount</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">INITIALIZE THE AGREED REQUEST HEADER</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">INITIALIZE</span> WS-REQUEST WS-RESPONSE
+           <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> RQ-VERSION <span class="kw">OF</span> WS-REQUEST
+           <span class="kw">MOVE LENGTH OF</span> WS-REQUEST
+               <span class="kw">TO</span> RQ-LENGTH <span class="kw">OF</span> WS-REQUEST
+      <span class="com">*&gt; Populate item, quantity, price and discount; then CALL.</span></pre>
+  </div>
+  <div class="callout warn">
+    <strong>Version/length checks are not memory bounds protection:</strong> the callee already assumes a valid pointer to enough storage for the agreed header and response. A smaller buffer or incompatible call frame can fail before a useful status exists. Both programs must share the actual layout and ABI first.
+  </div>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Service status</th><th>Meaning in this lab</th><th>Caller action</th></tr></thead>
+      <tbody>
+        <tr><td>00</td><td>Pricing accepted</td><td>Use returned amounts</td></tr>
+        <tr><td>10 / 11</td><td>Unsupported version / request length</td><td>Reject incompatible request</td></tr>
+        <tr><td>20 / 21 / 22 / 23</td><td>Item / quantity / price / discount validation</td><td>Record the service's reason</td></tr>
+        <tr><td>30</td><td>Calculation failure</td><td>Reject the line; preserve failure</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>These are application-defined statuses, not COBOL FILE STATUS values. The supplied pricing rules reject zero quantity and discounts above 50 percent. A unit-price/discount combination that produces a half-cent illustrates why the contract must specify where rounding occurs.</p>
+</section>
+
+<!-- ============= 14. RESOURCE OWNERSHIP ============= -->
+<section class="reveal" id="ownership">
+  <span class="section-tag">// 14. KEEP THE BATCH AND SERVICE RESPONSIBILITIES CLEAR</span>
+  <h2>File/SORT Pipeline &amp; <span class="highlight">Resource Ownership</span></h2>
+  <p>The invoice driver reads 17-character records, validates the external digit layout, supplies validly shaped records to SORT, and receives them in item order. It builds a request for each returned line, calls the service, and writes either an accepted invoice line or a rejection.</p>
+  <div class="record-strip" aria-label="Invoice input record fields and widths">
+    <div class="record-part">Item<small>5 digits</small></div>
+    <div class="record-part name">Quantity<small>3 digits</small></div>
+    <div class="record-part money">Unit price cents<small>7 digits</small></div>
+    <div class="record-part">Discount percent<small>2 digits</small></div>
+  </div>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Owner</th><th>Responsibilities</th><th>Returns / communicates</th></tr></thead>
+      <tbody>
+        <tr><td>Driver</td><td>Input, SORT, report/reject files, line counts and totals</td><td>Final process return code</td></tr>
+        <tr><td>M14PRICER</td><td>Request validation and one pricing calculation</td><td>Explicit response plus return value</td></tr>
+        <tr><td>Sort runtime</td><td>SD sequencing and work resources</td><td>Sort operation result</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The service neither closes the driver's files nor terminates its run unit. The driver does not rely on CANCEL as a routine substitute for its own checked cleanup. Keep temporary request addresses within the call's lifetime; a service should not retain a pointer to a caller's BY CONTENT temporary.</p>
+  <div class="callout info">
+    <strong>Follow failures across boundaries:</strong> distinguish failed external I/O, failed SORT, unavailable service, service rejection, and report failure. A successfully loaded module and a nonempty report do not prove every invoice line was accepted.
+  </div>
+  <p>C1's supplied six-row fixture intentionally yields three accepted lines and three rejections: zero quantity, excessive discount, and a malformed numeric field. Accepted totals are gross 77.05, discount 5.86, and net 71.19. The batch remains a validation failure with process return code 1.</p>
+</section>
+
+<!-- ============= 15. COMPLETE SOURCES ============= -->
+<section id="programs">
+  <span class="section-tag">// 15. THREE CORE PROGRAMS AND THEIR SUPPORTING INTERFACES</span>
+  <h2>Three Programs to <span class="highlight">Lock It In</span></h2>
+  <div class="program-list">
+    <div class="prog">
+      <div class="prog-name">📘 M14P01_PARAMS.cbl</div>
+      <div class="prog-desc">Read one five-digit parameter and compare REFERENCE, CONTENT, and VALUE. Separate helper programs packaged in the same source show caller mutation versus protected inputs and an explicit output result.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">📗 M14P02_STATE.cbl</div>
+      <div class="prog-desc">Read C/R commands and dynamically call M14COUNTER. Observe persistent WORKING-STORAGE, fresh LOCAL-STORAGE, and the next-call reset after CANCEL.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">🏆 M14C01_INVOICE.cbl</div>
+      <div class="prog-desc">Combine M12 file handling, M13 sorting, shared request/response copybooks, and the separately built M14PRICER service. Write an invoice report and reject reasons with explicit final outcome.</div>
+    </div>
+  </div>
+  <div class="download-row">
+    <a href="../programs/M14P01_PARAMS.cbl" download>↓ Parameters driver</a>
+    <a href="../programs/M14P02_STATE.cbl" download>↓ State driver</a>
+    <a href="../programs/M14C01_INVOICE.cbl" download>↓ Invoice driver</a>
+    <a href="../Practice/module14/README.md">Fixture and build guide</a>
+  </div>
+  <p>There are three core exercises. The two service sources and two copybooks below support those exercises; they are not additional driver programs. All drivers use fixed filenames in the current directory and reject command-line arguments with return code 2.</p>
+
+  <h3>📘 Program 1: parameter ownership</h3>
+  <p>Input: <a href="../Practice/module14/parameters.txt" download>parameters.txt</a>, exactly one line containing five digits. The sample is 00010. The driver validates the complete file before calling helpers; empty or extra input is invalid. Output is written to the terminal.</p>
+  <details class="source-listing" open>
+    <summary>Full source · M14P01_PARAMS.cbl</summary>
+    <div class="code-block"><div class="code-header"><span class="code-title">M14P01_PARAMS.cbl · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="M14P01_PARAMS.cbl">      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 14 - Subprograms and Parameter Passing</span>
+      <span class="com">*&gt; Program: M14P01_PARAMS</span>
+      <span class="com">*&gt; Compile: cobc -x -Wall -debug M14P01_PARAMS.cbl</span>
+      <span class="com">*&gt; Input  : parameters.txt, exactly one five-digit line</span>
+      <span class="com">*&gt; Output : stdout only; no command-line arguments</span>
+      <span class="com">*&gt; Returns: 0 passed, 1 invalid input, 2 I/O/CALL/invariant/CLI</span>
+      <span class="com">*&gt; The helpers AFTER END PROGRAM are separate, not nested.</span>
+      <span class="com">*&gt; Literal CALL linkage can depend on compiler/linker options.</span>
+      <span class="com">*&gt; GnuCOBOL 3.1.2 warns -Wunfinished for the BY VALUE formal.</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M14P01-PARAMS.
+
+       <span class="kw">ENVIRONMENT</span> <span class="kw">DIVISION</span>.
+       <span class="kw">INPUT-OUTPUT</span> <span class="kw">SECTION</span>.
+       <span class="kw">FILE-CONTROL</span>.
+           <span class="kw">SELECT</span> PARAMETER-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;parameters.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-FILE-STATUS.
+
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">FILE</span> <span class="kw">SECTION</span>.
+       <span class="kw">FD</span>  PARAMETER-FILE
+           <span class="kw">RECORD</span> <span class="kw">IS</span> <span class="kw">VARYING</span> <span class="kw">IN</span> <span class="kw">SIZE</span> <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">TO</span> <span class="num">256</span>
+               <span class="kw">DEPENDING</span> <span class="kw">ON</span> WS-RECORD-LENGTH.
+       <span class="num">01</span>  PARAMETER-RECORD <span class="kw">PIC</span> X(<span class="num">256</span>).
+
+       <span class="kw">WORKING-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  WS-ARG-COUNT <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-RECORD-LENGTH <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-FILE-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-FILE-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-RC <span class="kw">PIC</span> <span class="num">9</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-INPUT-DIGITS <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+       <span class="num">01</span>  WS-ORIGINAL <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-NUMBER <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-RESULT <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-EXPECTED <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-CALL-STATUS <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-BEFORE-DISPLAY <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>).
+       <span class="num">01</span>  WS-CALLER-DISPLAY <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>).
+       <span class="num">01</span>  WS-RESULT-DISPLAY <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>).
+
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span>.
+       <span class="num">0000</span>-MAIN.
+           <span class="kw">ACCEPT</span> WS-ARG-COUNT <span class="kw">FROM</span> <span class="kw">ARGUMENT-NUMBER</span>
+           <span class="kw">IF</span> WS-ARG-COUNT <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;Usage: M14P01_PARAMS (no arguments)&quot;</span>
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">PERFORM</span> <span class="num">1000</span>-READ-PARAMETER
+           <span class="kw">END-IF</span>
+
+           <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+               <span class="kw">MOVE</span> WS-INPUT-DIGITS <span class="kw">TO</span> WS-ORIGINAL
+               <span class="kw">MOVE</span> WS-ORIGINAL <span class="kw">TO</span> WS-BEFORE-DISPLAY
+               <span class="kw">COMPUTE</span> WS-EXPECTED = WS-ORIGINAL + <span class="num">5</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT VALUE=&quot;</span> WS-INPUT-DIGITS
+
+      <span class="com">*&gt; BY REFERENCE passes the caller&#x27;s own data area.</span>
+               <span class="kw">MOVE</span> WS-ORIGINAL <span class="kw">TO</span> WS-NUMBER
+               <span class="kw">MOVE</span> -<span class="num">1</span> <span class="kw">TO</span> WS-RESULT WS-CALL-STATUS
+               <span class="kw">CALL</span> <span class="str">&quot;M14ADDREF&quot;</span>
+                   <span class="kw">USING</span> <span class="kw">BY</span> <span class="kw">REFERENCE</span> WS-NUMBER WS-RESULT
+                   <span class="kw">RETURNING</span> WS-CALL-STATUS
+                   <span class="kw">ON</span> <span class="kw">EXCEPTION</span>
+                       <span class="kw">DISPLAY</span> <span class="str">&quot;CALL M14ADDREF failed&quot;</span>
+                       <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-CALL</span>
+               <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+                   <span class="kw">IF</span> WS-CALL-STATUS <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+                       <span class="kw">OR</span> WS-NUMBER <span class="kw">NOT</span> = WS-EXPECTED
+                       <span class="kw">OR</span> WS-RESULT <span class="kw">NOT</span> = WS-EXPECTED
+                       <span class="kw">PERFORM</span> <span class="num">8000</span>-INVARIANT-FAILED
+                   <span class="kw">ELSE</span>
+                       <span class="kw">MOVE</span> WS-NUMBER <span class="kw">TO</span> WS-CALLER-DISPLAY
+                       <span class="kw">MOVE</span> WS-RESULT <span class="kw">TO</span> WS-RESULT-DISPLAY
+                       <span class="kw">DISPLAY</span> <span class="str">&quot;REFERENCE BEFORE=&quot;</span> WS-BEFORE-DISPLAY
+                           <span class="str">&quot; AFTER=&quot;</span> WS-CALLER-DISPLAY <span class="str">&quot; RESULT=&quot;</span>
+                           WS-RESULT-DISPLAY
+                   <span class="kw">END-IF</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+
+           <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+      <span class="com">*&gt; BY CONTENT supplies a private copy. The callee still has</span>
+      <span class="com">*&gt; a BY REFERENCE formal parameter referring to that COPY.</span>
+      <span class="com">*&gt; Its separate result argument is deliberately BY REFERENCE.</span>
+               <span class="kw">MOVE</span> WS-ORIGINAL <span class="kw">TO</span> WS-NUMBER
+               <span class="kw">MOVE</span> -<span class="num">1</span> <span class="kw">TO</span> WS-RESULT WS-CALL-STATUS
+               <span class="kw">CALL</span> <span class="str">&quot;M14ADDREF&quot;</span>
+                   <span class="kw">USING</span> <span class="kw">BY</span> <span class="kw">CONTENT</span> WS-NUMBER
+                         <span class="kw">BY</span> <span class="kw">REFERENCE</span> WS-RESULT
+                   <span class="kw">RETURNING</span> WS-CALL-STATUS
+                   <span class="kw">ON</span> <span class="kw">EXCEPTION</span>
+                       <span class="kw">DISPLAY</span> <span class="str">&quot;CALL M14ADDREF failed&quot;</span>
+                       <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-CALL</span>
+               <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+                   <span class="kw">IF</span> WS-CALL-STATUS <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+                       <span class="kw">OR</span> WS-NUMBER <span class="kw">NOT</span> = WS-ORIGINAL
+                       <span class="kw">OR</span> WS-RESULT <span class="kw">NOT</span> = WS-EXPECTED
+                       <span class="kw">PERFORM</span> <span class="num">8000</span>-INVARIANT-FAILED
+                   <span class="kw">ELSE</span>
+                       <span class="kw">MOVE</span> WS-NUMBER <span class="kw">TO</span> WS-CALLER-DISPLAY
+                       <span class="kw">MOVE</span> WS-RESULT <span class="kw">TO</span> WS-RESULT-DISPLAY
+                       <span class="kw">DISPLAY</span> <span class="str">&quot;CONTENT BEFORE=&quot;</span> WS-BEFORE-DISPLAY
+                           <span class="str">&quot; AFTER=&quot;</span> WS-CALLER-DISPLAY <span class="str">&quot; RESULT=&quot;</span>
+                           WS-RESULT-DISPLAY
+                   <span class="kw">END-IF</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+
+           <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+      <span class="com">*&gt; BY VALUE requires a matching formal BY VALUE signature.</span>
+      <span class="com">*&gt; Both actual and formal use the same native BINARY-LONG type.</span>
+               <span class="kw">MOVE</span> WS-ORIGINAL <span class="kw">TO</span> WS-NUMBER
+               <span class="kw">MOVE</span> -<span class="num">1</span> <span class="kw">TO</span> WS-RESULT WS-CALL-STATUS
+               <span class="kw">CALL</span> <span class="str">&quot;M14ADDVALUE&quot;</span>
+                   <span class="kw">USING</span> <span class="kw">BY</span> <span class="kw">VALUE</span> WS-NUMBER
+                         <span class="kw">BY</span> <span class="kw">REFERENCE</span> WS-RESULT
+                   <span class="kw">RETURNING</span> WS-CALL-STATUS
+                   <span class="kw">ON</span> <span class="kw">EXCEPTION</span>
+                       <span class="kw">DISPLAY</span> <span class="str">&quot;CALL M14ADDVALUE failed&quot;</span>
+                       <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-CALL</span>
+               <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+                   <span class="kw">IF</span> WS-CALL-STATUS <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+                       <span class="kw">OR</span> WS-NUMBER <span class="kw">NOT</span> = WS-ORIGINAL
+                       <span class="kw">OR</span> WS-RESULT <span class="kw">NOT</span> = WS-EXPECTED
+                       <span class="kw">PERFORM</span> <span class="num">8000</span>-INVARIANT-FAILED
+                   <span class="kw">ELSE</span>
+                       <span class="kw">MOVE</span> WS-NUMBER <span class="kw">TO</span> WS-CALLER-DISPLAY
+                       <span class="kw">MOVE</span> WS-RESULT <span class="kw">TO</span> WS-RESULT-DISPLAY
+                       <span class="kw">DISPLAY</span> <span class="str">&quot;VALUE BEFORE=&quot;</span> WS-BEFORE-DISPLAY
+                           <span class="str">&quot; AFTER=&quot;</span> WS-CALLER-DISPLAY <span class="str">&quot; RESULT=&quot;</span>
+                           WS-RESULT-DISPLAY
+                   <span class="kw">END-IF</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+
+           <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span> <span class="kw">DISPLAY</span> <span class="str">&quot;PARAMETER DEMO PASSED&quot;</span> <span class="kw">END-IF</span>
+           <span class="kw">MOVE</span> WS-RC <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+
+       <span class="num">1000</span>-READ-PARAMETER.
+           <span class="kw">OPEN</span> <span class="kw">INPUT</span> PARAMETER-FILE
+           <span class="kw">IF</span> WS-FILE-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT OPEN failed: &quot;</span> WS-FILE-STATUS
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-FILE-OPEN
+               <span class="kw">READ</span> PARAMETER-FILE
+               <span class="kw">EVALUATE</span> WS-FILE-STATUS
+                   <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span>
+                       <span class="kw">PERFORM</span> <span class="num">2000</span>-VALIDATE-FIRST-LINE
+                   <span class="kw">WHEN</span> <span class="str">&quot;04&quot;</span>
+                   <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span>
+                       <span class="kw">DISPLAY</span> <span class="str">&quot;EXPECTED ONE FIVE-DIGIT LINE&quot;</span>
+                       <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> WS-RC
+                   <span class="kw">WHEN</span> OTHER
+                       <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT READ failed: &quot;</span> WS-FILE-STATUS
+                       <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-EVALUATE</span>
+               <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+      <span class="com">*&gt; A second physical record, even a blank one, is extra input.</span>
+                   <span class="kw">READ</span> PARAMETER-FILE
+                   <span class="kw">EVALUATE</span> WS-FILE-STATUS
+                       <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span> CONTINUE
+                       <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span>
+                       <span class="kw">WHEN</span> <span class="str">&quot;04&quot;</span>
+                           <span class="kw">DISPLAY</span> <span class="str">&quot;EXTRA PARAMETER RECORD&quot;</span>
+                           <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> WS-RC
+                       <span class="kw">WHEN</span> OTHER
+                           <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT READ failed: &quot;</span>
+                               WS-FILE-STATUS
+                           <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                   <span class="kw">END-EVALUATE</span>
+               <span class="kw">END-IF</span>
+               <span class="kw">PERFORM</span> <span class="num">9000</span>-CLOSE-INPUT
+           <span class="kw">END-IF</span>.
+
+       <span class="num">2000</span>-VALIDATE-FIRST-LINE.
+           <span class="kw">IF</span> WS-RECORD-LENGTH <span class="kw">NOT</span> = <span class="num">5</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;PARAMETER MUST HAVE EXACTLY FIVE DIGITS&quot;</span>
+               <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+      <span class="com">*&gt; Test the raw bytes before MOVE to a numeric receiving item.</span>
+      <span class="com">*&gt; Conversion during MOVE can normalize invalid character data.</span>
+               <span class="kw">IF</span> PARAMETER-RECORD(<span class="num">1</span>:<span class="num">5</span>) <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;PARAMETER MUST CONTAIN ONLY DIGITS&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">ELSE</span>
+                   <span class="kw">MOVE</span> PARAMETER-RECORD(<span class="num">1</span>:<span class="num">5</span>) <span class="kw">TO</span> WS-INPUT-DIGITS
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">8000</span>-INVARIANT-FAILED.
+           <span class="kw">DISPLAY</span> <span class="str">&quot;PARAMETER INVARIANT FAILED&quot;</span>
+           <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC.
+
+       <span class="num">9000</span>-CLOSE-INPUT.
+           <span class="kw">IF</span> WS-FILE-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> PARAMETER-FILE
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-FILE-OPEN
+               <span class="kw">IF</span> WS-FILE-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT CLOSE failed: &quot;</span> WS-FILE-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       END PROGRAM M14P01-PARAMS.
+
+      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Separate program, NOT a program nested inside M14P01-PARAMS.</span>
+      <span class="com">*&gt; A content-mode caller gives this reference formal a copy.</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M14ADDREF.
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">LINKAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  LK-NUMBER <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  LK-RESULT <span class="kw">BINARY-LONG</span>.
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span> <span class="kw">USING</span> <span class="kw">BY</span> <span class="kw">REFERENCE</span> LK-NUMBER LK-RESULT.
+       <span class="num">0000</span>-ADD-FIVE.
+           <span class="kw">ADD</span> <span class="num">5</span> <span class="kw">TO</span> LK-NUMBER
+           <span class="kw">MOVE</span> LK-NUMBER <span class="kw">TO</span> LK-RESULT
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+       END PROGRAM M14ADDREF.
+
+      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Separate BY VALUE helper; its formal is a native signed int.</span>
+      <span class="com">*&gt; The result uses a distinct reference parameter in both modes.</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M14ADDVALUE.
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">LINKAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  LK-NUMBER <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  LK-RESULT <span class="kw">BINARY-LONG</span>.
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span> <span class="kw">USING</span> <span class="kw">BY</span> <span class="kw">VALUE</span> LK-NUMBER
+                                <span class="kw">BY</span> <span class="kw">REFERENCE</span> LK-RESULT.
+       <span class="num">0000</span>-ADD-FIVE.
+           <span class="kw">ADD</span> <span class="num">5</span> <span class="kw">TO</span> LK-NUMBER
+           <span class="kw">MOVE</span> LK-NUMBER <span class="kw">TO</span> LK-RESULT
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+       END PROGRAM M14ADDVALUE.
+</pre></div>
+  </details>
+  <h4>Output example</h4>
+  <div class="code-block"><div class="code-header"><span class="code-title">Captured with GnuCOBOL 3.1.2 · supplied fixtures</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre>Console
+INPUT VALUE=00010
+REFERENCE BEFORE=0000010 AFTER=0000015 RESULT=0000015
+CONTENT BEFORE=0000010 AFTER=0000010 RESULT=0000015
+VALUE BEFORE=0000010 AFTER=0000010 RESULT=0000015
+PARAMETER DEMO PASSED
+
+Exit code: 0
+</pre></div>
+
+  <h3>📗 Program 2: subprogram state</h3>
+  <p>Input: <a href="../Practice/module14/state-commands.txt" download>state-commands.txt</a>, one C or R per line. The supplied C,C,R,C,C sequence produces persistent counts 1,2,1,2, with local count 1 on every call. Empty command input is valid. Output is written to the terminal.</p>
+  <details class="source-listing" open>
+    <summary>Full source · M14P02_STATE.cbl</summary>
+    <div class="code-block"><div class="code-header"><span class="code-title">M14P02_STATE.cbl · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="M14P02_STATE.cbl">      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 14 - Subprogram State and Dynamic Loading</span>
+      <span class="com">*&gt; Program: M14P02_STATE</span>
+      <span class="com">*&gt; Compile: cobc -x -Wall -debug M14P02_STATE.cbl</span>
+      <span class="com">*&gt; Input  : state-commands.txt, one C or R per physical line</span>
+      <span class="com">*&gt; Output : stdout only; no command-line arguments</span>
+      <span class="com">*&gt; C = CALL M14COUNTER, R = CANCEL it while it is inactive</span>
+      <span class="com">*&gt; Build M14COUNTER separately with -m; do not link it here.</span>
+      <span class="com">*&gt; Set COB_LIBRARY_PATH to the directory containing the module.</span>
+      <span class="com">*&gt; Returns: 0 complete, 1 invalid command, 2 I/O/CALL/CLI</span>
+      <span class="com">*&gt; Empty input is valid. Partial transcripts remain on error.</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M14P02-STATE.
+
+       <span class="kw">ENVIRONMENT</span> <span class="kw">DIVISION</span>.
+       <span class="kw">INPUT-OUTPUT</span> <span class="kw">SECTION</span>.
+       <span class="kw">FILE-CONTROL</span>.
+           <span class="kw">SELECT</span> COMMAND-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;state-commands.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-FILE-STATUS.
+
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">FILE</span> <span class="kw">SECTION</span>.
+       <span class="kw">FD</span>  COMMAND-FILE
+           <span class="kw">RECORD</span> <span class="kw">IS</span> <span class="kw">VARYING</span> <span class="kw">IN</span> <span class="kw">SIZE</span> <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">TO</span> <span class="num">256</span>
+               <span class="kw">DEPENDING</span> <span class="kw">ON</span> WS-RECORD-LENGTH.
+       <span class="num">01</span>  COMMAND-RECORD <span class="kw">PIC</span> X(<span class="num">256</span>).
+
+       <span class="kw">WORKING-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  WS-ARG-COUNT <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-RECORD-LENGTH <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-FILE-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-FILE-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-EOF <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-RC <span class="kw">PIC</span> <span class="num">9</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-LINE-NO <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-CALLS <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-CANCELS <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+      <span class="com">*&gt; A data-name call target requires dynamic runtime resolution.</span>
+       <span class="num">01</span>  WS-SERVICE-NAME <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="str">&quot;M14COUNTER&quot;</span>.
+       <span class="num">01</span>  WS-SERVICE-COUNT <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-LOCAL-COUNT <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-CALL-STATUS <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-COUNT-DISPLAY <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>).
+       <span class="num">01</span>  WS-LOCAL-DISPLAY <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>).
+
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span>.
+       <span class="num">0000</span>-MAIN.
+           <span class="kw">ACCEPT</span> WS-ARG-COUNT <span class="kw">FROM</span> <span class="kw">ARGUMENT-NUMBER</span>
+           <span class="kw">IF</span> WS-ARG-COUNT <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;Usage: M14P02_STATE (no arguments)&quot;</span>
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">PERFORM</span> <span class="num">1000</span>-PROCESS-COMMANDS
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;STATE SUMMARY: CALLS=&quot;</span> WS-CALLS
+                   <span class="str">&quot; CANCELS=&quot;</span> WS-CANCELS
+               <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;STATE DEMO COMPLETE&quot;</span>
+               <span class="kw">ELSE</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;STATE VALIDATION FAILED&quot;</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">MOVE</span> WS-RC <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+
+       <span class="num">1000</span>-PROCESS-COMMANDS.
+           <span class="kw">OPEN</span> <span class="kw">INPUT</span> COMMAND-FILE
+           <span class="kw">IF</span> WS-FILE-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT OPEN failed: &quot;</span> WS-FILE-STATUS
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-FILE-OPEN
+               <span class="kw">PERFORM</span> <span class="num">2000</span>-READ-COMMAND <span class="kw">UNTIL</span> WS-EOF = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">PERFORM</span> <span class="num">9000</span>-CLOSE-INPUT
+           <span class="kw">END-IF</span>.
+
+       <span class="num">2000</span>-READ-COMMAND.
+           <span class="kw">READ</span> COMMAND-FILE
+           <span class="kw">EVALUATE</span> WS-FILE-STATUS
+               <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-LINE-NO
+                   <span class="kw">PERFORM</span> <span class="num">3000</span>-DISPATCH-COMMAND
+               <span class="kw">WHEN</span> <span class="str">&quot;04&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-LINE-NO
+                   <span class="kw">PERFORM</span> <span class="num">8000</span>-INVALID-COMMAND
+               <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-EOF
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT READ failed: &quot;</span> WS-FILE-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-EOF
+           <span class="kw">END-EVALUATE</span>.
+
+       <span class="num">3000</span>-DISPATCH-COMMAND.
+           <span class="kw">IF</span> WS-RECORD-LENGTH <span class="kw">NOT</span> = <span class="num">1</span>
+               <span class="kw">PERFORM</span> <span class="num">8000</span>-INVALID-COMMAND
+           <span class="kw">ELSE</span>
+               <span class="kw">EVALUATE</span> COMMAND-RECORD(<span class="num">1</span>:<span class="num">1</span>)
+                   <span class="kw">WHEN</span> <span class="str">&quot;C&quot;</span> <span class="kw">PERFORM</span> <span class="num">4000</span>-CALL-COUNTER
+                   <span class="kw">WHEN</span> <span class="str">&quot;R&quot;</span>
+      <span class="com">*&gt; Every previous CALL has returned, so the service is inactive.</span>
+      <span class="com">*&gt; CANCEL before the first CALL is harmless for this demo.</span>
+                       <span class="kw">CANCEL</span> WS-SERVICE-NAME
+                       <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-CANCELS
+                       <span class="kw">DISPLAY</span> <span class="str">&quot;CANCEL M14COUNTER&quot;</span>
+                   <span class="kw">WHEN</span> OTHER <span class="kw">PERFORM</span> <span class="num">8000</span>-INVALID-COMMAND
+               <span class="kw">END-EVALUATE</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">4000</span>-CALL-COUNTER.
+           <span class="kw">MOVE</span> -<span class="num">1</span> <span class="kw">TO</span> WS-SERVICE-COUNT WS-LOCAL-COUNT WS-CALL-STATUS
+           <span class="kw">CALL</span> WS-SERVICE-NAME
+               <span class="kw">USING</span> <span class="kw">BY</span> <span class="kw">REFERENCE</span> WS-SERVICE-COUNT WS-LOCAL-COUNT
+               <span class="kw">RETURNING</span> WS-CALL-STATUS
+               <span class="kw">ON</span> <span class="kw">EXCEPTION</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;CALL M14COUNTER failed&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">END-CALL</span>
+           <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+               <span class="kw">IF</span> WS-CALL-STATUS <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+                   <span class="kw">OR</span> WS-SERVICE-COUNT &lt; <span class="num">1</span>
+                   <span class="kw">OR</span> WS-SERVICE-COUNT &gt; <span class="num">9999999</span>
+                   <span class="kw">OR</span> WS-LOCAL-COUNT <span class="kw">NOT</span> = <span class="num">1</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;COUNTER STATUS OR INVARIANT FAILED&quot;</span>
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">ELSE</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-CALLS
+                   <span class="kw">MOVE</span> WS-SERVICE-COUNT <span class="kw">TO</span> WS-COUNT-DISPLAY
+                   <span class="kw">MOVE</span> WS-LOCAL-COUNT <span class="kw">TO</span> WS-LOCAL-DISPLAY
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;CALL COUNT=&quot;</span> WS-COUNT-DISPLAY
+                       <span class="str">&quot; LOCAL=&quot;</span> WS-LOCAL-DISPLAY
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-RC = <span class="num">2</span> <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-EOF <span class="kw">END-IF</span>.
+
+       <span class="num">8000</span>-INVALID-COMMAND.
+           <span class="kw">DISPLAY</span> <span class="str">&quot;INVALID COMMAND line &quot;</span> WS-LINE-NO
+               <span class="str">&quot;: EXPECTED ONE C OR R&quot;</span>
+           <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-EOF.
+
+       <span class="num">9000</span>-CLOSE-INPUT.
+           <span class="kw">IF</span> WS-FILE-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> COMMAND-FILE
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-FILE-OPEN
+               <span class="kw">IF</span> WS-FILE-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT CLOSE failed: &quot;</span> WS-FILE-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       END PROGRAM M14P02-STATE.
+</pre></div>
+  </details>
+  <details class="source-listing" open>
+    <summary>Supporting service · module14/M14COUNTER.cbl</summary>
+    <div class="code-block"><div class="code-header"><span class="code-title">module14/M14COUNTER.cbl · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="module14/M14COUNTER.cbl">      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 14 - Dynamically Loaded Counter Service</span>
+      <span class="com">*&gt; Program: M14COUNTER</span>
+      <span class="com">*&gt; Build  : cobc -m -Wall -debug -o lib/M14COUNTER.so source.cbl</span>
+      <span class="com">*&gt; Match the platform module suffix when building elsewhere.</span>
+      <span class="com">*&gt; Caller : M14P02_STATE supplies two BINARY-LONG references.</span>
+      <span class="com">*&gt; State  : WORKING-STORAGE persists until this program CANCEL.</span>
+      <span class="com">*&gt; LOCAL-STORAGE is initialized again for every invocation.</span>
+      <span class="com">*&gt; Return : 0 success, 2 display-range exhaustion</span>
+      <span class="com">*&gt; GOBACK returns to caller. STOP RUN would end the whole run.</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M14COUNTER.
+
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">WORKING-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  WS-PERSISTENT-COUNT <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+
+       <span class="kw">LOCAL-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  LS-ENTRY-COUNT <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+
+       <span class="kw">LINKAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  LK-PERSISTENT-COUNT <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  LK-LOCAL-COUNT <span class="kw">BINARY-LONG</span>.
+
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span> <span class="kw">USING</span> <span class="kw">BY</span> <span class="kw">REFERENCE</span> LK-PERSISTENT-COUNT
+                                             LK-LOCAL-COUNT.
+       <span class="num">0000</span>-COUNT-CALL.
+           <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> LS-ENTRY-COUNT
+           <span class="kw">IF</span> WS-PERSISTENT-COUNT &gt;= <span class="num">9999999</span>
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">ELSE</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-PERSISTENT-COUNT
+               <span class="kw">MOVE</span> WS-PERSISTENT-COUNT <span class="kw">TO</span> LK-PERSISTENT-COUNT
+               <span class="kw">MOVE</span> LS-ENTRY-COUNT <span class="kw">TO</span> LK-LOCAL-COUNT
+               <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">GOBACK</span>.
+       END PROGRAM M14COUNTER.
+</pre></div>
+  </details>
+  <h4>Output example</h4>
+  <div class="code-block"><div class="code-header"><span class="code-title">Captured with GnuCOBOL 3.1.2 · supplied fixtures</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre>Console
+CALL COUNT=0000001 LOCAL=0000001
+CALL COUNT=0000002 LOCAL=0000001
+CANCEL M14COUNTER
+CALL COUNT=0000001 LOCAL=0000001
+CALL COUNT=0000002 LOCAL=0000001
+STATE SUMMARY: CALLS=0000004 CANCELS=0000001
+STATE DEMO COMPLETE
+
+Exit code: 0
+</pre></div>
+
+  <h3>🏆 Cumulative: invoice pricing service</h3>
+  <p>Input: <a href="../Practice/module14/invoice-items.txt" download>invoice-items.txt</a>; exact fixture details are in the <a href="../Practice/module14/README.md">lab guide</a>. Outputs are <code class="inline">invoice-report.txt</code> and <code class="inline">invoice-rejects.txt</code>. The supplied malformed/invalid rows intentionally make the process return 1; inspect the report and rejection reasons together.</p>
+  <details class="source-listing" open>
+    <summary>Full source · M14C01_INVOICE.cbl</summary>
+    <div class="code-block"><div class="code-header"><span class="code-title">M14C01_INVOICE.cbl · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="M14C01_INVOICE.cbl">      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 14 - Subprograms and Communication (CUMULATIVE)</span>
+      <span class="com">*&gt; Program: M14C01_INVOICE</span>
+      <span class="com">*&gt; Compile: cobc -x -Wall -debug -I programs/copybooks</span>
+      <span class="com">*&gt;          -o M14C01_INVOICE programs/M14C01_INVOICE.cbl</span>
+      <span class="com">*&gt; Module : compile programs/module14/M14PRICER.cbl with -m;</span>
+      <span class="com">*&gt;          set COB_LIBRARY_PATH to its module directory.</span>
+      <span class="com">*&gt; Input  : invoice-items.txt, exact 17 data bytes per line</span>
+      <span class="com">*&gt; Layout : item5 + qty3 + unit price7(cents) + discount2(percent)</span>
+      <span class="com">*&gt; Output : invoice-report.txt and invoice-rejects.txt in cwd</span>
+      <span class="com">*&gt; Return : 0 valid incl empty, 1 rejects, 2 I/O/CALL/SORT/CLI</span>
+      <span class="com">*&gt; Input OPEN failure preserves both existing output files.</span>
+      <span class="com">*&gt; Later failures can leave partial demonstration outputs.</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M14C01-INVOICE.
+
+       <span class="kw">ENVIRONMENT</span> <span class="kw">DIVISION</span>.
+       <span class="kw">INPUT-OUTPUT</span> <span class="kw">SECTION</span>.
+       <span class="kw">FILE-CONTROL</span>.
+           <span class="kw">SELECT</span> INVOICE-INPUT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;invoice-items.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-IN-STATUS.
+           <span class="kw">SELECT</span> INVOICE-REPORT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;invoice-report.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-REPORT-STATUS.
+           <span class="kw">SELECT</span> INVOICE-REJECTS <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;invoice-rejects.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-REJECT-STATUS.
+           <span class="kw">SELECT</span> INVOICE-SORT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;invoice-sort-work&quot;</span>.
+
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">FILE</span> <span class="kw">SECTION</span>.
+       <span class="kw">FD</span>  INVOICE-INPUT
+           <span class="kw">RECORD</span> <span class="kw">IS</span> <span class="kw">VARYING</span> <span class="kw">IN</span> <span class="kw">SIZE</span> <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">TO</span> <span class="num">256</span>
+               <span class="kw">DEPENDING</span> <span class="kw">ON</span> WS-INPUT-LENGTH.
+       <span class="num">01</span>  INVOICE-INPUT-RECORD <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="kw">FD</span>  INVOICE-REPORT.
+       <span class="num">01</span>  INVOICE-REPORT-RECORD <span class="kw">PIC</span> X(<span class="num">132</span>).
+       <span class="kw">FD</span>  INVOICE-REJECTS.
+       <span class="num">01</span>  INVOICE-REJECT-RECORD <span class="kw">PIC</span> X(<span class="num">400</span>).
+
+      <span class="com">*&gt; SORT keeps source identity so later service rejections can</span>
+      <span class="com">*&gt; identify the original input line even after record ordering.</span>
+       <span class="kw">SD</span>  INVOICE-SORT.
+       <span class="num">01</span>  SORT-RECORD.
+           <span class="num">05</span>  SORT-ITEM <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  SORT-SOURCE-LINE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>).
+           <span class="num">05</span>  SORT-RAW <span class="kw">PIC</span> X(<span class="num">17</span>).
+
+       <span class="kw">WORKING-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  WS-ARG-COUNT <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-INPUT-LENGTH <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-IN-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-REPORT-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-REJECT-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-IN-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-REPORT-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-REJECT-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-INPUT-END <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+           <span class="num">88</span>  INPUT-EXHAUSTED <span class="kw">VALUE</span> <span class="str">&quot;Y&quot;</span>.
+       <span class="num">01</span>  WS-SORT-END <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+           <span class="num">88</span>  SORT-EXHAUSTED <span class="kw">VALUE</span> <span class="str">&quot;Y&quot;</span>.
+       <span class="num">01</span>  WS-RAW-VALID <span class="kw">PIC</span> X.
+       <span class="num">01</span>  WS-RC <span class="kw">PIC</span> <span class="num">9</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-READ-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-RELEASED-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-RETURNED-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-ACCEPTED-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-REJECTED-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-SOURCE-LINE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>).
+       <span class="num">01</span>  WS-SOURCE-RAW <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="num">01</span>  WS-REASON <span class="kw">PIC</span> X(<span class="num">80</span>).
+
+      <span class="com">*&gt; REDEFINES exposes fields only AFTER physical length validation.</span>
+       <span class="num">01</span>  WS-INPUT-BUFFER <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="num">01</span>  WS-RAW-ITEM <span class="kw">REDEFINES</span> WS-INPUT-BUFFER.
+           <span class="num">05</span>  IN-ITEM <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  IN-QUANTITY <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">3</span>).
+           <span class="num">05</span>  IN-UNIT-PRICE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>)V99.
+           <span class="num">05</span>  IN-DISCOUNT-PCT <span class="kw">PIC</span> <span class="num">99</span>.
+           <span class="num">05</span>  FILLER <span class="kw">PIC</span> X(<span class="num">239</span>).
+
+      <span class="com">*&gt; Reuse the SAME data contract in caller and callee. Replacement</span>
+      <span class="com">*&gt; renames whole groups; child field names remain unchanged.</span>
+           <span class="kw">COPY</span> <span class="str">&quot;M14-REQUEST.cpy&quot;</span>
+               <span class="kw">REPLACING</span> ==M14-REQUEST== <span class="kw">BY</span> ==WS-REQUEST==.
+           <span class="kw">COPY</span> <span class="str">&quot;M14-RESPONSE.cpy&quot;</span>
+               <span class="kw">REPLACING</span> ==M14-RESPONSE== <span class="kw">BY</span> ==WS-RESPONSE==.
+       <span class="num">01</span>  WS-SERVICE-NAME <span class="kw">PIC</span> X(<span class="num">9</span>) <span class="kw">VALUE</span> <span class="str">&quot;M14PRICER&quot;</span>.
+       <span class="num">01</span>  WS-CALL-STATUS <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-CALL-FAILED <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-GROSS-TOTAL <span class="kw">PIC</span> S9(<span class="num">15</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-DISCOUNT-TOTAL <span class="kw">PIC</span> S9(<span class="num">15</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-NET-TOTAL <span class="kw">PIC</span> S9(<span class="num">15</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-GROSS-DISPLAY <span class="kw">PIC</span> $$$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-DISCOUNT-DISPLAY <span class="kw">PIC</span> $$$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-NET-DISPLAY <span class="kw">PIC</span> $$$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-TOTAL-DISPLAY <span class="kw">PIC</span> $$$,$$$,$$$,$$$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-COUNT-DISPLAY <span class="kw">PIC</span> ZZZZZZ9.
+       <span class="num">01</span>  WS-REPORT-LINE <span class="kw">PIC</span> X(<span class="num">132</span>).
+
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span>.
+       <span class="num">0000</span>-MAIN.
+           <span class="kw">ACCEPT</span> WS-ARG-COUNT <span class="kw">FROM</span> <span class="kw">ARGUMENT-NUMBER</span>
+           <span class="kw">IF</span> WS-ARG-COUNT <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;Usage: M14C01_INVOICE (no arguments)&quot;</span>
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+               <span class="kw">GOBACK</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> SORT-RETURN
+           <span class="kw">SORT</span> INVOICE-SORT
+               <span class="kw">ON</span> ASCENDING <span class="kw">KEY</span> SORT-ITEM SORT-SOURCE-LINE
+               <span class="kw">INPUT</span> <span class="kw">PROCEDURE</span> <span class="kw">IS</span> <span class="num">1000</span>-INPUT-PROCEDURE
+               <span class="kw">OUTPUT</span> <span class="kw">PROCEDURE</span> <span class="kw">IS</span> <span class="num">5000</span>-OUTPUT-PROCEDURE
+           <span class="kw">IF</span> SORT-RETURN <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;SORT failed: SORT-RETURN=&quot;</span> SORT-RETURN
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">8970</span>-CLOSE-REJECTS
+           <span class="kw">MOVE</span> WS-RC <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+
+       <span class="num">1000</span>-INPUT-PROCEDURE.
+      <span class="com">*&gt; Natural paragraph end returns control to SORT, never GOBACK.</span>
+           <span class="kw">OPEN</span> <span class="kw">INPUT</span> INVOICE-INPUT
+           <span class="kw">IF</span> WS-IN-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT OPEN failed: &quot;</span> WS-IN-STATUS
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-IN-OPEN
+               <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> INVOICE-REJECTS
+               <span class="kw">IF</span> WS-REJECT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REJECT OPEN failed: &quot;</span> WS-REJECT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">ELSE</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-REJECT-OPEN
+                   <span class="kw">PERFORM</span> <span class="kw">UNTIL</span> INPUT-EXHAUSTED <span class="kw">OR</span> WS-RC = <span class="num">2</span>
+                       <span class="kw">READ</span> INVOICE-INPUT
+                       <span class="kw">EVALUATE</span> WS-IN-STATUS
+                           <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span>
+                               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-READ-COUNT
+                               <span class="kw">MOVE</span> INVOICE-INPUT-RECORD
+                                   <span class="kw">TO</span> WS-INPUT-BUFFER
+                               <span class="kw">PERFORM</span> <span class="num">8100</span>-VALIDATE-RAW
+                               <span class="kw">IF</span> WS-RAW-VALID = <span class="str">&quot;Y&quot;</span>
+                                   <span class="kw">MOVE</span> IN-ITEM <span class="kw">TO</span> SORT-ITEM
+                                   <span class="kw">MOVE</span> WS-READ-COUNT
+                                       <span class="kw">TO</span> SORT-SOURCE-LINE
+                                   <span class="kw">MOVE</span> WS-INPUT-BUFFER(<span class="num">1</span>:<span class="num">17</span>)
+                                       <span class="kw">TO</span> SORT-RAW
+                                   <span class="kw">RELEASE</span> SORT-RECORD
+                                   <span class="kw">IF</span> SORT-RETURN = <span class="kw">ZERO</span>
+                                       <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-RELEASED-COUNT
+                                   <span class="kw">ELSE</span>
+                                       <span class="kw">DISPLAY</span> <span class="str">&quot;RELEASE failed&quot;</span>
+                                       <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                                   <span class="kw">END-IF</span>
+                               <span class="kw">END-IF</span>
+                           <span class="kw">WHEN</span> <span class="str">&quot;04&quot;</span>
+                               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-READ-COUNT
+                               <span class="kw">MOVE</span> WS-READ-COUNT <span class="kw">TO</span> WS-SOURCE-LINE
+                               <span class="kw">MOVE</span> INVOICE-INPUT-RECORD
+                                   <span class="kw">TO</span> WS-SOURCE-RAW
+                               <span class="kw">MOVE</span> <span class="str">&quot;INVALID PHYSICAL LENGTH&quot;</span>
+                                   <span class="kw">TO</span> WS-REASON
+                               <span class="kw">PERFORM</span> <span class="num">8200</span>-WRITE-REJECT
+                           <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span>
+                               <span class="kw">SET</span> INPUT-EXHAUSTED <span class="kw">TO</span> <span class="kw">TRUE</span>
+                           <span class="kw">WHEN</span> OTHER
+                               <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT READ failed: &quot;</span>
+                                   WS-IN-STATUS
+                               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                       <span class="kw">END-EVALUATE</span>
+                   <span class="kw">END-PERFORM</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">8900</span>-CLOSE-INPUT.
+
+       <span class="num">5000</span>-OUTPUT-PROCEDURE.
+      <span class="com">*&gt; Rejects remains open: service-level rejections occur here.</span>
+           <span class="kw">IF</span> SORT-RETURN <span class="kw">NOT</span> = <span class="kw">ZERO</span> <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+               <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> INVOICE-REPORT
+               <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT OPEN failed: &quot;</span> WS-REPORT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">ELSE</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-REPORT-OPEN
+                   <span class="kw">MOVE</span> <span class="str">&quot;PRICED INVOICE REPORT&quot;</span> <span class="kw">TO</span> WS-REPORT-LINE
+                   <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+                   <span class="kw">PERFORM</span> <span class="kw">UNTIL</span> SORT-EXHAUSTED <span class="kw">OR</span> WS-RC = <span class="num">2</span>
+                       <span class="kw">RETURN</span> INVOICE-SORT
+                           AT END
+                               <span class="kw">SET</span> SORT-EXHAUSTED <span class="kw">TO</span> <span class="kw">TRUE</span>
+                           <span class="kw">NOT</span> AT END
+                               <span class="kw">IF</span> SORT-RETURN = <span class="kw">ZERO</span>
+                                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-RETURNED-COUNT
+                                   <span class="kw">PERFORM</span> <span class="num">8300</span>-CALL-PRICER
+                               <span class="kw">END-IF</span>
+                       END-RETURN
+                       <span class="kw">IF</span> SORT-RETURN <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+                           <span class="kw">DISPLAY</span> <span class="str">&quot;RETURN failed: &quot;</span> SORT-RETURN
+                           <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                       <span class="kw">END-IF</span>
+                   <span class="kw">END-PERFORM</span>
+                   <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+                       <span class="kw">IF</span> WS-RETURNED-COUNT <span class="kw">NOT</span> = WS-RELEASED-COUNT
+                           <span class="kw">DISPLAY</span> <span class="str">&quot;SORT record count mismatch&quot;</span>
+                           <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                       <span class="kw">END-IF</span>
+                       <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+                           <span class="kw">PERFORM</span> <span class="num">8500</span>-SUMMARY
+                       <span class="kw">END-IF</span>
+                   <span class="kw">END-IF</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">8950</span>-CLOSE-REPORT.
+
+       <span class="num">8100</span>-VALIDATE-RAW.
+      <span class="com">*&gt; Parsing rejects differ from the callee&#x27;s business validation.</span>
+      <span class="com">*&gt; Qty zero, price zero, item zero and discount 51 are numeric;</span>
+      <span class="com">*&gt; they deliberately reach the independent service validation.</span>
+           <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-RAW-VALID
+           <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> WS-INPUT-LENGTH <span class="kw">NOT</span> = <span class="num">17</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;INVALID RECORD LENGTH&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> IN-ITEM <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC ITEM&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> IN-QUANTITY <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC QUANTITY&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> IN-UNIT-PRICE <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC UNIT PRICE&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> IN-DISCOUNT-PCT <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC DISCOUNT&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-RAW-VALID
+           <span class="kw">END-EVALUATE</span>
+           <span class="kw">IF</span> WS-RAW-VALID <span class="kw">NOT</span> = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">MOVE</span> WS-READ-COUNT <span class="kw">TO</span> WS-SOURCE-LINE
+               <span class="kw">MOVE</span> WS-INPUT-BUFFER <span class="kw">TO</span> WS-SOURCE-RAW
+               <span class="kw">PERFORM</span> <span class="num">8200</span>-WRITE-REJECT
+           <span class="kw">END-IF</span>.
+
+       <span class="num">8200</span>-WRITE-REJECT.
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-REJECTED-COUNT
+               <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> INVOICE-REJECT-RECORD
+               <span class="kw">STRING</span> <span class="str">&quot;LINE &quot;</span> WS-SOURCE-LINE <span class="str">&quot; &quot;</span>
+                   <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-REASON) <span class="str">&quot; | &quot;</span>
+                   <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-SOURCE-RAW TRAILING)
+                   <span class="kw">INTO</span> INVOICE-REJECT-RECORD
+               <span class="kw">END-STRING</span>
+               <span class="kw">WRITE</span> INVOICE-REJECT-RECORD
+               <span class="kw">IF</span> WS-REJECT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REJECT WRITE failed: &quot;</span> WS-REJECT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">8300</span>-CALL-PRICER.
+      <span class="com">*&gt; Rebuild every request and clear every response at the boundary.</span>
+           <span class="kw">MOVE</span> SORT-RAW <span class="kw">TO</span> WS-INPUT-BUFFER
+           INITIALIZE WS-REQUEST WS-RESPONSE
+           <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> RQ-VERSION
+           <span class="kw">MOVE</span> <span class="kw">LENGTH</span> <span class="kw">OF</span> WS-REQUEST <span class="kw">TO</span> RQ-LENGTH
+           <span class="kw">MOVE</span> IN-ITEM <span class="kw">TO</span> RQ-ITEM
+           <span class="kw">MOVE</span> IN-QUANTITY <span class="kw">TO</span> RQ-QUANTITY
+           <span class="kw">MOVE</span> IN-UNIT-PRICE <span class="kw">TO</span> RQ-UNIT-PRICE
+           <span class="kw">MOVE</span> IN-DISCOUNT-PCT <span class="kw">TO</span> RQ-DISCOUNT-PCT
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> WS-CALL-STATUS
+           <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-CALL-FAILED
+           <span class="kw">CALL</span> WS-SERVICE-NAME
+               <span class="kw">USING</span> <span class="kw">BY</span> <span class="kw">CONTENT</span> WS-REQUEST
+                     <span class="kw">BY</span> <span class="kw">REFERENCE</span> WS-RESPONSE
+               <span class="kw">RETURNING</span> WS-CALL-STATUS
+               <span class="kw">ON</span> <span class="kw">EXCEPTION</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;CALL failed: &quot;</span> WS-SERVICE-NAME
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-CALL-FAILED
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">END-CALL</span>
+           <span class="kw">IF</span> WS-CALL-FAILED <span class="kw">NOT</span> = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">PERFORM</span> <span class="num">8400</span>-CHECK-RESPONSE
+           <span class="kw">END-IF</span>.
+
+       <span class="num">8400</span>-CHECK-RESPONSE.
+      <span class="com">*&gt; A compatible response is still validated before numeric use.</span>
+           <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> RS-VERSION <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">PERFORM</span> <span class="num">8490</span>-BAD-RESPONSE
+               <span class="kw">WHEN</span> RS-VERSION <span class="kw">NOT</span> = <span class="num">1</span>
+                   <span class="kw">PERFORM</span> <span class="num">8490</span>-BAD-RESPONSE
+               <span class="kw">WHEN</span> RS-LENGTH <span class="kw">NOT</span> = <span class="kw">LENGTH</span> <span class="kw">OF</span> WS-RESPONSE
+                   <span class="kw">PERFORM</span> <span class="num">8490</span>-BAD-RESPONSE
+               <span class="kw">WHEN</span> WS-CALL-STATUS = <span class="kw">ZERO</span> <span class="kw">AND</span> RS-STATUS = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">IF</span> RS-GROSS <span class="kw">IS</span> NUMERIC
+                       <span class="kw">AND</span> RS-DISCOUNT <span class="kw">IS</span> NUMERIC
+                       <span class="kw">AND</span> RS-NET <span class="kw">IS</span> NUMERIC
+                       <span class="kw">IF</span> RS-GROSS &gt; <span class="kw">ZERO</span>
+                           <span class="kw">AND</span> RS-DISCOUNT &lt;= RS-GROSS
+                           <span class="kw">AND</span> RS-NET = RS-GROSS - RS-DISCOUNT
+                           <span class="kw">PERFORM</span> <span class="num">8450</span>-ACCEPT-PRICED-ITEM
+                       <span class="kw">ELSE</span>
+                           <span class="kw">PERFORM</span> <span class="num">8490</span>-BAD-RESPONSE
+                       <span class="kw">END-IF</span>
+                   <span class="kw">ELSE</span>
+                       <span class="kw">PERFORM</span> <span class="num">8490</span>-BAD-RESPONSE
+                   <span class="kw">END-IF</span>
+               <span class="kw">WHEN</span> WS-CALL-STATUS = <span class="num">1</span>
+                   <span class="kw">EVALUATE</span> RS-STATUS
+                       <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span> <span class="kw">WHEN</span> <span class="str">&quot;11&quot;</span> <span class="kw">WHEN</span> <span class="str">&quot;20&quot;</span> <span class="kw">WHEN</span> <span class="str">&quot;21&quot;</span>
+                       <span class="kw">WHEN</span> <span class="str">&quot;22&quot;</span> <span class="kw">WHEN</span> <span class="str">&quot;23&quot;</span> <span class="kw">WHEN</span> <span class="str">&quot;30&quot;</span>
+                           <span class="kw">MOVE</span> SORT-SOURCE-LINE <span class="kw">TO</span> WS-SOURCE-LINE
+                           <span class="kw">MOVE</span> SORT-RAW <span class="kw">TO</span> WS-SOURCE-RAW
+                           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REASON
+                           <span class="kw">STRING</span> <span class="str">&quot;SERVICE STATUS &quot;</span> RS-STATUS <span class="str">&quot; &quot;</span>
+                               <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(RS-MESSAGE)
+                               <span class="kw">INTO</span> WS-REASON
+                           <span class="kw">END-STRING</span>
+                           <span class="kw">PERFORM</span> <span class="num">8200</span>-WRITE-REJECT
+                       <span class="kw">WHEN</span> OTHER
+                           <span class="kw">PERFORM</span> <span class="num">8490</span>-BAD-RESPONSE
+                   <span class="kw">END-EVALUATE</span>
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">PERFORM</span> <span class="num">8490</span>-BAD-RESPONSE
+           <span class="kw">END-EVALUATE</span>.
+
+       <span class="num">8450</span>-ACCEPT-PRICED-ITEM.
+           <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-ACCEPTED-COUNT
+           <span class="kw">ADD</span> RS-GROSS <span class="kw">TO</span> WS-GROSS-TOTAL
+           <span class="kw">ADD</span> RS-DISCOUNT <span class="kw">TO</span> WS-DISCOUNT-TOTAL
+           <span class="kw">ADD</span> RS-NET <span class="kw">TO</span> WS-NET-TOTAL
+           <span class="kw">MOVE</span> RS-GROSS <span class="kw">TO</span> WS-GROSS-DISPLAY
+           <span class="kw">MOVE</span> RS-DISCOUNT <span class="kw">TO</span> WS-DISCOUNT-DISPLAY
+           <span class="kw">MOVE</span> RS-NET <span class="kw">TO</span> WS-NET-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;ITEM &quot;</span> RQ-ITEM <span class="str">&quot; QTY &quot;</span> RQ-QUANTITY
+               <span class="str">&quot; GROSS &quot;</span> WS-GROSS-DISPLAY
+               <span class="str">&quot; DISCOUNT &quot;</span> WS-DISCOUNT-DISPLAY
+               <span class="str">&quot; NET &quot;</span> WS-NET-DISPLAY <span class="kw">INTO</span> WS-REPORT-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT.
+
+       <span class="num">8490</span>-BAD-RESPONSE.
+           <span class="kw">DISPLAY</span> <span class="str">&quot;Unexpected pricing response: CALL=&quot;</span>
+               WS-CALL-STATUS <span class="str">&quot; STATUS=&quot;</span> RS-STATUS
+           <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC.
+
+       <span class="num">8500</span>-SUMMARY.
+           <span class="kw">MOVE</span> WS-READ-COUNT <span class="kw">TO</span> WS-COUNT-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;READ RECORDS: &quot;</span> WS-COUNT-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-ACCEPTED-COUNT <span class="kw">TO</span> WS-COUNT-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;ACCEPTED RECORDS: &quot;</span> WS-COUNT-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-REJECTED-COUNT <span class="kw">TO</span> WS-COUNT-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;REJECTED RECORDS: &quot;</span> WS-COUNT-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-GROSS-TOTAL <span class="kw">TO</span> WS-TOTAL-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;GROSS TOTAL: &quot;</span> WS-TOTAL-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-DISCOUNT-TOTAL <span class="kw">TO</span> WS-TOTAL-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;DISCOUNT TOTAL: &quot;</span> WS-TOTAL-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-NET-TOTAL <span class="kw">TO</span> WS-TOTAL-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;NET TOTAL: &quot;</span> WS-TOTAL-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+               <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;VALIDATED OK&quot;</span> <span class="kw">TO</span> WS-REPORT-LINE
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;VALIDATED OK&quot;</span>
+               <span class="kw">ELSE</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;VALIDATION FAILED - SEE invoice-rejects.txt&quot;</span>
+                       <span class="kw">TO</span> WS-REPORT-LINE
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;VALIDATION FAILED&quot;</span>
+               <span class="kw">END-IF</span>
+               <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+           <span class="kw">END-IF</span>
+           <span class="kw">DISPLAY</span> <span class="str">&quot;READ=&quot;</span> WS-READ-COUNT
+               <span class="str">&quot; ACCEPTED=&quot;</span> WS-ACCEPTED-COUNT
+               <span class="str">&quot; REJECTED=&quot;</span> WS-REJECTED-COUNT.
+
+       <span class="num">8700</span>-WRITE-REPORT.
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+               <span class="kw">MOVE</span> WS-REPORT-LINE <span class="kw">TO</span> INVOICE-REPORT-RECORD
+               <span class="kw">WRITE</span> INVOICE-REPORT-RECORD
+               <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT WRITE failed: &quot;</span> WS-REPORT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">8900</span>-CLOSE-INPUT.
+           <span class="kw">IF</span> WS-IN-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> INVOICE-INPUT
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-IN-OPEN
+               <span class="kw">IF</span> WS-IN-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT CLOSE failed: &quot;</span> WS-IN-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">8950</span>-CLOSE-REPORT.
+           <span class="kw">IF</span> WS-REPORT-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> INVOICE-REPORT
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-REPORT-OPEN
+               <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT CLOSE failed: &quot;</span> WS-REPORT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">8970</span>-CLOSE-REJECTS.
+           <span class="kw">IF</span> WS-REJECT-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> INVOICE-REJECTS
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-REJECT-OPEN
+               <span class="kw">IF</span> WS-REJECT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REJECT CLOSE failed: &quot;</span> WS-REJECT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       END PROGRAM M14C01-INVOICE.
+</pre></div>
+  </details>
+  <details class="source-listing" open>
+    <summary>Supporting service · module14/M14PRICER.cbl</summary>
+    <div class="code-block"><div class="code-header"><span class="code-title">module14/M14PRICER.cbl · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="module14/M14PRICER.cbl">      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 14 - Subprograms and Communication</span>
+      <span class="com">*&gt; Service: M14PRICER (a separate dynamically loaded module)</span>
+      <span class="com">*&gt; Compile: cobc -m -Wall -debug -I programs/copybooks</span>
+      <span class="com">*&gt;          -o lib/M14PRICER.so programs/module14/M14PRICER.cbl</span>
+      <span class="com">*&gt; Caller : BY CONTENT request, BY REFERENCE response, RETURNING</span>
+      <span class="com">*&gt; Result : 0/status00 success; 1/status10-30 rejected request</span>
+      <span class="com">*&gt; State  : no retained request data; response reset EVERY call.</span>
+      <span class="com">*&gt; Length/version checks do not provide memory type safety.</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M14PRICER.
+
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">LINKAGE</span> <span class="kw">SECTION</span>.
+           <span class="kw">COPY</span> <span class="str">&quot;M14-REQUEST.cpy&quot;</span>
+               <span class="kw">REPLACING</span> ==M14-REQUEST== <span class="kw">BY</span> ==LK-REQUEST==.
+           <span class="kw">COPY</span> <span class="str">&quot;M14-RESPONSE.cpy&quot;</span>
+               <span class="kw">REPLACING</span> ==M14-RESPONSE== <span class="kw">BY</span> ==LK-RESPONSE==.
+
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span> <span class="kw">USING</span> LK-REQUEST LK-RESPONSE.
+       <span class="num">0000</span>-PRICE-REQUEST.
+      <span class="com">*&gt; BY CONTENT protects the caller&#x27;s request, but the response is</span>
+      <span class="com">*&gt; intentionally shared with the caller. Reset all response bytes.</span>
+           INITIALIZE LK-RESPONSE
+           <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> RS-VERSION
+           <span class="kw">MOVE</span> <span class="kw">LENGTH</span> <span class="kw">OF</span> LK-RESPONSE <span class="kw">TO</span> RS-LENGTH
+           <span class="kw">MOVE</span> <span class="str">&quot;00&quot;</span> <span class="kw">TO</span> RS-STATUS
+           <span class="kw">MOVE</span> <span class="str">&quot;OK&quot;</span> <span class="kw">TO</span> RS-MESSAGE
+           <span class="kw">PERFORM</span> <span class="num">1000</span>-VALIDATE-REQUEST
+           <span class="kw">IF</span> RS-STATUS = <span class="str">&quot;00&quot;</span>
+               <span class="kw">PERFORM</span> <span class="num">2000</span>-CALCULATE-PRICE
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> RS-STATUS = <span class="str">&quot;00&quot;</span>
+               <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">END-IF</span>
+      <span class="com">*&gt; GOBACK returns to this caller; STOP RUN would end its run unit.</span>
+           <span class="kw">GOBACK</span>.
+
+       <span class="num">1000</span>-VALIDATE-REQUEST.
+      <span class="com">*&gt; Test numeric class before numeric comparison or arithmetic.</span>
+           <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> RQ-VERSION <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;10&quot;</span> <span class="kw">TO</span> RS-STATUS
+                   <span class="kw">MOVE</span> <span class="str">&quot;UNSUPPORTED REQUEST VERSION&quot;</span> <span class="kw">TO</span> RS-MESSAGE
+               <span class="kw">WHEN</span> RQ-VERSION <span class="kw">NOT</span> = <span class="num">1</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;10&quot;</span> <span class="kw">TO</span> RS-STATUS
+                   <span class="kw">MOVE</span> <span class="str">&quot;UNSUPPORTED REQUEST VERSION&quot;</span> <span class="kw">TO</span> RS-MESSAGE
+               <span class="kw">WHEN</span> RQ-LENGTH <span class="kw">NOT</span> = <span class="kw">LENGTH</span> <span class="kw">OF</span> LK-REQUEST
+                   <span class="kw">MOVE</span> <span class="str">&quot;11&quot;</span> <span class="kw">TO</span> RS-STATUS
+                   <span class="kw">MOVE</span> <span class="str">&quot;REQUEST LENGTH MISMATCH&quot;</span> <span class="kw">TO</span> RS-MESSAGE
+               <span class="kw">WHEN</span> RQ-ITEM <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;20&quot;</span> <span class="kw">TO</span> RS-STATUS
+                   <span class="kw">MOVE</span> <span class="str">&quot;ITEM MUST BE POSITIVE DIGITS&quot;</span> <span class="kw">TO</span> RS-MESSAGE
+               <span class="kw">WHEN</span> RQ-ITEM = <span class="kw">ZERO</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;20&quot;</span> <span class="kw">TO</span> RS-STATUS
+                   <span class="kw">MOVE</span> <span class="str">&quot;ITEM MUST BE POSITIVE DIGITS&quot;</span> <span class="kw">TO</span> RS-MESSAGE
+               <span class="kw">WHEN</span> RQ-QUANTITY <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;21&quot;</span> <span class="kw">TO</span> RS-STATUS
+                   <span class="kw">MOVE</span> <span class="str">&quot;QUANTITY MUST BE POSITIVE&quot;</span> <span class="kw">TO</span> RS-MESSAGE
+               <span class="kw">WHEN</span> RQ-QUANTITY = <span class="kw">ZERO</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;21&quot;</span> <span class="kw">TO</span> RS-STATUS
+                   <span class="kw">MOVE</span> <span class="str">&quot;QUANTITY MUST BE POSITIVE&quot;</span> <span class="kw">TO</span> RS-MESSAGE
+               <span class="kw">WHEN</span> RQ-UNIT-PRICE <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;22&quot;</span> <span class="kw">TO</span> RS-STATUS
+                   <span class="kw">MOVE</span> <span class="str">&quot;UNIT PRICE MUST BE POSITIVE&quot;</span> <span class="kw">TO</span> RS-MESSAGE
+               <span class="kw">WHEN</span> RQ-UNIT-PRICE = <span class="kw">ZERO</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;22&quot;</span> <span class="kw">TO</span> RS-STATUS
+                   <span class="kw">MOVE</span> <span class="str">&quot;UNIT PRICE MUST BE POSITIVE&quot;</span> <span class="kw">TO</span> RS-MESSAGE
+               <span class="kw">WHEN</span> RQ-DISCOUNT-PCT <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;23&quot;</span> <span class="kw">TO</span> RS-STATUS
+                   <span class="kw">MOVE</span> <span class="str">&quot;DISCOUNT MUST BE FROM 00 TO 50&quot;</span> <span class="kw">TO</span> RS-MESSAGE
+               <span class="kw">WHEN</span> RQ-DISCOUNT-PCT &gt; <span class="num">50</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;23&quot;</span> <span class="kw">TO</span> RS-STATUS
+                   <span class="kw">MOVE</span> <span class="str">&quot;DISCOUNT MUST BE FROM 00 TO 50&quot;</span> <span class="kw">TO</span> RS-MESSAGE
+           <span class="kw">END-EVALUATE</span>.
+
+       <span class="num">2000</span>-CALCULATE-PRICE.
+      <span class="com">*&gt; Decimal arithmetic uses cents. Round the discount ONCE; derive</span>
+      <span class="com">*&gt; net from that rounded amount so gross = discount + net.</span>
+           <span class="kw">COMPUTE</span> RS-GROSS = RQ-QUANTITY * RQ-UNIT-PRICE
+               <span class="kw">ON</span> <span class="kw">SIZE</span> <span class="kw">ERROR</span> <span class="kw">PERFORM</span> <span class="num">9000</span>-MATH-ERROR
+           <span class="kw">END-COMPUTE</span>
+           <span class="kw">IF</span> RS-STATUS = <span class="str">&quot;00&quot;</span>
+               <span class="kw">COMPUTE</span> RS-DISCOUNT <span class="kw">ROUNDED</span> =
+                   RS-GROSS * RQ-DISCOUNT-PCT / <span class="num">100</span>
+                   <span class="kw">ON</span> <span class="kw">SIZE</span> <span class="kw">ERROR</span> <span class="kw">PERFORM</span> <span class="num">9000</span>-MATH-ERROR
+               <span class="kw">END-COMPUTE</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> RS-STATUS = <span class="str">&quot;00&quot;</span>
+               <span class="kw">COMPUTE</span> RS-NET = RS-GROSS - RS-DISCOUNT
+                   <span class="kw">ON</span> <span class="kw">SIZE</span> <span class="kw">ERROR</span> <span class="kw">PERFORM</span> <span class="num">9000</span>-MATH-ERROR
+               <span class="kw">END-COMPUTE</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">9000</span>-MATH-ERROR.
+      <span class="com">*&gt; Defensive: current valid input bounds fit the response fields.</span>
+           <span class="kw">MOVE</span> <span class="str">&quot;30&quot;</span> <span class="kw">TO</span> RS-STATUS
+           <span class="kw">MOVE</span> <span class="str">&quot;PRICING ARITHMETIC SIZE ERROR&quot;</span> <span class="kw">TO</span> RS-MESSAGE
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> RS-GROSS RS-DISCOUNT RS-NET.
+       END PROGRAM M14PRICER.
+</pre></div>
+  </details>
+  <details class="source-listing" open>
+    <summary>Shared request · copybooks/M14-REQUEST.cpy</summary>
+    <div class="code-block"><div class="code-header"><span class="code-title">copybooks/M14-REQUEST.cpy · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="copybooks/M14-REQUEST.cpy">      <span class="com">*&gt; Version 01 pricing request: shared caller/callee byte contract.</span>
+      <span class="com">*&gt; COPY REPLACING may rename only this level-01 group.</span>
+      <span class="com">*&gt; Version/length checks assume compatible, correctly sized data.</span>
+       <span class="num">01</span>  M14-REQUEST.
+           <span class="num">05</span>  RQ-VERSION <span class="kw">PIC</span> <span class="num">99</span>.
+           <span class="num">05</span>  RQ-LENGTH <span class="kw">BINARY-LONG</span>.
+           <span class="num">05</span>  RQ-ITEM <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  RQ-QUANTITY <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">3</span>).
+           <span class="num">05</span>  RQ-UNIT-PRICE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>)V99.
+           <span class="num">05</span>  RQ-DISCOUNT-PCT <span class="kw">PIC</span> <span class="num">99</span>.
+</pre></div>
+  </details>
+  <details class="source-listing" open>
+    <summary>Shared response · copybooks/M14-RESPONSE.cpy</summary>
+    <div class="code-block"><div class="code-header"><span class="code-title">copybooks/M14-RESPONSE.cpy · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="copybooks/M14-RESPONSE.cpy">      <span class="com">*&gt; Version 01 response: reset by M14PRICER on EVERY invocation.</span>
+      <span class="com">*&gt; All amounts are zero on validation or arithmetic failure.</span>
+       <span class="num">01</span>  M14-RESPONSE.
+           <span class="num">05</span>  RS-VERSION <span class="kw">PIC</span> <span class="num">99</span>.
+           <span class="num">05</span>  RS-LENGTH <span class="kw">BINARY-LONG</span>.
+           <span class="num">05</span>  RS-STATUS <span class="kw">PIC</span> XX.
+           <span class="num">05</span>  RS-MESSAGE <span class="kw">PIC</span> X(<span class="num">40</span>).
+           <span class="num">05</span>  RS-GROSS <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">8</span>)V99 <span class="kw">COMP-3</span>.
+           <span class="num">05</span>  RS-DISCOUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">8</span>)V99 <span class="kw">COMP-3</span>.
+           <span class="num">05</span>  RS-NET <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">8</span>)V99 <span class="kw">COMP-3</span>.
+</pre></div>
+  </details>
+  <div class="download-row">
+    <a href="../programs/module14/M14COUNTER.cbl" download>↓ Counter service</a>
+    <a href="../programs/module14/M14PRICER.cbl" download>↓ Pricing service</a>
+    <a href="../programs/copybooks/M14-REQUEST.cpy" download>↓ Request copybook</a>
+    <a href="../programs/copybooks/M14-RESPONSE.cpy" download>↓ Response copybook</a>
+  </div>
+  <h4>Output example · supplied fixture intentionally has rejects</h4>
+  <div class="code-block"><div class="code-header"><span class="code-title">Captured with GnuCOBOL 3.1.2 · supplied fixtures</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre>Console
+VALIDATION FAILED
+READ=0000006 ACCEPTED=0000003 REJECTED=0000003
+
+invoice-report.txt
+PRICED INVOICE REPORT
+ITEM 10001 QTY 003 GROSS         $37.02 DISCOUNT          $1.85 NET         $35.17
+ITEM 10001 QTY 001 GROSS          $0.05 DISCOUNT          $0.01 NET          $0.04
+ITEM 20002 QTY 002 GROSS         $39.98 DISCOUNT          $4.00 NET         $35.98
+READ RECORDS:       6
+ACCEPTED RECORDS:       3
+REJECTED RECORDS:       3
+GROSS TOTAL:                     $77.05
+DISCOUNT TOTAL:                      $5.86
+NET TOTAL:                     $71.19
+VALIDATION FAILED - SEE invoice-rejects.txt
+
+invoice-rejects.txt
+LINE 0000006 NONNUMERIC UNIT PRICE | 500050010000X0000
+LINE 0000004 SERVICE STATUS 21 QUANTITY MUST BE POSITIVE | 30003000000500000
+LINE 0000005 SERVICE STATUS 23 DISCOUNT MUST BE FROM 00 TO 50 | 40004001000100051
+
+Exit code: 1
+</pre></div>
+</section>
+
+<!-- ============= 16. BUILD RUN EXERCISES ============= -->
+<section class="reveal" id="run">
+  <span class="section-tag">// 16. BUILD BOTH SIDES OF THE INTERFACE</span>
+  <h2>Run &amp; <span class="highlight">Experiment</span></h2>
+  <p>Start at the project root. Build the drivers into Practice/module14 and separately build the two services into its lib directory. Compile caller and pricing service with the same copybook include path. Then run from the fixture directory with the module search path set.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">LINUX / WSL — COMPILE FROM THE PROJECT ROOT</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>mkdir -p Practice/module14/lib
+cobc -x -Wall -o Practice/module14/M14P01_PARAMS programs/M14P01_PARAMS.cbl
+cobc -x -Wall -o Practice/module14/M14P02_STATE programs/M14P02_STATE.cbl
+cobc -m -Wall -o Practice/module14/lib/M14COUNTER.so programs/module14/M14COUNTER.cbl
+cobc -m -Wall -I programs/copybooks -o Practice/module14/lib/M14PRICER.so programs/module14/M14PRICER.cbl
+cobc -x -Wall -I programs/copybooks -o Practice/module14/M14C01_INVOICE programs/M14C01_INVOICE.cbl
+
+cd Practice/module14
+export COB_LIBRARY_PATH="$PWD/lib"
+./M14P01_PARAMS
+echo $?
+./M14P02_STATE
+echo $?
+./M14C01_INVOICE
+echo $?
+cat invoice-report.txt
+cat invoice-rejects.txt
+cd ../..</pre>
+  </div>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">NATIVE WINDOWS POWERSHELL — MATCHING NATIVE GNUCOBOL BUILDS</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>New-Item -ItemType Directory -Force Practice/module14/lib
+cobc -x -Wall -o Practice/module14/M14P01_PARAMS.exe programs/M14P01_PARAMS.cbl
+cobc -x -Wall -o Practice/module14/M14P02_STATE.exe programs/M14P02_STATE.cbl
+cobc -m -Wall -o Practice/module14/lib/M14COUNTER.dll programs/module14/M14COUNTER.cbl
+cobc -m -Wall -I programs/copybooks -o Practice/module14/lib/M14PRICER.dll programs/module14/M14PRICER.cbl
+cobc -x -Wall -I programs/copybooks -o Practice/module14/M14C01_INVOICE.exe programs/M14C01_INVOICE.cbl
+
+Set-Location Practice/module14
+$env:COB_LIBRARY_PATH = (Resolve-Path .\lib).Path
+.\M14P01_PARAMS.exe
+$LASTEXITCODE
+.\M14P02_STATE.exe
+$LASTEXITCODE
+.\M14C01_INVOICE.exe
+$LASTEXITCODE
+Get-Content invoice-report.txt
+Get-Content invoice-rejects.txt
+Set-Location ../..</pre>
+  </div>
+  <p>Use the commands for the compiler installation you actually have. Module suffixes and platform tools belong to that installation. These are local GnuCOBOL builds; they do not create z/OS program objects or apply IBM DYNAM/NODYNAM options.</p>
+  <p>The P1 build on GnuCOBOL 3.1.2 reports the BY VALUE <code class="inline">-Wunfinished</code> warning described above. Do not suppress it when inspecting the build. The expected sample results and this compiler limitation are separate pieces of evidence.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Process return code</th><th>Lab meaning</th><th>Supplied fixture</th></tr></thead>
+      <tbody>
+        <tr><td>0</td><td>Valid input and expected calls/results</td><td>P1 and P2</td></tr>
+        <tr><td>1</td><td>Invalid input or rejected business records</td><td>C1 intentionally</td></tr>
+        <tr><td>2</td><td>I/O, call, invariant failure, or unsupported argument</td><td>Diagnose the reported boundary</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>Practical exercises</h3>
+  <p>Use a copied lab directory for experiments so the fixed input filenames can be changed without losing the supplied examples. Generated invoice outputs are replaced on normal reruns.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Experiment</th><th>Expected observation</th><th>Explain it aloud</th></tr></thead>
+      <tbody>
+        <tr><td>Run P1 with 00010</td><td>REFERENCE mutates caller; CONTENT/VALUE preserve it; result 15</td><td>Where is the changed input stored in each case?</td></tr>
+        <tr><td>Add a second parameter line</td><td>Validation failure before helper calls</td><td>Why validate the whole one-record contract?</td></tr>
+        <tr><td>Change state commands to C,C,C</td><td>WS counts increase; local count remains 1</td><td>Which storage survives the call?</td></tr>
+        <tr><td>Insert R between calls</td><td>Next WS count restarts at 1</td><td>Why is this not proof of physical library unloading?</td></tr>
+        <tr><td>Make the service unavailable in an isolated copy</td><td>Availability diagnostic and return 2</td><td>What does ON EXCEPTION cover?</td></tr>
+        <tr><td>Inspect the zero-quantity invoice row</td><td>Service rejection rather than accepted zero line</td><td>Which layer owns the quantity rule?</td></tr>
+        <tr><td>Inspect the malformed numeric invoice row</td><td>Rejected before unsafe numeric processing</td><td>How is external validation different from CALL lookup?</td></tr>
+        <tr><td>Inspect the half-cent discount example</td><td>Rounded discount is used to derive net</td><td>Where does the interface specify rounding?</td></tr>
+        <tr><td>Remove all three invalid rows in a copy</td><td>Same accepted totals, no rejects, return 0</td><td>Why was the previous report incomplete despite valid totals?</td></tr>
+        <tr><td>Change a contract version in a controlled test</td><td>Explicit incompatible-version status</td><td>Why is a version check not memory bounds checking?</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============= 17. INTERVIEW QUESTIONS ============= -->
+<section class="reveal" id="interview">
+  <span class="section-tag">// 17. INTERVIEW DRILL</span>
+  <h2>Module 14 <span class="highlight">Interview Questions</span></h2>
+  <div class="card-grid">
+    <div class="card" style="--accent:#ff0080;">
+      <h4>Q1. CALL versus PERFORM?</h4>
+      <p><strong>A:</strong> PERFORM executes internal program logic. CALL enters another program through an interface, with separate identity, storage lifecycle, and potentially separate deployment.</p>
+    </div>
+    <div class="card" style="--accent:#00d4ff;">
+      <h4>Q2. Is a second program in one source nested?</h4>
+      <p><strong>A:</strong> Only if it is contained within the outer program's boundaries. A program after the previous END PROGRAM is separate, even when compiled from the same source file.</p>
+    </div>
+    <div class="card" style="--accent:#ffaa00;">
+      <h4>Q3. How are USING arguments matched?</h4>
+      <p><strong>A:</strong> By position. Names can differ, but count, order, modes, lengths, representations, and the calling convention must agree.</p>
+    </div>
+    <div class="card" style="--accent:#7928ca;">
+      <h4>Q4. CONTENT at caller; what at callee?</h4>
+      <p><strong>A:</strong> A BY REFERENCE formal receives the caller's temporary copy. The callee can modify that copy without changing the caller's original argument.</p>
+    </div>
+    <div class="card" style="--accent:#27c93f;">
+      <h4>Q5. Why can BY VALUE be dangerous?</h4>
+      <p><strong>A:</strong> Both sides must agree on the value's ABI, size, signedness, and representation. A value/address mismatch can corrupt the call; it is not an automatic data conversion.</p>
+    </div>
+    <div class="card" style="--accent:#ff5f56;">
+      <h4>Q6. RETURNING versus response status?</h4>
+      <p><strong>A:</strong> RETURNING captures an agreed return value. A response group can carry detailed domain status and amounts. The caller still maps the complete outcome to its process return code.</p>
+    </div>
+    <div class="card" style="--accent:#ff66b3;">
+      <h4>Q7. What does CALL ON EXCEPTION mean?</h4>
+      <p><strong>A:</strong> In this use it handles a target that cannot be made available. It is not a general handler for every runtime error or business rejection inside that target.</p>
+    </div>
+    <div class="card" style="--accent:#ffaa00;">
+      <h4>Q8. Is CALL literal always static?</h4>
+      <p><strong>A:</strong> No. It depends on compiler, options, and linkage. Compare IBM DYNAM/NODYNAM with GNU -fstatic-call; a variable-name call remains a runtime target.</p>
+    </div>
+    <div class="card" style="--accent:#ff0080;">
+      <h4>Q9. WORKING-STORAGE versus LOCAL-STORAGE?</h4>
+      <p><strong>A:</strong> An ordinary subprogram can retain WS across calls. Local storage is initialized per invocation. INITIAL and supported CANCEL lifecycle behavior can reset program state.</p>
+    </div>
+    <div class="card" style="--accent:#00d4ff;">
+      <h4>Q10. STOP RUN versus GOBACK versus EXIT?</h4>
+      <p><strong>A:</strong> STOP RUN ends the run unit. GOBACK returns from a subprogram or finishes main. EXIT PROGRAM returns from a called program. Plain EXIT is a no-op endpoint.</p>
+    </div>
+    <div class="card" style="--accent:#27c93f;">
+      <h4>Q11. Does COPY create a runtime module?</h4>
+      <p><strong>A:</strong> No. It inserts source during compilation. Rebuild dependent callers/services after contract changes. The separately compiled service is located at runtime through the deployment mechanism.</p>
+    </div>
+    <div class="card" style="--accent:#7928ca;">
+      <h4>Q12. Do version/length fields make CALL safe?</h4>
+      <p><strong>A:</strong> They help detect agreed-contract mismatches, but do not validate arbitrary addresses or guarantee buffer bounds. Matching storage layout and ABI remain prerequisites.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 18. SUMMARY ============= -->
+<section class="reveal" id="summary">
+  <span class="section-tag">// 18. MODULE SUMMARY</span>
+  <h2>What You <span class="highlight">Locked In</span></h2>
+  <div class="card-grid">
+    <div class="card" style="--accent:#ff0080;">
+      <h4>🧩 Program boundaries</h4>
+      <p>CALL interfaces, separate versus contained programs, and explicit control return.</p>
+    </div>
+    <div class="card" style="--accent:#00d4ff;">
+      <h4>📨 Data ownership</h4>
+      <p>REFERENCE mutation, CONTENT copies, VALUE conventions, and request/response roles.</p>
+    </div>
+    <div class="card" style="--accent:#ffaa00;">
+      <h4>🔁 State and loading</h4>
+      <p>Persistent WS, per-call local storage, CANCEL, and a matching dynamic module deployment.</p>
+    </div>
+    <div class="card" style="--accent:#7928ca;">
+      <h4>🧾 Shared contracts</h4>
+      <p>Copybooks, compatible builds, explicit statuses, invoice totals, and rejection evidence.</p>
+    </div>
+  </div>
+  <ul class="file-checklist">
+    <li>I can trace which caller fields change under each passing mode.</li>
+    <li>I can match CALL USING with LINKAGE and PROCEDURE DIVISION USING by position.</li>
+    <li>I can build/load the two separate service modules and diagnose an unavailable target.</li>
+    <li>I can predict repeated-call state before and after CANCEL.</li>
+    <li>I can explain why the supplied invoice report has valid accepted totals but a failing batch result.</li>
+  </ul>
+  <div class="callout">
+    <strong>Coming up — Module 15:</strong> Mainframe Integration &amp; Interview Prep. Bring the COBOL pieces together in a capstone, review the DB2/IMS and mainframe execution boundaries, and practice explaining production-style decisions. See the <a href="../index.html#roadmap">curriculum roadmap</a>.
+  </div>
+</section>
+
+<div class="module-nav">
+  <a href="module-13-sort.html">
+    <span class="nav-label">← Previous</span>
+    <span class="nav-title">Module 13: Sorting &amp; Merging</span>
+  </a>
+  <a href="module-15-integration.html" class="next">
+    <span class="nav-label">Next →</span>
+    <span class="nav-title">Module 15: Integration &amp; Interview Prep</span>
+  </a>
+</div>
+
+<footer>
+  <p>🧩 Module 14 complete · Mainframe Mastery · Senior Track</p>
+</footer>
+<script src="../js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+      *> MAINFRAME DB2 REFERENCE; NOT A LOCAL GNUCOBOL PROGRAM.
+      *> Needs Db2 precompile/coprocessor, compile/link, bind and a
+      *> configured attachment. TRAINING schema is an example only.
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. M15DB2.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           EXEC SQL BEGIN DECLARE SECTION END-EXEC.
+       01  HV-ACCOUNT PIC X(5).
+       01  HV-NAME.
+           49 HV-NAME-LENGTH PIC S9(4) COMP.
+           49 HV-NAME-TEXT PIC X(20).
+       01  HV-NAME-IND PIC S9(4) COMP.
+       01  HV-BALANCE PIC S9(7)V99 COMP-3.
+           EXEC SQL END DECLARE SECTION END-EXEC.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
+       PROCEDURE DIVISION.
+           MOVE "10001" TO HV-ACCOUNT
+           EXEC SQL
+               SELECT ACCOUNT_NAME, BALANCE
+                 INTO :HV-NAME :HV-NAME-IND, :HV-BALANCE
+                 FROM TRAINING.BANK_ACCOUNT
+                WHERE ACCOUNT_ID = :HV-ACCOUNT
+           END-EXEC
+           EVALUATE SQLCODE
+               WHEN 0
+                   DISPLAY "BALANCE " HV-BALANCE
+                   IF HV-NAME-IND < ZERO
+                       DISPLAY "NAME IS NULL"
+                   ELSE
+                       IF HV-NAME-LENGTH > ZERO
+                           DISPLAY HV-NAME-TEXT(1:HV-NAME-LENGTH)
+                       ELSE
+                           DISPLAY "NAME IS EMPTY"
+                       END-IF
+                   END-IF
+                   MOVE 0 TO RETURN-CODE
+               WHEN 100
+      *> For this SELECT INTO, +100 means no matching row.
+                   DISPLAY "ACCOUNT NOT FOUND"
+                   MOVE 4 TO RETURN-CODE
+               WHEN OTHER
+                   DISPLAY "SQLCODE=" SQLCODE
+                       " SQLSTATE=" SQLSTATE
+                   MOVE 12 TO RETURN-CODE
+           END-EVALUATE
+           GOBACK.
+       END PROGRAM M15DB2.
+      *> Read-only example: it does not implement transfer updates.
+      *> Inspect environment-specific -911/-913 recovery semantics;
+      *> do not blindly retry only the failed half of a transfer.

@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Module 04 — Data Declaration & Level Numbers · Mainframe Mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css">
+<style>
+  /* Module 4 specific: level number visualization */
+  .level-tree {
+    background: #0d0220;
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 1.5rem 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.92rem;
+    line-height: 1.9;
+  }
+  .lvl-01 { color: #ff66b3; font-weight: 700; }
+  .lvl-05 { color: #00d4ff; }
+  .lvl-10 { color: #7fffd4; }
+  .lvl-77 { color: #ffaa00; font-weight: 700; }
+  .lvl-88 { color: #b785f5; }
+  .lvl-66 { color: #ff8c66; }
+  .indent { color: #6b6b8a; }
+  .annotation { color: #6b6b8a; font-style: italic; font-size: 0.85em; }
+
+  /* Memory diagram */
+  .mem-diagram {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 1rem 0;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  }
+  .mem-cell {
+    padding: 0.6rem 0.75rem;
+    text-align: center;
+    color: white;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 700;
+    border-right: 2px solid rgba(0,0,0,0.3);
+  }
+  .mem-cell:last-child { border-right: none; }
+  .mem-cell .mem-name { font-size: 0.7rem; opacity: 0.85; display: block; }
+  .mem-cell .mem-val { font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<nav class="top-nav">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">⚡ Mainframe Mastery</a>
+    <div class="nav-links">
+      <a href="../index.html">Home</a>
+      <a href="module-01-intro.html">M01</a>
+      <a href="module-02-structure.html">M02</a>
+      <a href="module-03-divisions.html">M03</a>
+      <a href="module-04-data.html">M04</a>
+      <a href="../index.html#roadmap">All</a>
+      <a href="../interview-prep/questions.html">Interview</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+
+<header class="hero">
+  <div class="badge">📦 Module 04 of 15</div>
+  <h1 class="main-title">Data Declaration<br>& Level Numbers</h1>
+  <p class="subtitle">The hierarchical level-number system is COBOL's signature feature — it gives data shape, structure, and meaning. Master 01, 02-49, 66, 77, 88, and you've mastered COBOL data.</p>
+</header>
+
+<section class="reveal">
+  <div class="section-nav">
+    <a href="#why-levels">Why Levels</a>
+    <a href="#level-system">Level System</a>
+    <a href="#level-01">01</a>
+    <a href="#level-02-49">02-49</a>
+    <a href="#level-66">66</a>
+    <a href="#level-77">77</a>
+    <a href="#level-88">88</a>
+    <a href="#group-elem">Group vs Elementary</a>
+    <a href="#attributes">Attributes</a>
+    <a href="#global">GLOBAL</a>
+    <a href="#programs">Programs</a>
+    <a href="#interview">Interview</a>
+  </div>
+</section>
+
+<!-- ============= 1. WHY LEVELS ============= -->
+<section class="reveal" id="why-levels">
+  <span class="section-tag">// 1. WHY LEVEL NUMBERS EXIST</span>
+  <h2>The <span class="highlight">Hierarchy</span> Insight</h2>
+
+  <p>Other languages use nested braces, classes, or structs for hierarchical data. COBOL uses <strong>level numbers</strong> — a flat, declarative syntax that visually expresses parent-child relationships through indentation and numeric levels.</p>
+
+  <p>Example: imagine an employee record with name (split into first and last) and an address (with street, city, zip). In Java you'd nest classes. In COBOL:</p>
+
+  <div class="level-tree">
+<span class="lvl-01">01</span>  <span class="lvl-01">EMPLOYEE-RECORD</span>.                           <span class="annotation">←─ root group</span>
+    <span class="lvl-05">05</span>  <span class="lvl-05">EMP-ID</span>            <span class="kw">PIC</span> <span class="num">9(5)</span>.        <span class="annotation">←─ elementary item</span>
+    <span class="lvl-05">05</span>  <span class="lvl-05">EMP-NAME</span>.                              <span class="annotation">←─ sub-group</span>
+        <span class="lvl-10">10</span>  <span class="lvl-10">EMP-FIRST</span>     <span class="kw">PIC</span> X(<span class="num">15</span>).       <span class="annotation">←─ leaf</span>
+        <span class="lvl-10">10</span>  <span class="lvl-10">EMP-LAST</span>      <span class="kw">PIC</span> X(<span class="num">20</span>).       <span class="annotation">←─ leaf</span>
+    <span class="lvl-05">05</span>  <span class="lvl-05">EMP-ADDRESS</span>.                           <span class="annotation">←─ sub-group</span>
+        <span class="lvl-10">10</span>  <span class="lvl-10">EMP-STREET</span>    <span class="kw">PIC</span> X(<span class="num">30</span>).
+        <span class="lvl-10">10</span>  <span class="lvl-10">EMP-CITY</span>      <span class="kw">PIC</span> X(<span class="num">20</span>).
+        <span class="lvl-10">10</span>  <span class="lvl-10">EMP-ZIP</span>       <span class="kw">PIC</span> X(<span class="num">10</span>).</div>
+
+  <p>Reading the level numbers: <strong>"05 is a child of 01, 10 is a child of 05."</strong> Numerically lower (closer to 01) = higher in the hierarchy. Numerically higher = deeper child.</p>
+
+  <div class="callout info">
+    <strong>The 3 superpowers level numbers give you:</strong>
+    <ul style="margin-top: 0.5rem">
+      <li><strong>Whole-record operations:</strong> <code class="inline">MOVE EMPLOYEE-RECORD TO PRINT-LINE</code> moves all sub-fields at once.</li>
+      <li><strong>Field-level operations:</strong> <code class="inline">MOVE "John" TO EMP-FIRST</code> moves only one piece.</li>
+      <li><strong>Memory layout control:</strong> Because COBOL data is laid out contiguously in declared order, you control byte-level positioning by ordering fields.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============= 2. LEVEL SYSTEM ============= -->
+<section class="reveal" id="level-system">
+  <span class="section-tag">// 2. THE LEVEL NUMBER SYSTEM</span>
+  <h2>Five Categories of <span class="highlight">Level Numbers</span></h2>
+
+  <p>COBOL allows level numbers from <strong>01 to 49</strong>, plus three special-purpose levels: <strong>66, 77, 88</strong>. Each has a specific role:</p>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Level</th><th>Purpose</th><th>Where It Goes</th><th>Use Case</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>01</strong></td>
+          <td>Top-level item (group or standalone elementary)</td>
+          <td>Area A (cols 8-11)</td>
+          <td>Records, top-level structures</td>
+        </tr>
+        <tr>
+          <td><strong>02-49</strong></td>
+          <td>Subordinate items within a 01-level structure</td>
+          <td>Area B (cols 12-72)</td>
+          <td>Sub-fields, nested groups</td>
+        </tr>
+        <tr>
+          <td><strong>66</strong></td>
+          <td>RENAMES — alternate view of existing data</td>
+          <td>Area B</td>
+          <td>Re-grouping fields without redefining</td>
+        </tr>
+        <tr>
+          <td><strong>77</strong></td>
+          <td>Standalone elementary item (cannot have sub-items)</td>
+          <td>Area A</td>
+          <td>Independent counters, flags, work fields</td>
+        </tr>
+        <tr>
+          <td><strong>88</strong></td>
+          <td>Condition name (boolean alias for a value)</td>
+          <td>Area B</td>
+          <td>Readable conditional checks</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <strong>Why the gap between 49 and 66/77/88?</strong> Historical/parser reasons. The original COBOL designers reserved high numbers for special meanings to make the parser unambiguous. You can use ANY level from 02-49 (so you'll see real-world code mixing 02, 05, 10, 15, 20, 30 — the actual numbers don't matter, only their relative ordering).
+  </div>
+
+  <h3>🎨 The Convention: Why People Use 05, 10, 15...</h3>
+
+  <p>You'll almost never see <code class="inline">02</code>, <code class="inline">03</code>, <code class="inline">04</code> in production code. The convention is to use multiples of 5 (or sometimes powers of 2). Why?</p>
+
+  <ul>
+    <li><strong>Insertion flexibility:</strong> If you have 05 and 10, you can insert 06, 07, 08 between them without renumbering anything else.</li>
+    <li><strong>Readability:</strong> Visual jumps of 5 make hierarchy depth obvious at a glance.</li>
+    <li><strong>Tradition:</strong> Almost every COBOL shop on the planet uses this convention. Don't be the person using 02, 03, 04.</li>
+  </ul>
+</section>
+
+<!-- ============= 3. LEVEL 01 ============= -->
+<section class="reveal" id="level-01">
+  <span class="section-tag">// 3. LEVEL 01</span>
+  <h2>Level <span class="highlight">01</span> — The Root</h2>
+
+  <p>Every data structure in COBOL starts with a <strong>01-level</strong> item. It's the root. There are two flavors:</p>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>📦 01 as a Group Item</h4>
+      <p>Has subordinate items below it. NO PIC clause. Acts as a container/record.</p>
+      <div class="code-block" style="margin-top:0.75rem; padding:0.75rem 1rem;">
+<pre><span class="lvl-01">01</span>  CUSTOMER-RECORD.       <span class="com">*&gt; group, no PIC</span>
+    <span class="lvl-05">05</span>  CUST-ID    <span class="kw">PIC</span> 9(<span class="num">5</span>).
+    <span class="lvl-05">05</span>  CUST-NAME  <span class="kw">PIC</span> X(<span class="num">20</span>).</pre>
+      </div>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>🎯 01 as Elementary Item</h4>
+      <p>Has a PIC clause. No subordinates. Equivalent to a level 77, but allowed at 01.</p>
+      <div class="code-block" style="margin-top:0.75rem; padding:0.75rem 1rem;">
+<pre><span class="lvl-01">01</span>  WS-COUNTER     <span class="kw">PIC</span> 9(<span class="num">5</span>).
+<span class="lvl-01">01</span>  WS-TOTAL       <span class="kw">PIC</span> 9(<span class="num">9</span>)V99.
+<span class="lvl-01">01</span>  WS-FLAG        <span class="kw">PIC</span> X.</pre>
+      </div>
+    </div>
+  </div>
+
+  <h3>📍 Rules for 01</h3>
+
+  <ul>
+    <li>Must start in <strong>Area A</strong> (columns 8-11).</li>
+    <li>Can be a group item (no PIC) or elementary (with PIC).</li>
+    <li>In FILE SECTION, 01 represents one record's layout. Multiple 01s under the same FD allow multiple record formats.</li>
+    <li>In WORKING-STORAGE, each 01 starts a new independent data structure.</li>
+    <li>In LINKAGE SECTION, each 01 represents one parameter passed in.</li>
+  </ul>
+
+  <div class="callout info">
+    <strong>01 vs 77 — when to use which?</strong> Both can declare a standalone elementary item. Convention: use <strong>77</strong> for purely scalar work fields (counters, flags), and <strong>01</strong> when you might add structure later or want to keep all top-level items consistent. Many modern shops have abandoned 77 entirely and use 01 for everything. Both compile identically.
+  </div>
+</section>
+
+<!-- ============= 4. LEVELS 02-49 ============= -->
+<section class="reveal" id="level-02-49">
+  <span class="section-tag">// 4. LEVELS 02-49</span>
+  <h2>Levels <span class="highlight">02-49</span> — The Branches</h2>
+
+  <p>Levels 02 through 49 are subordinate items. They build the hierarchy under a 01-level group. The actual number isn't important — only the <strong>relative ordering</strong>.</p>
+
+  <h3>🌳 Building Hierarchy</h3>
+
+  <p>Two items are siblings if they have the <strong>same level number</strong> AND share a common parent. An item is a child of the most recent item with a lower level number.</p>
+
+  <div class="level-tree">
+<span class="lvl-01">01</span>  CUSTOMER-RECORD.                    <span class="annotation">// root</span>
+    <span class="lvl-05">05</span>  CUST-NAME.                      <span class="annotation">// child of 01</span>
+        <span class="lvl-10">10</span>  CUST-FIRST    <span class="kw">PIC</span> X(<span class="num">15</span>).   <span class="annotation">// child of 05</span>
+        <span class="lvl-10">10</span>  CUST-LAST     <span class="kw">PIC</span> X(<span class="num">20</span>).   <span class="annotation">// child of 05 (sibling of FIRST)</span>
+    <span class="lvl-05">05</span>  CUST-AGE          <span class="kw">PIC</span> 9(<span class="num">3</span>).        <span class="annotation">// sibling of CUST-NAME</span>
+    <span class="lvl-05">05</span>  CUST-ADDRESS.                   <span class="annotation">// sibling of CUST-NAME</span>
+        <span class="lvl-10">10</span>  CUST-STREET   <span class="kw">PIC</span> X(<span class="num">30</span>).
+        <span class="lvl-10">10</span>  CUST-CITY     <span class="kw">PIC</span> X(<span class="num">20</span>).</div>
+
+  <h3>🧠 The Reading Rule</h3>
+
+  <p>Read level numbers like indentation in Python:</p>
+
+  <ul>
+    <li>A <strong>higher level number</strong> means <strong>deeper in the tree</strong> (more indented).</li>
+    <li>A <strong>lower level number</strong> means <strong>shallower</strong> (closer to the root).</li>
+    <li>When you see a level number ≤ a previous one, you're closing that subtree and going up.</li>
+  </ul>
+
+  <div class="callout">
+    <strong>Modern style — keep it shallow:</strong> Most senior shops cap nesting at 3-4 levels deep (01 → 05 → 10 → 15). Anything deeper becomes hard to read. If you need more depth, that's usually a hint to break the data into separate copybooks.
+  </div>
+</section>
+
+<!-- ============= 5. LEVEL 66 RENAMES ============= -->
+<section class="reveal" id="level-66">
+  <span class="section-tag">// 5. LEVEL 66 - RENAMES</span>
+  <h2>Level <span class="highlight">66</span> — The Re-Grouper</h2>
+
+  <p>Level 66 with the <code class="inline">RENAMES</code> clause creates an <strong>alternate view</strong> of fields that are already declared. It doesn't allocate new memory — it just gives you another way to refer to existing bytes.</p>
+
+  <h3>🎯 When to Use RENAMES</h3>
+
+  <p>You have a record with several fields. Sometimes you want to treat a contiguous group of those fields as one chunk — for printing, comparing, or moving en masse — without changing the original layout.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">RENAMES example</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl-01">01</span>  EMPLOYEE-RECORD.
+    <span class="lvl-05">05</span>  EMP-ID         <span class="kw">PIC</span> 9(<span class="num">5</span>).
+    <span class="lvl-05">05</span>  EMP-FIRST      <span class="kw">PIC</span> X(<span class="num">15</span>).
+    <span class="lvl-05">05</span>  EMP-LAST       <span class="kw">PIC</span> X(<span class="num">20</span>).
+    <span class="lvl-05">05</span>  EMP-DEPT       <span class="kw">PIC</span> X(<span class="num">10</span>).
+    <span class="lvl-05">05</span>  EMP-SALARY     <span class="kw">PIC</span> 9(<span class="num">7</span>)V99.
+<span class="lvl-66">66</span>  EMP-FULL-NAME  <span class="kw">RENAMES</span> EMP-FIRST <span class="kw">THRU</span> EMP-LAST.
+<span class="lvl-66">66</span>  EMP-WORK-INFO  <span class="kw">RENAMES</span> EMP-DEPT <span class="kw">THRU</span> EMP-SALARY.</pre>
+  </div>
+
+  <p>Now you can do:</p>
+
+  <ul>
+    <li><code class="inline">MOVE SPACES TO EMP-FULL-NAME</code> — clears both first and last together.</li>
+    <li><code class="inline">DISPLAY EMP-FULL-NAME</code> — prints "John         Smith              " as one chunk.</li>
+    <li><code class="inline">MOVE EMP-WORK-INFO TO TEMP-AREA</code> — copies dept + salary together.</li>
+  </ul>
+
+  <h3>📜 RENAMES Rules</h3>
+
+  <ul>
+    <li>Must be coded at level <strong>66</strong>.</li>
+    <li>Must come <strong>after</strong> all the items it renames (placed at the end of the 01 group).</li>
+    <li>Renamed fields must be <strong>contiguous</strong> in memory.</li>
+    <li>Cannot rename a level 01, 77, 88, or another 66.</li>
+    <li>Cannot rename fields with OCCURS in their hierarchy.</li>
+  </ul>
+
+  <div class="callout info">
+    <strong>RENAMES vs REDEFINES:</strong> Both create alternate views. <code class="inline">RENAMES</code> just regroups (still elementary or still group). <code class="inline">REDEFINES</code> changes the type/structure (e.g., view 4 chars as a single integer). REDEFINES is far more common — RENAMES is a niche tool, but interview-worthy.
+  </div>
+</section>
+
+<!-- ============= 6. LEVEL 77 ============= -->
+<section class="reveal" id="level-77">
+  <span class="section-tag">// 6. LEVEL 77</span>
+  <h2>Level <span class="highlight">77</span> — Standalone Elementary</h2>
+
+  <p>Level 77 declares an elementary item that <strong>cannot have any subordinates</strong>. It's flat by design — no children allowed.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Classic 77-level usage</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl-77">77</span>  WS-RECORD-COUNT     <span class="kw">PIC</span> 9(<span class="num">7</span>)  <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+<span class="lvl-77">77</span>  WS-EOF-FLAG         <span class="kw">PIC</span> X      <span class="kw">VALUE</span> <span class="str">"N"</span>.
+<span class="lvl-77">77</span>  WS-TOTAL-AMOUNT     <span class="kw">PIC</span> 9(<span class="num">9</span>)V99 <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+<span class="lvl-77">77</span>  WS-MAX-RECORDS      <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="num">10000</span>.</pre>
+  </div>
+
+  <h3>📜 77 Rules</h3>
+
+  <ul>
+    <li>Coded only at level <strong>77</strong> — no 78, 76, etc.</li>
+    <li>Starts in <strong>Area A</strong>.</li>
+    <li>Must have a PIC clause (it's elementary by definition).</li>
+    <li>Cannot have sub-items (no 02-49 below it).</li>
+    <li>Allowed only in <strong>WORKING-STORAGE</strong>, <strong>LOCAL-STORAGE</strong>, and <strong>LINKAGE SECTION</strong>. NOT in FILE SECTION.</li>
+    <li>Modern style: traditionally placed BEFORE all 01-level items in WORKING-STORAGE for clarity.</li>
+  </ul>
+
+  <div class="callout warn">
+    <strong>The 77 controversy:</strong> Some COBOL coding standards (especially newer ones) recommend <strong>not using 77 at all</strong> — use 01 instead. Reasons: (1) consistency with everything else being 01, (2) easier to extend later if you need to add a sub-field, (3) IBM's modern guides favor 01 for everything. But 77 is everywhere in legacy code and senior interviewers expect you to know it.
+  </div>
+</section>
+
+<!-- ============= 7. LEVEL 88 ============= -->
+<section class="reveal" id="level-88">
+  <span class="section-tag">// 7. LEVEL 88 — CONDITION NAMES</span>
+  <h2>Level <span class="highlight">88</span> — The Boolean Alias</h2>
+
+  <p>Level 88 is one of COBOL's most elegant features. It lets you give a <strong>meaningful name</strong> to a specific value (or set of values) of a field. This makes conditional logic dramatically more readable.</p>
+
+  <h3>❌ Without 88-level</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Code WITHOUT condition names — readable?</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="kw">IF</span> WS-CUST-STATUS = <span class="str">"A"</span> <span class="kw">OR</span> WS-CUST-STATUS = <span class="str">"P"</span>
+   <span class="kw">PERFORM</span> 2000-PROCESS-CUSTOMER
+<span class="kw">END-IF</span>
+
+<span class="kw">IF</span> WS-RESPONSE-CODE = <span class="num">0</span> <span class="kw">OR</span> WS-RESPONSE-CODE = <span class="num">4</span>
+   <span class="kw">CONTINUE</span>
+<span class="kw">ELSE</span>
+   <span class="kw">PERFORM</span> 9999-ERROR-HANDLER
+<span class="kw">END-IF</span></pre>
+  </div>
+
+  <h3>✅ With 88-level</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Same logic WITH condition names — beautiful</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl-01">01</span>  WS-CUST-STATUS    <span class="kw">PIC</span> X.
+    <span class="lvl-88">88</span>  CUST-ACTIVE     <span class="kw">VALUE</span> <span class="str">"A"</span>.
+    <span class="lvl-88">88</span>  CUST-PENDING    <span class="kw">VALUE</span> <span class="str">"P"</span>.
+    <span class="lvl-88">88</span>  CUST-INACTIVE   <span class="kw">VALUE</span> <span class="str">"I"</span>.
+    <span class="lvl-88">88</span>  CUST-VALID      <span class="kw">VALUE</span> <span class="str">"A"</span>, <span class="str">"P"</span>.
+
+<span class="lvl-01">01</span>  WS-RESPONSE-CODE  <span class="kw">PIC</span> 9(<span class="num">2</span>).
+    <span class="lvl-88">88</span>  RESPONSE-OK     <span class="kw">VALUE</span> <span class="num">0</span>, <span class="num">4</span>.
+    <span class="lvl-88">88</span>  RESPONSE-WARN   <span class="kw">VALUE</span> <span class="num">8</span>.
+    <span class="lvl-88">88</span>  RESPONSE-FATAL  <span class="kw">VALUE</span> <span class="num">12</span> <span class="kw">THRU</span> <span class="num">99</span>.
+
+<span class="com">*&gt; --- Now the Procedure code reads like English ---</span>
+<span class="kw">IF</span> CUST-VALID
+    <span class="kw">PERFORM</span> 2000-PROCESS-CUSTOMER
+<span class="kw">END-IF</span>
+
+<span class="kw">IF</span> RESPONSE-OK
+    <span class="kw">CONTINUE</span>
+<span class="kw">ELSE</span>
+    <span class="kw">PERFORM</span> 9999-ERROR-HANDLER
+<span class="kw">END-IF</span></pre>
+  </div>
+
+  <h3>🎚️ The SET verb — Reverse Direction</h3>
+
+  <p>You can also <strong>set</strong> the parent field by referring to its 88-level name. This gives you a write-side equivalent of the read-side condition check:</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">SET TO TRUE — reverse-direction 88</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="kw">SET</span> CUST-ACTIVE <span class="kw">TO TRUE</span>.       <span class="com">*&gt; equivalent to MOVE "A" TO WS-CUST-STATUS</span>
+<span class="kw">SET</span> RESPONSE-FATAL <span class="kw">TO TRUE</span>.    <span class="com">*&gt; assigns the FIRST value listed (12 here)</span></pre>
+  </div>
+
+  <h3>📜 88-Level Power Features</h3>
+
+  <ul>
+    <li><strong>Multiple values:</strong> <code class="inline">88 CUST-VALID VALUE "A", "P", "T".</code></li>
+    <li><strong>Range:</strong> <code class="inline">88 RESPONSE-FATAL VALUE 12 THRU 99.</code></li>
+    <li><strong>Combination:</strong> <code class="inline">88 SPECIAL-DAYS VALUE 1, 5 THRU 7, 15.</code></li>
+    <li><strong>Negation:</strong> Use <code class="inline">NOT</code> directly: <code class="inline">IF NOT CUST-VALID</code>.</li>
+    <li><strong>SET TO TRUE:</strong> Sets parent to first value in list.</li>
+    <li><strong>SET TO FALSE:</strong> Sets parent to value defined in <code class="inline">FALSE IS</code> clause (COBOL 2002+).</li>
+  </ul>
+
+  <div class="callout info">
+    <strong>Senior interview test:</strong> "How would you make conditional code self-documenting?" → Answer: <strong>"Use 88-level condition names."</strong> They make the Procedure Division read like a business specification, separate the "what value means valid" decision from the "is this valid" check, and make changes a one-line edit instead of hunting through code.
+  </div>
+</section>
+
+<!-- ============= 8. GROUP VS ELEMENTARY ============= -->
+<section class="reveal" id="group-elem">
+  <span class="section-tag">// 8. GROUP VS ELEMENTARY</span>
+  <h2>Group vs <span class="highlight">Elementary</span> Items</h2>
+
+  <p>The most fundamental distinction in COBOL data:</p>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>📦 Group Item</h4>
+      <ul style="margin-top:0.5rem; font-size:0.9rem">
+        <li>Has subordinate items below it</li>
+        <li>NO <code class="inline">PIC</code> clause</li>
+        <li>Treated as <strong>alphanumeric</strong> when used as a whole</li>
+        <li>Length = sum of all subordinates' lengths</li>
+        <li>Cannot do arithmetic on a group</li>
+      </ul>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>🎯 Elementary Item</h4>
+      <ul style="margin-top:0.5rem; font-size:0.9rem">
+        <li>NO subordinates</li>
+        <li>HAS a <code class="inline">PIC</code> clause</li>
+        <li>Type defined by PIC (numeric, alpha, etc.)</li>
+        <li>Length defined by PIC</li>
+        <li>Arithmetic works (if numeric)</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>🧠 Memory Layout Visualized</h3>
+
+  <p>Suppose you declare:</p>
+
+  <div class="code-block" style="margin-bottom:0.5rem;">
+<pre><span class="lvl-01">01</span>  CUST-RECORD.
+    <span class="lvl-05">05</span>  CUST-ID    <span class="kw">PIC</span> 9(<span class="num">5</span>)   <span class="kw">VALUE</span> <span class="num">10001</span>.
+    <span class="lvl-05">05</span>  CUST-NAME  <span class="kw">PIC</span> X(<span class="num">10</span>)  <span class="kw">VALUE</span> <span class="str">"GraceHopp."</span>.
+    <span class="lvl-05">05</span>  CUST-AGE   <span class="kw">PIC</span> 9(<span class="num">3</span>)   <span class="kw">VALUE</span> <span class="num">85</span>.</pre>
+  </div>
+
+  <p>In memory (one byte per character):</p>
+
+  <div class="mem-diagram">
+    <div class="mem-cell" style="background:#ff0080; flex: 5;">
+      <span class="mem-name">CUST-ID (5)</span>
+      <span class="mem-val">10001</span>
+    </div>
+    <div class="mem-cell" style="background:#00d4ff; flex: 10;">
+      <span class="mem-name">CUST-NAME (10)</span>
+      <span class="mem-val">GraceHopp.</span>
+    </div>
+    <div class="mem-cell" style="background:#ffaa00; flex: 3;">
+      <span class="mem-name">CUST-AGE (3)</span>
+      <span class="mem-val">085</span>
+    </div>
+  </div>
+
+  <p style="font-size:0.9rem; opacity:0.8">↑ <code class="inline">CUST-RECORD</code> = 18 bytes total. <code class="inline">DISPLAY CUST-RECORD</code> would print: <code class="inline">10001GraceHopp.085</code></p>
+
+  <div class="callout">
+    <strong>Group items are alphanumeric, period.</strong> Even if every subordinate is numeric, the group itself is treated as alphanumeric when used as a whole. This is why <code class="inline">ADD GROUP-A TO GROUP-B</code> doesn't work — it's adding strings, not numbers.
+  </div>
+</section>
+
+<!-- ============= 9. DATA ITEM ATTRIBUTES ============= -->
+<section class="reveal" id="attributes">
+  <span class="section-tag">// 9. DATA ITEM ATTRIBUTES</span>
+  <h2>The <span class="highlight">Clauses</span> on Each Item</h2>
+
+  <p>Every elementary data item can have multiple attributes (clauses) that describe its type, size, layout, and initial value. Here's the full set you'll encounter (deep dives in later modules):</p>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Clause</th><th>Purpose</th><th>Example</th><th>Module</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>PIC / PICTURE</code></td>
+          <td>Defines type and size</td>
+          <td><code>PIC 9(5)V99</code></td>
+          <td>M5</td>
+        </tr>
+        <tr>
+          <td><code>USAGE</code></td>
+          <td>Internal storage format (DISPLAY, COMP, COMP-3...)</td>
+          <td><code>USAGE COMP-3</code></td>
+          <td>M6</td>
+        </tr>
+        <tr>
+          <td><code>VALUE</code></td>
+          <td>Initial value</td>
+          <td><code>VALUE ZERO</code></td>
+          <td>M6</td>
+        </tr>
+        <tr>
+          <td><code>JUST / JUSTIFIED</code></td>
+          <td>Right-justify alphanumeric data</td>
+          <td><code>JUST RIGHT</code></td>
+          <td>M5</td>
+        </tr>
+        <tr>
+          <td><code>BLANK WHEN ZERO</code></td>
+          <td>Show blanks instead of zeros</td>
+          <td><code>BLANK WHEN ZERO</code></td>
+          <td>M6</td>
+        </tr>
+        <tr>
+          <td><code>SIGN</code></td>
+          <td>Where to store the sign (LEADING/TRAILING, SEPARATE)</td>
+          <td><code>SIGN LEADING SEPARATE</code></td>
+          <td>M5</td>
+        </tr>
+        <tr>
+          <td><code>SYNCHRONIZED / SYNC</code></td>
+          <td>Align on word boundary (performance)</td>
+          <td><code>SYNC</code></td>
+          <td>M11</td>
+        </tr>
+        <tr>
+          <td><code>OCCURS</code></td>
+          <td>Define array/table</td>
+          <td><code>OCCURS 100 TIMES</code></td>
+          <td>M10</td>
+        </tr>
+        <tr>
+          <td><code>REDEFINES</code></td>
+          <td>Overlay one declaration on another's memory</td>
+          <td><code>REDEFINES OTHER-FIELD</code></td>
+          <td>M11</td>
+        </tr>
+        <tr>
+          <td><code>RENAMES</code></td>
+          <td>Alternate grouping of existing fields</td>
+          <td><code>66 X RENAMES A THRU B</code></td>
+          <td>M11</td>
+        </tr>
+        <tr>
+          <td><code>EXTERNAL</code></td>
+          <td>Share data across separately-compiled programs</td>
+          <td><code>01 SHARED EXTERNAL</code></td>
+          <td>M14</td>
+        </tr>
+        <tr>
+          <td><code>GLOBAL</code></td>
+          <td>Make data visible to nested programs</td>
+          <td><code>01 X GLOBAL PIC ...</code></td>
+          <td>This module ↓</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>For now, focus on understanding what each clause exists for. We dive deep into the most important ones (PIC and USAGE) in Modules 5 and 6.</p>
+</section>
+
+<!-- ============= 10. GLOBAL CLAUSE ============= -->
+<section class="reveal" id="global">
+  <span class="section-tag">// 10. THE GLOBAL CLAUSE</span>
+  <h2>The <span class="highlight">GLOBAL</span> Clause</h2>
+
+  <p>The <code class="inline">GLOBAL</code> clause makes a Working-Storage item visible to <strong>nested programs</strong>. Without it, each program has its own private Working-Storage.</p>
+
+  <div class="callout info">
+    <strong>What's a nested program?</strong> A COBOL source file can contain multiple programs, where the inner ones are nested inside the outer one (between <code class="inline">PROCEDURE DIVISION</code> and <code class="inline">END PROGRAM</code>). They form a containment hierarchy. Nested programs are an alternative to having separately-compiled subprograms.
+  </div>
+
+  <h3>📐 Nested Program Structure</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">GLOBAL clause demo</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="kw">IDENTIFICATION DIVISION</span>.
+<span class="kw">PROGRAM-ID</span>.    OUTER-PROG.
+
+<span class="kw">DATA DIVISION</span>.
+<span class="kw">WORKING-STORAGE SECTION</span>.
+<span class="lvl-01">01</span>  WS-COUNTER         <span class="kw">PIC</span> 9(<span class="num">3</span>)  <span class="kw">VALUE</span> <span class="num">0</span>.       <span class="com">*&gt; private</span>
+<span class="lvl-01">01</span>  WS-SHARED-DATA     <span class="kw">GLOBAL PIC</span> X(<span class="num">20</span>)         <span class="com">*&gt; visible to nested</span>
+                       <span class="kw">VALUE</span> <span class="str">"Shared from outer"</span>.
+
+<span class="kw">PROCEDURE DIVISION</span>.
+    <span class="kw">CALL</span> <span class="str">"INNER-PROG"</span>
+    <span class="kw">DISPLAY</span> <span class="str">"After call: "</span> WS-SHARED-DATA
+    <span class="kw">GOBACK</span>.
+
+  <span class="com">*&gt; ---- Nested program starts here ----</span>
+  <span class="kw">IDENTIFICATION DIVISION</span>.
+  <span class="kw">PROGRAM-ID</span>.  INNER-PROG.
+
+  <span class="kw">PROCEDURE DIVISION</span>.
+      <span class="kw">DISPLAY</span> <span class="str">"Inner sees: "</span> WS-SHARED-DATA   <span class="com">*&gt; works! GLOBAL</span>
+      <span class="kw">MOVE</span> <span class="str">"Modified by inner"</span> <span class="kw">TO</span> WS-SHARED-DATA
+      <span class="kw">GOBACK</span>.
+  <span class="kw">END PROGRAM</span> INNER-PROG.
+
+<span class="kw">END PROGRAM</span> OUTER-PROG.</pre>
+  </div>
+
+  <h3>📜 GLOBAL Rules</h3>
+
+  <ul>
+    <li>Applies to data items in <strong>WORKING-STORAGE</strong>, <strong>FILE SECTION</strong>, and <strong>LINKAGE SECTION</strong>.</li>
+    <li>Only items in the <strong>outer program</strong> can be GLOBAL — inner items can't expose data outward.</li>
+    <li>The nested program sees the GLOBAL item by its original name.</li>
+    <li>Modifying a GLOBAL item in the nested program affects the outer program's value too.</li>
+    <li>If the outer item is a group with GLOBAL, all subordinates are also accessible.</li>
+  </ul>
+
+  <div class="callout warn">
+    <strong>Real-world note:</strong> Nested programs and GLOBAL clauses are <strong>rare in production code</strong>. Most modern shops use separately-compiled CALL'd subprograms with COPY books for shared data. Still, GLOBAL gets asked in interviews because it tests your understanding of scope.
+  </div>
+</section>
+
+<!-- ============= 11. PROGRAMS ============= -->
+<section class="reveal" id="programs">
+  <span class="section-tag">// 11. PROGRAMS FOR THIS MODULE</span>
+  <h2>Three Programs to <span class="highlight">Lock It In</span></h2>
+
+  <div class="program-list">
+    <div class="prog">
+      <div class="prog-name">📘 M04P01_LEVELS.cbl</div>
+      <div class="prog-desc">Topic Program 1 — Demonstrates every level number: 01 group, 02-49 hierarchy, 77 standalone, 88 condition names.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">📗 M04P02_RENAMES.cbl</div>
+      <div class="prog-desc">Topic Program 2 — Group vs elementary, 66-level RENAMES showing alternate views, attribute clauses.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">🏆 M04C01_PAYROLL.cbl</div>
+      <div class="prog-desc">Cumulative — A payroll record processor combining M1-M4: all 4 divisions, sections, all level numbers (01/05/10/66/77/88), figurative constants, group items as records.</div>
+    </div>
+  </div>
+
+  <!-- Program 1 -->
+  <h3>📘 Program 1: M04P01_LEVELS.cbl</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">📄 M04P01_LEVELS.cbl</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 04 - Data Declaration & Level Numbers</span>
+      <span class="com">*&gt; Program: M04P01_LEVELS</span>
+      <span class="com">*&gt; Topics : Every level number - 01, 05, 10, 77, 88</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>.    M04P01-LEVELS.
+
+       <span class="kw">DATA DIVISION</span>.
+       <span class="kw">WORKING-STORAGE SECTION</span>.
+
+      <span class="com">*&gt; ---- Level 77: standalone elementary items ----</span>
+       <span class="lvl-77">77</span>  WS-LOOP-CTR     <span class="kw">PIC</span> 9(<span class="num">3</span>)  <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="lvl-77">77</span>  WS-MAX-LIMIT    <span class="kw">PIC</span> 9(<span class="num">3</span>)  <span class="kw">VALUE</span> <span class="num">10</span>.
+
+      <span class="com">*&gt; ---- Level 01 group with deep hierarchy ----</span>
+       <span class="lvl-01">01</span>  WS-EMPLOYEE.
+           <span class="lvl-05">05</span>  WS-EMP-ID         <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="num">10001</span>.
+           <span class="lvl-05">05</span>  WS-EMP-NAME.
+               <span class="lvl-10">10</span>  WS-EMP-FIRST  <span class="kw">PIC</span> X(<span class="num">15</span>) <span class="kw">VALUE</span> <span class="str">"Grace"</span>.
+               <span class="lvl-10">10</span>  WS-EMP-LAST   <span class="kw">PIC</span> X(<span class="num">20</span>) <span class="kw">VALUE</span> <span class="str">"Hopper"</span>.
+           <span class="lvl-05">05</span>  WS-EMP-DEPT       <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="str">"COMPILERS"</span>.
+           <span class="lvl-05">05</span>  WS-EMP-SALARY     <span class="kw">PIC</span> 9(<span class="num">7</span>)V99 <span class="kw">VALUE</span> <span class="num">125000.00</span>.
+
+      <span class="com">*&gt; ---- Level 88 condition names ----</span>
+       <span class="lvl-01">01</span>  WS-EMPLOYEE-STATUS  <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">"A"</span>.
+           <span class="lvl-88">88</span>  EMP-ACTIVE        <span class="kw">VALUE</span> <span class="str">"A"</span>.
+           <span class="lvl-88">88</span>  EMP-TERMINATED    <span class="kw">VALUE</span> <span class="str">"T"</span>.
+           <span class="lvl-88">88</span>  EMP-RETIRED       <span class="kw">VALUE</span> <span class="str">"R"</span>.
+           <span class="lvl-88">88</span>  EMP-VALID         <span class="kw">VALUE</span> <span class="str">"A"</span>, <span class="str">"R"</span>.
+           <span class="lvl-88">88</span>  EMP-INVALID       <span class="kw">VALUE</span> <span class="str">"T"</span>.
+
+       <span class="lvl-01">01</span>  WS-RESPONSE-CODE    <span class="kw">PIC</span> 9(<span class="num">2</span>) <span class="kw">VALUE</span> <span class="num">0</span>.
+           <span class="lvl-88">88</span>  RESP-OK           <span class="kw">VALUE</span> <span class="num">0</span>, <span class="num">4</span>.
+           <span class="lvl-88">88</span>  RESP-WARN         <span class="kw">VALUE</span> <span class="num">8</span>.
+           <span class="lvl-88">88</span>  RESP-FATAL        <span class="kw">VALUE</span> <span class="num">12</span> <span class="kw">THRU</span> <span class="num">99</span>.
+
+       <span class="kw">PROCEDURE DIVISION</span>.
+       0000-MAIN.
+           <span class="kw">DISPLAY</span> <span class="str">"=== M04P01 - Level Numbers Demo ==="</span>
+
+      <span class="com">*&gt; --- Show level 77 standalone items ---</span>
+           <span class="kw">DISPLAY</span> <span class="str">"77 LOOP-CTR  : "</span> WS-LOOP-CTR
+           <span class="kw">DISPLAY</span> <span class="str">"77 MAX-LIMIT : "</span> WS-MAX-LIMIT
+
+      <span class="com">*&gt; --- Show 01 group as a whole + sub-items ---</span>
+           <span class="kw">DISPLAY</span> <span class="str">"=== Employee 01 group ==="</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Whole record: "</span> WS-EMPLOYEE
+           <span class="kw">DISPLAY</span> <span class="str">"05 EMP-ID    : "</span> WS-EMP-ID
+           <span class="kw">DISPLAY</span> <span class="str">"05 EMP-NAME  : "</span> WS-EMP-NAME
+           <span class="kw">DISPLAY</span> <span class="str">"10 EMP-FIRST : "</span> WS-EMP-FIRST
+           <span class="kw">DISPLAY</span> <span class="str">"10 EMP-LAST  : "</span> WS-EMP-LAST
+           <span class="kw">DISPLAY</span> <span class="str">"05 EMP-DEPT  : "</span> WS-EMP-DEPT
+           <span class="kw">DISPLAY</span> <span class="str">"05 EMP-SALARY: "</span> WS-EMP-SALARY
+
+      <span class="com">*&gt; --- Use 88-level condition names ---</span>
+           <span class="kw">DISPLAY</span> <span class="str">"=== 88-Level Conditions ==="</span>
+           <span class="kw">IF</span> EMP-VALID
+               <span class="kw">DISPLAY</span> <span class="str">"Employee status valid (A or R)"</span>
+           <span class="kw">END-IF</span>
+
+           <span class="kw">IF</span> EMP-ACTIVE
+               <span class="kw">DISPLAY</span> <span class="str">"Employee is ACTIVE"</span>
+           <span class="kw">END-IF</span>
+
+           <span class="kw">IF</span> RESP-OK
+               <span class="kw">DISPLAY</span> <span class="str">"Response code OK (0 or 4)"</span>
+           <span class="kw">END-IF</span>
+
+      <span class="com">*&gt; --- SET 88 condition to TRUE - reverse direction ---</span>
+           <span class="kw">SET</span> EMP-RETIRED <span class="kw">TO TRUE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"After SET RETIRED TO TRUE, status: "</span>
+                   WS-EMPLOYEE-STATUS
+
+           <span class="kw">SET</span> RESP-FATAL <span class="kw">TO TRUE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"After SET RESP-FATAL TO TRUE, code: "</span>
+                   WS-RESPONSE-CODE
+           <span class="kw">DISPLAY</span> <span class="str">"(uses first value from VALUE 12 THRU 99 = 12)"</span>
+
+           <span class="kw">GOBACK</span>.
+       <span class="kw">END PROGRAM</span> M04P01-LEVELS.</pre>
+  </div>
+
+  <!-- Program 2 -->
+  <h3>📗 Program 2: M04P02_RENAMES.cbl</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">📄 M04P02_RENAMES.cbl</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 04 - Data Declaration & Level Numbers</span>
+      <span class="com">*&gt; Program: M04P02_RENAMES</span>
+      <span class="com">*&gt; Topics : 66 RENAMES, group vs elementary, JUST clause</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>.    M04P02-RENAMES.
+
+       <span class="kw">DATA DIVISION</span>.
+       <span class="kw">WORKING-STORAGE SECTION</span>.
+
+      <span class="com">*&gt; ---- Original employee record ----</span>
+       <span class="lvl-01">01</span>  WS-EMP-RECORD.
+           <span class="lvl-05">05</span>  WS-EMP-ID       <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="num">12345</span>.
+           <span class="lvl-05">05</span>  WS-EMP-FIRST    <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="str">"Linus"</span>.
+           <span class="lvl-05">05</span>  WS-EMP-LAST     <span class="kw">PIC</span> X(<span class="num">15</span>) <span class="kw">VALUE</span> <span class="str">"Torvalds"</span>.
+           <span class="lvl-05">05</span>  WS-EMP-DEPT     <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="str">"KERNEL"</span>.
+           <span class="lvl-05">05</span>  WS-EMP-SALARY   <span class="kw">PIC</span> 9(<span class="num">7</span>)V99 <span class="kw">VALUE</span> <span class="num">200000.00</span>.
+
+      <span class="com">*&gt; ---- 66-level RENAMES: alternate views ----</span>
+       <span class="lvl-66">66</span>  WS-EMP-NAME-FULL <span class="kw">RENAMES</span> WS-EMP-FIRST
+                                       <span class="kw">THRU</span> WS-EMP-LAST.
+       <span class="lvl-66">66</span>  WS-EMP-WORK-INFO <span class="kw">RENAMES</span> WS-EMP-DEPT
+                                       <span class="kw">THRU</span> WS-EMP-SALARY.
+
+      <span class="com">*&gt; ---- Demo of JUSTIFIED clause ----</span>
+       <span class="lvl-01">01</span>  WS-NORMAL-LEFT   <span class="kw">PIC</span> X(<span class="num">15</span>) <span class="kw">VALUE</span> <span class="str">"hello"</span>.
+       <span class="lvl-01">01</span>  WS-RIGHT-JUST    <span class="kw">PIC</span> X(<span class="num">15</span>)
+                                <span class="kw">JUSTIFIED RIGHT VALUE</span> <span class="str">"hello"</span>.
+
+       <span class="kw">PROCEDURE DIVISION</span>.
+       0000-MAIN.
+           <span class="kw">DISPLAY</span> <span class="str">"=== M04P02 - RENAMES & Attributes ==="</span>
+
+      <span class="com">*&gt; --- Show original record ---</span>
+           <span class="kw">DISPLAY</span> <span class="str">"--- Original record ---"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"WS-EMP-RECORD: "</span> WS-EMP-RECORD
+
+      <span class="com">*&gt; --- Show RENAMES groupings ---</span>
+           <span class="kw">DISPLAY</span> <span class="str">"--- RENAMES views ---"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"NAME-FULL : ["</span> WS-EMP-NAME-FULL <span class="str">"]"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"WORK-INFO : ["</span> WS-EMP-WORK-INFO <span class="str">"]"</span>
+
+      <span class="com">*&gt; --- Modify via RENAMES, see effect on original ---</span>
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-EMP-NAME-FULL
+           <span class="kw">DISPLAY</span> <span class="str">"After MOVE SPACES TO NAME-FULL:"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"  Original FIRST: ["</span> WS-EMP-FIRST <span class="str">"]"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"  Original LAST : ["</span> WS-EMP-LAST  <span class="str">"]"</span>
+
+      <span class="com">*&gt; --- Demo JUST RIGHT ---</span>
+           <span class="kw">DISPLAY</span> <span class="str">"--- JUSTIFIED clause ---"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Default left:  ["</span> WS-NORMAL-LEFT <span class="str">"]"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"JUST RIGHT  :  ["</span> WS-RIGHT-JUST  <span class="str">"]"</span>
+
+           <span class="kw">GOBACK</span>.
+       <span class="kw">END PROGRAM</span> M04P02-RENAMES.</pre>
+  </div>
+
+  <!-- Cumulative -->
+  <h3>🏆 Cumulative Program: M04C01_PAYROLL.cbl</h3>
+  <p>This builds on M03C01_REPORT (Customer Tier Report) and adds: deep hierarchy (01/05/10), level 77 counters, level 88 condition names with multi-value and range, level 66 RENAMES, attribute clauses.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">📄 M04C01_PAYROLL.cbl</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 04 - Data Declaration & Level Numbers (CUMULATIVE)</span>
+      <span class="com">*&gt; Program: M04C01_PAYROLL</span>
+      <span class="com">*&gt; Purpose: Payroll classification report</span>
+      <span class="com">*&gt; Cumul. : Combines M1 + M2 + M3 + M4:</span>
+      <span class="com">*&gt;   M1: Identification, terminology, group items</span>
+      <span class="com">*&gt;   M2: Figurative constants, ALL, mixed comments</span>
+      <span class="com">*&gt;   M3: All 4 divisions, sections in Procedure</span>
+      <span class="com">*&gt;   M4: Levels 01/05/10/66/77/88, RENAMES, attributes</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>.    M04C01-PAYROLL.
+       <span class="kw">AUTHOR</span>.        SENIOR-DEV.
+
+       <span class="kw">ENVIRONMENT DIVISION</span>.
+       <span class="kw">CONFIGURATION SECTION</span>.
+
+       <span class="kw">DATA DIVISION</span>.
+       <span class="kw">WORKING-STORAGE SECTION</span>.
+
+      <span class="com">*&gt; ---- Level 77: counters (M4 concept) ----</span>
+       <span class="lvl-77">77</span>  WS-LOW-COUNT      <span class="kw">PIC</span> 9(<span class="num">3</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="lvl-77">77</span>  WS-MID-COUNT      <span class="kw">PIC</span> 9(<span class="num">3</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="lvl-77">77</span>  WS-HIGH-COUNT     <span class="kw">PIC</span> 9(<span class="num">3</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+
+      <span class="com">*&gt; ---- Banner using ALL figurative (M2) ----</span>
+       <span class="lvl-01">01</span>  WS-EQ-LINE        <span class="kw">PIC</span> X(<span class="num">60</span>) <span class="kw">VALUE</span> <span class="kw">ALL</span> <span class="str">"="</span>.
+       <span class="lvl-01">01</span>  WS-DASH-LINE      <span class="kw">PIC</span> X(<span class="num">60</span>) <span class="kw">VALUE</span> <span class="kw">ALL</span> <span class="str">"-"</span>.
+       <span class="lvl-01">01</span>  WS-TITLE          <span class="kw">PIC</span> X(<span class="num">60</span>)
+           <span class="kw">VALUE</span> <span class="str">"   PAYROLL CLASSIFICATION REPORT - M04 CUMULATIVE"</span>.
+
+      <span class="com">*&gt; ---- Employee 1: deep hierarchy (M4 concept) ----</span>
+       <span class="lvl-01">01</span>  WS-EMP-1.
+           <span class="lvl-05">05</span>  E1-ID         <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="num">10001</span>.
+           <span class="lvl-05">05</span>  E1-NAME.
+               <span class="lvl-10">10</span>  E1-FIRST  <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="str">"Grace"</span>.
+               <span class="lvl-10">10</span>  E1-LAST   <span class="kw">PIC</span> X(<span class="num">12</span>) <span class="kw">VALUE</span> <span class="str">"Hopper"</span>.
+           <span class="lvl-05">05</span>  E1-SALARY     <span class="kw">PIC</span> 9(<span class="num">6</span>) <span class="kw">VALUE</span> <span class="num">125000</span>.
+
+       <span class="lvl-01">01</span>  WS-EMP-2.
+           <span class="lvl-05">05</span>  E2-ID         <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="num">10002</span>.
+           <span class="lvl-05">05</span>  E2-NAME.
+               <span class="lvl-10">10</span>  E2-FIRST  <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="str">"Alan"</span>.
+               <span class="lvl-10">10</span>  E2-LAST   <span class="kw">PIC</span> X(<span class="num">12</span>) <span class="kw">VALUE</span> <span class="str">"Turing"</span>.
+           <span class="lvl-05">05</span>  E2-SALARY     <span class="kw">PIC</span> 9(<span class="num">6</span>) <span class="kw">VALUE</span> <span class="num">85000</span>.
+
+       <span class="lvl-01">01</span>  WS-EMP-3.
+           <span class="lvl-05">05</span>  E3-ID         <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="num">10003</span>.
+           <span class="lvl-05">05</span>  E3-NAME.
+               <span class="lvl-10">10</span>  E3-FIRST  <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="str">"Linus"</span>.
+               <span class="lvl-10">10</span>  E3-LAST   <span class="kw">PIC</span> X(<span class="num">12</span>) <span class="kw">VALUE</span> <span class="str">"Torvalds"</span>.
+           <span class="lvl-05">05</span>  E3-SALARY     <span class="kw">PIC</span> 9(<span class="num">6</span>) <span class="kw">VALUE</span> <span class="num">200000</span>.
+
+       <span class="lvl-01">01</span>  WS-EMP-4.
+           <span class="lvl-05">05</span>  E4-ID         <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="num">10004</span>.
+           <span class="lvl-05">05</span>  E4-NAME.
+               <span class="lvl-10">10</span>  E4-FIRST  <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="str">"Ada"</span>.
+               <span class="lvl-10">10</span>  E4-LAST   <span class="kw">PIC</span> X(<span class="num">12</span>) <span class="kw">VALUE</span> <span class="str">"Lovelace"</span>.
+           <span class="lvl-05">05</span>  E4-SALARY     <span class="kw">PIC</span> 9(<span class="num">6</span>) <span class="kw">VALUE</span> <span class="num">45000</span>.
+
+      <span class="com">*&gt; ---- Currently-being-classified employee ----</span>
+       <span class="lvl-01">01</span>  WS-CURRENT.
+           <span class="lvl-05">05</span>  WS-CURR-ID      <span class="kw">PIC</span> 9(<span class="num">5</span>).
+           <span class="lvl-05">05</span>  WS-CURR-FIRST   <span class="kw">PIC</span> X(<span class="num">10</span>).
+           <span class="lvl-05">05</span>  WS-CURR-LAST    <span class="kw">PIC</span> X(<span class="num">12</span>).
+           <span class="lvl-05">05</span>  WS-CURR-SALARY  <span class="kw">PIC</span> 9(<span class="num">6</span>).
+
+      <span class="com">*&gt; ---- 66-level RENAMES (M4 concept!) ----</span>
+       <span class="lvl-66">66</span>  WS-CURR-FULLNAME <span class="kw">RENAMES</span> WS-CURR-FIRST
+                                     <span class="kw">THRU</span> WS-CURR-LAST.
+
+      <span class="com">*&gt; ---- 88-level salary brackets (M4 concept!) ----</span>
+       <span class="lvl-01">01</span>  WS-SALARY-BRACKET   <span class="kw">PIC</span> 9(<span class="num">6</span>).
+           <span class="lvl-88">88</span>  SAL-LOW           <span class="kw">VALUE</span> <span class="num">0</span>            <span class="kw">THRU</span>  <span class="num">59999</span>.
+           <span class="lvl-88">88</span>  SAL-MID           <span class="kw">VALUE</span> <span class="num">60000</span>        <span class="kw">THRU</span> <span class="num">149999</span>.
+           <span class="lvl-88">88</span>  SAL-HIGH          <span class="kw">VALUE</span> <span class="num">150000</span>       <span class="kw">THRU</span> <span class="num">999999</span>.
+
+       <span class="kw">PROCEDURE DIVISION</span>.
+
+      <span class="com">*&gt; ==== Main control section (M3 concept) ====</span>
+       MAIN-CONTROL <span class="kw">SECTION</span>.
+       0000-DRIVER.
+           <span class="kw">PERFORM</span> 1000-PRINT-HEADER
+           <span class="kw">PERFORM</span> 2000-PROCESS-EMPLOYEES
+           <span class="kw">PERFORM</span> 3000-PRINT-SUMMARY
+           <span class="kw">GOBACK</span>.
+
+      <span class="com">*&gt; ==== Presentation section ====</span>
+       PRESENTATION-LOGIC <span class="kw">SECTION</span>.
+       1000-PRINT-HEADER.
+           <span class="kw">DISPLAY</span> WS-EQ-LINE
+           <span class="kw">DISPLAY</span> WS-TITLE
+           <span class="kw">DISPLAY</span> WS-EQ-LINE
+           <span class="kw">DISPLAY</span> <span class="str">" "</span>
+           <span class="kw">DISPLAY</span> <span class="str">"  ID    Full Name           Salary    Bracket"</span>
+           <span class="kw">DISPLAY</span> WS-DASH-LINE.
+
+      <span class="com">*&gt; ==== Processing section ====</span>
+       PROCESSING-LOGIC <span class="kw">SECTION</span>.
+       2000-PROCESS-EMPLOYEES.
+      <span class="com">*&gt;     Move each employee into WS-CURRENT, classify</span>
+           <span class="kw">MOVE</span> WS-EMP-1 <span class="kw">TO</span> WS-CURRENT
+           <span class="kw">PERFORM</span> 2100-CLASSIFY-EMPLOYEE
+
+           <span class="kw">MOVE</span> WS-EMP-2 <span class="kw">TO</span> WS-CURRENT
+           <span class="kw">PERFORM</span> 2100-CLASSIFY-EMPLOYEE
+
+           <span class="kw">MOVE</span> WS-EMP-3 <span class="kw">TO</span> WS-CURRENT
+           <span class="kw">PERFORM</span> 2100-CLASSIFY-EMPLOYEE
+
+           <span class="kw">MOVE</span> WS-EMP-4 <span class="kw">TO</span> WS-CURRENT
+           <span class="kw">PERFORM</span> 2100-CLASSIFY-EMPLOYEE.
+
+       2100-CLASSIFY-EMPLOYEE.
+      <span class="com">*&gt;     Set 88-level: assign salary to bracket field</span>
+           <span class="kw">MOVE</span> WS-CURR-SALARY <span class="kw">TO</span> WS-SALARY-BRACKET
+
+      <span class="com">*&gt;     Determine bracket using 88 names (M4 concept)</span>
+           <span class="kw">IF</span> SAL-LOW
+               <span class="kw">DISPLAY</span> <span class="str">"  "</span> WS-CURR-ID <span class="str">"  "</span>
+                       WS-CURR-FULLNAME    <span class="str">" "</span>
+                       WS-CURR-SALARY      <span class="str">"   LOW"</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-LOW-COUNT
+           <span class="kw">END-IF</span>
+
+           <span class="kw">IF</span> SAL-MID
+               <span class="kw">DISPLAY</span> <span class="str">"  "</span> WS-CURR-ID <span class="str">"  "</span>
+                       WS-CURR-FULLNAME    <span class="str">" "</span>
+                       WS-CURR-SALARY      <span class="str">"   MID"</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-MID-COUNT
+           <span class="kw">END-IF</span>
+
+           <span class="kw">IF</span> SAL-HIGH
+               <span class="kw">DISPLAY</span> <span class="str">"  "</span> WS-CURR-ID <span class="str">"  "</span>
+                       WS-CURR-FULLNAME    <span class="str">" "</span>
+                       WS-CURR-SALARY      <span class="str">"   HIGH"</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-HIGH-COUNT
+           <span class="kw">END-IF</span>.
+
+      <span class="com">*&gt; ==== Summary section ====</span>
+       SUMMARY-LOGIC <span class="kw">SECTION</span>.
+       3000-PRINT-SUMMARY.
+           <span class="kw">DISPLAY</span> WS-DASH-LINE
+           <span class="kw">DISPLAY</span> <span class="str">"  Bracket totals:"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"    LOW  ($0      - $59,999) : "</span> WS-LOW-COUNT
+           <span class="kw">DISPLAY</span> <span class="str">"    MID  ($60K    - $149,999): "</span> WS-MID-COUNT
+           <span class="kw">DISPLAY</span> <span class="str">"    HIGH ($150K   - $999,999): "</span> WS-HIGH-COUNT
+           <span class="kw">DISPLAY</span> WS-EQ-LINE
+           <span class="kw">DISPLAY</span> <span class="str">"  M04 cumulative demo complete."</span>
+           <span class="kw">DISPLAY</span> WS-EQ-LINE.
+
+       <span class="kw">END PROGRAM</span> M04C01-PAYROLL.</pre>
+  </div>
+
+  <h3>🖥️ Verified Output</h3>
+
+  <div class="callout warn">
+    <strong>JUSTIFIED gotcha discovered while testing:</strong> In GnuCOBOL (and several other compilers), the <code class="inline">JUSTIFIED RIGHT</code> clause does NOT apply to the initial <code class="inline">VALUE</code> assignment — only to subsequent <code class="inline">MOVE</code> statements. So <code class="inline">PIC X(15) JUSTIFIED RIGHT VALUE "hello"</code> stores "hello          " left-aligned. After a <code class="inline">MOVE "hello" TO field</code>, you get "          hello" right-aligned. <em>This is the kind of compiler-specific quirk senior interviewers love to ask about.</em>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M04C01_PAYROLL OUTPUT (verified)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>============================================================
+   PAYROLL CLASSIFICATION REPORT - M04 CUMULATIVE
+============================================================
+ 
+  ID    Full Name           Salary    Bracket
+------------------------------------------------------------
+  10001  Grace     Hopper       125000   MID
+  10002  Alan      Turing       085000   MID
+  10003  Linus     Torvalds     200000   HIGH
+  10004  Ada       Lovelace     045000   LOW
+------------------------------------------------------------
+  Bracket totals:
+    LOW  ($0      - $59,999) : 001
+    MID  ($60K    - $149,999): 002
+    HIGH ($150K   - $999,999): 001
+============================================================
+  M04 cumulative demo complete.
+============================================================</pre>
+  </div>
+</section>
+
+<!-- ============= 12. INTERVIEW QUESTIONS ============= -->
+<section class="reveal" id="interview">
+  <span class="section-tag">// 12. INTERVIEW DRILL</span>
+  <h2>Module 4 <span class="highlight">Interview Questions</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q1. Valid level number ranges?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> 01-49 for hierarchical structures (01 root, 02-49 subordinates). Plus three special: 66 (RENAMES), 77 (standalone elementary), 88 (condition names).</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q2. 01 vs 77?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Both declare standalone elementary items. 01 can additionally be a group. 77 cannot have subordinates EVER. 77 placed conventionally before 01 items in WS. Modern style increasingly uses 01 for everything.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q3. Group vs elementary?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Group has subordinates, no PIC, treated as alphanumeric when used whole. Elementary has PIC, no subordinates, type defined by PIC. Can't do arithmetic on groups.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>Q4. RENAMES vs REDEFINES?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> RENAMES (level 66) creates an alternate grouping of contiguous existing fields — placed at end of the 01 group. REDEFINES overlays a different declaration on existing memory, allowing different type/structure interpretation. REDEFINES is far more common.</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>Q5. What is 88-level?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Condition name. Boolean alias for one or more values of the parent field. Makes <code class="inline">IF EMP-VALID</code> equivalent to <code class="inline">IF WS-STATUS = "A" OR "P"</code>. Use SET name TO TRUE for reverse direction.</p>
+    </div>
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>Q6. Why use 05, 10, 15 instead of 02, 03, 04?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Industry convention. Allows insertion of intermediate levels (06, 07, 08) without renumbering. Better visual hierarchy. The actual numbers don't matter functionally — only relative ordering.</p>
+    </div>
+    <div class="card" style="--accent: #ff66b3;">
+      <h4>Q7. Where can level 77 NOT be used?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> FILE SECTION. 77 is only valid in WORKING-STORAGE, LOCAL-STORAGE, and LINKAGE SECTION. File records always need group structure, so 77 is forbidden.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q8. What is GLOBAL clause?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Makes a data item in an outer program visible to nested programs. Without GLOBAL, each nested program has private storage. Outer item only — inner can't expose to outer.</p>
+    </div>
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q9. Can RENAMES rename across non-contiguous fields?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> No. The fields named in RENAMES THRU must be contiguous in memory. Also can't rename items containing OCCURS, can't rename 01/77/88/66 levels.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q10. SET 88-name TO TRUE — what value gets assigned?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> The FIRST value listed in the VALUE clause. So <code class="inline">88 X VALUE 5, 7, 9</code> with <code class="inline">SET X TO TRUE</code> stores 5 in the parent. For ranges (VALUE 12 THRU 99), it stores 12.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 13. SUMMARY ============= -->
+<section class="reveal" id="summary">
+  <span class="section-tag">// 13. MODULE SUMMARY</span>
+  <h2>What You <span class="highlight">Locked In</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>📊 Level System</h4>
+      <p>01 (root), 02-49 (children), 66 (RENAMES), 77 (standalone elementary), 88 (condition names). Convention uses 05, 10, 15 for hierarchy.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>📦 Group vs Elementary</h4>
+      <p>Group = has children, no PIC, treated as alphanumeric. Elementary = has PIC, no children, typed by PIC. Group memory = sum of children.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>🎯 Special Levels</h4>
+      <p>66 RENAMES = alternate grouping of contiguous fields. 77 = standalone elementary (not in FILE SECTION). 88 = condition names with VALUE/THRU.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>🌐 GLOBAL & Attributes</h4>
+      <p>GLOBAL = expose outer data to nested programs. Attributes: PIC, USAGE, VALUE, JUST, BLANK WHEN ZERO, SIGN, SYNC, OCCURS, REDEFINES, RENAMES, EXTERNAL.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Coming up — Module 05:</strong> Picture Clause & Data Types. We finally dive deep into the heart of COBOL data — the PIC clause. Numeric, alphanumeric, alphabetic, numeric edited types. Sign handling. Justified. Editing characters. Dynamic-length fields. By the end, you'll be able to write a PIC clause for any business requirement.
+  </div>
+</section>
+
+<div style="max-width:1100px; margin:0 auto; padding: 0 2rem;">
+  <div class="module-nav">
+    <a href="module-03-divisions.html">
+      <span class="nav-label">← Previous</span>
+      <span class="nav-title">Module 03: Four Divisions</span>
+    </a>
+    <a href="module-05-picture.html" class="next">
+      <span class="nav-label">Next →</span>
+      <span class="nav-title">Module 05: Picture Clause</span>
+    </a>
+  </div>
+</div>
+
+<footer>
+  <p>🎯 Module 04 complete · Mainframe Mastery · Senior Track</p>
+</footer>
+
+<script src="../js/main.js"></script>
+</body>
+</html>

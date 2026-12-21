@@ -1,0 +1,666 @@
+{
+  "module": 13,
+  "slug": "module-13-dfsort.html",
+  "title": "DFSORT Fundamentals",
+  "hero_title": [
+    "DFSORT",
+    "Fundamentals"
+  ],
+  "subtitle": "Select records, define byte-level keys, merge ordered inputs and verify each layout that reaches the output.",
+  "objectives": [
+    "Identify the program, DD bindings and control statements for a direct IBM DFSORT call.",
+    "Select the correct SORT, MERGE or COPY operation and trace fixed or variable record positions.",
+    "Specify character and numeric keys, tie behavior, pre-sort record builds and output layouts.",
+    "Reconcile equal-key summaries and preserve rows when the application requires full duplicate evidence.",
+    "Connect the utility outcomes to the ordered review of the COBOL banking fixture."
+  ],
+  "sections": [
+    {
+      "id": "choose-operation",
+      "title": "Choose SORT, MERGE or COPY",
+      "source_ids": [
+        "overview",
+        "control"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "These three operations move records through different paths under IBM DFSORT. SORT establishes an order for records whose inputs can arrive in arbitrary sequence. MERGE interleaves input streams that are already in the required key order. COPY retains input sequence while optionally selecting or reshaping records. Choose the operation from the input guarantee and the output contract. The same utility entry point can execute any of the three, with the operation defined in its control statements."
+        },
+        {
+          "type": "p",
+          "text": "J13P01 sorts six account-detail rows after selecting five of them. J13P02 merges two independently ordered three-row streams and computes four location summaries. J13C01 copies a training fixture in arrival order and then sorts a separate review view. Each job uses a different definition of a correct record count. Start by predicting whether every row must remain visible, then name the controls you expect to change that count."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Operation",
+            "Input contract",
+            "Typical evidence"
+          ],
+          "rows": [
+            [
+              "SORT",
+              "Input can be unordered",
+              "Each output key is in sequence"
+            ],
+            [
+              "MERGE",
+              "Each input is already in the same key order",
+              "Each input retains its order as rows interleave"
+            ],
+            [
+              "COPY",
+              "Input sequence is meaningful or can pass through",
+              "Record membership and sequence reflect only explicit controls"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "A common design error is to choose MERGE because two data sets exist. If either input is unordered, first establish a verified sort order for each stream or concatenate the compatible inputs and sort the combined population. Another error is sorting an already ordered stream when the actual task is just retaining matching rows. COPY expresses the latter contract directly and uses no sort keys."
+        }
+      ]
+    },
+    {
+      "id": "dd-contract",
+      "title": "Bind records and controls to the right DDs",
+      "source_ids": [
+        "direct",
+        "dd",
+        "in-stream"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The teaching jobs use EXEC PGM=SORT, an entry name that must resolve to IBM DFSORT at your installation. The same entry name can resolve to a different sort product at another site. Apply the approved training job card and check the actual product in its message output before assuming that a DFSORT option, default or diagnostic code applies. Utilities discussed in Module 12 have different interfaces, even when they all copy records."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "DD",
+            "Direct call role"
+          ],
+          "rows": [
+            [
+              "SORTIN",
+              "Sort or copy input"
+            ],
+            [
+              "SORTINnn",
+              "One numbered input for each merge stream"
+            ],
+            [
+              "SYSIN",
+              "DFSORT control statements"
+            ],
+            [
+              "SORTOUT",
+              "Result stream for these three jobs"
+            ],
+            [
+              "SYSOUT",
+              "DFSORT diagnostics on the usual direct-call DD"
+            ],
+            [
+              "SORTWKnn",
+              "Optional explicitly allocated sort work data sets when required"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The jobs supply small fixtures with SORTIN DD * or numbered DD * forms. Their input-stream records occupy the usual 80-byte teaching transport. The meaningful prefixes have widths of sixteen, eight or twenty-eight bytes. SYSIN DD * opens a separate stream of commands. Its delimiter terminates that data, while the same marker following SORTIN terminates the fixture. Read the DD name before deciding whether a record is data or utility syntax."
+        },
+        {
+          "type": "p",
+          "text": "A spool member named SORTOUT holds data in these exercises. The neighboring SYSOUT member holds messages and is not the record comparison target. In production a named SORTOUT can be passed or cataloged with an explicit layout and lifetime. The operation, payload width, destination and evidence to inspect each need their own description."
+        }
+      ]
+    },
+    {
+      "id": "record-coordinates",
+      "title": "Measure positions, lengths and record boundaries",
+      "source_ids": [
+        "positions",
+        "dd"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "DFSORT positions are one-based byte offsets. Write the offset, width, format and sort direction next to each key. For ordinary fixed records position 1 addresses the first payload byte. For variable records with a standard four-byte record descriptor word, positions 1 through 4 are the RDW and the payload begins at 5. The third payload byte is therefore position 3 on FB and position 7 on VB. Use the utility’s record layout, not a text viewer’s interpretation of a header or a wrapped line."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Field",
+            "J13P01 source start",
+            "Width",
+            "End"
+          ],
+          "rows": [
+            [
+              "Account",
+              "1",
+              "5",
+              "5"
+            ],
+            [
+              "Amount",
+              "6",
+              "6",
+              "11"
+            ],
+            [
+              "Status",
+              "12",
+              "1",
+              "12"
+            ],
+            [
+              "Reference",
+              "13",
+              "4",
+              "16"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "In a fixed stream with transport padding, the padded part is physically present. A control that reads past the last meaningful field can still find blanks and return a plausible-looking but wrong result. Bad data can instead cause a conversion or invalid numeric field problem when a control interprets the wrong bytes as zoned decimal. Count occupied bytes directly and retain a labelled example for every layout."
+        },
+        {
+          "type": "p",
+          "text": "VB poses a different issue. A position may be valid for a long row and missing from a shorter row. Check the minimum record length against the ending byte of each field used by selection, sorting or summation. Review the applicable short-record options with the data owner when records do not all contain the same key. A policy to tolerate shorter records can change which rows can be compared."
+        }
+      ]
+    },
+    {
+      "id": "key-types",
+      "title": "Match the key format to the stored bytes",
+      "source_ids": [
+        "formats",
+        "allowed"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use CH for a character key such as a five-digit account identifier, where leading zeros form part of the representation and range comparisons follow the collating sequence. Digit-only fields with equal width and leading zeros happen to sort in their numeric order under the normal digit sequence. This property does not make character comparison suitable for signed, blank-filled or variable-width amounts. Read the data definition alongside sample bytes before selecting a format."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Code",
+            "Storage interpretation",
+            "Example use"
+          ],
+          "rows": [
+            [
+              "CH",
+              "Character bytes",
+              "Code or fixed-width identifier"
+            ],
+            [
+              "ZD",
+              "Zoned decimal",
+              "COBOL DISPLAY digit layout, matching sign convention"
+            ],
+            [
+              "PD",
+              "Packed decimal",
+              "COMP-3 numeric field"
+            ],
+            [
+              "BI",
+              "Unsigned binary",
+              "Unsigned binary counter with the matching width"
+            ],
+            [
+              "FI",
+              "Signed fixed-point binary",
+              "Signed binary value with the matching width"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "A display amount in the J13P01 input occupies six zoned bytes. A COMP-3 replacement would use different storage and would move every field that follows. For example a signed seven-digit COMP-3 value uses four bytes. Sorting the packed bytes as CH does not specify decimal sign and digit interpretation. Identify both format and length from the actual record contract, especially when a COBOL picture includes an implied decimal point or a separate sign."
+        },
+        {
+          "type": "p",
+          "text": "A decimal scale is also part of that contract. Sorting or summing a raw integer field does not establish what units the digits represent. If six digits are cents in one feed and whole units in a second feed, the same ZD format cannot make the values comparable without conversion. The two merge inputs in J13P02 use the same five-digit unit quantity."
+        }
+      ]
+    },
+    {
+      "id": "evaluate-keys",
+      "title": "Work through keys in priority order",
+      "source_ids": [
+        "sort-fields",
+        "option"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A SORT field group specifies position, length, format and direction. The first field is the major key. When two records tie there, DFSORT consults the second. It consults the third only when the first two tie. In J13P01 the working layout puts account at 7 for five bytes, amount at 1 for six and reference at 12 for four. Its key order is ascending account, descending amount within an account, then ascending reference within that amount."
+        },
+        {
+          "type": "code",
+          "title": "Sort specification on the 15-byte working record",
+          "text": "  SORT FIELDS=(7,5,CH,A,1,6,ZD,D,12,4,CH,A)"
+        },
+        {
+          "type": "p",
+          "text": "Example records R102 and R101 have the same account and amount. Although R102 arrived first, the final key makes R101 first. If the reference key is omitted, these rows compare equal for the sort. OPTION EQUALS requests preservation of input sequence among full-key ties in a sort. NOEQUALS permits equal keys to appear in an unspecified relative order. The supplied account job uses explicit reference comparison for its only expected tie."
+        },
+        {
+          "type": "p",
+          "text": "A tie policy has to match the business domain. Use a meaningful deterministic secondary key when ordered output needs an independent repeatable ordering. Use original sequence when arrival order is part of the rule, and preserve or record what that original sequence was if input is later combined or replayed. Equal keys are distinct rows until the utility receives a control such as SUM that reduces their group."
+        }
+      ]
+    },
+    {
+      "id": "selection",
+      "title": "Select rows against the original input layout",
+      "source_ids": [
+        "processing",
+        "control"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "INCLUDE keeps records whose condition is true. OMIT removes records whose condition is true and passes the other records onward. Use the one that communicates the intended rule plainly. A test can compare a typed field with a literal or with another field. The positive rule in J13P01 is status Y at original byte 12. An OMIT test on status N would behave the same for this limited fixture, but a new status X would be kept by that OMIT and rejected by the original INCLUDE."
+        },
+        {
+          "type": "code",
+          "title": "Preferred positive condition for the supplied fixture",
+          "text": "  INCLUDE COND=(12,1,CH,EQ,C'Y')"
+        },
+        {
+          "type": "p",
+          "text": "Selection at the main INCLUDE or OMIT stage happens before INREC. Put tests against the source layout even when a following INREC moves or removes the tested field. Moving a line within SYSIN does not move its execution stage. In the lab the equivalent working position 12 is the first byte of the reference. Testing it for Y would miss every supplied row because every reference begins with R."
+        },
+        {
+          "type": "p",
+          "text": "Predict both sides of the selection. With six input rows and one explicit N, the expected output count is five. If a run yields zero rows, check input binding, code page, field length, shifted offsets and the selection rule before adjusting the return-code gate. A technically correct condition can be a business defect if it discards records meant to be examined or reconciled."
+        }
+      ]
+    },
+    {
+      "id": "working-layout",
+      "title": "Use INREC to build the working record",
+      "source_ids": [
+        "processing",
+        "reformat"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "INREC BUILD constructs a record for downstream utility operations. Its source coordinates refer to the input as it exists after selection. J13P01 copies amount, account and reference in that order. The input had the account ahead of the amount and a status between the amount and reference. Concatenating the three slices produces a 15-byte working record that no longer contains the status or input-stream padding."
+        },
+        {
+          "type": "code",
+          "title": "Working record build",
+          "text": "  INREC BUILD=(6,6,1,5,13,4)"
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Slice requested",
+            "Destination bytes",
+            "Use downstream"
+          ],
+          "rows": [
+            [
+              "6,6",
+              "1–6",
+              "Descending ZD amount"
+            ],
+            [
+              "1,5",
+              "7–11",
+              "Ascending CH account"
+            ],
+            [
+              "13,4",
+              "12–15",
+              "Ascending CH reference tie-break"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Draw the resulting destinations left to right and check their lengths by addition. Then derive SORT and SUM positions from that new record. A draft that still uses position 1 for account comparison will sort the amount bytes as CH instead. That incorrect result can look ordered when a fixture happens to group accounts by amount anyway. Use rows that distinguish the alternative orders, and include ties that prove the intended secondary and tertiary keys."
+        },
+        {
+          "type": "p",
+          "text": "Use INREC to drop unnecessary working bytes only when the output never needs them or the original remains available through another path. Shrinking fields before the sort can reduce the working record. It cannot preserve a source field that the build left out. For a low-risk layout investigation, keep an unchanged raw fixture and change one mapping at a time so that the first differing byte tells you which stage to inspect."
+        }
+      ]
+    },
+    {
+      "id": "output-layout",
+      "title": "Build and verify the exported layout",
+      "source_ids": [
+        "processing",
+        "reformat",
+        "solrf"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "OUTREC runs after the main sort, merge, summary or copy operation. In KEYMAP it reads the 15-byte working layout and prints account first, inserts a blank, prints amount, inserts another blank and prints reference. The two inserted constants consume bytes in the result. The output is seventeen characters, with the account at 1 through 5, a separator at 6, amount at 7 through 12, another separator at 13 and reference at 14 through 17."
+        },
+        {
+          "type": "code",
+          "title": "Result build on the sorted work record",
+          "text": "  OUTREC BUILD=(7,5,C' ',1,6,C' ',12,4)"
+        },
+        {
+          "type": "p",
+          "text": "Write the new LRECL explicitly when a downstream reader relies on it. DFSORT can infer a reformatted length under suitable options when the output has no defined LRECL. Coding a matching fixed output width in the lab makes the byte contract visible. If the actual result length differs from the declared output when controls or operands change, the outcomes can include padding, truncation or termination depending on the applicable options and record types."
+        },
+        {
+          "type": "p",
+          "text": "The little reports from KEYMAP and COMBINE are convenient to view on spool and use different layouts from their inputs. A spool viewer or text export can show presentation spacing or omit trailing blanks. Compare the logical records in the proper DD and check widths from the actual layout or allocation evidence. Keep payload comparisons separate from pages containing JES messages or utility statistics."
+        }
+      ]
+    },
+    {
+      "id": "merge-streams",
+      "title": "Merge streams with the same key contract",
+      "source_ids": [
+        "merge",
+        "merge-dd",
+        "overview"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A merge reads the front record from each ordered input and advances the stream with the next key in the requested order. It relies on each stream staying in that order from beginning to end. In J13P02 source 01 contains A01, A03 and B02, and source 02 contains A01, A02 and B02. Both supply the same three-byte ascending location key. Their detail populations share two keys. Without SUM the interleaved output would therefore contain six records."
+        },
+        {
+          "type": "code",
+          "title": "Select the already ordered key",
+          "text": "  MERGE FIELDS=(1,3,CH,A)"
+        },
+        {
+          "type": "p",
+          "text": "Bind each source to a numbered SORTINnn DD so the merge utility sees independent inputs. Concatenating both with one unnamed follow-on DD creates one input stream, where the boundary can violate the ordering that was true only inside the original pieces. Check matching fixed record lengths, record formats, key types, key directions and producer version. Merge does not use sort work DDs the way a sort uses them."
+        },
+        {
+          "type": "p",
+          "text": "An out-of-sequence merge message is about the order of the inputs under the controls actually in force. An input sorted by a character version of a field can violate a requested numeric ordering, particularly with negative amounts. An ascending producer cannot simply feed a descending merge. Locate the failing input and compare positions and formats against its producing job before interpreting the output."
+        }
+      ]
+    },
+    {
+      "id": "summarize",
+      "title": "Sum groups and account for every row",
+      "source_ids": [
+        "sum",
+        "option",
+        "overflow"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "SUM identifies one or more numeric fields to add when records compare equal on the full sort or merge key. DFSORT normally places the sum in one surviving row and removes the other matching record. A non-key field from that surviving row is not a second summary. In the inventory lab each result contains only the shared location key and its quantity, so consumers do not mistake a retained detail attribute for a group-level fact."
+        },
+        {
+          "type": "code",
+          "title": "Accumulate quantities after identifying the merge key",
+          "text": "  OPTION ZDPRINT\n  MERGE FIELDS=(1,3,CH,A)\n  SUM FIELDS=(4,5,ZD)"
+        },
+        {
+          "type": "p",
+          "text": "The two A01 quantities are 12 and 8, which yield 20. B02 contributes 20 and 5, which yield 25. A02 and A03 keep their single inputs, 40 and 7. Source quantities total 39 plus 53, and the four output amounts total 92. ZDPRINT makes positive summed zoned fields printable as digits, which matters when the output build copies the field as raw bytes instead of applying a separate numeric edit."
+        },
+        {
+          "type": "p",
+          "text": "Account for overflow before using a grouped output. A five-digit field cannot hold 100000. When a pair overflows and controls let DFSORT continue, the pair can remain unchanged and the group may still produce several rows. Check the overflow message and the applicable OVFLO policy. Widen the working numeric field with explicit conversion before SUM when the expected maximum exceeds the input field capacity."
+        }
+      ]
+    },
+    {
+      "id": "duplicate-policy",
+      "title": "Choose a deliberate duplicate policy",
+      "source_ids": [
+        "sum",
+        "option"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Duplicate is a business definition. SUM FIELDS=NONE reduces each group of equal sort or merge keys to one record. It compares key fields, so the removed rows can contain different amounts, descriptions or provenance. OPTION EQUALS can preserve sequence among all equal keys when the sort keeps all rows. For a sort using SUM FIELDS=NONE and EQUALS with supported processing, the first equal record is kept. This is useful only when the application authorizes first-wins handling."
+        },
+        {
+          "type": "p",
+          "text": "The COBOL banking contract is different. Every repeated transaction-ID row is rejected. A one-row-per-key transformation on the incoming feed could give the application a solitary valid-looking transaction for an ID that must be rejected as a group. Keeping just the deposit from the two supplied rows for ID 00000008 would hide the withdrawal evidence, even though the detail records are different."
+        },
+        {
+          "type": "p",
+          "text": "Use sorted adjacency to examine a group while retaining all members. Keep occurrence counts and original sequence when they drive application diagnostics. A summary for a supervisor can be derived from the immutable original or a verified working copy, with its counts documented separately. The sorted training view in J13C01 has twelve records, with both records on the repeated key in relative arrival order. The duplicate detail remains available for the later Module 17 reconciliation design."
+        }
+      ]
+    },
+    {
+      "id": "copy-and-stage",
+      "title": "Stage a copy with an explicit width and lifetime",
+      "source_ids": [
+        "control",
+        "reformat"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "OPTION COPY selects a copy without a sort key and preserves record order. Selection and formatting controls can still change the output membership or record layout, so a copy is only byte-preserving for the bytes you actually retain. COPYRAW builds each staged record from positions 1 through 28 of the known input payload. Those fields are part of the COBOL fixture, while columns 29 through 80 are input transport padding in this self-contained deck."
+        },
+        {
+          "type": "code",
+          "title": "The copy controls in J13C01",
+          "text": "  OPTION COPY\n  OUTREC BUILD=(1,28)"
+        },
+        {
+          "type": "p",
+          "text": "The job writes the normalized fixture to a new passed data set and specifies FB28 for the next input. It gates ORDER on COPYRAW.RC = 0. ORDER reads that same job-local data set with a final DELETE disposition and sorts by transaction ID. The two operations prove different things. The first stage retains all input rows in sequence and sets the contract. The second changes sequence while retaining the same payload bytes."
+        },
+        {
+          "type": "p",
+          "text": "Do not apply the prefix rule blindly to a new received source. A stream can include a payload over 28 bytes, a short line, an unexpected code page or trailing information that must remain evidence. Check the incoming logical width and encoding before a transformation can mask the error. Preserve the original and record any normalization policy as part of the measured handoff."
+        }
+      ]
+    },
+    {
+      "id": "verify-sort",
+      "title": "Verify the run, allocation and counts independently",
+      "source_ids": [
+        "return-codes",
+        "record-cts",
+        "overflow",
+        "direct",
+        "option"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start at the specific step. Check that conversion processed the intended program and DDs, allocation provided the expected data sets, and the utility obtained the expected input and control data. Read the DFSORT message stream for the operation, keys, selected processing technique and record counts when present. In the normal training run compare KEYMAP six in and five out, COMBINE six in and four out, and both bank steps twelve in and twelve out."
+        },
+        {
+          "type": "p",
+          "text": "Read the completion code together with the other evidence. DFSORT RC 0 is a successful utility completion, while RC 4 can accompany a documented condition such as an empty output policy or a summary overflow policy. A utility RC 4 has a different contract from the banking program RC 4. For the current labs check the actual output width and counts. If a later step is bypassed, find the prerequisite result before investigating its missing output."
+        },
+        {
+          "type": "p",
+          "text": "Sort work allocation depends on the product, settings, techniques and input size. The keyed sort steps request dynamic work, which can remain unused when the small fixture fits in storage. An allocation problem can refer to work, data or spool resources, so find the DD or resource named in the first relevant message. A rerun should retain the original fixture and avoid consuming an unverified or leftover data set with a similar name."
+        }
+      ]
+    },
+    {
+      "id": "bank-review",
+      "title": "Connect the ordered view to the banking capstone",
+      "source_ids": [
+        "sort-fields",
+        "option",
+        "sum"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The cumulative example takes the twelve records from the COBOL Module 15 training fixture. Transaction ID occupies bytes 1–8, operation byte 9, the primary account bytes 10–14, destination bytes 15–19 and the amount bytes 20–28. ORDER uses only the eight-digit key. It preserves the amount ending X in the final row and keeps the X operation row present. Neither is a reason for DFSORT to remove the record when the operation is just ordering by ID."
+        },
+        {
+          "type": "p",
+          "text": "Expected output begins with IDs 00000001, 00000002 and 00000003. The duplicate group at 00000008 remains deposit then withdrawal because EQUALS keeps equal-key input order for this separate view. The total record count stays twelve. In the COBOL application the same original fixture yields four accepts and eight rejects, including both duplicated transaction IDs in the rejection population. Those outcomes come from application rules and are outside the copy and sort lab."
+        },
+        {
+          "type": "p",
+          "text": "For Module 17 retain the original identified input independently and distinguish the ordered inspection view from the feed the adapted COBOL routine consumes. If a later design feeds a reordered stream to the application, preserve original row provenance because the capstone uses original sequence for ties and diagnostics. Require proposal status, account-level reconciliation and release approval separately. Passing a comparison with the ordered view verifies the preparation exercise only."
+        }
+      ]
+    }
+  ],
+  "preparation": [
+    "Use an authorized z/OS training system with IBM DFSORT available through the PGM=SORT entry. Use a site-approved work disk setting and spool class. Replace the training accounting and disk unit values according to local rules.",
+    "Use the approved path for converting ASCII source to target text. Preserve the fixed positions, leading zeroes, straight quotation marks, control records and data delimiters.",
+    "Retain the supplied expected text files for comparison and trace the controls before submitting. The three files show logical output records; utility logs are produced on the target."
+  ],
+  "run_steps": [
+    "Submit J13P01_KEYMAP.jcl. Inspect KEYMAP SYSOUT and compare the five FB17 records in KEYMAP SORTOUT, including the two equal-amount references.",
+    "Submit J13P02_MERGESUM.jcl. Inspect COMBINE SYSOUT, compare its four SORTOUT records and reconcile six source quantities to 92.",
+    "Submit J13C01_BANKORDER.jcl. Inspect COPYRAW and ORDER outcomes. Compare the twelve 28-byte ORDER SORTOUT records and verify the duplicate pair and the raw ending X.",
+    "Record the actual job ID, product, each step result and record count, the expected versus observed output, and any allocation or data conversion differences."
+  ],
+  "notes": [
+    "The examples assume the usual 80-byte in-stream data records, the IBM DFSORT control language and the stated fixed result widths. Retain field bytes and order after target text conversion.",
+    "J13P02 performs a numeric training inventory summary. J13C01 retains the full banking population without applying summary or duplicate elimination controls."
+  ],
+  "recap": [
+    "Choose a sort, merge or copy from the input order and output contract.",
+    "Trace selection, INREC, key operation, SUM and OUTREC using the layout at each stage.",
+    "Interpret a field as character or numeric data according to its stored bytes.",
+    "Check a group summary by both row counts and aggregate quantities.",
+    "Use ordered banking rows for review while preserving all duplicates and malformed evidence."
+  ],
+  "limitations": [
+    "The expected records and step behavior are derived from the training decks. Target classes, resource allocation and z/OS execution require verification.",
+    "The cumulative lab uses known 28-character practice rows and preserves their contents. It does not validate external input, execute the COBOL banking program or produce a release decision."
+  ],
+  "capstone_connection": "The exact Module 15 transaction fixture powers the COPYRAW and ORDER stages of J13C01. The ordered review view preserves all twelve rows, both repeated-ID records and malformed fields for later analysis. Module 17 will bind the approved target build to identified original inputs and gate proposal release on application results and reconciliation.",
+  "sources": [
+    {
+      "id": "overview",
+      "title": "IBM — DFSORT overview",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=dfsort-overview",
+      "context": "Operation selection and sorted-input contract for merging."
+    },
+    {
+      "id": "control",
+      "title": "IBM — Summary of DFSORT control statements",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=jobs-summary-dfsort-control-statements",
+      "context": "Purpose of SORT, MERGE, OPTION, INCLUDE, OMIT, INREC, OUTREC and SUM."
+    },
+    {
+      "id": "direct",
+      "title": "IBM — JCL for sorting data sets directly",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-jcl-sorting-data-directly",
+      "context": "Direct invocation, work data sets, controls and the source and destination DDs."
+    },
+    {
+      "id": "dd",
+      "title": "IBM — Using DD statements",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=language-using-dd-statements",
+      "context": "Data set, disposition and DCB declarations used by DFSORT."
+    },
+    {
+      "id": "in-stream",
+      "title": "IBM — MVS JCL Reference, DD * parameter",
+      "url": "https://publibz.boulder.ibm.com/epubs/pdf/iea1b620.pdf#page=120",
+      "context": "In-stream data delimiters and the normal 80-byte transport length."
+    },
+    {
+      "id": "positions",
+      "title": "IBM — DFSORT Getting Started, record starting positions",
+      "url": "https://publibfp.boulder.ibm.com/epubs/pdf/ice1cg60.pdf#page=40",
+      "context": "Fixed and variable byte positions, RDW and short control fields."
+    },
+    {
+      "id": "formats",
+      "title": "IBM — DFSORT formats for COBOL data types",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=descriptions-dfsort-formats-cobol-data-types",
+      "context": "Field formats and lengths for common COBOL representations."
+    },
+    {
+      "id": "allowed",
+      "title": "IBM — Where DFSORT formats can be used",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=descriptions-where-dfsort-formats-can-be-used",
+      "context": "The applicable data formats for control statements and operands."
+    },
+    {
+      "id": "sort-fields",
+      "title": "IBM — Specifying the sorting field",
+      "url": "https://www.ibm.com/docs/en/epfz/6.2.0?topic=sort-specifying-sorting-field",
+      "context": "Ordering keys by priority and comparing their stored formats."
+    },
+    {
+      "id": "option",
+      "title": "IBM — DFSORT OPTION control statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statements-option-control-statement",
+      "context": "COPY, dynamic allocation, EQUALS and positive zoned sum display."
+    },
+    {
+      "id": "processing",
+      "title": "IBM — DFSORT processing",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=works-dfsort-processing",
+      "context": "Execution order for selection, builds, main operation and output."
+    },
+    {
+      "id": "reformat",
+      "title": "IBM — DFSORT Getting Started, reformatting before and after processing",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/iceg200_v3r1.pdf#page=86",
+      "context": "Original offsets, post-INREC offsets and output fields."
+    },
+    {
+      "id": "solrf",
+      "title": "IBM — DFSORT Installation and Customization, SOLRF installation option",
+      "url": "https://www.ibm.com/docs/SSLTBW_3.2.0/pdf/icei100_v3r2.pdf#page=116",
+      "context": "Reformatted logical record length and the effect of SOLRF."
+    },
+    {
+      "id": "merge",
+      "title": "IBM — JCL for merging data sets directly",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=sets-jcl-merging-data-directly",
+      "context": "Numbered SORTINnn inputs and no sort-work DD requirement for merge."
+    },
+    {
+      "id": "merge-dd",
+      "title": "IBM — DFSORT Application Programming Guide, SORTINnn DD",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/icea100_v3r1.pdf#page=96",
+      "context": "Input record formats and fixed-length requirements for merge."
+    },
+    {
+      "id": "sum",
+      "title": "IBM — DFSORT SUM control statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statements-sum-control-statement",
+      "context": "Equal-key group reduction, numeric sums, ZDPRINT and SUM FIELDS=NONE."
+    },
+    {
+      "id": "overflow",
+      "title": "IBM — DFSORT Messages, Codes and Diagnosis Guide, ICE152I",
+      "url": "https://www.ibm.com/docs/SSLTBW_3.2.0/pdf/icem100_v3r2.pdf#page=74",
+      "context": "Overflow during summation and conditional continuation."
+    },
+    {
+      "id": "return-codes",
+      "title": "IBM — DFSORT messages and return codes",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=dfsort-messages-return-codes",
+      "context": "Documented normal, conditional and failure return codes."
+    },
+    {
+      "id": "record-cts",
+      "title": "IBM — DFSORT message ICE054I",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=messages-ice054i",
+      "context": "The meaning and limits of reported input and output record counts."
+    }
+  ]
+}

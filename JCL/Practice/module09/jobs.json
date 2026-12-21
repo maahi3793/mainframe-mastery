@@ -1,0 +1,560 @@
+{
+  "jobs": [
+    {
+      "id": "J09P01",
+      "filename": "J09P01_JOBBIAS.jcl",
+      "member": "J09P01",
+      "title": "Create and reread a generation with job-level bias",
+      "purpose": "Define a fresh catalog base, create its first generation and read that same relative request in a later step with GDGBIAS=JOB.",
+      "expected": "DEFINE, WRITE and SHOW should complete with code 0 on an accepted run. SHOW SYSUT2 contains the three rows in the supplied expected file. Use the disk messages and a separate post-job LISTCAT to establish the actual full generation DSN.",
+      "output_file": "expected-jobbias-text.txt",
+      "preparation": [
+        "Replace COURSE consistently in this member with the approved, private training qualifier. Use a fresh literal base for every submission. Verify its absence and exclusive lab ownership before defining it.",
+        "Confirm the JOB accounting and output class, use the site's approved disk UNIT and verify IDCAMS and IEBGENER availability."
+      ],
+      "observations": [
+        "Record the DEFINE result before looking for WRITE or SHOW. The named input and output resolve to the same generation within this job's mapping.",
+        "After completion use a separate read-only LISTCAT ENTRIES for the exact base and compare the listed active DSN with the allocation messages. The comparison fixture contains data copied by SHOW, without spool headers or trailing blank padding."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the J09JOB member with site accounting and spool routing placeholders."
+        },
+        {
+          "line": 2,
+          "text": "Request JCL and allocation messages and preserve one relative mapping across steps in this job."
+        },
+        {
+          "line": 3,
+          "text": "Mark the base as lab-specific and identify all literal name replacements in this member."
+        },
+        {
+          "line": 4,
+          "text": "Run Access Method Services to create the GDG catalog base."
+        },
+        {
+          "line": 5,
+          "text": "Route the IDCAMS command results to the JOB output class."
+        },
+        {
+          "line": 6,
+          "text": "Begin the in-stream IDCAMS control records."
+        },
+        {
+          "line": 7,
+          "text": "Begin DEFINE for a GDG catalog entry with an IDCAMS continuation."
+        },
+        {
+          "line": 8,
+          "text": "Choose the empty private JOBBASE name and continue to the policy options."
+        },
+        {
+          "line": 9,
+          "text": "Limit active history to three, roll off one at a time, and suppress physical scratching for age-based roll-off."
+        },
+        {
+          "line": 10,
+          "text": "End the in-stream controls."
+        },
+        {
+          "line": 11,
+          "text": "Attempt output only after the new base has been defined successfully."
+        },
+        {
+          "line": 12,
+          "text": "Run the sequential copy utility as the generation writer."
+        },
+        {
+          "line": 13,
+          "text": "Record WRITE utility diagnostics in spool."
+        },
+        {
+          "line": 14,
+          "text": "Use the fresh base and relative +1 to request its next generation. The comma continues the DD."
+        },
+        {
+          "line": 15,
+          "text": "Request a new disk output, normal cataloging and abnormal deletion for the new resource."
+        },
+        {
+          "line": 16,
+          "text": "Give the tiny lab one primary track and a one-track secondary request."
+        },
+        {
+          "line": 17,
+          "text": "Use physical sequential fixed-blocked records, 80 bytes per record and up to ten records per block."
+        },
+        {
+          "line": 18,
+          "text": "Use the unedited IEBGENER copy path."
+        },
+        {
+          "line": 19,
+          "text": "Begin the in-stream 80-column input to WRITE."
+        },
+        {
+          "line": 20,
+          "text": "Write the mode identifier as the first snapshot record."
+        },
+        {
+          "line": 21,
+          "text": "Write the first labeled evidence record."
+        },
+        {
+          "line": 22,
+          "text": "Write the second labeled evidence record."
+        },
+        {
+          "line": 23,
+          "text": "End WRITE input so the next physical line is JCL."
+        },
+        {
+          "line": 24,
+          "text": "Require WRITE to complete normally with code zero before opening its data."
+        },
+        {
+          "line": 25,
+          "text": "Start the readback copy."
+        },
+        {
+          "line": 26,
+          "text": "Keep SHOW diagnostics distinct from its payload DD."
+        },
+        {
+          "line": 27,
+          "text": "Read the earlier output with the same relative +1 under JOB bias. SHR is an existing-input request."
+        },
+        {
+          "line": 28,
+          "text": "Send SHOW's visible records to spool for comparison."
+        },
+        {
+          "line": 29,
+          "text": "Read and write the records without an edit control deck."
+        },
+        {
+          "line": 30,
+          "text": "Close the WRITE success check."
+        },
+        {
+          "line": 31,
+          "text": "Close the DEFINE success check."
+        }
+      ]
+    },
+    {
+      "id": "J09P02",
+      "filename": "J09P02_STEPBIAS.jcl",
+      "member": "J09P02",
+      "title": "Compare current and previous snapshots with step-level bias",
+      "purpose": "Create two cataloged generations in separate steps. Give each writer a fresh +1 request under GDGBIAS=STEP, then concatenate current and previous into one ordered readback.",
+      "expected": "DEFINE, FIRST, SECOND and SHOW should complete with code 0 on an accepted run. SHOW SYSUT2 prints the two DAY TWO records followed by the two DAY ONE records, in the supplied order. The catalog should list two active generations after completion.",
+      "output_file": "expected-stepbias-text.txt",
+      "preparation": [
+        "Replace COURSE in the IDCAMS NAME and all four generation DDs. Use a fresh private STEPBASE with no other writers, regardless of whether you have run J09P01.",
+        "Choose an authorized JOB card and disk allocation, then confirm support for GDGBIAS=STEP and that the two sequential copies will have matching FB80 attributes."
+      ],
+      "observations": [
+        "Trace the full DSN used in FIRST and SECOND. Both output DDs ask for +1, but each step resolves the branch against its own current history.",
+        "SHOW is a named SYSUT1 followed by an unnamed DD. Compare the four rows only in SHOW SYSUT2. Confirm that the first logical source was (0) and the second (-1)."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the second job with the local accounting and output settings."
+        },
+        {
+          "line": 2,
+          "text": "Request detailed messages and establish a new mapping in each referencing step."
+        },
+        {
+          "line": 3,
+          "text": "Mark all five literal base occurrences for a consistent training substitution."
+        },
+        {
+          "line": 4,
+          "text": "Start creation of an empty catalog base for the STEP experiment."
+        },
+        {
+          "line": 5,
+          "text": "Print DEFINE diagnostics to spool."
+        },
+        {
+          "line": 6,
+          "text": "Introduce the IDCAMS controls."
+        },
+        {
+          "line": 7,
+          "text": "Specify a GDG base definition and continue the command."
+        },
+        {
+          "line": 8,
+          "text": "Set the private data set group name for all of this job's relative references."
+        },
+        {
+          "line": 9,
+          "text": "Choose three active generations with one-at-a-time roll-off and NOSCRATCH."
+        },
+        {
+          "line": 10,
+          "text": "Close IDCAMS input."
+        },
+        {
+          "line": 11,
+          "text": "Enter the two-writer chain only if the name was freshly defined."
+        },
+        {
+          "line": 12,
+          "text": "Copy the DAY ONE sample into its own generation."
+        },
+        {
+          "line": 13,
+          "text": "Collect diagnostics from FIRST."
+        },
+        {
+          "line": 14,
+          "text": "Request +1 relative to the history FIRST sees. The freshly defined base starts without an active GDS."
+        },
+        {
+          "line": 15,
+          "text": "Request normal cataloging and abnormal deletion of FIRST's new DASD output."
+        },
+        {
+          "line": 16,
+          "text": "Supply primary and secondary track allocation for FIRST."
+        },
+        {
+          "line": 17,
+          "text": "Set the sequential FB80 attributes used by all the generation data in this member."
+        },
+        {
+          "line": 18,
+          "text": "Use an unedited copy in FIRST."
+        },
+        {
+          "line": 19,
+          "text": "Provide the first snapshot in the input stream."
+        },
+        {
+          "line": 20,
+          "text": "Label the first snapshot so its position is visible at readback."
+        },
+        {
+          "line": 21,
+          "text": "Use a distinctive payload for the earlier snapshot."
+        },
+        {
+          "line": 22,
+          "text": "End the first payload."
+        },
+        {
+          "line": 23,
+          "text": "Only attempt the second generation after FIRST has written successfully."
+        },
+        {
+          "line": 24,
+          "text": "Write the independent DAY TWO snapshot."
+        },
+        {
+          "line": 25,
+          "text": "Collect diagnostics from SECOND for comparison with FIRST."
+        },
+        {
+          "line": 26,
+          "text": "Request +1 again in a new step. Its mapping starts after the earlier step's catalog update."
+        },
+        {
+          "line": 27,
+          "text": "Allocate a separate new GDS, with normal cataloging and abnormal deletion."
+        },
+        {
+          "line": 28,
+          "text": "Use the same small track estimate for the second snapshot."
+        },
+        {
+          "line": 29,
+          "text": "Match FIRST's attributes to make the two generations compatible for copying together."
+        },
+        {
+          "line": 30,
+          "text": "Copy DAY TWO without record edits."
+        },
+        {
+          "line": 31,
+          "text": "Begin the second in-stream snapshot."
+        },
+        {
+          "line": 32,
+          "text": "Label the snapshot that will be the current generation in SHOW."
+        },
+        {
+          "line": 33,
+          "text": "Use a distinctive payload for the newer snapshot."
+        },
+        {
+          "line": 34,
+          "text": "End the second payload."
+        },
+        {
+          "line": 35,
+          "text": "Enter the readback only after both writers qualify in their nested gates."
+        },
+        {
+          "line": 36,
+          "text": "Read both generations in a single sequential copy."
+        },
+        {
+          "line": 37,
+          "text": "Route SHOW's utility messages to its own spool DD."
+        },
+        {
+          "line": 38,
+          "text": "Start the input at SHOW's latest active generation, the DAY TWO data."
+        },
+        {
+          "line": 39,
+          "text": "Append the preceding generation to the same SYSUT1 stream. Its DAY ONE records follow DAY TWO."
+        },
+        {
+          "line": 40,
+          "text": "Print the complete ordered stream for inspection."
+        },
+        {
+          "line": 41,
+          "text": "Copy the stream without sorting, adding separators or reformatting."
+        },
+        {
+          "line": 42,
+          "text": "Close the second writer's check."
+        },
+        {
+          "line": 43,
+          "text": "Close the first writer's check."
+        },
+        {
+          "line": 44,
+          "text": "Close the fresh-base check."
+        }
+      ]
+    },
+    {
+      "id": "J09C01",
+      "filename": "J09C01_ARCHIVE.jcl",
+      "member": "J09C01",
+      "title": "Version a banking review manifest",
+      "purpose": "Prepare a temporary FB80 manifest, archive it in a private GDG and confirm that the archived rows are identical. Use the catalog identity as part of a replay worksheet.",
+      "expected": "DEFINE, PREP, ARCHIVE and REVIEW should complete with code 0 on an accepted run. REVIEW SYSUT2 lists six manifest records in source order. PREP's temporary data is released; the eligible cataloged archive can be identified independently after the job. The manifest describes the COBOL banking fixture and contains no executed banking results.",
+      "output_file": "expected-archive-text.txt",
+      "preparation": [
+        "Use a newly named private BANKBASE. Replace COURSE in the DEFINE control data and both relative DDs. Keep BANKBASE separate from any proposal or ledger data sets.",
+        "Check the site JOB fields, IEBGENER/IDCAMS and DASD UNIT. Keep the in-stream payload as plain training text and transfer with approved encoding."
+      ],
+      "observations": [
+        "Follow PREP's temporary NEW/PASS allocation to ARCHIVE's OLD/DELETE read and track the new generation separately. Record writer and reader results together with the archive's full DSN.",
+        "Compare REVIEW SYSUT2 with the six visible text rows. Keep those expected documentation records separate from a future reconciliation record, the real banking program's result and any release authorization."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the cataloged banking documentation exercise."
+        },
+        {
+          "line": 2,
+          "text": "Request diagnostic detail and preserve the archive generation mapping for this job."
+        },
+        {
+          "line": 3,
+          "text": "Limit the job to creating a new lab catalog base and a copied manifest."
+        },
+        {
+          "line": 4,
+          "text": "Define the separate BANKBASE for this member."
+        },
+        {
+          "line": 5,
+          "text": "Keep the base creation result available for inspection."
+        },
+        {
+          "line": 6,
+          "text": "Begin IDCAMS input."
+        },
+        {
+          "line": 7,
+          "text": "Use the GDG form of the DEFINE command."
+        },
+        {
+          "line": 8,
+          "text": "Identify the dedicated banking training base and continue to the options."
+        },
+        {
+          "line": 9,
+          "text": "Keep up to three active GDSs, with one-at-a-time roll-off and no age-based physical scratch."
+        },
+        {
+          "line": 10,
+          "text": "End the utility controls."
+        },
+        {
+          "line": 11,
+          "text": "Protect ARCHIVE and the rest of the workflow behind a successful fresh DEFINE."
+        },
+        {
+          "line": 12,
+          "text": "Use IEBGENER to stage the manifest rows as temporary work."
+        },
+        {
+          "line": 13,
+          "text": "Save the PREP copy diagnostics."
+        },
+        {
+          "line": 14,
+          "text": "Create temporary scratch and pass it within the job to the archive writer."
+        },
+        {
+          "line": 15,
+          "text": "Allocate the work on approved DASD with a small track request."
+        },
+        {
+          "line": 16,
+          "text": "Create a physical sequential output with the specified fixed 80-byte record layout."
+        },
+        {
+          "line": 17,
+          "text": "Use an unedited sequential copy."
+        },
+        {
+          "line": 18,
+          "text": "Begin the six plain-text manifest records."
+        },
+        {
+          "line": 19,
+          "text": "Write the lab manifest identifier."
+        },
+        {
+          "line": 20,
+          "text": "Record the prescribed logical input widths in the original banking assignment."
+        },
+        {
+          "line": 21,
+          "text": "Record the local sample population."
+        },
+        {
+          "line": 22,
+          "text": "Record the published expected outcome for the sample."
+        },
+        {
+          "line": 23,
+          "text": "Describe the bank program's expected warning and review state."
+        },
+        {
+          "line": 24,
+          "text": "Record the operational inputs needed to reproduce the proposal."
+        },
+        {
+          "line": 25,
+          "text": "End PREP's in-stream input."
+        },
+        {
+          "line": 26,
+          "text": "Only try archiving the scratch work after PREP completes with code zero."
+        },
+        {
+          "line": 27,
+          "text": "Start the copy from job-local disk work to a cataloged generation."
+        },
+        {
+          "line": 28,
+          "text": "Preserve the archive copy's diagnostics."
+        },
+        {
+          "line": 29,
+          "text": "Receive the passed work and request cleanup at its final use."
+        },
+        {
+          "line": 30,
+          "text": "Request a new relative generation under the private archive base."
+        },
+        {
+          "line": 31,
+          "text": "Request normal cataloging and abnormal deletion for the new archive data set."
+        },
+        {
+          "line": 32,
+          "text": "Allocate a primary track with a secondary track request for the six-record manifest."
+        },
+        {
+          "line": 33,
+          "text": "Use the same record contract as PREP so the copy preserves record boundaries."
+        },
+        {
+          "line": 34,
+          "text": "Copy the manifest without edits."
+        },
+        {
+          "line": 35,
+          "text": "Permit readback only on the archive writer's normal code zero path."
+        },
+        {
+          "line": 36,
+          "text": "Read the cataloged generation and expose its six visible records."
+        },
+        {
+          "line": 37,
+          "text": "Keep REVIEW utility diagnostics separate from comparison text."
+        },
+        {
+          "line": 38,
+          "text": "Use the job-level +1 mapping to read the same generation requested by ARCHIVE."
+        },
+        {
+          "line": 39,
+          "text": "Print the archived text to spool for comparison."
+        },
+        {
+          "line": 40,
+          "text": "Use the unedited copy path for readback."
+        },
+        {
+          "line": 41,
+          "text": "Close the ARCHIVE result check."
+        },
+        {
+          "line": 42,
+          "text": "Close the PREP result check."
+        },
+        {
+          "line": 43,
+          "text": "Close the DEFINE result check."
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "IBM — DEFINE GENERATIONDATAGROUP",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=commands-define-generationdatagroup",
+      "context": "Cataloging the GDG base and specifying retention attributes."
+    },
+    {
+      "title": "IBM — GDGBIAS parameter",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=450",
+      "context": "JOB-level and step-level reference mapping."
+    },
+    {
+      "title": "IBM — Creating a non-SMS-managed generation data set",
+      "url": "https://www.ibm.com/docs/en/zos/2.5.0?topic=sets-creating-non-sms-managed-generation-data-set",
+      "context": "Allocation fields and the same-job readback rules for both bias settings."
+    },
+    {
+      "title": "IBM — List GDG catalog entries",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_2.4.0/pdf/idai200_v2r4.pdf#page=319",
+      "context": "Separately inspecting the base and generation entries with LISTCAT."
+    },
+    {
+      "title": "IBM — IEBGENER utility",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set",
+      "context": "Utility copy and standard DD paths."
+    }
+  ]
+}

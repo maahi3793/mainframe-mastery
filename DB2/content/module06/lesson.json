@@ -1,0 +1,570 @@
+{
+  "module": 6,
+  "slug": "module-06-reconciliation.html",
+  "title": "Advanced SQL & Reconciliation",
+  "hero_title": [
+    "Advanced SQL",
+    "& Reconciliation"
+  ],
+  "subtitle": "Trace exceptions, compare held and clean populations, and rebuild the banking proposals from signed movements.",
+  "objectives": [
+    "Choose a scalar, correlated or existence query by the result shape the control needs.",
+    "Compare two populations with INTERSECT and EXCEPT, retaining physical source identity and both directions.",
+    "Name and inspect each stage of a read-only reconciliation with common table expressions.",
+    "Trace a transfer through its origin debit and destination credit and rebuild per-account proposals.",
+    "Reconcile the expected snapshot counts and balances with the original COBOL and JCL evidence."
+  ],
+  "preparation": [
+    "Use the original three-account, twelve-transaction banking fixture and its recorded outcomes. All three lab scripts read these tables without changing them.",
+    "Keep the original COBOL proposed account file and JCL clean transaction file beside the expected SQL outputs for cross-checks."
+  ],
+  "sections": [
+    {
+      "id": "reconciliation-grain",
+      "title": "Define each population and comparison key",
+      "source_ids": [
+        "fullselect"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A reconciliation starts by naming each input, which facts it contains and how one row is identified. The held extract has twelve arrivals keyed by SOURCE_LINE. BANK_OUTCOME has the historical COBOL decision for each physical arrival. The two tables share the source-line key, while both source lines 8 and 9 carry the business ID 00000008. A count of distinct business IDs will describe a different population from a count of input lines."
+        },
+        {
+          "type": "p",
+          "text": "An exact comparison also needs a clear scope. In this lesson the shared staged rows describe one held batch. SOURCE_LINE is enough inside that batch. If multiple imported batches populated a single table, a reconciliation would need a batch or file identifier as part of the input key. File headers, version information and the raw payload can distinguish batches that happen to have the same row numbers."
+        },
+        {
+          "type": "p",
+          "text": "The three labs move from an exception listing to a comparison of populations and then a proposed account balance. Match the control to the desired grain. Check the three exception keys separately from count totals, and compare each proposed amount with the account identifier attached. Saving just the sum can conceal a credit posted to an incorrect account if another account is debited by the same amount."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Evidence",
+            "Key or grain",
+            "Expected"
+          ],
+          "rows": [
+            [
+              "Focused exception scan",
+              "Flagged source line",
+              "5, 8, 9"
+            ],
+            [
+              "Held versus clean comparison",
+              "Control measure",
+              "7 measures"
+            ],
+            [
+              "Proposed balances",
+              "Account ID",
+              "3 master rows"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "subquery-shapes",
+      "title": "Choose a subquery by the question it answers",
+      "source_ids": [
+        "fullselect",
+        "correlated"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "An uncorrelated subquery has no explicit reference to the enclosing query. Comparing each opening balance with the overall average uses the same three-account population for all outer results. Here 1500.00 divided across three accounts gives 500.00. Only 10001 is strictly greater than the average. Account 20002 sits exactly at that threshold."
+        },
+        {
+          "type": "p",
+          "text": "A correlated subquery refers to a value from an enclosing row or group. In the duplicate scan, the expression D.TXN_ID = T.TXN_ID points from an inner occurrence D to the named outer input T. This gives the count for the current business ID. Describe that logical dependency when tracing evidence. Db2 can transform a query while choosing an access path, so the text does not prescribe a specific number of physical scans."
+        },
+        {
+          "type": "p",
+          "text": "Choose the result shape by what you need to observe. A scalar fullselect provides a single column value under its cardinality contract. An existence predicate tests qualifying row presence and can preserve the grain of its outer input. A nested table expression in FROM produces a relation whose rows an outer query can group or join. Each tool changes the explanation you need to give about the cardinality of a result."
+        },
+        {
+          "type": "code",
+          "title": "A read-only threshold comparison",
+          "text": "SELECT A.ACCOUNT_ID, A.OPENING_BALANCE\nFROM BANK_ACCOUNT AS A\nWHERE A.OPENING_BALANCE > (\n    SELECT AVG(B.OPENING_BALANCE) FROM BANK_ACCOUNT AS B\n)\nORDER BY A.ACCOUNT_ID;"
+        }
+      ]
+    },
+    {
+      "id": "scalar-cardinality",
+      "title": "Make scalar cardinality explicit",
+      "source_ids": [
+        "fullselect",
+        "count",
+        "plus811"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A scalar fullselect can produce one value. When its result contains no rows, the scalar expression evaluates to SQL null. More than one result row breaches its cardinality contract. A unique account lookup can yield one balance, or no balance when the key is missing. The raw transaction business ID can identify two separate arrivals, so a direct scalar lookup by that field needs a stronger condition or a different query shape."
+        },
+        {
+          "type": "p",
+          "text": "The duplicate lab counts matching raw records in a scalar subquery. COUNT(*) with no GROUP BY returns one aggregate result and naturally includes the current input row. This means ID_ROWS is 2 on both input lines with ID 00000008. Returning a count on both lines lets the analyst compare duplicate evidence to each saved rejection. The total number of distinct duplicated IDs belongs in a separate report."
+        },
+        {
+          "type": "p",
+          "text": "Start at the actual row responsible for a cardinality problem. Run the inner query as a standalone read with the value from that outer row. Count the matching rows and inspect their source keys and payloads. Pick a stable unique key when the business contract guarantees a single match. If finding several rows should instead trigger a review, preserve those details rather than choosing an arbitrary value with an aggregate."
+        }
+      ]
+    },
+    {
+      "id": "existence-and-null",
+      "title": "Use existence and handle missing values",
+      "source_ids": [
+        "exists",
+        "in",
+        "case"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "EXISTS is true when its inner query can return a qualifying row. The selected value is irrelevant to that test, so SELECT 1 makes the intent visible. NOT EXISTS is true when that population is empty. Listing all account records without a staged destination occurrence can use a correlated NOT EXISTS test. Against this input it returns account 30003, because 10001 and 20002 each occur at least once as supplied destinations."
+        },
+        {
+          "type": "p",
+          "text": "Check nullability before expressing the same idea with NOT IN. The destination column contains SQL null for no supplied destination. With this column in an unfiltered NOT IN subquery, an otherwise unmatched candidate such as 30003 compares unknown to a null element. A WHERE clause keeps only true, so the query can return no account rows. Filtering nulls within the subquery yields the expected 30003 for these nonnull master keys."
+        },
+        {
+          "type": "p",
+          "text": "The destination check in DB06L01 asks a narrower question about a supplied key on a transfer. T.OPERATION = 'T' scopes the operation and T.TO_ACCOUNT IS NOT NULL limits the check to a value worth looking up. A missing destination on a transfer would be a distinct rule in a broader review. A deposit or withdrawal with a normalized absent destination has no destination account to resolve."
+        }
+      ]
+    },
+    {
+      "id": "exception-evidence",
+      "title": "Read flags beside the recorded outcome",
+      "source_ids": [
+        "exists",
+        "correlated"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The two flags in the first lab are evidence for specific conditions. Transfer line 5 names account 99999, and there is no row for that account in BANK_ACCOUNT. Both occurrences of 00000008 have a matching ID count of two, but their raw records and operations differ. The same held input also has rejects for insufficient funds, self-transfer, nonpositive amount, unknown operation and the malformed amount. Those cases sit outside the two selected predicates."
+        },
+        {
+          "type": "p",
+          "text": "Comparing these signals with the recorded COBOL reasons requires a join on SOURCE_LINE. Joining on the business ID would multiply evidence on the two repeated inputs. A left join preserves a flagged arrival when a matching outcome row is absent. The reporter can then investigate the missing outcome separately. The actual fixture contains one outcome for each input line, and the flagged three show R."
+        },
+        {
+          "type": "p",
+          "text": "Successful account resolution tells you that a supplied key exists. Source line 6 names 10001 on both sides of a transfer, so the destination lookup matches. Its recorded reason, TRANSFER ACCOUNTS MUST DIFFER, belongs to another rule. This distinction makes the diagnostic listing useful when inspecting an exception. You can see whether an account failed lookup, a record repeated an ID, or a different part of the validation path made the decision."
+        }
+      ]
+    },
+    {
+      "id": "set-operator-contract",
+      "title": "Compare compatible set operands",
+      "source_ids": [
+        "fullselect"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Set operators combine rows by column position. Align the number and meaning of projected columns and ensure their data types are compatible. This comparison uses SOURCE_LINE and RAW_RECORD in the same positions in each branch. If the first branch put the payload first and the second put the source line first, even type-compatible columns would represent different facts in the comparison."
+        },
+        {
+          "type": "p",
+          "text": "INTERSECT returns the common distinct pairs. Plain EXCEPT gives distinct rows from the left operand that do not appear in the right operand. Plain UNION also collapses duplicate result values, while UNION ALL retains each contributor. Choose the projection before deciding whether distinct semantics are appropriate. One transaction ID repeated in two physical inputs becomes one value when a set operation projects only TXN_ID."
+        },
+        {
+          "type": "p",
+          "text": "With SOURCE_LINE in the projected pair, the distinct set operations still distinguish all twelve raw rows. Including RAW_RECORD binds the comparison to content as well as original position. Use one final ORDER BY at the result boundary when comparing exported rows. The operator and source order alone supply no presentation contract. When set branches combine distinct operations, use named layers to keep pairing and precedence clear."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Operator",
+            "Question in this lesson"
+          ],
+          "rows": [
+            [
+              "INTERSECT",
+              "Which accepted pairs occur in the clean selection?"
+            ],
+            [
+              "EXCEPT",
+              "Which pairs occur only on this comparison side?"
+            ],
+            [
+              "UNION ALL",
+              "Which control rows or signed movements should all survive?"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "directional-differences",
+      "title": "Inspect both directions as distinct controls",
+      "source_ids": [
+        "fullselect",
+        "count"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Let A represent held accepted input and B represent clean selected input. A EXCEPT B detects accepted rows absent from the clean selection. B EXCEPT A detects clean selected rows without matching acceptance. These are separate questions, and an analyst should retain both result populations when diagnosing a discrepancy. The intersection counts pairs that meet both conditions."
+        },
+        {
+          "type": "p",
+          "text": "Both fixture sets contain four pairs and the common set contains four. Counts become insufficient as soon as one row is substituted. In a scratch clean list, replacing the record from source line 11 with the held record from line 4 leaves both counts at four. The common count falls to three. Accepted-only identifies original line 11 and clean-only identifies line 4, pinpointing the replacement."
+        },
+        {
+          "type": "p",
+          "text": "Also examine full held input outside the clean set. That comparison has eight rows, because twelve arrivals reached the held input and four match the clean selection. The numbers happen to align with the rejected population in this fixture. Retain the raw held counts and saved outcomes as separate evidence. In a general case a held-only row could be an accepted record excluded by the selection rule."
+        }
+      ]
+    },
+    {
+      "id": "clean-fixture-contract",
+      "title": "Connect the clean JCL fixture to held input",
+      "source_ids": [
+        "fullselect",
+        "aggregate"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "JCL Module 17 uses the full held fixture and a clean fixture composed of four original records. The clean file has positions 1 through 4, whereas the records' original held positions were 1, 2, 3 and 11. DB06L02 pairs each actual clean payload with its original held position before comparison. Keep a mapping when an extract renumbers records, and validate each mapped payload against the original source."
+        },
+        {
+          "type": "p",
+          "text": "The ONE_ROW CTE is a portability aid. An ungrouped COUNT(*) returns one anchor row regardless of how many BANK_TXN records exist. Each clean branch selects constants from that one row. It does not use the count as an identity, a predicate or a value in the result. If staging lacks source line 11, its independent clean pair remains available in CLEAN_ONLY. If a held record changes at the same position, its raw payload no longer matches the reference pair."
+        },
+        {
+          "type": "p",
+          "text": "A complete raw record keeps the operation and all leading zeros visible. Transaction ID alone can occur twice. The source position distinguishes two records even if their full raw text is identical. This lab uses four literal pairs copied from the fixed training inputs so you can inspect the mapping directly. For recurring feeds, capture independent extracts and retain each key's version or mapped original identity, especially when numbering changes between files."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Clean record number",
+            "Original SOURCE_LINE",
+            "Original TXN_ID"
+          ],
+          "rows": [
+            [
+              "1",
+              "1",
+              "00000003"
+            ],
+            [
+              "2",
+              "2",
+              "00000001"
+            ],
+            [
+              "3",
+              "3",
+              "00000002"
+            ],
+            [
+              "4",
+              "11",
+              "00000010"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cte-stages",
+      "title": "Use CTEs to isolate checks and transformations",
+      "source_ids": [
+        "cte",
+        "cte-use"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A common table expression gives a result a name within one statement. Start with a single WITH keyword and separate definitions with commas. Each subsequent definition can reference suitable earlier CTEs. Name the result by the rows it contains, such as HELD_ACCEPTED for qualifying source lines and ACCOUNT_TOTALS for account groups. This makes it possible to reason about each result without scanning the entire query."
+        },
+        {
+          "type": "p",
+          "text": "To inspect a CTE, keep the definitions that it needs and use a final SELECT from that CTE in a scratch version of the lab. For the first trace of DB06L03, list ACCEPTED.SOURCE_LINE in original order and confirm the result is 1, 2, 3 and 11. Then inspect SIGNED_LEGS and count five with two movements for line 1. Comparing inputs to each stage helps localize a defect before inspecting a combined balance."
+        },
+        {
+          "type": "p",
+          "text": "The SQL engine determines how to evaluate the statement. A CTE supplies a statement-scoped relational contract and gives the reader a place to check the projection, inputs and expected row count. Keep durable evidence by saving the final SQL and output under the run's identity. For the set comparison, use only dependencies needed for the branch under investigation in your scratch query, then return to the shipped statement to reproduce the original report."
+        }
+      ]
+    },
+    {
+      "id": "signed-posting-legs",
+      "title": "Represent a transfer with separate account movements",
+      "source_ids": [
+        "fullselect",
+        "case"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A posting leg describes the effect of one accepted transaction on one account. An accepted deposit supplies one positive contribution to the account in FROM_ACCOUNT in this record layout. An accepted withdrawal supplies one negative contribution against that same field. A transfer debits FROM_ACCOUNT and credits TO_ACCOUNT. Both postings retain the original source line so each balance movement can be traced to the accepted record."
+        },
+        {
+          "type": "p",
+          "text": "The first branch of SIGNED_LEGS supplies each eligible origin leg, using a negative DELTA for a withdrawal or outgoing transfer. The second branch supplies a positive DELTA for an incoming transfer. The four accepted transactions create five movements because the transfer adds a second leg. Each branch returns four columns in the same order. Keeping type and account role next to SOURCE_LINE identifies the two effects independently."
+        },
+        {
+          "type": "p",
+          "text": "UNION ALL preserves both sources of contribution and lets account totals add every legitimate movement. If a later report projects only account and amount, different inputs may have identical displayed values. Removing repeated values would erase genuine movement. Check legal operations, nonnull numeric amounts and known accounts before treating a new result as a complete posting report. The shipped input scope uses the original accepted evidence for these preconditions."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Source line",
+            "Role",
+            "Account",
+            "Signed change"
+          ],
+          "rows": [
+            [
+              "1",
+              "Transfer out",
+              "10001",
+              "-200.00"
+            ],
+            [
+              "1",
+              "Transfer in",
+              "20002",
+              "200.00"
+            ],
+            [
+              "2",
+              "Deposit",
+              "10001",
+              "100.00"
+            ],
+            [
+              "3",
+              "Withdrawal",
+              "20002",
+              "-50.00"
+            ],
+            [
+              "11",
+              "Deposit",
+              "30003",
+              "123.45"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "account-reconciliation",
+      "title": "Reconcile every account and the portfolio",
+      "source_ids": [
+        "aggregate",
+        "case"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Drive ACCOUNT_TOTALS from BANK_ACCOUNT and attach movement legs with a left join. A master account remains visible if no accepted activity belongs to it. COUNT(L.SOURCE_LINE) counts matched legs, including independent transfer roles. COUNT(*) would also count the placeholder from the outer join in an empty account group. SUM of signed DELTA measures net movement, with COALESCE yielding the selected zero display for accounts without a contribution."
+        },
+        {
+          "type": "p",
+          "text": "Each positive activity total in the report shows gross volume, even for a debit. This is why the withdrawal and transfer-out totals negate their underlying signed values. Apply the sign only once when checking the closing equation: opening plus deposits minus withdrawals minus transfer-out plus transfer-in. For account 10001 the net is minus 100.00 and the proposed closing balance is 900.00. For account 20002 the net is 150.00 and proposed balance is 650.00. Account 30003 receives only 123.45."
+        },
+        {
+          "type": "p",
+          "text": "Compare cash movement and transfer movement separately. The portfolio starts at 1500.00. Accepted deposits total 223.45 and withdrawals total 50.00. The 200.00 transferred between accounts appears on both transfer sides and cancels in net. The total change is 173.45 for a proposed closing total of 1673.45. A valid portfolio equality can coexist with a credit to the wrong account, so preserve every account-level comparison."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Account",
+            "Opening",
+            "Signed change",
+            "Proposed"
+          ],
+          "rows": [
+            [
+              "10001",
+              "1000.00",
+              "-100.00",
+              "900.00"
+            ],
+            [
+              "20002",
+              "500.00",
+              "150.00",
+              "650.00"
+            ],
+            [
+              "30003",
+              "0.00",
+              "123.45",
+              "123.45"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trace-control-differences",
+      "title": "Trace discrepancies at the smallest accountable unit",
+      "source_ids": [
+        "aggregate",
+        "cte"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start from the control that actually differs. A discrepancy in the clean comparison requires evidence of which rows exist on only one side. Inspect the directional set output with the original identity and payload. When only balance totals disagree, inspect source membership, then signed legs, then each account. Counting leg contributors and checking their directions narrows the issue faster than changing the final SUM until the expected value appears."
+        },
+        {
+          "type": "p",
+          "text": "Try the deliberate scenario in the exercises on a scratch copy. Omitting the incoming side of the line 1 transfer produces four legs instead of five. Outgoing transfer still totals 200.00 and incoming drops to zero. The proposal for account 20002 drops from 650.00 to 450.00. Its correct withdrawal and opening are unchanged in the source. This variance begins at the missing second leg and propagates to the total proposal."
+        },
+        {
+          "type": "p",
+          "text": "Another discrepancy can start before posting. The SOURCE_LINE link gives you a way to ask whether a transaction exists but the expected outcome has no matching row, or whether the saved status disagrees with a newer portfolio view. Use the corresponding batch snapshot at both ends of the comparison. Two extracts taken from a changing dataset at different times can disagree because of scope or timing. Record extract identities and involve the data owner when they differ."
+        }
+      ]
+    },
+    {
+      "id": "results-and-boundaries",
+      "title": "Keep numeric comparisons and release rules visible",
+      "source_ids": [
+        "aggregate",
+        "order"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "File and database exports have different presentation contracts. Read the original cents from the bank master fields and compare them with the decimal balances in the lab. Keep leading zeros on account and transaction identifiers. Normalize money to two fractional digits and decimal points before comparing the reference text. Preserve the signs of net changes, keep null separate from numeric zero, and record any client padding removed from display fields."
+        },
+        {
+          "type": "p",
+          "text": "The original COBOL proposed file carries account values in master order. Match account ID and distinguish the original opening data from the proposed output. Compare exact decimal values and row keys before deciding that the lab aligns with the prior run. The aggregate reconciliation is an extra control. An unchanged sum could still cover swapped or offsetting account errors. Keep the intermediate row count and totals alongside the final account file."
+        },
+        {
+          "type": "p",
+          "text": "The held outcome in the JCL capstone has eight rejects. Its program decision remains held even though the calculated proposal and the old proposed account file agree. The clean JCL run follows a separate review path for the selected inputs. The training queries reproduce comparison evidence. Release authorization and durable posting belong to the application workflow and later lessons on transactions, deployment and recovery."
+        }
+      ]
+    },
+    {
+      "id": "handoff-evidence",
+      "title": "Leave a runnable reconciliation trail",
+      "source_ids": [
+        "cte-use",
+        "order"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Record the subsystem, schema, source batch identity and selected script before running a comparison. Include the actual execution status and the time or immutable extract reference. In the first lab retain the flagged source lines and their saved reasons. In the set lab retain each count with its measure label, and save any nonempty directional difference with its identity and payload so another analyst can trace it."
+        },
+        {
+          "type": "p",
+          "text": "For the balance lab retain the three proposed rows, compare to the source account records, and check that four accepted source rows generate five legs. Keep deposit, withdrawal and both transfer-side totals with the combined opening and closing values. Tie the hold disposition to the original held run, and write down the reason for any expected difference between the full held batch and the clean selection."
+        },
+        {
+          "type": "p",
+          "text": "Practise reproducing the outcome from the same banking fixture and then changing one condition at a time in a scratch copy. Anticipate the first control that will fail. Compare query output with the line expectations and note where a query answers only part of the review question. This trail makes it possible for a developer, maintainer or support analyst to retest the evidence before modifying a bank workflow."
+        }
+      ]
+    }
+  ],
+  "run_steps": [
+    "Run DB06L01 and review which original input lines are flagged by its two focused conditions.",
+    "Run DB06L02 and verify both directional differences, the clean membership count and the held input excluded from clean.",
+    "Run DB06L03 and compare each account-level result with the original COBOL proposed master, then check the combined control totals."
+  ],
+  "notes": [
+    "Preserve RAW_RECORD and SOURCE_LINE when comparing against the held input. Clean-file row sequence and original held line sequence differ for the fourth record.",
+    "For any nonempty discrepancy, inspect the responsible CTE using the necessary earlier definitions and a final SELECT ordered by its comparison key."
+  ],
+  "recap": [
+    "Explain the effect of null and cardinality on scalar and existence expressions.",
+    "Report the exact record and saved status behind a repeated ID or unresolved destination.",
+    "Trace a replacement that evades count-only comparison by using the two EXCEPT directions.",
+    "Rebuild the three account proposals and show how the portfolio transfer contributions cancel."
+  ],
+  "limitations": [
+    "The clean comparison uses four fixed reference payloads from the JCL sample and their mapped held source positions. A different run requires its own independent clean evidence and mapping.",
+    "Expected output represents a reproducible calculation from the fixture. Record actual Db2 for z/OS SQL status and execution evidence on your approved training connection."
+  ],
+  "sources": [
+    {
+      "id": "fullselect",
+      "title": "IBM Db2 for z/OS fullselect and set operators",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=queries-fullselect",
+      "context": "Reference for scalar fullselects, compatible operand rows and set operator semantics."
+    },
+    {
+      "id": "correlated",
+      "title": "IBM Db2 for z/OS correlated subqueries",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=subqueries-correlated",
+      "context": "Explains how inner expressions depend on each outer row or group."
+    },
+    {
+      "id": "exists",
+      "title": "IBM Db2 for z/OS EXISTS predicate",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=predicates-exists-predicate",
+      "context": "Defines the presence test and its negation."
+    },
+    {
+      "id": "in",
+      "title": "IBM Db2 for z/OS IN predicate",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=predicates-in-predicate",
+      "context": "Covers set membership and unknown results involving null."
+    },
+    {
+      "id": "count",
+      "title": "IBM Db2 for z/OS COUNT",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count",
+      "context": "Defines counting for total rows and nonnull expressions."
+    },
+    {
+      "id": "plus811",
+      "title": "IBM Db2 for z/OS cardinality error -811",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-811",
+      "context": "Explains the failure when a single-row operation receives more than one row."
+    },
+    {
+      "id": "case",
+      "title": "IBM Db2 for z/OS CASE expressions",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=e-case-expressions",
+      "context": "Describes searched conditions and compatible result types."
+    },
+    {
+      "id": "cte",
+      "title": "IBM Db2 for z/OS common-table-expression",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statement-common-table-expression",
+      "context": "Reference for defining and linking common table expressions."
+    },
+    {
+      "id": "cte-use",
+      "title": "IBM Db2 for z/OS common table expressions",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=expression-common-table-expressions",
+      "context": "Explains statement lifetime and reuse of named intermediate results."
+    },
+    {
+      "id": "aggregate",
+      "title": "IBM Db2 for z/OS aggregate functions",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-aggregate",
+      "context": "Explains empty sets and null results under aggregation."
+    },
+    {
+      "id": "order",
+      "title": "IBM Db2 for z/OS ORDER BY clause",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=subselect-order-by-clause",
+      "context": "Reference for explicit ordering of a result."
+    }
+  ],
+  "capstone_connection": "The three SQL labs build on the COBOL Module 15 held input and JCL Module 17 held and clean runs. They preserve both duplicate inputs and the original source-line identities, recover four accepted and eight rejected arrivals, and reproduce proposals of 900.00, 650.00 and 123.45. The source report and account proposals provide independent evidence for the 1673.45 combined total and original hold decision."
+}

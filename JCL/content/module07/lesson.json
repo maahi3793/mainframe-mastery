@@ -1,0 +1,627 @@
+{
+  "module": 7,
+  "slug": "module-07-space.html",
+  "title": "Space & Storage Allocation",
+  "hero_title": [
+    "Space & Storage",
+    "Allocation"
+  ],
+  "subtitle": "Size new work, read storage policy, and recover a failed write from its diagnostic evidence.",
+  "objectives": [
+    "Read primary, secondary and directory quantities in track, cylinder, block and record requests.",
+    "Estimate space from record counts, DCB characteristics and device blocking.",
+    "Explain how SMS class selection, UNIT and VOL=SER affect placement.",
+    "Qualify partial release and use reason codes to diagnose B37, D37 and E37.",
+    "Run three small scratch jobs and use their readback evidence to plan a recoverable staging step."
+  ],
+  "sections": [
+    {
+      "id": "logical-and-physical",
+      "title": "From logical records to allocated tracks",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Begin at the writer. A DD statement for a new disk data set expresses an allocation request, a record contract and a lifetime. For a sequential text stage, record count multiplied by logical record length gives a first estimate of data bytes. The device stores records in blocks on allocated tracks. The allocator considers device characteristics, free areas and any applicable SMS policy before obtaining space."
+        },
+        {
+          "type": "p",
+          "text": "Use three measurements for three questions. Written bytes describe the data currently in the data set. Allocated tracks describe space assigned to that data set, including room it may still use. Free tracks on an eligible volume describe room that may be assigned to a new allocation or extension. A scratch file can have room to write even when few tracks remain free on its volume. The reverse can also happen when a data set has reached its extent limit."
+        },
+        {
+          "type": "p",
+          "text": "Module 05 supplied DSORG, RECFM and LRECL as part of the record contract. Module 06 supplied the lifetime with DISP. This module adds capacity to the same producer DD. Before reading a spool result, identify the DD of the writer, the allocation form it requested, and how the consumer obtains the completed data."
+        }
+      ],
+      "source_ids": [
+        "space",
+        "system-space"
+      ]
+    },
+    {
+      "id": "tracks-cylinders",
+      "title": "Read track and cylinder requests by position",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "TRK requests space in tracks and CYL in cylinders. A cylinder is a group of tracks at the same cylinder address on a device. Use the geometry of the actual DASD when converting one unit to the other. A track accommodates different quantities of useful data depending on how the application blocks its records, so a single universal byte multiplier gives a poor estimate."
+        },
+        {
+          "type": "code",
+          "title": "Read each position before doing arithmetic",
+          "text": "SPACE=(TRK,(2,1),RLSE)\nSPACE=(CYL,(5,2))\nSPACE=(TRK,(3,,6))"
+        },
+        {
+          "type": "p",
+          "text": "The first request starts with two tracks and requests a further one track when more capacity is needed, subject to the effective allocation rules. It also requests partial release at an eligible close. The second starts with five cylinders and uses a two-cylinder secondary quantity. The third requests three tracks and six directory blocks for a PDS, leaving the secondary field empty. The double comma preserves the position of the third field."
+        },
+        {
+          "type": "p",
+          "text": "The primary is required to begin the data set under ordinary allocation. Many tiny sequential scratch files fit within a modest track request. Cylinder requests are common for larger sustained workloads. Start with measured input and a reasonable growth scenario for that particular writer. If the installation supplies the allocation through a data class, record its units and thresholds alongside the job design."
+        }
+      ],
+      "source_ids": [
+        "space",
+        "system-space",
+        "request-space"
+      ]
+    },
+    {
+      "id": "extents",
+      "title": "Follow primary, secondary and extent consumption",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "An extent is a contiguous run of tracks assigned to a data set on one volume. Allocation attempts to find suitable contiguous space, and fragmentation can lead to several extents for one primary or secondary request. When a sequential write exhausts its allocated tracks, the system can attempt another allocation using the secondary quantity. That quantity can be requested repeatedly up to the applicable limits."
+        },
+        {
+          "type": "p",
+          "text": "With SPACE=(TRK,(8,4)), suppose the primary fits in one extent and each extension fits in one more. The first extension would leave twelve tracks assigned and the next would leave sixteen, counting both primary and secondary space. If the available free tracks are scattered, the same track totals can consume more extents. The resulting limit depends on data set type, format and volume rules. In IBM examples a conventional sequential data set can have sixteen extents on a volume and an extended-format sequential data set can have 123."
+        },
+        {
+          "type": "p",
+          "text": "Tiny secondaries can consume many extents during routine growth. An excessively large increment can be difficult to satisfy under local allocation rules or waste capacity after a burst passes. Pick an increment with expected growth and the number of obtainable extents in view. Where multiple volumes are allowed, SMS policy and eligible volume rules still govern whether writing can extend beyond the current volume."
+        }
+      ],
+      "source_ids": [
+        "system-space",
+        "extends",
+        "limits"
+      ]
+    },
+    {
+      "id": "directories",
+      "title": "Budget for a partitioned directory",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A PDS has a fixed directory that maps member names to their locations. The optional third quantity in SPACE is its count of 256-byte directory blocks. Entries can use different amounts of directory space, so six blocks cannot be read as capacity for six members. Size for members, aliases and entry data where relevant, and leave room for additions. A PDS has one volume and its directory must fit in its first extent."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "PDS allocation form",
+            "How the directory is counted"
+          ],
+          "rows": [
+            [
+              "TRK or CYL",
+              "The primary includes space for the directory."
+            ],
+            [
+              "Average block or record length",
+              "The directory adds to the amount obtained for the primary member-data quantity."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "In J07C01, SPACE=(800,(60,20,1)) gives a member-area estimate based on sixty average blocks and asks for one directory block. The small PLAN member needs a directory entry in addition to space for its text. A secondary can enlarge the PDS member area. If the directory fills, copy to a properly sized fresh PDS under the site procedure, or use a PDSE when the application and installation allow it."
+        },
+        {
+          "type": "p",
+          "text": "A PDSE manages its directory dynamically. A supplied directory quantity can be retained for a later conversion to PDS. Confirm the actual library type when diagnosing member write failures, especially when site defaults can choose DSNTYPE. Module 05 used a PDSE for its library exercise. This module explicitly requests a PDS to practice the fixed-directory allocation."
+        }
+      ],
+      "source_ids": [
+        "pds-space",
+        "system-space",
+        "limits"
+      ]
+    },
+    {
+      "id": "blocks",
+      "title": "Translate an average-block allocation",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "When the first SPACE field is numeric and an active AVGREC is absent, the number represents average block length in bytes. For SPACE=(800,(60,20)), sixty 800-byte blocks give a nominal 48,000 bytes for the primary member area or sequential stream and twenty give 16,000 bytes per extension. The allocator converts each request to whole tracks using block packing on the device. Its result can exceed the simple product."
+        },
+        {
+          "type": "p",
+          "text": "The allocation field and DCB field answer related questions. SPACE sets the sizing assumption. DCB BLKSIZE establishes the maximum block length for the writer, subject to access method and OPEN behavior. If the estimate uses 800 and the writer uses much smaller or larger blocks, the intended physical packing can differ. A first field of zero is a special case in which the allocation calculation can use a block size determined from other attributes and defaults. Use a positive, known estimate when demonstrating the difference."
+        },
+        {
+          "type": "p",
+          "text": "J07C01 pairs an 800-byte allocation estimate with BLKSIZE=800 and FB80. Up to ten records fit in a full data block. It writes four records. Allocation reserves a usable library structure and capacity for growth, while the input determines how many records enter the member. The readback test compares the four visible records."
+        }
+      ],
+      "source_ids": [
+        "request-space",
+        "system-space"
+      ]
+    },
+    {
+      "id": "record-units",
+      "title": "Scale a record estimate with AVGREC",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "With SMS active and AVGREC present, the numeric first SPACE field specifies average record length in bytes. AVGREC=U uses the quantities as coded, AVGREC=K multiplies each quantity by 1,024, and AVGREC=M multiplies each by 1,048,576. The multiplier applies to primary and secondary record quantities. In a PDS the directory count still denotes 256-byte directory blocks. Use the numeric size with AVGREC, and leave AVGREC off TRK, CYL and ABSTR requests."
+        },
+        {
+          "type": "code",
+          "title": "Equivalent primary and secondary requests",
+          "text": "SPACE=(80,(1024,1024)),AVGREC=U\nSPACE=(80,(1,1)),AVGREC=K"
+        },
+        {
+          "type": "p",
+          "text": "J07P02 uses the second request. Each quantity represents 1,024 records and the nominal product is 81,920 bytes before the allocation calculation considers how those records block and fit. The lab writes only three records. Space quantities are planning inputs for allocation. Record creation remains a separate program operation. A site's data class can replace the request under its override policy."
+        },
+        {
+          "type": "p",
+          "text": "AVGREC requires active SMS and works for both SMS-managed and non-SMS-managed data sets in that environment. When SMS is inactive, z/OS checks AVGREC syntax and then ignores its value. The same numeric SPACE field is interpreted in block units in that case. Confirm that SMS is active for J07P02 even if the job submits successfully elsewhere."
+        }
+      ],
+      "source_ids": [
+        "avgref",
+        "request-space",
+        "avg-active"
+      ]
+    },
+    {
+      "id": "release",
+      "title": "Know when RLSE can return unused space",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "RLSE requests partial release at close for supported data set types. On an eligible output close, z/OS can return unused space after the end of the data. It works on allocation boundaries, such as whole tracks for ordinary track allocation. Any unused bytes within the final retained track can remain assigned to the data set. The initial allocation must still be obtainable before the writer runs."
+        },
+        {
+          "type": "p",
+          "text": "The close must meet IBM conditions for access mode and recent I/O. Examples include OUTPUT and EXTEND with an eligible preceding OPEN, WRITE or PUT. TYPE=T close ignores RLSE, and an abend bypasses partial release. Sharing can also prevent release when exclusive use is required. SMS management class partial-release settings can affect handling for eligible data sets. For exact conditions, use the IBM rules for the access method and format in use."
+        },
+        {
+          "type": "p",
+          "text": "J07P01 requests two tracks and writes three FB80 records. Its IEBGENER consumer can verify the content after the producer closes. An allocation or release message that includes track counts can provide separate evidence about retained capacity when the site exposes one. A successful readback alone demonstrates readable content. In the scratch case, deletion of the temporary data set is a distinct lifecycle action that also returns its storage."
+        }
+      ],
+      "source_ids": [
+        "system-space",
+        "rlsedetail",
+        "sharing"
+      ]
+    },
+    {
+      "id": "placement",
+      "title": "Distinguish disk eligibility from volume selection",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "UNIT can request an installation-defined group such as SYSDA, a device type such as 3390, or a specific device address. VOL=SER requests a named volume when the allocation rules allow it. For a non-SMS-managed scratch allocation, a permitted volume serial narrows where the request can be satisfied, and the device specification must be appropriate for that volume. Existing cataloged data sets commonly bring their location through the catalog."
+        },
+        {
+          "type": "code",
+          "title": "Illustrative continuation for approved non-SMS scratch storage",
+          "text": "//             UNIT=SYSDA,VOL=SER=TRN001,\n//             SPACE=(TRK,(2,1))"
+        },
+        {
+          "type": "p",
+          "text": "SYSDA and TRN001 are examples. Different installations can require a different group or omit the group under a site default. A particular volume can be unavailable, ineligible, or unable to satisfy the request despite free space elsewhere. Adding an unverified volume can cause an allocation failure or route the job outside its intended training pool."
+        },
+        {
+          "type": "p",
+          "text": "For new SMS-managed DASD, SMS chooses among eligible volumes. When the storage class lacks the Guaranteed Space setting, SMS ignores explicitly coded volume serials for that new data set. An approved Guaranteed Space setup can honor specific volumes, subject to the allocation requirements. The runnable jobs avoid naming a volume so that the site can select where the small temporary work belongs."
+        }
+      ],
+      "source_ids": [
+        "units",
+        "vol",
+        "sms-alloc"
+      ]
+    },
+    {
+      "id": "sms",
+      "title": "Read SMS classes as allocation policy",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The Storage Management Subsystem applies installation rules to new data sets. Automatic Class Selection routines can assign a data class, storage class, management class and storage group. Sites can use inputs such as the data set name or allocation environment to choose among configurations. SMS volume selection then uses the eligible storage group and other requirements. Local training allocations can be routed differently from permanent application outputs."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "DD keyword",
+            "Typical role"
+          ],
+          "rows": [
+            [
+              "DATACLAS",
+              "Provides model allocation attributes such as DCB, space and data set type."
+            ],
+            [
+              "STORCLAS",
+              "Expresses storage service requirements and participates in SMS management and volume selection."
+            ],
+            [
+              "MGMTCLAS",
+              "Expresses lifecycle policy such as migration, backup and retention for eligible managed data."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "A data class can apply to a non-SMS-managed data set when SMS is active. For ordinary new DASD, an assigned storage class identifies a data set as system managed. ACS can accept requested classes, select different classes, or cause an allocation to be rejected under local rules. Storage groups describe eligible volumes and are selected by system policy."
+        },
+        {
+          "type": "code",
+          "title": "Illustrative continuation with local class names",
+          "text": "//             DATACLAS=TRNFB,STORCLAS=TRNSTD,MGMTCLAS=TRNMGMT"
+        },
+        {
+          "type": "p",
+          "text": "Those example names are site placeholders. Use the classes the training system supports for job scratch work. Management rules for a future retained output must be chosen for that output, since the three temporary examples serve a different lifecycle."
+        }
+      ],
+      "source_ids": [
+        "sms-acs",
+        "sms-overview",
+        "sms-alloc"
+      ]
+    },
+    {
+      "id": "overrides",
+      "title": "Determine which space and DCB values apply",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Read the submitted DD and the resulting allocation as separate pieces of evidence. In the ordinary case, explicit JCL attributes override corresponding defaults from a data class. An explicit SPACE can replace the data class space settings as a group, including the class AVGREC and secondary quantity. A data class with OVERRIDE SPACE set to YES can replace coded space quantities and units. ACS can assign a different data class from the one requested."
+        },
+        {
+          "type": "p",
+          "text": "Suppose a site class normally supplies a primary of three tracks and a secondary of two. Under ordinary precedence, an explicit SPACE=(TRK,(1)) on a sequential output can request one track with the class secondary omitted. The program could later run out of capacity even though the original class had a secondary value. If OVERRIDE SPACE is active, the class settings can still govern instead. Some partitioned allocation details have their own rules, so confirm the effective directory and DSNTYPE separately."
+        },
+        {
+          "type": "p",
+          "text": "Review any site-approved model inherited through LIKE or REFDD, and ask which defaults apply when the DD omits an attribute. Compare the effective DCB and allocation messages to the intended record contract. Some classes enable Space Constraint Relief, which can change how the system retries a constrained allocation. Record the requested and effective values distinctly when the training view reports both."
+        }
+      ],
+      "source_ids": [
+        "overrides",
+        "space-ref",
+        "dataclass",
+        "dsntype",
+        "sms-acs",
+        "limits"
+      ]
+    },
+    {
+      "id": "estimate",
+      "title": "Estimate capacity from RECFM and blocking",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "For an FB80 sequential data set containing 12,345 records, logical data bytes are 987,600. With BLKSIZE=8,000, a full block contains 100 records. A simply packed stream requires 124 blocks, including a final short block of 45 records. Obtain the allowed number of these blocks per track for the target device. If a training worksheet assumes six blocks per track, those 124 blocks imply 21 tracks before applying margin or local allocation policy. Six is an arithmetic assumption for the exercise."
+        },
+        {
+          "type": "p",
+          "text": "For nonspanned VB, Module 05 accounted for four RDW bytes per logical record and a four-byte BDW per block. Three payloads of 20, 30 and 40 bytes in one VB block use 106 bytes before device overhead. For a larger VB workload use measured length distribution or a conservative assumption. The full capacity depends on how whole records pack into blocks and how blocks fit on tracks."
+        },
+        {
+          "type": "p",
+          "text": "When permitted, BLKSIZE=0 requests system determination for an eligible new data set. Use a measured or documented resulting block size in the estimate, and pick an allowance for expected workload variance. Revisit the estimate if organization, average length, record count or output format changes. Directory, secondary growth and storage policy belong in the same worksheet as the payload calculation."
+        }
+      ],
+      "source_ids": [
+        "blksize",
+        "sdb",
+        "request-space"
+      ]
+    },
+    {
+      "id": "x37",
+      "title": "Decode the x37 message before changing allocation",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A step that fails to allocate its primary space may stop before the program writes anything. An x37 accompanying an output operation identifies a different phase. Open the job log and step messages and capture the full IEC message, code suffix, step, DD, DSN and volume. Record the extend diagnostic field if present. Use the IBM message entry for that specific combination."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Message",
+            "What to inspect first"
+          ],
+          "rows": [
+            [
+              "IEC030I B37-04",
+              "End-of-volume processing. Examine eligible volume availability, extent or space limits, and the matching case in the full message entry."
+            ],
+            [
+              "IEC031I D37-04",
+              "The output used its primary and had no requested secondary. Check the effective SPACE values."
+            ],
+            [
+              "IEC032I E37-04",
+              "The target used the space it could obtain on the current volume and had no next volume available. A PDS may already have used all its extents."
+            ],
+            [
+              "IEC032I E37-08",
+              "An attempted move to the next specified volume failed. Investigate that volume and its allocation metadata with the storage team."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The B37 and E37 cases can overlap in symptom. In an E37-04 on a PDS with sixteen extents, free tracks on the volume do little for that data set. For a suspected directory shortage, check the actual library type, member operation and associated messages. The short label x37 groups symptoms for discussion, while the IEC reason and target state identify the recovery path."
+        }
+      ],
+      "source_ids": [
+        "b37",
+        "d37",
+        "e37",
+        "e37-extents",
+        "limits"
+      ]
+    },
+    {
+      "id": "recover",
+      "title": "Recover from a partial write",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "First preserve the failure evidence and identify the output resource. Check whether it was opened for replace or append and what disposition applied. A step return code can indicate unsuccessful business completion even when the program ended normally for DISP purposes. Inspect downstream steps to see whether anything published or consumed the partial output. A failed sequential stage can contain readable early records, so using it as complete input can propagate loss."
+        },
+        {
+          "type": "p",
+          "text": "For D37-04, compare the observed workload with the effective primary and secondary settings and correct the allocation under site policy. For an extent-limited library, arrange a suitable replacement with room for members and directory entries, using a fresh target and verified copy procedure. For volume eligibility or metadata constraints, work with the storage team to select an approved remedy. Recheck source identity and expected output count before publication."
+        },
+        {
+          "type": "p",
+          "text": "The training jobs pass only scratch data to their readers and gate those readers on their own producer RC of zero. A full resubmission rebuilds the temporary target from the in-stream source. A reader-only restart lacks the prior job instance's temporary resource. In a retained application workflow, decide whether to rebuild from unchanged input or to resume from a verified durable checkpoint. Account for append and publication side effects before choosing the restart point."
+        }
+      ],
+      "source_ids": [
+        "b37",
+        "d37",
+        "e37",
+        "if-rule"
+      ]
+    },
+    {
+      "id": "staging",
+      "title": "Use small scratch runs to plan the capstone stage",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start by reading all three jobs and predicting which bytes are written, how SPACE is interpreted and where you can observe the result. J07P01 demonstrates track allocation and an RLSE request. J07P02 keeps its text small while using a record-count capacity estimate. J07C01 makes a one-member PDS with numeric average-block sizing and a directory allocation. When you submit, check each producer and reader and compare just the visible SYSUT2 payload with its expected text file."
+        },
+        {
+          "type": "p",
+          "text": "For a future Module 17 workflow around COBOL Module 15, the banking inputs contain 34-character account and 28-character transaction layouts. Establish the host record contracts and encoding, count the input rows, and estimate storage for each proposed stage separately. A rejection stream or report can have a different width and growth pattern from either input. Keep the preserved inputs separate from stage outputs and give publication its own completion check."
+        },
+        {
+          "type": "p",
+          "text": "The PLAN member captures these decisions for a walkthrough. Its four FB80 documentation records exercise allocation, member writing and readback. In a later implementation, tie the capacity worksheet to exact input identifiers, measured volumes and the program's success criteria. For this lab the evidence is the text readback and whatever allocation details the training system reports. All submitted jobs use IEBGENER and in-stream documentation."
+        }
+      ],
+      "source_ids": [
+        "request-space",
+        "pds-example",
+        "if-rule",
+        "temp"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "space",
+      "title": "IBM: SPACE parameter",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=294",
+      "context": "Purpose of SPACE for new direct access data sets."
+    },
+    {
+      "id": "system-space",
+      "title": "IBM: System assignment of space",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=definition-system-assignment-space",
+      "context": "Units, primary and secondary requests, directories, and RLSE."
+    },
+    {
+      "id": "request-space",
+      "title": "IBM: Requesting system-assigned space",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=space-requesting-system-assigned",
+      "context": "Whole-track allocation and block and record requests."
+    },
+    {
+      "id": "extends",
+      "title": "IBM: Primary and secondary space allocation",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=asdav-primary-secondary-space-allocation-without-guaranteed-space-attribute",
+      "context": "Extent behavior for conventional data sets and common formats."
+    },
+    {
+      "id": "limits",
+      "title": "IBM: Attributes for space constraints",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=attributes-specifying-handle-space-constraints-during-allocation",
+      "context": "Extent and volume limits and SMS relief options."
+    },
+    {
+      "id": "pds-space",
+      "title": "IBM: Allocating PDS space with SPACE and AVGREC",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=pds-allocating-space-space-avgrec",
+      "context": "Fixed directory in the first extent and growth of the member area."
+    },
+    {
+      "id": "avgref",
+      "title": "IBM: AVGREC parameter",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=152",
+      "context": "Record multipliers and SMS-inactive behavior."
+    },
+    {
+      "id": "avg-active",
+      "title": "IBM: Copying from tape",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=set-copying-from-tape",
+      "context": "AVGREC applies with active SMS regardless of whether SMS manages the individual data set."
+    },
+    {
+      "id": "rlsedetail",
+      "title": "IBM: Releasing space",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=set-releasing-space",
+      "context": "Partial release boundaries and management class interaction."
+    },
+    {
+      "id": "sharing",
+      "title": "IBM: Sharing non-VSAM data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=files-sharing-non-vsam-data-sets",
+      "context": "Sharing and conditions relevant to partial release."
+    },
+    {
+      "id": "units",
+      "title": "IBM: Positional and frequently used DD parameters",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=do-jcl-dd-statements-positional-frequently-used-parameters",
+      "context": "Device group and volume selection on the DD."
+    },
+    {
+      "id": "vol",
+      "title": "IBM: VOLUME subparameter definition",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=vp-subparameter-definition",
+      "context": "SMS-managed DASD and the Guaranteed Space exception."
+    },
+    {
+      "id": "sms-alloc",
+      "title": "IBM: Allocating system-managed data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=jcl-allocating-system-managed-data-sets",
+      "context": "SMS defaults, classes and DASD allocation."
+    },
+    {
+      "id": "sms-acs",
+      "title": "IBM: Using Automatic Class Selection routines",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sms-using-automatic-class-selection-routines",
+      "context": "Site-specific class and storage group assignment."
+    },
+    {
+      "id": "sms-overview",
+      "title": "IBM: Using the Storage Management Subsystem",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-using-storage-management-subsystem",
+      "context": "Purpose of each SMS class and its role in storage policy."
+    },
+    {
+      "id": "overrides",
+      "title": "IBM: Defining data classes to simplify data set allocations",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=users-defining-data-classes-simplify-data-set-allocations",
+      "context": "Allocation overrides and data class precedence."
+    },
+    {
+      "id": "space-ref",
+      "title": "IBM: SPACE overrides",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=300",
+      "context": "Explicit SPACE, class AVGREC and OVERRIDE SPACE exception."
+    },
+    {
+      "id": "dataclass",
+      "title": "IBM: DATACLAS parameter",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=171",
+      "context": "Data class precedence and models inherited through LIKE or REFDD."
+    },
+    {
+      "id": "dsntype",
+      "title": "IBM: DSNTYPE parameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statement-dsntype-parameter",
+      "context": "Allocation types and data class overrides."
+    },
+    {
+      "id": "blksize",
+      "title": "IBM: Block size",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=options-block-size-blksize",
+      "context": "Maximum block length and fixed record blocking."
+    },
+    {
+      "id": "sdb",
+      "title": "IBM: System-determined block size",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=blksize-system-determined-block-size",
+      "context": "Conditions for deriving a block size at allocation or OPEN."
+    },
+    {
+      "id": "b37",
+      "title": "IBM: IEC030I",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=messages-iec030i",
+      "context": "B37 reason values and end-of-volume cases."
+    },
+    {
+      "id": "d37",
+      "title": "IBM: IEC031I",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=messages-iec031i",
+      "context": "D37-04 and the missing secondary allocation case."
+    },
+    {
+      "id": "e37",
+      "title": "IBM: IEC032I",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=messages-iec032i",
+      "context": "E37 reason values, including exhausted volumes and continuation errors."
+    },
+    {
+      "id": "e37-extents",
+      "title": "IBM: CRRZI0277E and CRRZI0282E",
+      "url": "https://www.ibm.com/docs/en/developer-for-zos/17.0.x?topic=client-crrzi0277e-crrzi0282e",
+      "context": "Extent exhaustion as a cause of E37-04."
+    },
+    {
+      "id": "if-rule",
+      "title": "IBM: Relational-expression keywords",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=field-relational-expression-keywords",
+      "context": "Step-qualified RC syntax and IF evaluation."
+    },
+    {
+      "id": "pds-example",
+      "title": "IBM: IEBGENER creation of a partitioned data set",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=ie-example-2-create-partitioned-data-set-from-sequential-input",
+      "context": "Writing named members with GENERATE and MEMBER controls."
+    },
+    {
+      "id": "temp",
+      "title": "IBM: Disposition of temporary data sets",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=206",
+      "context": "Job scope and disposition of temporary data sets."
+    }
+  ],
+  "preparation": [
+    "Use a z/OS training system where you can submit jobs and allocate small temporary DASD data sets.",
+    "Replace ACCT and set the site-approved job name, accounting fields and message class. Confirm SYSDA is an approved disk group or use the approved alternative.",
+    "Confirm SMS is active and the selected data class permits the coded request for J07P02. Confirm local storage policy permits a temporary PDS for J07C01.",
+    "Transfer the JCL as text with host translation and record boundaries. Preserve leading spaces, use no tabs or BOM and keep source within column 71."
+  ],
+  "run_steps": [
+    "Submit J07P01_TRACKS.jcl after site preparation. Inspect MAKETRK and READTRK, then compare READTRK SYSUT2 with the three expected rows.",
+    "Submit J07P02_AVGREC.jcl on the confirmed SMS system. Inspect MAKEAVG allocation and READAVG SYSUT2, then compare the three expected rows.",
+    "Submit J07C01_DIRECTORY.jcl where a scratch PDS is permitted. Review MAKELIB diagnostics and compare READPLAN SYSUT2 with the four expected PLAN records.",
+    "Record each actual job ID, the producer and reader step results, the relevant allocation and utility messages, and your payload comparison. Include effective space and release figures when the host exposes them."
+  ],
+  "notes": [
+    "Expected files show visible FB80 text with trailing blanks omitted. They are hand-authored comparison text.",
+    "The IF condition checks the producer return code before its reader runs. If the condition skips the reader, review the producer result and account for the missing readback.",
+    "All examples use data sets temporary to the job. A complete resubmission recreates them from in-stream source.",
+    "Diagnose sample x37 messages on paper. The runnable jobs use small scratch requests and ordinary successful reads and writes."
+  ],
+  "recap": [
+    "Read the SPACE unit before interpreting primary and secondary quantities.",
+    "AVGREC with numeric SPACE sizes an estimate in units, multiples of 1,024 or multiples of 1,048,576 records.",
+    "PDS directories occupy a fixed allocation in the first extent, and secondaries can extend the member area.",
+    "RLSE requests release of eligible trailing allocation during close. DISP governs the data set lifetime.",
+    "ACS and data class settings can change the effective request. Diagnose an x37 from the full IEC message and affected resource.",
+    "A staged rerun needs reproducible input and an inspected boundary between staging and publication."
+  ],
+  "capstone_connection": "The Module 17 plan pairs the COBOL Module 15 record layouts with measured input counts, host record contracts, independently sized stage outputs and an explicit verification step before publication. J07C01 stores that plan in a temporary PLAN member for readback.",
+  "limitations": [
+    "The examples were source-checked and require a z/OS training host for allocation, utility and spool evidence.",
+    "Exact device capacity, effective classes and emitted messages depend on the installation. The worksheet track count uses a stated hypothetical packing factor.",
+    "The scope is small non-VSAM DASD scratch work. Specialized allocation, production storage administration and format conversion require their own procedures."
+  ]
+}

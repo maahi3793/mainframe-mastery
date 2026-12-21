@@ -1,0 +1,561 @@
+{
+  "module": 10,
+  "slug": "module-10-conditions.html",
+  "title": "Conditional Execution",
+  "hero_title": [
+    "Conditional",
+    "Execution"
+  ],
+  "subtitle": "Read the job's decision points, trace return codes and abends through each branch, and protect dependent batch work.",
+  "objectives": [
+    "Distinguish a normal return code, an abend, a bypassed step, a setup failure and the reported job completion code.",
+    "Evaluate JOB and EXEC COND tests in their actual operand order and identify which steps a true test bypasses.",
+    "Trace qualified IF/THEN/ELSE/ENDIF and nested gates using prior RC, RUN and abnormal completion indicators.",
+    "Explain when EVEN or ONLY makes a follow-up step eligible and which failures can still prevent execution.",
+    "Verify the bank proposal route with per-step evidence and identify the dependencies needed for deferred restart."
+  ],
+  "sections": [
+    {
+      "id": "classify-outcomes",
+      "title": "Separate the outcomes before writing a gate",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start a trace with one row per EXEC. Record the expected step name, whether the step actually started, what completion it gave, and the resources the step was meant to create. A normal end with return code 8 belongs in a different category from a system or user abend. A bypassed step has no normal program return code because the program never executed. Treat conversion or setup failures separately from application logic."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Observation",
+            "What it supports",
+            "What to ask next"
+          ],
+          "rows": [
+            [
+              "STEP1 completes with RC 0004",
+              "The program returned a normal completion code.",
+              "What does code 4 mean for this program?"
+            ],
+            [
+              "STEP2 abends with S0C4",
+              "The job step ended abnormally with a system code.",
+              "When did control reach the program and which evidence exists?"
+            ],
+            [
+              "STEP3 skipped by EXEC COND",
+              "A prior comparison prevented the program from executing.",
+              "Which previous step and test caused the bypass?"
+            ],
+            [
+              "Conversion rejects the job",
+              "No program run has been established.",
+              "Which source or expansion error prevented setup?"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Choose downstream actions only after you can identify the triggering outcome. A business warning may allow a review report, while a failure during allocation may leave no usable input for the same report. Record the first relevant failure or bypass and then follow its effects on dependent steps. The missing report is often a consequence rather than the decision that omitted it."
+        }
+      ],
+      "source_ids": [
+        "if-keywords",
+        "run-step",
+        "step-bypassed"
+      ]
+    },
+    {
+      "id": "normal-codes",
+      "title": "Read the program's return-code contract",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A program or utility supplies a normal step return code. JCL tests normal codes in the range 0 through 4095. Use the interface or utility documentation to decide which codes its consumer may accept. A threshold used with a compiler, a data copy or a bank program can express three different policies. Put the program name and the acceptable results in the review record, especially when different steps use the same code for different reasons."
+        },
+        {
+          "type": "p",
+          "text": "The jobs in this module deliberately set IDCAMS MAXCC to 4 or 8 using a single command. MAXCC is separate from IDCAMS LASTCC, which describes the immediately preceding functional command. Here the explicit MAXCC value gives a controlled normal completion signal if the utility started and the command was accepted. Inspect the utility SYSPRINT for a command or environment error before interpreting an unexpected code. These are normal code demonstrations without application data."
+        },
+        {
+          "type": "p",
+          "text": "IEFBR14 provides markers that should complete with zero when invoked successfully. In J10P01, START0 and FINISH use those markers. BOUND writes a visible record trace so you can tie the chosen path to both a step result and a payload. The text is present in the job as fixture data and is copied only if that particular IEBGENER step runs successfully."
+        }
+      ],
+      "source_ids": [
+        "if-keywords",
+        "set-maxcc",
+        "run-step"
+      ]
+    },
+    {
+      "id": "literal-on-left",
+      "title": "Evaluate EXEC COND from left to right",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "An EXEC COND comparison is a bypass predicate. With COND=(code,operator,stepname), place the literal on the left and the named step's normal return code on the right. Evaluate the comparison in that order. A true result bypasses the current EXEC. Work through it literally before translating it into an execution condition."
+        },
+        {
+          "type": "code",
+          "title": "J10P01 boundary and strict paths",
+          "text": "//BOUND    EXEC PGM=IEBGENER,COND=(4,LT,WARN)\n//STRICT   EXEC PGM=IEFBR14,COND=(4,EQ,WARN)"
+        },
+        {
+          "type": "table",
+          "headers": [
+            "WARN RC",
+            "BOUND tests 4 LT WARN.RC",
+            "STRICT tests 4 EQ WARN.RC"
+          ],
+          "rows": [
+            [
+              "0",
+              "False. BOUND is eligible.",
+              "False. STRICT is eligible."
+            ],
+            [
+              "4",
+              "False. BOUND is eligible.",
+              "True. STRICT is bypassed."
+            ],
+            [
+              "8",
+              "True. BOUND is bypassed.",
+              "False. STRICT is eligible."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The strict marker exists to demonstrate equality bypass. Its label describes the sample step and should not be read as a general failure gate. For a consumer that may proceed when WARN completes normally with a code up to 4, a plain named COND=(4,LT,WARN) addresses the threshold if WARN ran. Add a positive prerequisite when the producer itself can be bypassed, because missing step feedback and an allowed normal code are different situations."
+        }
+      ],
+      "source_ids": [
+        "cond-summary",
+        "cond-exec"
+      ]
+    },
+    {
+      "id": "prior-step-scope",
+      "title": "Choose one previous step or the applicable history",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "When the EXEC COND tuple names a prior step, it tests that step's code. Without the step field, the system can compare the literal with each applicable preceding normal return code. COND=(0,NE) therefore bypasses the current step if an eligible preceding step had a nonzero normal code. This may be intentional when every earlier step matters. It can also let an unrelated warning suppress work whose own producer completed successfully."
+        },
+        {
+          "type": "p",
+          "text": "A list of COND tuples acts as a series of bypass tests. For COND=((4,LT,CHECK),(0,NE,SEED)), either true test suffices to bypass. Suppose CHECK returned 4 and SEED returned 8. The first comparison is false and the second is true. The candidate is bypassed even though CHECK met its threshold. For a prior procedure step, identify the invocation and inner step, such as LOAD.VALIDATE, where the reference form calls for both names."
+        },
+        {
+          "type": "p",
+          "text": "A bypassed prior step does not supply a normal return code to be compared. If the named tuple is the only protection, it can fail to veto a later consumer precisely when the producer never made its file. On a first EXEC with no earlier step, an ordinary return-code COND test has no prior result to satisfy it. Either draw the dependency as a positive IF guard or check that a logically earlier enclosing branch ensures the producer's execution."
+        }
+      ],
+      "source_ids": [
+        "cond-exec",
+        "cond-guide",
+        "if-keywords"
+      ]
+    },
+    {
+      "id": "job-versus-exec",
+      "title": "Check the JOB condition before an EXEC condition",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A JOB statement COND covers the remaining job. When a previously executed step satisfies one of its bypass tests, the system bypasses all remaining steps. A matching EXEC COND bypasses the current step and leaves later EXEC statements to their own eligibility rules. Start a diagnosis at the JOB card if multiple unrelated steps were omitted following a single code."
+        },
+        {
+          "type": "p",
+          "text": "For a paper trace, put COND=(4,LT) on the JOB and use a sequence that yields normal codes 0, 8 and then would run a notice step. The first zero leaves the later work eligible. After the 8, literal 4 is less than 8, so the JOB condition stops the remainder. A COND=EVEN on the unused notice does not rescue it from the JOB-level bypass. This is one reason to place local conditional policy near the dependent steps when specific follow-up work must still run."
+        },
+        {
+          "type": "p",
+          "text": "The supplied J10P01 leaves the JOB COND absent and puts the test on STRICT only. FINISH is expected to execute despite the bypass. Inspect the actual decoded JOB and EXEC statements if your run behaves differently. A job card substitution or the JCL used by a scheduler may differ from the authoring member you are reading."
+        }
+      ],
+      "source_ids": [
+        "cond-job",
+        "cond-summary",
+        "cond-exec"
+      ]
+    },
+    {
+      "id": "positive-if",
+      "title": "Express each allowed path with IF and ELSE",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "In JCL IF, specify the earlier result on the left and a comparison value on the right in the familiar way. IF (CHECK.RC LE 4) THEN opens the branch selected when CHECK completed with a normal code at most 4. When that comparison is false in an ordinary eligible run, ELSE selects the alternate branch. J10P02 returns a normal 8, so APPROVE is bypassed and REVIEW copies a message to its SYSUT2."
+        },
+        {
+          "type": "code",
+          "title": "J10P02 clause structure",
+          "text": "//DECIDE   IF (CHECK.RC LE 4) THEN\n//APPROVE  EXEC PGM=IEFBR14\n//         ELSE\n//* REVIEW EXEC and its DDs appear here.\n//         ENDIF"
+        },
+        {
+          "type": "p",
+          "text": "Close every IF with its matching ENDIF. ELSE is optional. Include at least one actual EXEC in the THEN or ELSE portion of an IF construct. Code each step's DD statements with its EXEC inside the selected clause. A name such as DECIDE on IF helps a reader point to the decision, but it does not become an EXEC step or produce a return code. In the schematic here, the comment stands for the full REVIEW step that appears in the downloadable job."
+        },
+        {
+          "type": "p",
+          "text": "IF and EXEC COND can both affect the same step. The enclosing IF must permit the step and the EXEC condition must also permit it. If a step inside an apparently true branch still did not run, find its own EXEC tests and then any JOB-level test before changing the IF. A local condition can be the correct explanation for a well-formed branch producing no output."
+        }
+      ],
+      "source_ids": [
+        "if-guide",
+        "if-structure",
+        "if-keywords"
+      ]
+    },
+    {
+      "id": "qualify-results",
+      "title": "Qualify RC and distinguish RUN from success",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use stepname.RC when a consumer depends on a single producer. Unqualified RC in an IF refers to the highest prior normal return code so far in the job, with an initial value of zero. Imagine LOAD returned 0 and a different optional step returned 8. IF (RC EQ 0) is false after both complete. IF (LOAD.RC EQ 0) still tests the LOAD result directly."
+        },
+        {
+          "type": "p",
+          "text": "RUN records whether execution started. LOAD.RUN=TRUE can be true even when LOAD later abends. LOAD.RUN=FALSE is useful when an audit branch needs to distinguish a bypassed or unstarted step. A qualified normal RC test for an earlier step that did not start, was cancelled or abended does not supply a valid normal RC. In the ordinary bypass case, LOAD.RC EQ 0 evaluates false if LOAD was skipped. Mere absence of a normal code therefore needs an explicit path if the job's problem policy differs from its normal alternate route."
+        },
+        {
+          "type": "p",
+          "text": "Combine independent named checks when both results matter. A copy could be eligible with IF (PREP.RC EQ 0 AND VALIDATE.RC EQ 0) THEN. If either upstream step is optional, use the approved policy for its absence. For a step inside a procedure, a form such as BUILD.LINK.RC identifies the job's BUILD invocation and the procedure's LINK step. Module 11 develops the distinction between those two names."
+        }
+      ],
+      "source_ids": [
+        "if-keywords",
+        "if-guide",
+        "restart"
+      ]
+    },
+    {
+      "id": "nested-branches",
+      "title": "Track nested branches and fresh decisions",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Every ELSE belongs to its matching open IF at that nesting level. Mark those pairs in a paper trace before following any code. In J10C01 the outer CLEAN comparison separates BANKSIM RC 0 from the alternate path. Inside that outer ELSE, the inner REJECTS comparison selects the hold trace only for exactly 4. The inner ENDIF closes REJECTS first, so the second ENDIF closes CLEAN. ENDMARK is outside both."
+        },
+        {
+          "type": "p",
+          "text": "An IF is evaluated when required for step execution. The result of that construct stays in place after it has been determined. If a step inside the selected branch finishes with a different result, the outer alternative does not suddenly run. Add a separate post-step IF if the result of a newly run step should determine what happens next. A branch that successfully selected HOLD therefore does not certify that the IEBGENER copy completed."
+        },
+        {
+          "type": "p",
+          "text": "IBM permits up to 15 nesting levels. For the training jobs, two levels keep the three business decisions visible next to the actual steps. Both branches still form part of the submitted JCL. A syntax error should not be hidden inside an unchosen branch. Some statements, such as INCLUDE and SET, are processed independently of branch choice. Module 11 treats those as source composition and symbol operations, which are separate from execution-time branching."
+        }
+      ],
+      "source_ids": [
+        "if-structure",
+        "if-considerations",
+        "if-keywords"
+      ]
+    },
+    {
+      "id": "even-only",
+      "title": "Compare ordinary steps, EVEN and ONLY",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "By default an earlier abend usually makes subsequent normal steps ineligible. COND=EVEN permits its step after a prior normal completion or an otherwise recoverable abend. COND=ONLY requires an earlier abend. In both cases, review any additional numeric tests on that EXEC and surrounding restrictions. Job termination, a JOB-level condition or certain failures can still block the step."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Previous steps",
+            "Ordinary EXEC",
+            "COND=EVEN",
+            "COND=ONLY"
+          ],
+          "rows": [
+            [
+              "All normal, including any RC 8",
+              "Eligible",
+              "Eligible",
+              "Bypassed"
+            ],
+            [
+              "Earlier ordinary abend, system can continue",
+              "Normally bypassed",
+              "Eligible",
+              "Eligible"
+            ],
+            [
+              "Job cannot continue after terminating error",
+              "No next step",
+              "No next step",
+              "No next step"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The table assumes no other tests unless the row names a terminating error. For COND=((4,LT,CHECK),EVEN), the numeric test can still bypass the step if CHECK returned normally with a code greater than 4. It tests applicable normal feedback, even if a different step later abended. In J10P02 there is no abend. FAILONLY is bypassed and ALWAYS is eligible. A normal 8 does not make an abend-only path run."
+        },
+        {
+          "type": "p",
+          "text": "The best follow-up work after an abend has independent inputs or can inspect preserved control information. A diagnostic marker that uses spool only is simpler to reason about than a cleanup program that opens a missing data set. If a permanent proposal file might have been created, identify the specific run and its actual state before changing the resource."
+        }
+      ],
+      "source_ids": [
+        "cond-exec",
+        "cond-summary",
+        "if-structure"
+      ]
+    },
+    {
+      "id": "abends-and-limits",
+      "title": "Write abend conditions and know when they cannot run",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use STEP.ABEND to ask whether that prior step ended abnormally. STEP.ABENDCC can qualify the exact code, for example TEST.ABENDCC=S0C4 for a three-digit hexadecimal system code or TEST.ABENDCC=U0100 for a four-digit decimal user code. Unqualified ABEND describes any preceding abend. If the program returned a normal 4 or 8, an abend comparison will not describe that outcome."
+        },
+        {
+          "type": "code",
+          "title": "Paper example for an abend report with independent input",
+          "text": "//BADEND   IF (TEST.ABEND AND TEST.ABENDCC=S0C4) THEN\n//REPORT   EXEC PGM=IEFBR14\n//         ENDIF"
+        },
+        {
+          "type": "p",
+          "text": "The example assumes TEST is an earlier step and uses IEFBR14 only to mark an eligible diagnostic route. It does not request any abend. Choose an abend-aware IF or an appropriate EXEC abend option where later work is meant to handle an ordinary upstream abend. An RC-only construct with no applicable abend handling does not turn the ELSE into a guaranteed recovery action."
+        },
+        {
+          "type": "p",
+          "text": "Some failures prevent a later step from executing regardless of an abend test or permission to run. IBM identifies cases such as cancellation, exhaustion of the job's time limit, or a failure during scheduling before the program has control. A required data set might also be absent or partial following the failure. Plan separate operational evidence and recovery for these cases, and use the first error in JES messages to learn which layer stopped the flow."
+        }
+      ],
+      "source_ids": [
+        "if-keywords",
+        "abnormal-limits",
+        "if-guide"
+      ]
+    },
+    {
+      "id": "dependency-and-restart",
+      "title": "Carry the dependency through a deferred restart",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A gate has at least two inputs: program status and the availability of the resource that the consumer needs. If MAKE wrote an ordinary temporary file and SHOW was selected by MAKE.RC EQ 0, later editing SHOW's gate cannot recreate the job-local input. Before choosing a restart point, list the expected data set identity, completion evidence and output disposition for each skipped stage. Module 08 explains the lifetime of the temporary resource."
+        },
+        {
+          "type": "p",
+          "text": "For a new submission using a deferred restart, prior codes from steps before the restart point are unavailable for valid IF testing. A qualified relational test referring to a step before that boundary evaluates false. An automatic restart may retain completion information. Keep these restart mechanisms separate when you reason about the same-looking steps. Also check the actual reference behavior for COND, where a missing normal result can leave the bypass test unsatisfied."
+        },
+        {
+          "type": "p",
+          "text": "If the preceding validation established a permanent data set's suitability, base restart decisions on retained, run-specific evidence and an unchanged input identity, including an absolute generation when Module 09's GDGs are involved. If clean evidence or required inputs are missing, rerun the necessary producers and validators within the reviewed recovery plan. A copied return code from a prior log never establishes which file the restarted program will actually open."
+        }
+      ],
+      "source_ids": [
+        "restart",
+        "abnormal-limits",
+        "if-keywords"
+      ]
+    },
+    {
+      "id": "read-evidence",
+      "title": "Reconcile step outcomes with JES and the job code",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Collect the JES job identifier, the submitted or expanded statement listing, and the step messages. A normal completion message such as IEF142I identifies the executed step and its code. IEF202I can show a bypass due to conditions or COND=ONLY. IEF206I can point to the statement governing an IF-related bypass. Availability and presentation depend on message routing. For an IEBGENER copy compare the step-qualified SYSUT2 for text and SYSPRINT for utility diagnostics."
+        },
+        {
+          "type": "p",
+          "text": "A job summary can reflect a different step from the one that decided the branch. With JES2 job-return-code selection, JOBRC=MAXRC uses the highest normal step return code for an ordinary successful job run, while JOBRC=LASTRC uses the last executed step's return code. A job can also request a specific step with JOBRC=(STEP,stepname). If that step exists but does not execute, IBM describes a fallback to MAXRC. The job class can supply the choice when JOBRC is omitted."
+        },
+        {
+          "type": "p",
+          "text": "In J10C01, a normal run can contain BANKSIM 0004, HOLD 0000 and ENDMARK 0000. Under MAXRC the summary is 0004. Under LASTRC it is 0000. The meaningful evidence remains that BANKSIM returned 4 and the hold route ran. A status table with rows for reached and bypassed steps, the return code or abend, and the evidence location keeps that distinction visible during support handoff."
+        }
+      ],
+      "source_ids": [
+        "run-step",
+        "step-bypassed",
+        "jobrc",
+        "jobclass"
+      ]
+    },
+    {
+      "id": "controlled-traces",
+      "title": "Run three controlled comparisons",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Project both visible output and silent steps before submitting any job. For J10P01 predict START0, WARN, BOUND and FINISH as executed in that order, and STRICT as bypassed. Use BOUND SYSUT2 for the three visible rows and the step messages to prove which code was tested. Edit only the lab copy for a variation. Changing WARN to a normal 8 changes the expected branch and removes BOUND's SYSUT2."
+        },
+        {
+          "type": "p",
+          "text": "For J10P02, trace CHECK RC 8, APPROVE bypassed, REVIEW reached, FAILONLY bypassed, and ALWAYS reached. Compare the three REVIEW records. Observe the difference between a false threshold test, a step bypassed by choosing the other branch, and a COND=ONLY whose abend prerequisite is absent. In J10C01 predict only the HOLD decision between two positive gates. If BANKSIM returns 0 in a supervised variation, ELIGIBLE should run and no hold report should appear."
+        },
+        {
+          "type": "p",
+          "text": "The expected text files give the visible copied records, without trailing spaces, spool headers or copied diagnostics. Preserve the actual messages and observed step results separately. A local source-flow comparison can show that the selected branch and literal record order agree with the fixture. Capturing JES conversion, completed utility execution and spool evidence needs a training-system run."
+        }
+      ],
+      "source_ids": [
+        "cond-summary",
+        "set-maxcc",
+        "run-step",
+        "gener"
+      ]
+    },
+    {
+      "id": "bank-release-gates",
+      "title": "Route a bank proposal before reconciliation and release",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "COBOL Module 15 owns the business rules and proposal outputs. Its documented training fixture has three accounts, twelve transactions, four accepted transactions and eight rejected transactions. The program's normal code 4 holds the proposal for review. J10C01 uses a controlled IDCAMS code and copies five fixed rows that describe this decision. The job reads no banking data, performs no reconciliation and has no mechanism to publish a master."
+        },
+        {
+          "type": "p",
+          "text": "For the planned Module 17 batch, a clean normal code 0 makes a proposal an eligibility candidate. A separate positive gate should verify complete outputs, match the identified input snapshot and check reconciled totals before publication approval. Normal code 4 routes to a hold process that preserves the associated proposal, rejects and audit evidence. Other normal codes and abends need their own handling paths and records. No observation of an independent completion marker can substitute for the adapter or application's own result."
+        },
+        {
+          "type": "p",
+          "text": "Keep three facts in the batch log: the producer's result, the branch decision, and the outcome of the action that executed afterward. Bind the facts to the specific run and the source versions. If a planned publication or recovery step starts later, verify that the evidence still describes its actual inputs and that an earlier attempt did not already publish them. This is the distinction between a route marker and a release decision."
+        }
+      ],
+      "source_ids": [
+        "if-keywords",
+        "jobrc",
+        "restart"
+      ]
+    }
+  ],
+  "preparation": [
+    "Use an authorized z/OS training environment and confirm standard IDCAMS, IEBGENER and IEFBR14 names are available.",
+    "Replace the ACCT accounting placeholder and adapt the job card fields such as MSGCLASS=H to the installation.",
+    "Transfer text with approved translation and record boundaries, preserving in-stream delimiters. Keep JCL at most 71 columns, without tabs or a BOM.",
+    "These sources use spool only. Preserve the predicted path and expected output for each baseline before changing a test code."
+  ],
+  "run_steps": [
+    "Submit J10P01_COND.jcl. Record START0, WARN, BOUND, STRICT and FINISH outcomes and compare BOUND SYSUT2 with the expected file.",
+    "Submit J10P02_BRANCH.jcl. Compare REVIEW SYSUT2 and verify that APPROVE and FAILONLY were bypassed while ALWAYS ran.",
+    "Submit J10C01_BANKHOLD.jcl. Check BANKSIM's step result, bypass of ELIGIBLE and STOPPATH, and the HOLD output. Compare ENDMARK's return code separately.",
+    "Save each job identifier and the actual step, utility and output evidence available under site policy. Retain the reason for each observed bypass."
+  ],
+  "notes": [
+    "Expected text is derived from the provided in-stream records. It contains no captured JES listing, dynamic RC substitution, job identifiers or host observations.",
+    "If a step result differs, first check actual JCL, utility diagnostics and message routing. A variation in the supplied status changes which output should exist.",
+    "Use the abend cases as paper traces. The three provided downloads use ordinary controlled program end states."
+  ],
+  "recap": [
+    "Read the COND comparison as literal operator prior normal return code. A match bypasses the step or remaining job according to its scope.",
+    "Use a named prior RC and an explicit IF branch when later work is conditional on a particular producer.",
+    "Distinguish a normal nonzero result from ABEND and confirm whether RUN indicates that execution started.",
+    "Review protection limits before relying on EVEN, ONLY or abend-aware IFs.",
+    "Keep per-step evidence separate from JOBRC. Re-establish both resource identity and eligibility at a restart boundary."
+  ],
+  "limitations": [
+    "This module covers same-job JCL choices. Scheduler decisions across jobs or installations can add other rules.",
+    "The training jobs do not cause abends. Recoverable and system-terminating abend cases are lesson traces.",
+    "The source comparison does not certify conversion, execution or message behavior on a target. The banking job demonstrates conditional routing only."
+  ],
+  "sources": [
+    {
+      "id": "cond-summary",
+      "title": "IBM — Bypassing or executing steps based on return codes",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=execution-bypassing-executing-steps-based-return-codes",
+      "context": "EXEC versus JOB scope, examples of test forms and EXEC-level bypass."
+    },
+    {
+      "id": "cond-guide",
+      "title": "IBM — Summary of COND parameters",
+      "url": "https://www.ibm.com/docs/en/zos/2.5.0?topic=parameter-summary-cond-parameters",
+      "context": "Literal and return-code order, including the effect of EVEN and ONLY."
+    },
+    {
+      "id": "cond-exec",
+      "title": "IBM — Step execution after a preceding step abnormally terminates",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=codes-step-execution-after-preceding-step-abnormally-terminates",
+      "context": "EXEC EVEN/ONLY behavior, and normal return-code tests that still apply."
+    },
+    {
+      "id": "cond-job",
+      "title": "IBM — MVS JCL Reference, JOB COND",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=446",
+      "context": "JOB return-code conditions and precedence over the EXEC COND parameter."
+    },
+    {
+      "id": "if-structure",
+      "title": "IBM — THEN and ELSE clauses",
+      "url": "https://www.ibm.com/docs/en/zos/2.5.0?topic=description-then-else-clauses",
+      "context": "IF clause bounds, minimum EXEC content and which statements are conditional."
+    },
+    {
+      "id": "if-considerations",
+      "title": "IBM — MVS JCL Reference, IF processing considerations",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=414",
+      "context": "Evaluation rules, nesting depth and unconditional processing of some statements."
+    },
+    {
+      "id": "if-guide",
+      "title": "IBM — MVS JCL User's Guide, processing control",
+      "url": "https://www.ibm.com/docs/SSLTBW_3.2.0/pdf/ieab500_v3r2.pdf#page=95",
+      "context": "Job and step qualification, qualified RC on a bypass, and relationship between IF and COND."
+    },
+    {
+      "id": "if-keywords",
+      "title": "IBM — Relational-expression keywords",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=field-relational-expression-keywords",
+      "context": "Detailed RC, ABEND, ABENDCC and RUN forms."
+    },
+    {
+      "id": "abnormal-limits",
+      "title": "IBM — MVS JCL Reference, errors that prevent execution",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=414",
+      "context": "Cancellation and other limits on conditional follow-up. The list continues on the next page."
+    },
+    {
+      "id": "restart",
+      "title": "IBM — MVS JCL Reference, considerations for restarted jobs",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=415",
+      "context": "Automatic versus deferred restart and attempts to reference predecessor return codes."
+    },
+    {
+      "id": "set-maxcc",
+      "title": "IBM — SET Command",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=commands-set-command",
+      "context": "IDCAMS syntax to set MAXCC or LASTCC."
+    },
+    {
+      "id": "run-step",
+      "title": "IBM — IEF142I normal step execution message",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=messages-ief142i",
+      "context": "Normal completion and a recorded step return code."
+    },
+    {
+      "id": "step-bypassed",
+      "title": "IBM — MVS System Messages, IEF202I and IEF206I",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieam800_v3r1.pdf#page=142",
+      "context": "Evidence of condition-code, COND=ONLY and IF-related bypass."
+    },
+    {
+      "id": "jobrc",
+      "title": "IBM — MVS JCL Reference, JOBRC",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=453",
+      "context": "Job completion code selection and fallback rules."
+    },
+    {
+      "id": "jobclass",
+      "title": "IBM — JES2 JOBCLASS parameters",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=class-parameter-description-jobclassclassstctsu",
+      "context": "MAXRC and LASTRC as available class defaults."
+    },
+    {
+      "id": "gener",
+      "title": "IBM — IEBGENER utility",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set",
+      "context": "Input, output and utility message DD roles."
+    }
+  ],
+  "capstone_connection": "J10C01 routes a simulated normal code 4 to a hold notice and traces it separately from its final marker's return code. COBOL Module 15 supplies the real proposal contract and training fixture. JCL Module 17 plans to bind a compatible program, preserve the versioned inputs and complete outputs, reconcile the proposal and treatment of rejects, and keep publication behind a separate positive decision."
+}

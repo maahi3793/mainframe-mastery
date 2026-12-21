@@ -1,0 +1,504 @@
+{
+  "jobs": [
+    {
+      "id": "J12P01",
+      "filename": "J12P01_ALLOC.jcl",
+      "member": "J12P01",
+      "title": "Allocate, populate and read a sequential file",
+      "purpose": "Use IEFBR14 to reserve a private FB80 data set. Initialize it through an actual IEBGENER output operation, then read it back through a separate step.",
+      "expected": "Expect normal RC 0 for ALLOC, FILL and SHOW on the supplied path. SHOW SYSUT2 contains three logical records in expected-alloc-text.txt. ALLOC issues no application copy and FILL sends its output to disk.",
+      "output_file": "expected-alloc-text.txt",
+      "preparation": [
+        "Substitute your approved job fields and disk unit. Keep the temporary DSN and its two receiving references consistent.",
+        "Never try to validate ALLOC by reading the uninitialized space. Compare record content only after FILL succeeds."
+      ],
+      "observations": [
+        "JES step allocation and completion messages identify the resource requested by BUFFER and ALLOC's normal return.",
+        "FILL SYSPRINT shows any copy diagnostics. Read SHOW SYSUT2 for content and observe SHOW's final disposition separately.",
+        "The expected text omits FB80 right-padding. Preserve leading characters, internal spaces and record order in your comparison."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start J12ALLOC and name the job's accounting and spool-class settings. Replace the literal placeholder settings with the site's approved values."
+        },
+        {
+          "line": 2,
+          "text": "Request JCL and allocation messages on this continuation record."
+        },
+        {
+          "line": 3,
+          "text": "Mark which values must be adapted before use."
+        },
+        {
+          "line": 4,
+          "text": "Run IEFBR14. It returns normally without opening the allocated DD or writing any application records."
+        },
+        {
+          "line": 5,
+          "text": "Ask allocation to create private scratch data under BUFFER and pass it to a later step. SYSDA is the example disk-unit group."
+        },
+        {
+          "line": 6,
+          "text": "Request one primary track and one track as the secondary increment if needed."
+        },
+        {
+          "line": 7,
+          "text": "Specify sequential organization with FB80 records and a nominal block size of 800 bytes. The attributes describe the target for a later write."
+        },
+        {
+          "line": 8,
+          "text": "Enter the fill path only if ALLOC completed normally with code zero."
+        },
+        {
+          "line": 9,
+          "text": "Run IEBGENER so a utility actually opens and writes the passed resource."
+        },
+        {
+          "line": 10,
+          "text": "Route the filler program's diagnostics to its SYSPRINT spool data set."
+        },
+        {
+          "line": 11,
+          "text": "Receive the existing scratch allocation exclusively and pass it again when FILL ends. The data set is now an actual copy target."
+        },
+        {
+          "line": 12,
+          "text": "Give this unedited copy an empty control stream. The next DD contains the payload."
+        },
+        {
+          "line": 13,
+          "text": "Start the in-stream input data under IEBGENER's SYSUT1 interface."
+        },
+        {
+          "line": 14,
+          "text": "Supply the first expected record, which describes the allocation boundary."
+        },
+        {
+          "line": 15,
+          "text": "Supply the second expected record, which describes the content-writing step."
+        },
+        {
+          "line": 16,
+          "text": "Supply the third expected record, which names the readback step."
+        },
+        {
+          "line": 17,
+          "text": "End the input data stream."
+        },
+        {
+          "line": 18,
+          "text": "Authorize readback only after FILL returns normal code zero."
+        },
+        {
+          "line": 19,
+          "text": "Run a second IEBGENER instance to make the stored records visible."
+        },
+        {
+          "line": 20,
+          "text": "Route SHOW diagnostic output separately from its copied text."
+        },
+        {
+          "line": 21,
+          "text": "Open the previously written scratch file as input and request deletion of this exact temporary allocation after use."
+        },
+        {
+          "line": 22,
+          "text": "Send the copied content to SHOW SYSUT2 on the spool."
+        },
+        {
+          "line": 23,
+          "text": "Use no editing instructions for the readback."
+        },
+        {
+          "line": 24,
+          "text": "Close the FILL-success condition."
+        },
+        {
+          "line": 25,
+          "text": "Close the ALLOC-success condition."
+        },
+        {
+          "line": 26,
+          "text": "Mark the end of the submitted job."
+        }
+      ]
+    },
+    {
+      "id": "J12P02",
+      "filename": "J12P02_MEMBER.jcl",
+      "member": "J12P02",
+      "title": "Copy one library member under a new name",
+      "purpose": "Create two text members in a scratch PDS. Use IEBCOPY to select TAKEIT and place it in a second scratch PDS as CHOSEN, without requesting replacement.",
+      "expected": "Expect normal RC 0 from SEED, ADDROW, COPYMEM and SHOW in a successful run. COPYMEM SYSPRINT identifies the selected copy to CHOSEN. The two SHOW SYSUT2 records match expected-member-text.txt.",
+      "output_file": "expected-member-text.txt",
+      "preparation": [
+        "Confirm temporary PDS allocation and the example disk group are supported at your training site. Keep the two DSNs private and distinct.",
+        "Use the supplied private temporary names for both uncataloged training libraries."
+      ],
+      "observations": [
+        "Use COPYMEM SYSPRINT and SHOW SYSUT2 together. The two expected rows prove CHOSEN is readable and came from TAKEIT. The selection controls and the copy listing establish what was selected.",
+        "An IEBGENER read of CHOSEN cannot by itself inventory all destination directory entries. To independently confirm directory contents in a supervised variation, capture an approved directory listing before the scratch library is deleted.",
+        "SHOW reads a single member and its DISP delete ends the lifetime of the entire temporary destination PDS."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start J12MEMBR with a descriptive job-card title and the example accounting and spool values."
+        },
+        {
+          "line": 2,
+          "text": "Continue the JOB statement and request allocation and JCL evidence."
+        },
+        {
+          "line": 3,
+          "text": "Mark the site-owned job and disk settings."
+        },
+        {
+          "line": 4,
+          "text": "Use IEBGENER to create the first text member and write its records."
+        },
+        {
+          "line": 5,
+          "text": "Route SEED utility messages to its own spool data set."
+        },
+        {
+          "line": 6,
+          "text": "Create the job-local output library and pass it."
+        },
+        {
+          "line": 7,
+          "text": "Request primary and secondary tracks plus two PDS directory blocks. DSNTYPE=PDS explicitly requests a traditional partitioned library."
+        },
+        {
+          "line": 8,
+          "text": "Supply partitioned organization and fixed-block 80-byte text attributes."
+        },
+        {
+          "line": 9,
+          "text": "Start the records for the first member."
+        },
+        {
+          "line": 10,
+          "text": "Supply the first selected member record identifying its role as training text."
+        },
+        {
+          "line": 11,
+          "text": "Supply the second selected member record, which asks the learner to verify the copied name."
+        },
+        {
+          "line": 12,
+          "text": "End the first member's input."
+        },
+        {
+          "line": 13,
+          "text": "Start the IEBGENER command data stream."
+        },
+        {
+          "line": 14,
+          "text": "Tell IEBGENER to expect one MEMBER statement in this invocation."
+        },
+        {
+          "line": 15,
+          "text": "Put the input group in the member named TAKEIT."
+        },
+        {
+          "line": 16,
+          "text": "End SEED's IEBGENER controls."
+        },
+        {
+          "line": 17,
+          "text": "Enter the second member write only after SEED succeeds."
+        },
+        {
+          "line": 18,
+          "text": "Use a fresh invocation of IEBGENER to extend the already allocated PDS."
+        },
+        {
+          "line": 19,
+          "text": "Route ADDROW messages to its SYSPRINT stream."
+        },
+        {
+          "line": 20,
+          "text": "Receive J12SRC exclusively, add a member in this step and pass the library onward."
+        },
+        {
+          "line": 21,
+          "text": "Begin the second member's payload."
+        },
+        {
+          "line": 22,
+          "text": "Write a deliberately distinguishable line for the member that will be omitted by the selection."
+        },
+        {
+          "line": 23,
+          "text": "End the second member's payload."
+        },
+        {
+          "line": 24,
+          "text": "Begin the second IEBGENER control stream."
+        },
+        {
+          "line": 25,
+          "text": "State that one MEMBER command will be processed for this invocation."
+        },
+        {
+          "line": 26,
+          "text": "Direct this invocation's input to the distinct SKIPIT member."
+        },
+        {
+          "line": 27,
+          "text": "End the second set of IEBGENER controls."
+        },
+        {
+          "line": 28,
+          "text": "Enter the library copy only after both member writes have succeeded."
+        },
+        {
+          "line": 29,
+          "text": "Run IEBCOPY to operate on the directory and selected member."
+        },
+        {
+          "line": 30,
+          "text": "Route the effective copy controls and library messages to COPYMEM SYSPRINT."
+        },
+        {
+          "line": 31,
+          "text": "Receive the whole temporary input PDS. Its lab lifetime ends after this final use."
+        },
+        {
+          "line": 32,
+          "text": "Allocate a new separate output library so the copy cannot replace a pre-existing member."
+        },
+        {
+          "line": 33,
+          "text": "Make the destination a PDS with space and directory capacity for this lab."
+        },
+        {
+          "line": 34,
+          "text": "Match the source text record organization and block attributes."
+        },
+        {
+          "line": 35,
+          "text": "Start the IEBCOPY control stream."
+        },
+        {
+          "line": 36,
+          "text": "Use the entire library named by SYSUT1 as input and the entire library named by SYSUT2 as output."
+        },
+        {
+          "line": 37,
+          "text": "Select TAKEIT and rename the destination copy to CHOSEN. The operand has no replace option."
+        },
+        {
+          "line": 38,
+          "text": "End the control stream."
+        },
+        {
+          "line": 39,
+          "text": "Open the readback path only when COPYMEM returns normal code zero."
+        },
+        {
+          "line": 40,
+          "text": "Use IEBGENER to read one member's records as a sequential stream."
+        },
+        {
+          "line": 41,
+          "text": "Route SHOW utility messages separately."
+        },
+        {
+          "line": 42,
+          "text": "Read CHOSEN from the copied library. Request deletion of the whole job-local output PDS after this use."
+        },
+        {
+          "line": 43,
+          "text": "Place copied record content in SHOW SYSUT2."
+        },
+        {
+          "line": 44,
+          "text": "Tell IEBGENER this member readback uses no editing controls."
+        },
+        {
+          "line": 45,
+          "text": "Close the COPYMEM-success condition."
+        },
+        {
+          "line": 46,
+          "text": "Close the ADDROW-success condition."
+        },
+        {
+          "line": 47,
+          "text": "Close the SEED-success condition."
+        },
+        {
+          "line": 48,
+          "text": "Mark the end of the submitted job."
+        }
+      ]
+    },
+    {
+      "id": "J12C01",
+      "filename": "J12C01_REPRO.jcl",
+      "member": "J12C01",
+      "title": "Copy and verify a bank review manifest with REPRO",
+      "purpose": "Prepare a five-record FB80 documentation manifest, copy it with IDCAMS REPRO from one private sequential data set to another, and read back the output.",
+      "expected": "Expect BUILD, DUPLICAT and REVIEW to return normally with code 0 for a successful run. DUPLICAT SYSPRINT records the REPRO outcome. REVIEW SYSUT2 contains the five lines in expected-repro-text.txt. The written line about application RC 4 is manifest content.",
+      "output_file": "expected-repro-text.txt",
+      "preparation": [
+        "Use the approved job card and direct-access unit. Both DD names in REPRO are resolved against this step's JCL.",
+        "Use the supplied in-stream rows for the training manifest."
+      ],
+      "observations": [
+        "Compare the REPRO command completion and the actual copied-record count in DUPLICAT SYSPRINT to the five expected records. Separate AMS LASTCC/MAXCC, the JCL step code and the logged application RC 4 text.",
+        "Use REVIEW SYSUT2 for the copied content. Compare the text after allowing for trailing fixed-record blanks."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the J12REPRO job with a descriptive program label and site-dependent account and spool settings."
+        },
+        {
+          "line": 2,
+          "text": "Ask JES to include the JCL and step allocation evidence."
+        },
+        {
+          "line": 3,
+          "text": "Mark values you must adapt for your training installation."
+        },
+        {
+          "line": 4,
+          "text": "Identify the payload as documentation for the banking exercise."
+        },
+        {
+          "line": 5,
+          "text": "Use IEBGENER to create a temporary manifest for the copy utility."
+        },
+        {
+          "line": 6,
+          "text": "Route BUILD utility messages to its spool."
+        },
+        {
+          "line": 7,
+          "text": "Define a new private sequential data set and pass it to the later consumer."
+        },
+        {
+          "line": 8,
+          "text": "Request one primary track and a one-track secondary allocation."
+        },
+        {
+          "line": 9,
+          "text": "Set the sequential FB80 contract explicitly so the paired read and write use the same logical width."
+        },
+        {
+          "line": 10,
+          "text": "Use no IEBGENER edits when creating the manifest."
+        },
+        {
+          "line": 11,
+          "text": "Start the in-stream manifest rows on the input DD."
+        },
+        {
+          "line": 12,
+          "text": "Identify the copied text as the banking review manifest."
+        },
+        {
+          "line": 13,
+          "text": "State the input sizes in the existing COBOL capstone sample."
+        },
+        {
+          "line": 14,
+          "text": "State the sample's expected accepted and rejected counts."
+        },
+        {
+          "line": 15,
+          "text": "Record the business rule for holding the actual application's proposal when it returns 4."
+        },
+        {
+          "line": 16,
+          "text": "Record which identity and reconciliation evidence a later automation step must retain."
+        },
+        {
+          "line": 17,
+          "text": "End the five manifest records."
+        },
+        {
+          "line": 18,
+          "text": "Enable the duplication step only after its input producer returns code zero normally."
+        },
+        {
+          "line": 19,
+          "text": "Invoke IDCAMS, which processes the following Access Method Services control stream."
+        },
+        {
+          "line": 20,
+          "text": "Send the AMS command completion and diagnostic messages to its own SYSPRINT spool data set."
+        },
+        {
+          "line": 21,
+          "text": "Bind RECIN to the initialized manifest and dispose of this exact scratch input after its final consumer."
+        },
+        {
+          "line": 22,
+          "text": "Bind RECOUT to a separate fresh scratch file and pass it for readback."
+        },
+        {
+          "line": 23,
+          "text": "Set the destination's primary and secondary allocation quantities."
+        },
+        {
+          "line": 24,
+          "text": "Give the destination a record contract matching the manifest's FB80 rows."
+        },
+        {
+          "line": 25,
+          "text": "Start the IDCAMS command data stream."
+        },
+        {
+          "line": 26,
+          "text": "Copy records from the DD bound as RECIN to the DD bound as RECOUT, within this step. No count limit or replacement option is specified."
+        },
+        {
+          "line": 27,
+          "text": "End the AMS control stream."
+        },
+        {
+          "line": 28,
+          "text": "Allow readback only after the IDCAMS step returns zero."
+        },
+        {
+          "line": 29,
+          "text": "Read back the independent copy using IEBGENER."
+        },
+        {
+          "line": 30,
+          "text": "Send REVIEW's messages separately to SYSPRINT."
+        },
+        {
+          "line": 31,
+          "text": "Use the REPRO output as input and remove that temporary allocation after the last read."
+        },
+        {
+          "line": 32,
+          "text": "Route the copied records to REVIEW SYSUT2 on the spool."
+        },
+        {
+          "line": 33,
+          "text": "Use an empty edit-control stream."
+        },
+        {
+          "line": 34,
+          "text": "Close the DUPLICAT-success condition."
+        },
+        {
+          "line": 35,
+          "text": "Close the BUILD-success condition."
+        },
+        {
+          "line": 36,
+          "text": "Mark the end of the submitted job."
+        }
+      ]
+    }
+  ],
+  "sources": []
+}

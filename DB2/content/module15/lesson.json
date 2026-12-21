@@ -1,0 +1,574 @@
+{
+  "module": 15,
+  "slug": "module-15-deployment.html",
+  "title": "Deployment & Production Changes",
+  "hero_title": [
+    "Deployment &",
+    "Production Changes"
+  ],
+  "subtitle": "Extend a banking table, validate a backfill and rehearse a committed release backout with durable evidence.",
+  "objectives": [
+    "Trace table shape, data changes, load module, package and release-routing changes as separate deployment concerns.",
+    "Validate old and expanded reader projections against the same banking baseline.",
+    "Apply a guarded backfill and verify the first update, zero-row repeat and exact held outcomes.",
+    "Use explicit go/no-go checks and record activation and compensating backout as separate committed events.",
+    "Plan package compatibility, access-path recovery and Db2 object readiness using the appropriate evidence."
+  ],
+  "preparation": [
+    "Use the same original held banking dataset and an approved private training schema for each lab.",
+    "Use one operator and a manual-commit connection with visible statement diagnostics. Run individual SQL statements and check marked write gates.",
+    "Record your actual schema, subsystem and planned package/load identifiers when rehearsing a native Db2 release. Preserve the previous artifacts and the approved recovery reference."
+  ],
+  "sections": [
+    {
+      "id": "release-boundary",
+      "title": "Define the release before changing the database",
+      "source_ids": [
+        "work",
+        "bind",
+        "display"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A Db2 deployment can change a catalog definition, move application data, introduce a load module or alter the package used by a job. Give each action a named object, owner, expected effect and verification query. Identify where a successful commit ends the recovery options for pending database work. Capture the actual subsystem, schema, executable member, package, plan and executed batch when the run starts so that later evidence can be tied to the release."
+        },
+        {
+          "type": "p",
+          "text": "The three practice labs use the original banking fixture as a reference population. The first verifies an additive table change. The second adds a descriptive label to the private held-input snapshot and fills it with a checked repeat. The last activates and then backs out a small release pointer. Its committed event log makes both transitions visible. The training labels R01 and R02 model application decisions and leave the original opening balances and input evidence unchanged."
+        },
+        {
+          "type": "p",
+          "text": "Start the release record with an exact input version and record counts. The held batch has three opening accounts and twelve original transaction occurrences, including two rows carrying transaction ID 00000008. It has four accepted outcomes and eight rejects. The clean path runs the same four accepted transactions on its own input population. Use those distinct counts when deciding whether a smoke test ran against the intended fixture."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Release action",
+            "Primary evidence"
+          ],
+          "rows": [
+            [
+              "Additive schema",
+              "Catalog definition, object status and legacy/new result"
+            ],
+            [
+              "Data migration",
+              "Scoped affected counts and a source-to-target reconciliation"
+            ],
+            [
+              "Package or load change",
+              "DBRM, load member, package version, selected plan and observed bind evidence"
+            ],
+            [
+              "Route change or backout",
+              "Active version and the committed transition trail"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "preflight",
+      "title": "Inventory the actual dependencies and authorities",
+      "source_ids": [
+        "alter",
+        "tablepriv",
+        "bind",
+        "bindvalid"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Record the qualified table name, database and table space, plus each static package, dynamic client and utility that depends on the data contract. Include batch schedules and started jobs that could still write the old shape. Verify that the planned service ID can read the verification data, the DDL runner holds authorization for the target, and the package owner and binder meet the target authorization requirements. Run these checks in the proposed subsystem and under the identities assigned to the change."
+        },
+        {
+          "type": "p",
+          "text": "Match operational artifacts by identity rather than by filename alone. Two JOBs that submit the same member can target different subsystems through different SSIDs and DDs. Likewise, a development qualifier or different plan package list can make an otherwise successful run validate the wrong table or package. Confirm JCL overrides, the load libraries they resolve and the working schema used by probes. A batch report is useful only when its run identifiers can be traced to the verified release set."
+        },
+        {
+          "type": "p",
+          "text": "Use review of the current catalog and subsystem status to establish readiness. Ask the change owner which locks, drains, utilities and recovery artifacts are expected for each operation, including time allowed for verification and backout. Identify which dependencies need a package change and which can remain at their current version during coexistence. Before any writes, capture comparable baseline results using exact account and source identifiers."
+        }
+      ]
+    },
+    {
+      "id": "compatibility-contract",
+      "title": "Keep old and new consumers compatible",
+      "source_ids": [
+        "add",
+        "alter",
+        "package"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Select columns explicitly at each application boundary. The prior account reader needs ACCOUNT_ID, ACCOUNT_NAME and OPENING_BALANCE. The expanded reader also requests RELEASE_TAG and uses a compatible null indicator or a defined fallback. Legacy writers should name their target columns, preserving the same order and types through their insert lists. A newer writer must preserve the behavior the previous version expects until it has drained or changed its interface."
+        },
+        {
+          "type": "p",
+          "text": "Review every consumer that assumes a fixed column count or position. Dynamic SELECT * can change its returned shape when executed after the catalog changes. IBM documents a distinct hazard for some previously bound static statements: a package can keep running until rebind exposes a changed column count, such as an INTO list that no longer fits. Check copybook and export layouts and query text during review. Test the currently runnable packages and the versions that will be prepared against the expanded definition."
+        },
+        {
+          "type": "p",
+          "text": "Adding a nullable column separates expansion from enforcing new data requirements. An old reader does not need the column, and a new reader can explicitly handle the initial null. Schedule any later constraint or removal after verifying the backfill and the retirement of the older contract. Check the exact ALTER clause, target type and object status under Db2 rather than generalizing from the lightweight local data rehearsal."
+        },
+        {
+          "type": "code",
+          "title": "Named prior-reader projection",
+          "text": "SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE\nFROM M15_A_ACCOUNT\nORDER BY ACCOUNT_ID;"
+        }
+      ]
+    },
+    {
+      "id": "ddl-readiness",
+      "title": "Verify DDL completion and object readiness",
+      "source_ids": [
+        "alter",
+        "pending",
+        "reorg",
+        "display"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A successful ALTER statement establishes that Db2 processed that statement. Check the resulting column definition, object status and usability for the intended operation. Db2 for z/OS applies some definition changes immediately and records others as pending. For eligible pending changes the appropriate REORG materializes the definition. Materialization has its own serialization and recovery conditions. Treat an advisory condition and a restrictive pending state according to their meanings and the site procedure."
+        },
+        {
+          "type": "p",
+          "text": "Record the database and table space, partition scope where applicable and any related indexes or dependent packages. Use approved catalog and DISPLAY DATABASE evidence for the before and after states. For pending definitions record the materialization utility, utility result and follow-up status. A successful result for a different database qualifier or another table space cannot clear the intended application gate."
+        },
+        {
+          "type": "p",
+          "text": "Lab 1 uses a simple nullable VARCHAR addition to a disposable private table. Review the actual native result for that exact statement. The ordered reference report verifies values and the new column’s initial nulls. It does not reproduce site-specific lock timing, catalog states or package invalidation. If the column is already present, inspect the private object and its deployment evidence before proceeding. Start each new rehearsal from its recorded fresh baseline."
+        }
+      ]
+    },
+    {
+      "id": "lab-expand",
+      "title": "Reconcile the additive release row by row",
+      "source_ids": [
+        "add",
+        "commit"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Lab 1 copies BANK_ACCOUNT into M15_A_ACCOUNT and captures the original three-column projection in M15_A_LEGACY. Each of the two inserts must write three rows. The first commit establishes the captured baseline before the new definition is installed. Apply the ALTER only on the private copy. Check the host diagnostics and verify the intended definition and object readiness before recording completion of that phase."
+        },
+        {
+          "type": "p",
+          "text": "The final read starts with the baseline account IDs and left joins the expanded rows by primary key. A missing expanded row produces CHECK rather than vanishing behind an inner join. Compare names and opening values for each original account, then confirm the new attribute is null for all three. The complete output has 10001 Grace Hopper at 1000.00, 20002 Alan Turing at 500.00 and 30003 Ada Lovelace at 0.00."
+        },
+        {
+          "type": "p",
+          "text": "For the deployed interface, verify uniqueness and both population counts as well as row equality. The private primary key and initial copy guarantee the isolated lab cannot gain an extra duplicate account, but a broader deployment could create extras or new attributes in the target. A count of three and a total of 1500.00 are useful controls and can coexist with offsetting row errors. Keep the exact per-key comparison when publishing deployment evidence."
+        }
+      ]
+    },
+    {
+      "id": "backfill-scope",
+      "title": "Plan a guarded and observable backfill",
+      "source_ids": [
+        "diagnostics",
+        "nodata",
+        "locks"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Publish the data contract before starting a backfill. In Lab 2 the old A or R field stays the reference decision. The new tag provides a readable label. Load the private old-shape copy by joining BANK_TXN to BANK_OUTCOME on SOURCE_LINE. Expect twelve rows and preserve both duplicate-ID input occurrences. Capture the complete input identity and statuses early so the later insert total can be checked against a fixed population."
+        },
+        {
+          "type": "p",
+          "text": "Fill only rows where OUTCOME_TAG is null and STATUS belongs to the two known original decisions. The first pass qualifies twelve rows. In a separate unit after its commit, the same statement on the same input qualifies zero. Capture affected count and status from the driver or the appropriate GET DIAGNOSTICS context immediately after each update. A no-row result is expected on the second pass only after verifying the first pass and the intended target."
+        },
+        {
+          "type": "p",
+          "text": "Outside the rehearsal choose a chunk boundary that matches available capacity, lock tenure and recovery design. Large rewrites can hold locks and increase log or replication work. Capture unit boundaries before starting and verify durable progress after any interrupted attempt. The zero-row repeat assumes stable input, defined label semantics and one worker. Test any competing update or ownership arrangement separately before using this filter with parallel runners."
+        }
+      ]
+    },
+    {
+      "id": "backfill-validation",
+      "title": "Verify the held and clean evidence on separate counts",
+      "source_ids": [
+        "diagnostics"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The final Lab 2 report reads the committed backfill and compares source identity, raw record, business ID, status, nullability, numeric amount and translated label against the original fixture. This tests what the form of the new label means for each input occurrence. Incorrect or missing mappings can look plausible in a total-only check, so the expected evidence-difference count is zero in both groups. Inspect the two group sizes as well."
+        },
+        {
+          "type": "p",
+          "text": "ACCEPTED has four rows, all four with numeric amounts. REJECTED has eight rows and seven numeric amounts because the source line 12 amount remains SQL NULL. The original duplicate ID comes from lines 8 and 9, both rejected. A COUNT(AMOUNT) result expresses number of values present and is distinct from COUNT(*) on the physical input. Capture both so that a silent default for malformed data becomes visible."
+        },
+        {
+          "type": "p",
+          "text": "The accepted source positions 1, 2, 3 and 11 reproduce the four accepted records carried into the JCL clean representation. The held input continues to hold eight rejects even when the accepted proposal matches the clean result. During deployment record which mode the smoke test used. The expected hold-path diagnostics and correct candidate output may differ, so a fixture switch can change the interpretation of the same final proposed balances."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Fixture used",
+            "Expected source and outcome counts",
+            "Verification focus"
+          ],
+          "rows": [
+            [
+              "Original held input",
+              "12 delivered, 4 accepted, 8 rejected",
+              "Retain both duplicate-ID lines and the null amount"
+            ],
+            [
+              "Curated clean input",
+              "4 delivered and 4 eligible accepted effects",
+              "Verify the intended source set and three proposed balances"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "package-handoff",
+      "title": "Release the load module, DBRM and package together",
+      "source_ids": [
+        "bind",
+        "package",
+        "plan",
+        "bindvalid"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use Module 08 to trace the compile, bind and run artifacts. Embedded SQL changes go through the applicable SQL preparation route, a new DBRM and an executable that matches it. Establish which package collection and version the plan resolves for the new load module and whether coexistence with the previous load/package pair is required. Record the target qualifier and package owner alongside the actual bind and run responses."
+        },
+        {
+          "type": "p",
+          "text": "Use BIND PACKAGE for a new package or to bind revised DBRM SQL to the intended package. REBIND PACKAGE can reoptimize or revise applicable bind options for SQL already present in the package, including after indexes or statistics change. A plan package list controls where to look for a package and can itself require separate review. Validate package access against the desired object names and authorization scope; run a limited probe under the intended application identity following the bind."
+        },
+        {
+          "type": "p",
+          "text": "A successful bind and a correctly allocated load library are separate checks. If the new run reports a package selection or consistency problem, record the actual SSID, plan, collection, load library, package and DBRM identity as in Module 10. Investigate matching artifacts before deciding on a corrective operation. Preserve the previous executable and its compatible package path for an orderly application backout when your site supports it."
+        }
+      ]
+    },
+    {
+      "id": "applcompat",
+      "title": "Pin application compatibility to a tested level",
+      "source_ids": [
+        "appcompat",
+        "appcontrol",
+        "appoption",
+        "bind"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The bind option APPLCOMPAT determines the SQL application compatibility level of the package. The subsystem function level sets which capabilities are available, and the subsystem APPLCOMPAT parameter can provide the default when the applicable bind value is omitted. A package may need a lower tested compatibility level for coexistence. Record the actual value for the prior and candidate packages, and check the activated target function level before planning syntax that needs a newer capability."
+        },
+        {
+          "type": "p",
+          "text": "Package SQL behavior can change under a higher level even if the COBOL source lines are familiar. Rehearse at the intended APPLCOMPAT before routing work. The package option controls static SQL behavior and initializes the CURRENT APPLICATION COMPATIBILITY special register for dynamic SQL. Verify the effective register and applicable client context for dynamic clients. Check both old and candidate query semantics against the banking fixture so a syntactically accepted statement cannot pass solely because it returns some rows."
+        },
+        {
+          "type": "p",
+          "text": "A subsystem default change has a broader blast radius than a candidate package bind. Treat function-level and compatibility migration as coordinated changes owned by the authorized Db2 team. In the lab, R01 and R02 identify a release pointer only. They do not change any catalog or runtime bind settings. Carry real APPLCOMPAT values and owner decisions in the release record when transferring the rehearsal model to Db2."
+        }
+      ]
+    },
+    {
+      "id": "access-path-protection",
+      "title": "Plan package access-path protection separately",
+      "source_ids": [
+        "planmgmt",
+        "reuses",
+        "package"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Capture the access paths and runtime measurements that matter for the release before the rebind. Module 13 explains how EXPLAIN evidence identifies chosen paths. Module 14 provides context for the RUNSTATS input that influences optimization. Compare on an authorized representative workload with the actual package options and statistics. The small banking fixture proves query semantics and is too small for general performance conclusions."
+        },
+        {
+          "type": "p",
+          "text": "IBM plan management can preserve eligible older package copies on rebind. Under BASIC it keeps the active and previous copies. EXTENDED can also retain an original copy. Check the actual package copies and whether the relevant bind changes and dependents permit the chosen management policy. REBIND PACKAGE with an allowed SWITCH can select an eligible previous or original package copy when an access regression calls for it. Exact eligibility and option rules are part of target evidence."
+        },
+        {
+          "type": "p",
+          "text": "Package switching addresses the selected package and access paths. It leaves committed application data, table definitions, executable files, job output and messages outside that mechanism. An application restart can require restoring a matched executable and package combination, and committed incompatible data can call for scoped compensation or object recovery. Record an owner for each layer and check whether the old interface tolerates changes that would remain after routing back."
+        }
+      ]
+    },
+    {
+      "id": "activation-gates",
+      "title": "Make activation an explicit database transition",
+      "source_ids": [
+        "work",
+        "commit",
+        "diagnostics"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Lab 3 records the held fixture control counts in M15_C_EVIDENCE and establishes the active release R01 at sequence zero. The activation checks that the pointer belongs to HELD001 and has both the expected version and sequence. It also checks three accounts, opening total 1500.00, twelve inputs, complete outcome coverage, four accepted and eight rejected. Each condition contributes a separate reason to decline release if the observed data was drawn from another route or generation."
+        },
+        {
+          "type": "p",
+          "text": "A passing activation changes one pointer row to R02 and writes one ACTIVATE event before the same commit. The result of each write is a gate. One changed pointer without its event is incomplete evidence, and an event written for the wrong active pointer can be misleading. Stop and roll back the current unit if the guard or journal insert fails. Record the actual committed pointer in a fresh read if the client response is ambiguous."
+        },
+        {
+          "type": "p",
+          "text": "This rehearsal assumes one operator and a controlled fixture. A production design must coordinate package selection and traffic routing separately, and demands explicit handling of multiple front ends, workers and in-flight work. An optimistic version check helps detect stale state; it cannot by itself fence every external deployment action. Record which steps are intended to be repeatable, and who confirms an activation after communication or job interruption."
+        }
+      ]
+    },
+    {
+      "id": "release-smoke",
+      "title": "Run a smoke test and decide on evidence",
+      "source_ids": [
+        "display",
+        "diagnostics",
+        "planmgmt"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Write smoke-test conditions before activating. Verify reader shape, key-specific values and count controls on the intended release. Retain the timing and diagnostic boundaries separated in Modules 10–11. A package problem, a Db2 error, a lock wait, zero rows and the expected business hold each call for different handling. Match the JCL output and the exact member, version and subsystem before using a return code as release evidence."
+        },
+        {
+          "type": "p",
+          "text": "The lab deliberately selects a scripted new-reader smoke failure after it has committed ACTIVATE. This separates deciding that the candidate must be backed out from demonstrating a real failure of Db2 package binding. A real decision could follow an incompatible projection, a sustained regression, a compatibility error or a mismatch in the expected accepted and rejected controls. Use the site’s release criteria instead of substituting the sample exercise scenario for operational thresholds."
+        },
+        {
+          "type": "p",
+          "text": "Time-box investigation within the agreed release window and keep the previous route ready. Pause or drain the affected work so operators can tell which version processed a batch. An unknown result needs evidence before the next action: recover the latest route, verify which writes committed, record which consumers are still active and identify whether outbound files or messages have already been delivered."
+        }
+      ]
+    },
+    {
+      "id": "compensation",
+      "title": "Choose backout by the durable state",
+      "source_ids": [
+        "rollback",
+        "commit",
+        "planmgmt",
+        "pending"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "For pending SQL work in the current unit, ROLLBACK can undo its uncommitted changes. Lab 3 has already committed the activation, so it uses a new transaction to compensate. The guarded UPDATE requires R02, sequence one and the matching committed activation event. It sets R01 and sequence two. Append one BACKOUT event before committing this second unit. The activation remains in the journal as evidence of an event that did occur."
+        },
+        {
+          "type": "p",
+          "text": "Keep several backout and recovery paths in the production plan. Routing may need to return to a compatible earlier load and package. A package or optimizer problem may allow a managed package switch. Committed schema or data changes need their own approved compensation or planned utility recovery using suitable image copies and log evidence. Assess what happens to later committed updates, related objects and any externally published data before choosing an object recovery point."
+        },
+        {
+          "type": "p",
+          "text": "Verify the resulting state with fresh evidence. The result in Lab 3 shows R01 current while the two ordered rows show ACTIVATE R01 to R02 and BACKOUT R02 to R01. Both refer to HELD001 and its registered controls. A second approval action with a stale predecessor, sequence or fixture should fail the guard; investigate the current committed state rather than bypassing it."
+        }
+      ]
+    },
+    {
+      "id": "evidence-packet",
+      "title": "Assemble the release evidence and follow-up",
+      "source_ids": [
+        "work",
+        "display",
+        "diagnostics"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "An auditable release record links statement and job results with precise objects and activation boundaries. Retain the captured reader output, actual affected counts, DDL and status checks, package options, job IDs, input generation, plan, executable identity and observations. Save exceptions with their own time and scope. Specify whether each number is an expected fixture value or the observed host result."
+        },
+        {
+          "type": "p",
+          "text": "Compare the old and new readers against the same controlled snapshot. After a backout, confirm the earlier reader is active and schema coexistence still holds. Retain any pending follow-up such as completing a materialization step, investigating rejected business inputs or reconciling an external consumer. Tie recovery work to the independent checkpoints described in Module 12 and the COPY/recovery scope described in Module 14."
+        },
+        {
+          "type": "p",
+          "text": "The banking dataset makes the release proof specific. Maintain three accounts with 1500.00 in opening balance and preserve all twelve original input occurrences in the held evidence. The accepted effects should reconcile to the same account-level proposals already derived in the course. Treat a mismatched group, duplicate evidence line or incorrect null as a failed smoke criterion even when the overall tool or job reports a successful execution."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Before routing",
+            "After activation",
+            "After backout"
+          ],
+          "rows": [
+            [
+              "Verify target and supported package level",
+              "Check actual selected release and package",
+              "Confirm prior compatible route"
+            ],
+            [
+              "Capture source identity and baseline checks",
+              "Compare old/new rows and diagnostics",
+              "Compare retained evidence and delivery state"
+            ],
+            [
+              "Verify hold, release and recovery criteria",
+              "Record go/no-go and actual unit completion",
+              "Retain both transition events and open follow-up"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "run_steps": [
+    "Match the expected source and reference outcomes to the immutable held fixture before changing private targets.",
+    "Run the additive change and check legacy row equality, object readiness and nullability.",
+    "Verify the scoped backfill counts before each commit and compare the original outcome evidence after the repeat.",
+    "Record the initial release pointer, commit activation with its event and then rehearse the separate compensating backout.",
+    "Compare committed output to the expected files and archive the real target diagnostics and release identity."
+  ],
+  "notes": [
+    "The held and clean banking paths remain separate release-evidence cases. The release labels and promotion/backout events are training values.",
+    "Check actual Db2 authorization, object and package readiness before allowing a write or deployment boundary to proceed.",
+    "Roll back a pending lab unit on an unexpected SQL result or affected count. Inspect durable state before retry after a lost commit response."
+  ],
+  "recap": [
+    "An additive release can preserve the previous named projection while exposing a nullable field to a newer reader.",
+    "Backfill evidence distinguishes all delivered records, accepted and rejected decisions, numeric values and duplicate occurrences.",
+    "Application, package, schema, recoverable data and external output each have an independent scope in a release backout.",
+    "A release pointer and its event belong in the same unit. A compensating event preserves the history of a committed activation."
+  ],
+  "limitations": [
+    "SQLite confirms the portable SQL, affected-row decisions and final application tables. Db2 for z/OS is required for actual DDL states, authorization, package, utility and host timing evidence.",
+    "The release-pointer exercise assumes one operator and stable input. Its control update models the release decision; real routing, package switches and object recovery use their own authorized actions."
+  ],
+  "sources": [
+    {
+      "id": "work",
+      "title": "IBM Db2 13 for z/OS · Unit of work",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recovery-unit-work",
+      "context": "Defines durable transaction scope and recovery boundaries."
+    },
+    {
+      "id": "commit",
+      "title": "IBM Db2 13 for z/OS · COMMIT statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit",
+      "context": "Describes how a commit ends the current unit of work."
+    },
+    {
+      "id": "rollback",
+      "title": "IBM Db2 13 for z/OS · ROLLBACK statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback",
+      "context": "Describes backout of the current unit or eligible work to a savepoint."
+    },
+    {
+      "id": "diagnostics",
+      "title": "IBM Db2 13 for z/OS · GET DIAGNOSTICS",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics",
+      "context": "Documents ROW_COUNT and diagnostic statement conditions."
+    },
+    {
+      "id": "nodata",
+      "title": "IBM Db2 13 for z/OS · SQLCODE +100",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-100",
+      "context": "Explains no qualifying rows and no more rows."
+    },
+    {
+      "id": "alter",
+      "title": "IBM Db2 13 for z/OS · ALTER TABLE statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-alter-table",
+      "context": "Documents ADD COLUMN, authorization and object restrictions."
+    },
+    {
+      "id": "add",
+      "title": "IBM Db2 13 for z/OS · Adding a column to a table",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-adding-column-table",
+      "context": "Covers default or null behavior, status and affected dependencies."
+    },
+    {
+      "id": "pending",
+      "title": "IBM Db2 13 for z/OS · Pending data definition changes",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=design-pending-data-definition-changes",
+      "context": "Distinguishes pending definition changes and when they take effect."
+    },
+    {
+      "id": "reorg",
+      "title": "IBM Db2 13 for z/OS · Reorganization with pending definition changes",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tablespace-reorganization-pending-definition-changes",
+      "context": "Describes materializing pending changes and associated serialization."
+    },
+    {
+      "id": "display",
+      "title": "IBM Db2 13 for z/OS · DISPLAY DATABASE command",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=commands-display-database-db2",
+      "context": "Describes reading operational status of database spaces."
+    },
+    {
+      "id": "tablepriv",
+      "title": "IBM Db2 13 for z/OS · Explicit table and view privileges",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=privileges-explicit-table-view",
+      "context": "Describes relevant table privileges, including ALTER and data access."
+    },
+    {
+      "id": "bind",
+      "title": "IBM Db2 13 for z/OS · BIND PACKAGE subcommand",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=commands-bind-package-dsn",
+      "context": "Defines binding a package from a DBRM and the applicable authority."
+    },
+    {
+      "id": "package",
+      "title": "IBM Db2 13 for z/OS · REBIND PACKAGE subcommand",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=commands-rebind-package-dsn",
+      "context": "Distinguishes reoptimization and bind-option changes for existing SQL."
+    },
+    {
+      "id": "plan",
+      "title": "IBM Db2 13 for z/OS · REBIND PLAN subcommand",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=commands-rebind-plan-dsn",
+      "context": "Documents plan-level changes including package lists."
+    },
+    {
+      "id": "bindvalid",
+      "title": "IBM Db2 13 for z/OS · Validating authorization for executing plans and packages",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=ownership-validating-authorization-executing-plans-packages",
+      "context": "Describes bind and run authorization validation."
+    },
+    {
+      "id": "appcompat",
+      "title": "IBM Db2 13 for z/OS · Specifying default application compatibility",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=13-specifying-default-application-compatibility-level",
+      "context": "Distinguishes the subsystem default, activated function level and per-package bind option."
+    },
+    {
+      "id": "appcontrol",
+      "title": "IBM Db2 13 for z/OS · Controlling the application compatibility level",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=delivery-controlling-db2-application-compatibility",
+      "context": "Describes setting and verifying SQL application compatibility."
+    },
+    {
+      "id": "appoption",
+      "title": "IBM Db2 13 for z/OS · APPLCOMPAT bind option",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=services-applcompat",
+      "context": "Distinguishes package static SQL compatibility from the initial special register for dynamic SQL."
+    },
+    {
+      "id": "planmgmt",
+      "title": "IBM Db2 13 for z/OS · Saving and switching to previous access paths",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=change-saving-switching-previous-access-paths",
+      "context": "Defines BASIC, EXTENDED and package copy switching."
+    },
+    {
+      "id": "reuses",
+      "title": "IBM Db2 13 for z/OS · Reusing and comparing access paths at bind and rebind",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=change-reusing-comparing-access-paths-bind-rebind",
+      "context": "Describes comparing paths and using eligible stored access-path copies."
+    },
+    {
+      "id": "locks",
+      "title": "IBM Db2 13 for z/OS · Concurrency and locking controls",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=concurrency-controls-locking",
+      "context": "Relates isolation, locking controls and application behavior."
+    }
+  ],
+  "capstone_connection": "These labs use the original COBOL master, the twelve held records and their preserved outcomes. Each of the four accepted source positions corresponds to the accepted effects verified against the JCL clean input. The deployment checks protect both original fixture identities, keeping duplicate lines 8 and 9 and the malformed amount at line 12 visible when a new data contract is introduced."
+}

@@ -1,0 +1,631 @@
+{
+  "module": 11,
+  "slug": "module-11-procedures.html",
+  "title": "Procedures & Symbolic Parameters",
+  "hero_title": [
+    "Procedures &",
+    "Symbolic Parameters"
+  ],
+  "subtitle": "Reuse JCL step definitions, resolve symbols and qualified overrides, and verify the resulting executions.",
+  "objectives": [
+    "Identify a procedure definition, its invoking job step and the executable steps inside it.",
+    "Trace symbol definitions and exact substitution across SET, PROC and the invoking EXEC.",
+    "Merge qualified DD overrides in source order and supply caller-side in-stream data.",
+    "Distinguish JCLLIB and INCLUDE conversion from JOBLIB and STEPLIB program search.",
+    "Compare spool outputs from separate calls and retain procedure and program evidence for the banking capstone."
+  ],
+  "sections": [
+    {
+      "id": "read-template",
+      "title": "Read a procedure as executable JCL in context",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A JCL procedure is a reusable sequence of JCL statements that one job EXEC can invoke. The caller supplies the invocation name. Inside the procedure, one or more separate EXEC statements define the programs and steps that execute. A template can describe a single utility invocation or a small sequence of work. A COBOL program executes business logic, while this JCL brings the program together with its files, execution options and diagnostics."
+        },
+        {
+          "type": "p",
+          "text": "Start by listing the invoking step, the procedure name and the internal executable step names. In J11P01, FIRST calls PRINTIT, whose step COPY runs IEBGENER. SECOND calls the same PRINTIT definition and starts another COPY invocation. A message or SYSUT2 listing under these two calls describes different executions and can contain different input data. Record outer and inner names whenever a job calls the same procedure twice."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Name layer",
+            "First copy",
+            "Second copy"
+          ],
+          "rows": [
+            [
+              "Job step",
+              "FIRST",
+              "SECOND"
+            ],
+            [
+              "Procedure definition",
+              "PRINTIT",
+              "PRINTIT"
+            ],
+            [
+              "Program step",
+              "COPY",
+              "COPY"
+            ],
+            [
+              "Program",
+              "IEBGENER",
+              "IEBGENER"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Use the program contract to interpret the expanded DD statements. In these labs, IEBGENER reads SYSUT1, writes SYSUT2, directs messages to SYSPRINT, and accepts control statements through SYSIN. A new procedure name leaves those program-facing DD names in place."
+        }
+      ],
+      "source_ids": [
+        "procedure",
+        "gener"
+      ]
+    },
+    {
+      "id": "local-and-cataloged",
+      "title": "Choose local or cataloged JCL",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "An in-stream procedure appears in the submitted job, starts with a named PROC and ends with PEND. Put its definition before its invocation. The jobs in this module keep the local definitions together at the beginning of the source so the reader can trace the lookup and scope without an external library. The definitions exist for this submitted job. Each later EXEC PROC= invocation uses the defined sequence with that call's operands."
+        },
+        {
+          "type": "p",
+          "text": "A cataloged procedure is stored as a member of an eligible PDS or PDSE used as a procedure library. EXEC PROC=REPORT chooses member REPORT. A PROC statement inside that member can expose reusable defaults, and a cataloged definition does not require the PEND used to delimit an in-stream definition. Choose a versioned and authorized library according to your site's deployment conventions. Capture the effective member and library for repeatable tests or incident reconstruction."
+        },
+        {
+          "type": "p",
+          "text": "When moving a tested local procedure to a shared library, identify its callers, document defaults and required overrides, and remove local definition ambiguity from the deployed caller. Compare the resulting expanded JCL and inputs for a representative invocation. Job-level context can differ between a self-contained test and a cataloged call, even when the inner step source appears identical."
+        },
+        {
+          "type": "p",
+          "text": "For a migration rehearsal, retain one source job and one expected comparison file. Store just the procedure definition in an authorized member, then make a separate caller that points to its approved library. Starting with J11P01, preserve the inner COPY step and its ROWS forward binding. Compare the two runs using their independent SYSUT2 streams. A versioned library identifier and recorded symbol bindings make that comparison repeatable after the test member is revised."
+        }
+      ],
+      "source_ids": [
+        "procedure",
+        "jcllib",
+        "ordering"
+      ]
+    },
+    {
+      "id": "set-proc-exec",
+      "title": "Resolve SET values, defaults and call assignments",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "SET defines a JCL symbol for statements encountered after the assignment. PROC can declare default substitution text for the procedure's symbols. An assignment on the EXEC that invokes a procedure replaces that procedure default for the invocation. Assign symbol names without a leading ampersand. Write an ampersand where the text is used. Keep unrelated option names distinct and pass the caller's value explicitly when the caller is intended to control the template."
+        },
+        {
+          "type": "code",
+          "title": "Bindings taken from J11P01",
+          "text": "//PRINTIT  PROC OUTCLS='*'\n//SYSUT2   DD SYSOUT=&OUTCLS\n//         SET LABCLASS=H\n//FIRST    EXEC PROC=PRINTIT\n//SECOND   EXEC PROC=PRINTIT,OUTCLS=&LABCLASS"
+        },
+        {
+          "type": "p",
+          "text": "FIRST uses the asterisk from the quoted PROC default. The surrounding apostrophes are excluded from the substitution, so the equivalent operand is SYSOUT=*. For SECOND the converter resolves the earlier LABCLASS assignment to H and uses it as OUTCLS for SECOND. If a later third call omits OUTCLS, the procedure default applies again. The sample uses H as an example of a browsable output class, and the site can supply an approved equivalent. Even where the effective print routing is identical, the symbolic replacement and execution identities can be inspected separately."
+        },
+        {
+          "type": "p",
+          "text": "When a called procedure invokes another procedure, document the symbol at each boundary. A local default on the inner PROC can apply when its call leaves that symbol unspecified. Prefer a clearly written argument on the inner caller when a value from the outer design is intended, then inspect the expanded statements."
+        },
+        {
+          "type": "p",
+          "text": "SET assigns text during JCL processing. A SET statement physically inside a THEN or ELSE clause can still affect subsequent substitution regardless of the later execution decision. Put decisions based on a program outcome in the execution gates, and place the required conversions and symbol assignments in scope before both branches. If two gated steps need different filenames, provide complete explicit bindings on the two callers."
+        }
+      ],
+      "source_ids": [
+        "define",
+        "examples",
+        "nested"
+      ]
+    },
+    {
+      "id": "substitution-text",
+      "title": "Work through delimiters before submission",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The JCL converter substitutes text and then checks the resulting statement. A period can terminate a symbol in front of fixed characters and disappears when it plays that role. A second period remains as a literal qualifier separator. Using a symbolic qualifier before a relative GDG reference containing unsigned zero also requires a delimiting period, as in &BASE.(0) for a BASE value of LAB.BANK.ARCHIVE."
+        },
+        {
+          "type": "code",
+          "title": "Three data set name substitutions",
+          "text": "//         SET APPL=LABBANK\n//FIRST    DD DSN=&APPL..PROPOSAL,DISP=SHR\n//SECOND   DD DSN=&APPL.PREV,DISP=SHR\n//THIRD    DD DSN=&APPL..AUDIT(0),DISP=SHR"
+        },
+        {
+          "type": "p",
+          "text": "FIRST expands to LABBANK.PROPOSAL. SECOND expands to LABBANKPREV, with the single period consumed as the delimiter. That resulting single qualifier is too long to serve as an ordinary data set qualifier. THIRD expands to LABBANK.AUDIT(0) because the period between the first symbol and the fixed AUDIT qualifier is preserved by the second dot. If all of LABBANK.AUDIT is supplied as one value instead, use the &BASE.(0) form."
+        },
+        {
+          "type": "p",
+          "text": "Review commas and apostrophes in the resolved operand as carefully as the dots. A value with a comma may need quotes or a grouped expression according to where it will substitute. Keep a symbol on one physical source record. If one SET value depends on a separate symbol, define the source value on an earlier statement. An ampersand in inline payload data usually stays literal unless that data stream explicitly enables supported JES symbol substitution. The JCL and application data are processed at different points."
+        }
+      ],
+      "source_ids": [
+        "equivalent",
+        "period",
+        "coding",
+        "jes-symbols"
+      ]
+    },
+    {
+      "id": "procedure-parameters",
+      "title": "Separate template symbols from EXEC parameters",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The call can supply a template symbol or override a real EXEC parameter. In EXEC PROC=RPT,OUTCLS=H, OUTCLS is a procedure symbol because the template defines and uses that name. In EXEC PROC=RPT,PARM.RUN='DETAIL', the qualified keyword PARM.RUN modifies the PARM of the executable step RUN. One value is text for the template. The other changes a parameter of an actual inner EXEC."
+        },
+        {
+          "type": "code",
+          "title": "Illustrative caller for an approved procedure named RPT",
+          "text": "//NIGHTLY  EXEC PROC=RPT,OUTCLS=H,PARM.RUN='DETAIL'"
+        },
+        {
+          "type": "p",
+          "text": "Use non-reserved names for user-defined symbols. In particular, inventing a symbol named PARM would collide with an EXEC keyword. If you need configurable application options, give the symbol a clear name such as RUNMODE and place it into the target EXEC's supported PARM expression, or use the explicit qualified override. The executable owns the interpretation of the resulting PARM text."
+        },
+        {
+          "type": "p",
+          "text": "Short forms vary by EXEC parameter. An unqualified PARM on the calling EXEC addresses the first procedure step. An unqualified TIME on a call applies to the procedure and can replace the handling of individual step time limits. Checking the keyword's documented scope avoids accidental changes outside the intended step. These labs leave program options unchanged so input and routing effects can be traced separately."
+        }
+      ],
+      "source_ids": [
+        "modify",
+        "exec-parameters",
+        "nested"
+      ]
+    },
+    {
+      "id": "qualified-overrides",
+      "title": "Merge a qualified DD override",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "After the EXEC that invokes the procedure, write the internal step name followed by a period and the DD name. In J11P02, READIT calls SHOWIT. The source then uses COPY.SYSUT1 because COPY is the internal step that owns SYSUT1. The qualified DD applies only to that invocation. Other calls to SHOWIT continue to use their own effective bindings."
+        },
+        {
+          "type": "code",
+          "title": "Original DD and the parameter replacement",
+          "text": "//SYSUT1     DD DSN=&&M11ROWS,DISP=(OLD,PASS)\n//COPY.SYSUT1 DD DISP=(OLD,DELETE)"
+        },
+        {
+          "type": "p",
+          "text": "The final COPY.SYSUT1 still uses DSN=&&M11ROWS. The replacement of DISP applies to the entire grouped parameter, so the override explicitly supplies both OLD and DELETE. If you override just the DSN on a permanent input, inherited UNIT or VOL settings can still affect lookup. For eligible keywords that need to be removed, an empty keyword assignment can explicitly nullify them. DCB and AMP have special rules. Review the effective DD as a unit."
+        },
+        {
+          "type": "p",
+          "text": "A missing or incorrectly qualified step or DD can stand out only after expansion. A DD addition is also possible. If an extra DD is added while the program still opens a different established name, the extra definition will have no effect on that application open. Compare the intended DD and active executable to the actual expanded job."
+        }
+      ],
+      "source_ids": [
+        "modify",
+        "dd-override",
+        "dd-merge"
+      ]
+    },
+    {
+      "id": "override-order",
+      "title": "Keep overrides and additions in source order",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Place the calling step's modifying DD statements immediately after its EXEC. Within a procedure step, follow the procedure's original DD sequence for existing overrides, followed by eligible additions and then caller-side inline data. With several internal steps, group the modifying records by procedure step in the order of the definition. Explicit qualification on each modified DD makes a review easier than relying on the inherited step of an unqualified change."
+        },
+        {
+          "type": "code",
+          "title": "Two sequential override targets in J11C01",
+          "text": "//REVIEW   EXEC PROC=RVIEW\n//PREVIEW.SYSUT2 DD SYSOUT=*\n//VERIFY.SYSUT1 DD DISP=(OLD,DELETE)"
+        },
+        {
+          "type": "p",
+          "text": "PREVIEW appears before VERIFY in RVIEW. The fact that SYSUT2 sorts after SYSUT1 alphabetically has no bearing on the caller's card sequence. In J11P02 both changes are within COPY and the source places SYSUT1 before SYSUT2. Coding a DD addition after the applicable override group also protects the distinction between changing an existing definition and providing a new one."
+        },
+        {
+          "type": "p",
+          "text": "A concatenation remains an ordered group. IBM documents how to override only its first component or to supply positional replacements through a later component. Preserve unnamed DD records for continuation components, and review the resulting DSN sequence as well as the qualified first DD. An extra DD name on the second component could change the interface a program sees."
+        }
+      ],
+      "source_ids": [
+        "ordering",
+        "dd-override",
+        "dd-merge"
+      ]
+    },
+    {
+      "id": "inline-source",
+      "title": "Supply per-call input with DDNAME",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "An in-stream procedure can define an input interface without carrying the caller's data. In PRINTIT, SYSUT1 uses DDNAME=ROWS. This is a forward reference. The executing utility opens SYSUT1, and the later caller-supplied qualified DD COPY.ROWS defines the actual stream. The caller completes the invocation by adding its inline input as the last part of the calling step."
+        },
+        {
+          "type": "code",
+          "title": "Definition and caller binding from J11P01",
+          "text": "//SYSUT1   DD DDNAME=ROWS\n\n//COPY.ROWS DD *\nFIRST CALL USES THE PROCEDURE DEFAULT\nFIRST INPUT BELONGS TO THE FIRST INVOCATION\n/*"
+        },
+        {
+          "type": "p",
+          "text": "Keep the DDNAME entry shown in the procedure and provide the matching target DD. A missing or earlier-than-allowed forward target can result in dummy input and a warning. A utility that copies zero rows might still have an ordinary completion. Check the converter messages, the DD identity and the required row count before concluding the call read the intended file."
+        },
+        {
+          "type": "p",
+          "text": "Another design supplies an existing cataloged data set through a qualified override or addition. Choosing that design changes the data source and its retention obligations. Keep the DD contract stable and record which member, data set or fixture was bound in each call. These jobs keep their inline data outside PROC bodies so the source and the caller's input ownership remain obvious."
+        }
+      ],
+      "source_ids": [
+        "forward-dd",
+        "ordering",
+        "examples",
+        "gener"
+      ]
+    },
+    {
+      "id": "procedure-libraries",
+      "title": "Control cataloged member lookup with JCLLIB",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "JCLLIB specifies the order in which cataloged procedures and INCLUDE groups are searched. Place it after the JOB statement and before the first EXEC and any INCLUDE. Only one JCLLIB statement is allowed in a job. A listed private library must be an eligible accessible cataloged PDS or PDSE. Name a library, without a member qualifier. The specified libraries are searched in the listed order before unspecified default procedure libraries."
+        },
+        {
+          "type": "code",
+          "title": "Illustrative library selection and cataloged invocation",
+          "text": "//         JCLLIB ORDER=(LAB.VER1.PROCLIB,LAB.COMMON.PROCLIB)\n//REVIEW   EXEC PROC=RVIEW,PRINTCLS=H"
+        },
+        {
+          "type": "p",
+          "text": "This example finds RVIEW in the first search library containing that member. If both private libraries hold it, an order change can load a different JCL template while the calling EXEC stays identical. Before testing a release, confirm the actual search order, retained listing or deployment versions, and the resolved internal DD names. If private libraries are temporarily unavailable, check site messages and policy before assuming a fallback produced the intended template."
+        },
+        {
+          "type": "p",
+          "text": "This illustration describes a separate cataloged setup. The three complete jobs in the module use their in-stream definitions and require no LAB procedure library. To rehearse a local cataloged deployment, first arrange a site library, a unique member name and access to the version under test. Validate the output path and any bound procedure parameters again after moving the definition."
+        }
+      ],
+      "source_ids": [
+        "jcllib",
+        "jcllib-order",
+        "procedure"
+      ]
+    },
+    {
+      "id": "include-groups",
+      "title": "Use INCLUDE for shared statement groups",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "INCLUDE MEMBER=name replaces the INCLUDE statement with statements from the named member at that point in the JCL. The resulting statements need to make sense in that location. A member containing a DD requires an appropriate program step context. Current symbol values apply when the statements are encountered, and a SET in an included group can affect subsequent JCL. Review both the inserted statements and the later effects."
+        },
+        {
+          "type": "code",
+          "title": "Caller fragment assuming LAB.REUSABLE.JCL has COPYLOG",
+          "text": "//         JCLLIB ORDER=LAB.REUSABLE.JCL\n//         SET LOGCLS=H\n//RUN      EXEC PGM=IEBGENER\n//         INCLUDE MEMBER=COPYLOG"
+        },
+        {
+          "type": "code",
+          "title": "Contents of illustrative COPYLOG member",
+          "text": "//SYSPRINT DD SYSOUT=&LOGCLS"
+        },
+        {
+          "type": "p",
+          "text": "The caller fragment supplies only the message DD through INCLUDE. A complete IEBGENER step also needs SYSUT1, SYSUT2 and SYSIN. A reusable include member can standardize an output or shared DD binding without defining a callable procedure. A group cannot contain JOB, PROC, PEND, JCLLIB or JES commands. It can contain an EXEC that invokes a procedure. Keep a version record for included JCL as well as for the caller."
+        }
+      ],
+      "source_ids": [
+        "include",
+        "include-examples",
+        "jcllib"
+      ]
+    },
+    {
+      "id": "program-library",
+      "title": "Find the executable after the JCL expands",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "JCLLIB helps the converter find text. When a resulting EXEC PGM= name starts a program, the system needs the corresponding load module or program object. A JOBLIB DD provides an executable library for the job's steps. A STEPLIB DD provides the step's private executable library, and when both are present JOBLIB is ignored for that step. Standard system search locations may still be used according to the system and application rules."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Element",
+            "Resolves",
+            "Where to inspect"
+          ],
+          "rows": [
+            [
+              "JCLLIB and procedure defaults",
+              "A text member and its expanded JCL",
+              "Expanded listing and library deployment"
+            ],
+            [
+              "JOBLIB",
+              "Job-level executable search when no STEPLIB applies",
+              "JOBLIB allocation and site program provenance"
+            ],
+            [
+              "STEPLIB",
+              "Private executable search for a program step",
+              "That step's allocated library and resolved build"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Place JOBLIB in job-level context after JOB. A procedure step can define a STEPLIB or accept it as a qualified addition where that is required. A successful procedure expansion does not establish that the intended executable was found. Check conversion separately from allocation and program fetch. For the future bank job, preserve the specific build identifier together with its procedure version rather than relying on the job name or a generic environment label."
+        }
+      ],
+      "source_ids": [
+        "program-search",
+        "joblib",
+        "jcllib"
+      ]
+    },
+    {
+      "id": "qualified-evidence",
+      "title": "Read evidence at both levels of execution",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Trace first the submitted source and then the expanded JCL. Locate the invoking and internal step names, substituted operands and overridden DDs. Compare this with the job log and the utility's SYSPRINT, then inspect SYSUT2. A class, start message or success code establishes a different fact from the content comparison. If a step was bypassed, check the gate first and document which expected output streams were ineligible."
+        },
+        {
+          "type": "p",
+          "text": "Write down the job ID and the DD name with each observation. A browsable index may label the invoking step and internal procedure step in separate fields, and a listing can show the expanded source together with the submitted cards. Capture the allocation or substitution message that establishes what changed. If the class gets routed elsewhere under the installation policy, record that actual destination before treating a missing stream as a copy failure."
+        },
+        {
+          "type": "code",
+          "title": "Qualified result check for an internal step outside a call",
+          "text": "//READOK   IF (REVIEW.VERIFY.RC = 0) THEN\n//* A DEPENDENT STEP WOULD FOLLOW IN THIS CLAUSE."
+        },
+        {
+          "type": "p",
+          "text": "This fragment illustrates the three-part test: calling job step, internal procedure step, and RC. A future job would supply a dependent EXEC and close the conditional. An unqualified condition could refer to a broader set of outcomes, so use the specific internal result when one stage controls the next. Gate on all required sources separately if two results are necessary."
+        },
+        {
+          "type": "p",
+          "text": "Record correspondence when two streams carry identical rows. In J11C01, PREVIEW and VERIFY each emit five rows from the same file. Compare each spool separately with its own five-line slice of the oracle. A ten-row spool in one step and no spool from the other would fail that check even if the combined copied text looked right."
+        }
+      ],
+      "source_ids": [
+        "if-keywords",
+        "procedure",
+        "gener"
+      ]
+    },
+    {
+      "id": "troubleshoot-expansion",
+      "title": "Diagnose one layer at a time",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "For a job rejected during conversion, find the first relevant diagnostic and the statement in its actual context. Verify procedure member lookup, unresolved symbols and their source order, inner step qualification and modifying DD order. Then review the effective keyword field for punctuation or illegal operands. Changing an input data set or retrying the job does not repair a template that cannot expand."
+        },
+        {
+          "type": "p",
+          "text": "For a converted job, determine which executable step was eligible and whether allocation and loading succeeded. If the step ran, separate utility messages from copied records. A template that picks the wrong input can produce a clean runtime code while the data still belongs to another day. Compare data set identities, record attributes, counts and content against the intended fixture. Keep the exact expanded listing so a later reviewer can see both source and effect."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Observation",
+            "First targeted check"
+          ],
+          "rows": [
+            [
+              "Expanded DSN lacks a qualifier separator",
+              "Substitution delimiter and original SET value"
+            ],
+            [
+              "Open sees EOF in a caller-input lab",
+              "DDNAME forward binding and actual inline row count"
+            ],
+            [
+              "Procedure found, executable cannot be loaded",
+              "The current step's STEPLIB or authorized system search, and the build availability"
+            ],
+            [
+              "One of two SYSUT2 streams is absent",
+              "Outer call, inner step outcome and effective SYSOUT routing"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "ordering",
+        "dd-merge",
+        "program-search",
+        "if-keywords"
+      ]
+    },
+    {
+      "id": "banking-review",
+      "title": "Carry the procedure contract into Module 17",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "COBOL Module 15 owns the banking business rules and sample results. Its training fixture contains three account rows and twelve transactions. The host orchestration must identify the exact input versions and preserve the record contract for both: 34 characters for account rows and 28 for transaction rows. A future cataloged banking procedure should expose deliberate input, proposed-output and audit bindings and use the approved executable build."
+        },
+        {
+          "type": "p",
+          "text": "J11C01's DEPOSIT copies a five-row planning manifest to temporary FB80 scratch. REVIEW/PREVIEW reads and passes the manifest, and REVIEW/VERIFY reads it as the final receiver. Both reading steps execute IEBGENER. The words about code 4 in the manifest describe the banking application's deliberate held-proposal outcome on its fixture. The actual utility results describe work in this lab only."
+        },
+        {
+          "type": "p",
+          "text": "In Module 17, give operators versioned procedure and load-library identities alongside the job and correlation identifiers. Reserve output publication for a distinct step after the planned acceptance policy. Inspect actual account and transaction counts, balances and reconciliation before allowing release. Retain the exact input and output identities, evidence and decision for restart. A review template can standardize those bindings and messages while its caller supplies approved environment resources and the appropriate run context."
+        }
+      ],
+      "source_ids": [
+        "gener",
+        "program-search",
+        "if-keywords"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Submit J11P01_SYMBOLS.jcl. Expand FIRST and SECOND, compare both COPY SYSUT2 outputs against the appropriate two-row oracle slices, and record the resolved SYSOUT operands.",
+    "Submit J11P02_DDOVR.jcl. Check SEED, locate READIT/COPY, and compare the inherited DSN, overridden disposition and three output rows.",
+    "Submit J11C01_BANKPROC.jcl. Use the DEPOSIT result and the expanded order of PREVIEW and VERIFY to confirm the intended dependency. Compare each procedure SYSUT2 against its own five-row range.",
+    "Record the actual JES job IDs, source and expanded JCL, return codes, overrides, output observations and site-specific adjustments in the run worksheet."
+  ],
+  "notes": [
+    "Jobs use ordinary IEBGENER copies and temporary training disks. The illustrations of cataloged procedures and INCLUDE are reference fragments for an approved site library setup.",
+    "The expected text preserves visible record order and omits right-padding. The combined text for J11P01 and J11C01 represents two streams with documented boundaries.",
+    "Capture the actual procedure-step identity and resolved data definitions along with the output. A matching text file alone cannot establish the host's class routing or allocation."
+  ],
+  "recap": [
+    "A call supplies a unique outer step name and expands existing inner procedure steps.",
+    "SET, PROC and invoking EXEC can contribute symbol values. Use explicit names and verify exact text after resolution.",
+    "Qualify DD modifications with the procedure step name and preserve the original statement order.",
+    "JCLLIB and INCLUDE select JCL text. JOBLIB and STEPLIB affect executable lookup.",
+    "Check the effective bindings, return conditions and individual spool streams before drawing conclusions about host execution."
+  ],
+  "limitations": [
+    "The three labs use non-nested in-stream procedures and sequential IEBGENER copying. The lesson introduces nested and cataloged processing with reference snippets.",
+    "Whether a class is approved and browsable, the library search configuration, allocation, and JES retention depend on the installation. Expected text is source-derived. Target results require an actual run.",
+    "The cumulative manifest lab demonstrates procedure reuse and evidence routing. Module 17 needs an approved target build, data bindings, reconciliation and release policy for the banking application."
+  ],
+  "sources": [
+    {
+      "id": "procedure",
+      "title": "IBM — Using a procedure",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=procedures-using-procedure",
+      "context": "In-stream and procedure library invocation and expansion."
+    },
+    {
+      "id": "define",
+      "title": "IBM — Defining and nullifying JCL symbols",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=symbols-defining-nullifying-jcl",
+      "context": "SET, PROC and EXEC assignments, defaults and scope."
+    },
+    {
+      "id": "examples",
+      "title": "IBM — Examples of defining and coding symbols in JCL",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=symbols-examples-defining-coding-in-jcl",
+      "context": "Runnable patterns for EXEC overrides and qualified caller data."
+    },
+    {
+      "id": "nested",
+      "title": "IBM — Using symbols in nested procedures",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=symbols-using-in-nested-procedures",
+      "context": "Overrides and substitution across nested invocations."
+    },
+    {
+      "id": "equivalent",
+      "title": "IBM — Determining equivalent JCL",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=symbols-determining-equivalent-jcl",
+      "context": "Resolves symbols and includes quoting, ampersands and simultaneous substitution."
+    },
+    {
+      "id": "period",
+      "title": "IBM — Using symbols before fixed code",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=90",
+      "context": "Period delimiters and unsigned GDG references."
+    },
+    {
+      "id": "coding",
+      "title": "IBM — Coding symbols in JCL",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=symbols-coding-in-jcl",
+      "context": "Eligible locations and restrictions."
+    },
+    {
+      "id": "jes-symbols",
+      "title": "IBM — Using symbols in JES in-stream data",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=symbols-using-in-jes-in-stream-data",
+      "context": "Difference between job conversion and optional in-stream data substitution."
+    },
+    {
+      "id": "modify",
+      "title": "IBM — Modifying procedures",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=symbols-modifying-procedures",
+      "context": "Relationship between symbol substitution and statement-level overrides."
+    },
+    {
+      "id": "exec-parameters",
+      "title": "IBM — Modifying procedure EXEC parameters",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=73",
+      "context": "Qualified and unqualified PARM and TIME behavior."
+    },
+    {
+      "id": "dd-override",
+      "title": "IBM — Overriding and adding DD statements",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=procedures-overriding-adding-dd-statements",
+      "context": "DD qualification, override order, additions and DDNAME handling."
+    },
+    {
+      "id": "dd-merge",
+      "title": "IBM — Rules for modifying OUTPUT JCL or DD parameters",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statements-rules-modifying-output-jcl-dd-parameters",
+      "context": "Parameter precedence, nullification and inherited UNIT or VOL."
+    },
+    {
+      "id": "ordering",
+      "title": "IBM — DD location in JCL",
+      "url": "https://www.ibm.com/docs/en/zos/2.5.0?topic=d-location-in-jcl-3",
+      "context": "Where to place overriding, additional and caller-side in-stream DD statements."
+    },
+    {
+      "id": "forward-dd",
+      "title": "IBM — DDNAME parameter location in the JCL",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=dp-location-in-jcl-1",
+      "context": "Forward DD resolution and warning on absent or earlier targets."
+    },
+    {
+      "id": "jcllib",
+      "title": "IBM — JCLLIB statement location and considerations",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=427",
+      "context": "Placement and limits, and cataloging and availability of private libraries."
+    },
+    {
+      "id": "jcllib-order",
+      "title": "IBM — JCLLIB parameter field",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=d-parameter-field-6",
+      "context": "ORDER search behavior and permitted library names."
+    },
+    {
+      "id": "include",
+      "title": "IBM — INCLUDE statement location and limitations",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=422",
+      "context": "Location and prohibited statement types."
+    },
+    {
+      "id": "include-examples",
+      "title": "IBM — Examples of the INCLUDE statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=description-examples-include-statement",
+      "context": "Shared statements and substitution at the include location."
+    },
+    {
+      "id": "program-search",
+      "title": "IBM — Program library definition and search order",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=batch-program-library-definition-search-order",
+      "context": "STEPLIB, JOBLIB and the system library search order."
+    },
+    {
+      "id": "joblib",
+      "title": "IBM — JOBLIB DD location in the JCL",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=339",
+      "context": "Job-level placement and restrictions within procedures."
+    },
+    {
+      "id": "if-keywords",
+      "title": "IBM — Relational-expression keywords",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=field-relational-expression-keywords",
+      "context": "Step-qualified and procedure-step-qualified return-code tests."
+    },
+    {
+      "id": "gener",
+      "title": "IBM — IEBGENER utility",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set",
+      "context": "Selecting required DDs for unedited record copies."
+    }
+  ],
+  "capstone_connection": "J11C01 uses a reusable two-step procedure to copy review evidence while retaining explicit DD ownership and the scratch file lifecycle. COBOL Module 15 owns the banking record layouts and the intentional code-4 held-proposal case. Module 17 can carry the procedure version, target executable, exact inputs, qualified step outcomes and reconciliation alongside its publication decision."
+}

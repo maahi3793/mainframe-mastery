@@ -1,0 +1,767 @@
+{
+  "module": 12,
+  "slug": "module-12-utilities.html",
+  "title": "Essential Utilities",
+  "hero_title": [
+    "Essential",
+    "Utilities"
+  ],
+  "subtitle": "Allocate scratch space, copy records or library members, and use IDCAMS commands with verifiable outcomes.",
+  "objectives": [
+    "Choose IEFBR14, IEBGENER, IEBCOPY or IDCAMS based on the resource and intended action.",
+    "Separate allocation, initialized records and later disposition in a multi-step job.",
+    "Read IEBGENER data streams and IEBCOPY library selection and rename controls.",
+    "Trace IDCAMS REPRO DD bindings and distinguish command evidence from JCL and application results.",
+    "Compare utility outcomes with predictable outputs and relate evidence copies to the banking capstone."
+  ],
+  "sections": [
+    {
+      "id": "utility-choice",
+      "title": "Choose the utility by the unit of work",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start with the object the step is supposed to change. Allocating one empty data set, copying a stream of logical records and moving a member between libraries call for different operations even when all three jobs use an EXEC and several DD statements. IEFBR14 hands the work of allocation and disposition to z/OS. IEBGENER reads and writes record streams. IEBCOPY works with partitioned libraries and their directories. IDCAMS interprets Access Method Services commands that can query or modify catalog resources and process records."
+        },
+        {
+          "type": "p",
+          "text": "A maintenance change often starts with an existing job that already contains one of these programs. Trace the word after `PGM=`, then trace the DD names expected by that program. A harmless-looking rename of a DD can disconnect its program binding. The same spelling `SYSIN` can supply IEBGENER edit instructions, IEBCOPY selection operands or IDCAMS commands, depending on which program is started. The control-record language belongs to the program."
+        },
+        {
+          "type": "p",
+          "text": "Establish the observable outcome before running a job. An allocation step calls for device and disposition evidence. A copy calls for a content comparison and an identifiable destination. A catalog inquiry calls for catalog output tied to the exact name. Record the job, step and DD for each of those checks. This gives you a route to distinguish successful execution of a program from correct delivery of the result that you needed."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Intent",
+            "Program",
+            "Primary check"
+          ],
+          "rows": [
+            [
+              "Reserve a scratch data set",
+              "IEFBR14",
+              "Allocation and disposition messages for the named DD"
+            ],
+            [
+              "Copy logical records",
+              "IEBGENER",
+              "The output DD contents and its record attributes"
+            ],
+            [
+              "Copy chosen library entries",
+              "IEBCOPY",
+              "Copy detail and destination member identity"
+            ],
+            [
+              "Copy records using AMS",
+              "IDCAMS",
+              "The REPRO outcome and independently readable output"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "overview",
+        "dd"
+      ]
+    },
+    {
+      "id": "allocation-versus-open",
+      "title": "Distinguish allocation from initialization",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "An IEFBR14 step can request useful work in its DD statements even though its program returns control without doing application I/O. In J12P01 the initiator allocates a new sequential disk data set for BUFFER. The DD declares organization and record attributes, reserves primary space, and asks to pass the new allocation. IEFBR14 itself opens none of those data definitions. There is no copy record, application initialization or useful end-of-file marker that can be inferred from a zero program result."
+        },
+        {
+          "type": "p",
+          "text": "A data set that would take zero records in a valid read still needs a properly initialized file structure. Reading a space reservation as if it were an initialized empty sequential data set can produce unpredictable results. Establish content through a program that opens the destination for output and closes it correctly under the intended record contract. When the actual writer uses a previously allocated allocation, the writer requests an existing data set. `DISP=(OLD,PASS)` in FILL reflects that sequencing."
+        },
+        {
+          "type": "p",
+          "text": "Use the IEFBR14 example when the separation itself is a learning goal or when a later program requires prior allocation. A routine IEBGENER output can often allocate and fill the data set in one step by naming a new output in its own SYSUT2. In both cases, inspect the recorded result rather than treating the existence of a DSN as proof that the next program can safely read it."
+        },
+        {
+          "type": "code",
+          "title": "Allocate now and write in a later step",
+          "text": "//ALLOC    EXEC PGM=IEFBR14\n//BUFFER   DD DSN=&&U12SEQ,DISP=(NEW,PASS),UNIT=SYSDA,\n//             SPACE=(TRK,(1,1)),\n//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800)"
+        }
+      ],
+      "source_ids": [
+        "iefbr14",
+        "initialization",
+        "pass"
+      ]
+    },
+    {
+      "id": "scratch-lifecycle",
+      "title": "Follow the actual lifetime of scratch data",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The doubled ampersand in the three jobs chooses a job-local temporary name. Each named receiver is deliberately tied to the success of its producing step. A receive request can consume one pass and make a further pass through `DISP=(OLD,PASS)`. Trace these handoffs in order. If you cross a job boundary, a new job cannot use the temporary allocation by typing the same ampersand name. Evidence that has to outlive the job belongs in an intentionally retained location."
+        },
+        {
+          "type": "p",
+          "text": "The common pattern is a producer with `NEW,PASS`, an intermediate use that requests `OLD,PASS` when another step must receive it, and a final use with `OLD,DELETE`. For the temporary allocations used here, the second position also applies after an abend once the executing step has started. The return-code guards are what prevent the lab's next consumer from opening potentially incomplete work. An allocation or disposition request creates resource handling and has no knowledge of whether the utility wrote every required record."
+        },
+        {
+          "type": "p",
+          "text": "If an intended consumer is skipped, preserve the diagnostics and reassess the plan from the producer forward. The ordinary temporary output in these jobs ends with the job and will not be available on a new submission with a deferred restart. For a real restartable pipeline, define the exact preserved input, known-good output boundary and the step that will produce fresh gate evidence. Where a PDS DD names one member, a delete disposition still acts on the scratch PDS as a data set."
+        },
+        {
+          "type": "flow",
+          "nodes": [
+            {
+              "title": "Allocate",
+              "text": "ALLOC reserves private sequential space."
+            },
+            {
+              "title": "Write and repass",
+              "text": "FILL initializes U12SEQ and makes it available again."
+            },
+            {
+              "title": "Read and end",
+              "text": "SHOW copies the initialized data to the spool and requests final cleanup."
+            }
+          ]
+        }
+      ],
+      "source_ids": [
+        "pass",
+        "conds",
+        "memberdisp"
+      ]
+    },
+    {
+      "id": "iebgener-dds",
+      "title": "Bind the four IEBGENER streams",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Read the data DD names before reading any displayed text. `SYSUT1` is the sequential input stream and `SYSUT2` is the target. An unedited copy uses `SYSIN DD DUMMY` because no edit instructions are required for that operation. `SYSPRINT` carries the program's own messages separately from the output records. If both SYSUT2 and SYSPRINT go to the same spool class, their contents still belong to separate DDs, and their separate roles matter when proving a result."
+        },
+        {
+          "type": "p",
+          "text": "An in-stream source starts on the DD statement that names it and ends at its delimiter. A data DD under `SYSUT1 DD *` is the input fixture. A second stream under SYSIN can be the instructions that describe how IEBGENER should use that fixture. Those streams can occur in either order inside these steps, provided their DD boundaries are intact. A source stream containing JCL records as data may need `DD DATA` and a delimiter chosen around its contents."
+        },
+        {
+          "type": "p",
+          "text": "Treat a no-edit sequential copy as a known baseline before changing records. If the task also requires producing a partitioned library from successive record groups, name the output members and their group boundaries with the utility's own control language. IBM also documents ICEGENER as an alternative for unedited copies on suitable DFSORT installations. Verify the actual site's utility resolution before depending on a particular diagnostic or performance characteristic."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "DD",
+            "Purpose",
+            "Example binding"
+          ],
+          "rows": [
+            [
+              "SYSUT1",
+              "Payload source",
+              "In-stream text, a passed sequential data set or a named PDS member"
+            ],
+            [
+              "SYSUT2",
+              "Payload destination",
+              "An initialized sequential data set, a defined library target or SYSOUT"
+            ],
+            [
+              "SYSIN",
+              "Utility instructions",
+              "DUMMY for an ordinary unedited sequential copy"
+            ],
+            [
+              "SYSPRINT",
+              "Utility messages",
+              "Its own spool data set"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "gener",
+        "generio",
+        "genut1"
+      ]
+    },
+    {
+      "id": "logical-records",
+      "title": "Preserve the record contract at each boundary",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use the logical record as the unit of content comparison. FB80 here means that each standard disk record has 80 bytes even when the visible training text occupies fewer columns. The record carries right-padding to the fixed width. The specified block size of 800 can hold ten such records in a full block. Three sample lines are three logical records, regardless of the initial primary space request or the physical grouping the device uses."
+        },
+        {
+          "type": "p",
+          "text": "Use a spool listing to inspect payload and metadata. To recreate the original disk file, obtain its record and transport specifications. For the expected text files, compare the logical text after accounting for right-padding and standard spool presentation. Retain leading blanks, embedded spaces, repeated rows and original order. If a control record relies on exact columns or a data field uses binary or packed decimal, compare its original bytes using the record layout and host encoding."
+        },
+        {
+          "type": "p",
+          "text": "Follow effective data attributes when you investigate a failure. A target declaration specifies an intended contract. The system can also obtain attributes from a data set label, site data class or the program's open processing. Inspect the dimensions and organization appropriate to the actual target. Treat any intentional reblocking or changed LRECL as a separate behavior with its own expected evidence. A learner who changes FB80 to a different width should update the contract and establish what output records will mean before running the variant."
+        },
+        {
+          "type": "callout",
+          "level": "info",
+          "title": "Look at the right stream",
+          "text": "Compare the data under SYSUT2 and investigate diagnostics under SYSPRINT. Neither the number of terminal display lines nor the size of the reserved allocation is the copied record count."
+        }
+      ],
+      "source_ids": [
+        "genut1",
+        "instream",
+        "copyseq"
+      ]
+    },
+    {
+      "id": "member-seeding",
+      "title": "Create seed members for a library copy",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A sequential data set uses a record stream as its main interface. A traditional PDS has a library directory, and its member names identify separate streams. An IEBGENER step that uses the bare library name as output can build a named member with utility control statements. In SEED the `GENERATE MAXNAME=1` record declares capacity for one MEMBER statement. `MEMBER NAME=TAKEIT` names the destination member. With only this member and no RECORD editing statements, the small input stream goes to that member."
+        },
+        {
+          "type": "p",
+          "text": "ADDROW receives the same existing library, adds SKIPIT and passes the base on again. This pattern has an observable intent. If all members were copied blindly later, the target directory would hold SKIPIT as well as the selected content. The added member also tests that the second writer is extending a library rather than building a separate data set. Two physical writes provide two independent producer codes that the nested gates check before the library can be read."
+        },
+        {
+          "type": "p",
+          "text": "When operating on libraries, record both the resolved base DSN and the member name. `&&J12DST(CHOSEN)` is a member reference, while `&&J12DST` is the library named by the IEBCOPY output DD. The directory allocation supports member entries and uses a different part of the space contract from member data. A successful copy reads the intended library directory and preserves the appropriate form of the entries instead of treating directory contents as user text."
+        },
+        {
+          "type": "code",
+          "title": "Seed the first member with IEBGENER",
+          "text": "  GENERATE MAXNAME=1\n  MEMBER NAME=TAKEIT"
+        }
+      ],
+      "source_ids": [
+        "gener",
+        "gencmd",
+        "record",
+        "select"
+      ]
+    },
+    {
+      "id": "copy-select",
+      "title": "Read IEBCOPY copy and selection controls",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "IEBCOPY can copy or merge library entries, unload a library to a special sequential representation and reload from that representation. The J12P02 copy is between two DASD libraries with explicitly compatible text records. `INDD` and `OUTDD` identify DD names in the IEBCOPY step. In a utility control record they are operands that choose allocations already described in JCL. Changing a DD reference or its direction can change which entire library is read or written."
+        },
+        {
+          "type": "p",
+          "text": "Use an explicit `COPY` followed by `SELECT` when the requirement identifies named members. The nested pair `(TAKEIT,CHOSEN)` is a rename tuple. It asks the copy operation to create CHOSEN on the destination from TAKEIT on the input. SKIPIT is outside that selection. Nothing in the tuple requests replacement. Some straightforward library copies can use conventional SYSUT1 and SYSUT2 without explicit control statements, but that form cannot express this selected rename."
+        },
+        {
+          "type": "p",
+          "text": "Read the effective selection with reference to the actual destination state. A same-name collision without a replace request preserves the prior entry. Opening CHOSEN in that case would read the older record stream. The lab uses a fresh scratch output so a successful copy gives CHOSEN the expected version. In maintenance, retain the listing and the intended source and destination member identities when validating a transfer."
+        },
+        {
+          "type": "code",
+          "title": "COPYMEM controls",
+          "text": "  COPY OUTDD=SYSUT2,INDD=SYSUT1\n  SELECT MEMBER=((TAKEIT,CHOSEN))"
+        },
+        {
+          "type": "callout",
+          "level": "info",
+          "title": "Control streams are program-specific",
+          "text": "COPY and SELECT belong to IEBCOPY. IEBGENER uses GENERATE and MEMBER to form a library from input records. Identify the program that owns SYSIN before editing its control records."
+        }
+      ],
+      "source_ids": [
+        "copy",
+        "select",
+        "copydds",
+        "copysys"
+      ]
+    },
+    {
+      "id": "library-safety",
+      "title": "Check library collisions and copy scope",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Decide whether a member copy is a preview, a merge or an approved replacement. Where a shared target is concerned, compare the intended destination directory before submitting changes, account for member naming collisions, and establish who can write or activate the target. An IEBCOPY replace option changes that operation's effect. Keep replacements in an authorized and recoverable process. A broad overwrite is an inappropriate shortcut when the request is for one harmless training member."
+        },
+        {
+          "type": "p",
+          "text": "Keep source library type and intended contents in view. A library of text members and a library of executable load modules or program objects can both have members, but their transfer contracts differ. Executable copies can require attention to program format, aliases, library type and the prescribed copy form. This lab's two temporary PDS libraries contain ordinary text, so a reading step can use a chosen member's text as SYSUT1. Printed text alone cannot establish that a load library was copied correctly."
+        },
+        {
+          "type": "p",
+          "text": "Recognize when IEBCOPY performs physical library maintenance. Compressing a conventional PDS in place can reclaim unused member storage left by deletions or updates. It affects the entire library and requires the site's serialization and recovery procedures. For a read-only check, use a directory listing or an approved member query. The two-member lab omits optional directory spill DDs SYSUT3 and SYSUT4, which IEBCOPY can need where the relevant directory entries exceed available virtual storage."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Check",
+            "Decision"
+          ],
+          "rows": [
+            [
+              "Destination already has CHOSEN",
+              "Decide which version is wanted before considering replacement."
+            ],
+            [
+              "A source member is omitted",
+              "Keep the original library intact and verify the exact target selection."
+            ],
+            [
+              "The source is an executable library",
+              "Use its deployment and library-type rules rather than the text fixture's assumptions."
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "replace",
+        "compress",
+        "copysys",
+        "lib"
+      ]
+    },
+    {
+      "id": "access-method-services",
+      "title": "Separate the IDCAMS command and JCL layers",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "IDCAMS invokes the Access Method Services processor. Its `SYSIN` contains commands such as REPRO or LISTCAT. `SYSPRINT` reports the outcome of those commands. A JCL IF is a separate statement that governs a later job step. The IF inside an AMS control stream uses the condition codes visible to that processor while the current step runs. Keeping the two scopes apart prevents attempts to call up an internal LASTCC value from later JCL."
+        },
+        {
+          "type": "p",
+          "text": "AMS LASTCC is the most recent functional command's condition code, subject to modal SET. MAXCC represents the accumulated condition code returned to the operating system. A higher code from an earlier command carries through later successes unless modal logic explicitly changes it. Any intentional reset needs a narrow expected cause and preserved evidence. Suppressing a code before understanding the command that produced it can hide a partial output or an unexpected state."
+        },
+        {
+          "type": "p",
+          "text": "The REPRO lab uses one functional command, so command sequence interpretation stays simple. Read DUPLICAT SYSPRINT for the recorded command result and record count. Check the JCL step result and the subsequent REVIEW copy independently. The banking RC 4 mentioned on a data row is a description of the separate application contract. It never becomes an IDCAMS code by appearing in the source text. The training job can finish normally while safely preserving information about a different application's held proposal."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Layer",
+            "How to identify it"
+          ],
+          "rows": [
+            [
+              "IDCAMS command result",
+              "DUPLICAT SYSPRINT, including command and error details"
+            ],
+            [
+              "IDCAMS step result",
+              "JES evidence for DUPLICAT, which the JCL IF can test"
+            ],
+            [
+              "Application policy text",
+              "A logical record copied under REVIEW SYSUT2"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "ams",
+        "cc",
+        "modal",
+        "set"
+      ]
+    },
+    {
+      "id": "repro-dd-bindings",
+      "title": "Bind REPRO inputs and outputs explicitly",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "`INFILE(RECIN)` and `OUTFILE(RECOUT)` name DDs in the IDCAMS step. Trace both to distinct data set identities before trusting a REPRO command. The supplied source is an initialized FB80 sequential file produced earlier in the job. The target is a separate new FB80 sequential allocation. A direct `INDATASET` or `OUTDATASET` operand names a data set instead of a DD and uses the utility's documented dynamic allocation rules. Writing the name of a DD inside one of those operands would ask for a different resource."
+        },
+        {
+          "type": "p",
+          "text": "REPRO can copy both non-VSAM and VSAM records, but moving between organizations introduces a target contract. For example, a load into an empty key-sequenced cluster requires appropriately ordered input keys and record sizes compatible with the target's definition. Consider duplicate-key policy before choosing any replacement option. The PS-to-PS lab avoids these catalog and key dependencies to make the copy path observable with five small original records."
+        },
+        {
+          "type": "p",
+          "text": "Control choices determine scope. A COUNT clause can intentionally bound a preview, while the supplied command requests a complete copy of its five-record source. Record count confirms population for this small lab and should be coupled with a content comparison. If an operation partly populates an output and is restarted, use a fresh output or a specifically approved recovery plan tied to its state. Preserve the initiating program or control command evidence instead of guessing that a reused target starts empty."
+        },
+        {
+          "type": "code",
+          "title": "Copy the full manifest through preallocated DDs",
+          "text": "  REPRO INFILE(RECIN) OUTFILE(RECOUT)"
+        }
+      ],
+      "source_ids": [
+        "repro",
+        "reproparm",
+        "modal"
+      ]
+    },
+    {
+      "id": "idcams-catalog",
+      "title": "Choose a catalog action only when it serves the task",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Choose LISTCAT when the question is whether a particular catalog entry exists or how it is associated with volumes, components or attributes. Use the authorized exact name in the inquiry. For job-local temporary outputs, capture evidence during the job when the temporary allocation can still be read. The REPRO records in this lab are available in REVIEW SYSUT2 even after the underlying allocations are gone."
+        },
+        {
+          "type": "p",
+          "text": "DEFINE GENERATIONDATAGROUP from Module 09 establishes a base for generation references. DEFINE CLUSTER establishes a VSAM data set with attributes appropriate to its organization. A later REPRO can load it. Avoid confusing a DEFINE NONVSAM catalog action with allocating new disk space for a sequential data set. New non-VSAM allocation normally occurs through an appropriate allocation action such as a JCL DD. Use the program and command suited to the resource and stage."
+        },
+        {
+          "type": "p",
+          "text": "ALTER and DELETE can affect catalog or data set state, so verify the exact identity and site authorization before any maintenance involving them. Shared and retained data have different consequences from a last-reader cleanup of a private temporary file. To diagnose a failed define or missing target, find the exact object the commands resolved, which allocations occurred and which completion messages establish their current state."
+        },
+        {
+          "type": "code",
+          "title": "Read-only catalog inquiry for a separately authorized named resource",
+          "text": "  LISTCAT ENTRIES(TRAINID.COURSE.CONTROL) ALL"
+        }
+      ],
+      "source_ids": [
+        "catalog",
+        "listcat",
+        "vsam",
+        "nonvsam"
+      ]
+    },
+    {
+      "id": "utility-triage",
+      "title": "Diagnose a utility failure from the earliest evidence",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Locate the actual JES job ID first, then find the step and DD named in the first relevant message. Conversion takes place before these utility programs interpret their controls. A conversion error calls for tracing the JCL statement that JES rejected. If an executed step failed during allocation, inspect the DSN, DISP, unit, effective attributes and what earlier step was expected to pass. Move to utility-command diagnosis after establishing that the program received the right inputs."
+        },
+        {
+          "type": "p",
+          "text": "At execution, use the utility's own messages. A misspelled IEBCOPY member can produce selection diagnostics and skip a useful readback, even though both libraries allocated. A REPRO command that references an unattached DD can allocate and run IDCAMS, then fail to carry out the command. A data stream presented as controls can cause utility syntax errors. In every case compare the processed JCL and control records with the staged plan before changing code."
+        },
+        {
+          "type": "p",
+          "text": "A guard may intentionally keep a final SYSUT2 from being generated. Check the upstream producer and the IF comparison before investigating a downstream spool class. For visible output, verify the source identity, selection, effective data attributes and record comparison together. Use the expected fixture and actual execution evidence to determine whether the copy met its objective."
+        },
+        {
+          "type": "flow",
+          "nodes": [
+            {
+              "title": "Conversion",
+              "text": "Confirm job and step statements were accepted."
+            },
+            {
+              "title": "Allocation",
+              "text": "Find actual resource names, attributes and pass outcomes."
+            },
+            {
+              "title": "Utility operation",
+              "text": "Use the program's messages and step condition."
+            },
+            {
+              "title": "Content check",
+              "text": "Compare the observable target to expectations."
+            }
+          ]
+        }
+      ],
+      "source_ids": [
+        "conds",
+        "genut1",
+        "copyprint",
+        "cc"
+      ]
+    },
+    {
+      "id": "worked-jobs",
+      "title": "Trace each job and compare the right output",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "In J12P01, verify that ALLOC's BUFFER allocation succeeded and avoid inferring any records from it. Follow the `FILL.RC` gate into SHOW. The first meaningful payload to compare in the spool is under SHOW SYSUT2, where an initialized private file should yield three logical lines. Capture the actual job ID and any allocation diagnostics. The second stage was necessary even though the supplied layout and disk space were already present."
+        },
+        {
+          "type": "p",
+          "text": "In J12P02, identify the two distinct source members created by SEED and ADDROW. Predict one selected copy to CHOSEN. Record what COPYMEM SYSPRINT says about processed controls and output. SHOW proves that CHOSEN can be opened and yields TAKEIT's two lines. A payload check on that member proves nothing alone about the complete destination directory. A separate read-only directory inspection before cleanup is how you would confirm absence of other members in an adapted lab."
+        },
+        {
+          "type": "p",
+          "text": "In J12C01, compare the AMS command outcome, the step condition and the five records under REVIEW SYSUT2. The supplied text gives the expected records. The installed utility supplies diagnostics during the run. For a paper failure trace, give an upstream producer a normal code of 8. Work through the nested conditions, identify the resulting skipped steps and record where you would collect the earlier evidence."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Job",
+            "Check",
+            "Expected logical records"
+          ],
+          "rows": [
+            [
+              "J12P01",
+              "SHOW SYSUT2",
+              "Three rows written during FILL"
+            ],
+            [
+              "J12P02",
+              "SHOW SYSUT2 and COPYMEM SYSPRINT",
+              "Two TAKEIT rows retrieved as CHOSEN"
+            ],
+            [
+              "J12C01",
+              "REVIEW SYSUT2 and DUPLICAT SYSPRINT",
+              "Five manifest rows matching the BUILD input"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "iefbr14",
+        "gener",
+        "select",
+        "repro"
+      ]
+    },
+    {
+      "id": "banking-connection",
+      "title": "Plan bank evidence copies around the application contract",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The COBOL Module 15 fixture has three accounts and twelve transaction rows. Its expected outcome is four accepted and eight rejected transactions and a held proposal under the learning path described in the bridge. J12C01 copies a text description of that state. In the real job, preserve the exact input snapshot identity, target program build, result code, reject evidence, audit and proposed output. A copy can preserve those artifacts after they exist, but each requires a documented producer and record contract."
+        },
+        {
+          "type": "p",
+          "text": "When building Module 17, decide which intermediate work is needed only in the current job and which later readers or recovery jobs depend on it. A temporary duplicate is adequate for this readback exercise. Operational evidence for an approved rerun needs named and retained copies with the appropriate access and expiration. If a generation data group is used for evidence, record the exact absolute generation associated with the run so a later `0` cannot silently substitute a different version."
+        },
+        {
+          "type": "p",
+          "text": "Use utilities as small, verifiable operations in that larger flow. A copy step checks that an intended artifact was staged. An actual banking outcome check must reconcile the account and transaction totals against the preserved inputs and verify the proposal policy. Keep that decision and the downstream release authorization explicit. The bank manifest readback is successful when every line agrees with the planned copy, and the hold status remains accurate as a representation of the original scenario."
+        }
+      ],
+      "source_ids": [
+        "repro",
+        "conds"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Predict each producer, receiver and final output. Confirm the scratch names, actual training disk unit and approved job card.",
+    "Submit J12P01_ALLOC.jcl. Check that ALLOC reserved the allocation, FILL populated it, and SHOW SYSUT2 contains three logical records.",
+    "Submit J12P02_MEMBER.jcl. Record both source writers, the selected copied member and the two lines read back from the new name.",
+    "Submit J12C01_REPRO.jcl. Compare DUPLICAT SYSPRINT and the five records in REVIEW SYSUT2, then explain the meaning of the RC 4 written on one record.",
+    "Record job identity, step codes, diagnostic location, data attributes and output comparison in the run worksheet."
+  ],
+  "notes": [
+    "All data definitions use job-local work names, so the jobs leave no permanent copies to use as evidence after the job. Keep the appropriate spool outputs through the training site's approved workflow.",
+    "Expected output files contain logical text in order and omit fixed-width right-padding. The JES log and utility messages are separate run evidence.",
+    "The supplied exercise material uses record copies, a small text PDS and a non-VSAM REPRO command. VSAM and catalog actions need their own resources and installation procedures."
+  ],
+  "recap": [
+    "Explain why ALLOC RC 0 establishes a completed return without proving initialized records.",
+    "Trace SYSUT1, SYSUT2, SYSIN and SYSPRINT through an unedited IEBGENER copy.",
+    "Predict the destination member after IEBCOPY COPY and SELECT and examine what a member readback proves.",
+    "Trace REPRO INFILE and OUTFILE to concrete JCL DD bindings and retain both command output and command status.",
+    "Use exact output and run identifiers to connect utility success with a responsible banking workflow."
+  ],
+  "limitations": [
+    "Adapt JCL job fields and allocation parameters to a z/OS training environment. The files represent expected source-derived output.",
+    "Use private scratch libraries and omit replacement options in the training decks.",
+    "J12C01 copies the authored training manifest. Application posting, reconciliation and release require the later capstone's separate processing."
+  ],
+  "sources": [
+    {
+      "id": "overview",
+      "title": "IBM — Data set utilities",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=programs-data-set-utilities",
+      "context": "Program choice by resource kind."
+    },
+    {
+      "id": "dd",
+      "title": "IBM — What the DD statement does",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=concepts-jcl-statements-what-does-dd-statement-do",
+      "context": "Step-local program and allocation bindings."
+    },
+    {
+      "id": "iefbr14",
+      "title": "IBM — The IEFBR14 utility",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iefbr14-utility-do-almost-nothing",
+      "context": "Separation of return code, allocation and disposition."
+    },
+    {
+      "id": "initialization",
+      "title": "IBM — MVS JCL User's Guide, considerations when using IEFBR14",
+      "url": "https://publib.boulder.ibm.com/epubs/pdf/iea2b510.pdf#page=114",
+      "context": "Allocations made without initializing the data set through a writer."
+    },
+    {
+      "id": "pass",
+      "title": "IBM — MVS JCL Reference, temporary data set disposition",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=206",
+      "context": "Temporary data set processing during and after the creating or receiving step."
+    },
+    {
+      "id": "conds",
+      "title": "IBM — Bypassing or executing steps based on return codes",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=execution-bypassing-executing-steps-based-return-codes",
+      "context": "Meaning and scope of step execution controls."
+    },
+    {
+      "id": "memberdisp",
+      "title": "IBM — Using libraries",
+      "url": "https://www.ibm.com/docs/en/epfz/6.1.0?topic=facilities-using-libraries",
+      "context": "Data set disposition scope when the DD names a library member."
+    },
+    {
+      "id": "gener",
+      "title": "IBM — IEBGENER program",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=utilities-iebgener-sequential-copygenerate-data-set-program",
+      "context": "Sequential copy, partitioned potential targets and ICEGENER alternative."
+    },
+    {
+      "id": "generio",
+      "title": "IBM — IEBGENER input and output",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=iscdsp-input-output",
+      "context": "Required data and message interfaces and supported file structures."
+    },
+    {
+      "id": "genut1",
+      "title": "IBM — IEBGENER SYSUT1 DD statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statements-sysut1-dd-statement",
+      "context": "Input data attributes, concatenation and in-stream JCL records."
+    },
+    {
+      "id": "instream",
+      "title": "IBM — In-stream data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=files-in-stream-data-sets",
+      "context": "In-stream payload delimiters and fixed width."
+    },
+    {
+      "id": "copyseq",
+      "title": "IBM — Reusable JCL, copying a sequential data set",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=sample-reusable-jcl-copying-sequential-data-set",
+      "context": "Writing ordinary records into an existing sequential allocation."
+    },
+    {
+      "id": "gencmd",
+      "title": "IBM — IEBGENER GENERATE statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statements-generate-statement",
+      "context": "Required MAXNAME for MEMBER controls."
+    },
+    {
+      "id": "record",
+      "title": "IBM — IEBGENER RECORD statement",
+      "url": "https://www.ibm.com/docs/SSLTBW_3.2.0/pdf/idau100_v3r2.pdf#page=167",
+      "context": "Record groups, no-editing behavior and member names."
+    },
+    {
+      "id": "copy",
+      "title": "IBM — IEBCOPY COPY statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statements-copy-statement",
+      "context": "Input and output DD operand roles and replacement scope."
+    },
+    {
+      "id": "select",
+      "title": "IBM — IEBCOPY SELECT statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=ucs-select-statement",
+      "context": "Member selection, rename tuple and difference from replacement."
+    },
+    {
+      "id": "copydds",
+      "title": "IBM — IEBCOPY job control statements",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=c-job-control-statements-1",
+      "context": "Library DDs, SYSIN and spill data set purposes."
+    },
+    {
+      "id": "copysys",
+      "title": "IBM — IEBCOPY SYSIN and spill data sets",
+      "url": "https://www.ibm.com/docs/SSLTBW_3.2.0/pdf/idau100_v3r2.pdf#page=87",
+      "context": "Optional spill resources and when a control stream may be omitted."
+    },
+    {
+      "id": "copyprint",
+      "title": "IBM — IEBCOPY SYSPRINT DD statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statements-sysprint-dd-statement",
+      "context": "Copy controls and action log."
+    },
+    {
+      "id": "replace",
+      "title": "IBM — IEBCOPY examples of copy and replacement",
+      "url": "https://www.ibm.com/docs/SSLTBW_3.2.0/pdf/idau100_v3r2.pdf#page=101",
+      "context": "Existing member collisions with or without replacement."
+    },
+    {
+      "id": "compress",
+      "title": "IBM — Compressing a partitioned data set",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=program-compressing-partitioned-data-set",
+      "context": "PDS in-place compression and reclaimed space."
+    },
+    {
+      "id": "lib",
+      "title": "IBM — IEBCOPY Library Copy Program",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=utilities-iebcopy-library-copy-program",
+      "context": "Library operations and special sequential unload format."
+    },
+    {
+      "id": "ams",
+      "title": "IBM — Using Access Method Services",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=commands-using-access-method-services",
+      "context": "IDCAMS invocation and functional versus modal commands."
+    },
+    {
+      "id": "cc",
+      "title": "IBM — IDCAMS condition codes",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=commands-condition-codes",
+      "context": "Command severity and the condition returned to the operating system."
+    },
+    {
+      "id": "modal",
+      "title": "IBM — IDCAMS modal command sequences",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.2.0/pdf/idai200_v3r2.pdf#page=49",
+      "context": "LASTCC and MAXCC tests and DD allocation timing."
+    },
+    {
+      "id": "set",
+      "title": "IBM — IDCAMS SET command",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.2.0/pdf/idai200_v3r2.pdf#page=52",
+      "context": "Control of command condition codes."
+    },
+    {
+      "id": "repro",
+      "title": "IBM — IDCAMS REPRO",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=commands-repro",
+      "context": "VSAM and non-VSAM copy, general operands and limits."
+    },
+    {
+      "id": "reproparm",
+      "title": "IBM — IDCAMS REPRO required parameters",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=rp-required-parameters",
+      "context": "DD names versus data set names and separate sequential input and output."
+    },
+    {
+      "id": "catalog",
+      "title": "IBM — Access Method Services functions for catalogs",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=catalogs-using-access-method-services",
+      "context": "Purpose and scope of LISTCAT, DEFINE, ALTER and DELETE."
+    },
+    {
+      "id": "listcat",
+      "title": "IBM — Using LISTCAT in examples",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=catalog-using-listcat-in-examples",
+      "context": "Read-only inquiry for explicitly named entries."
+    },
+    {
+      "id": "vsam",
+      "title": "IBM — Defining VSAM data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=files-defining-vsam-data-sets",
+      "context": "Definition, loading and verification as distinct tasks."
+    },
+    {
+      "id": "nonvsam",
+      "title": "IBM — IDCAMS DEFINE NONVSAM",
+      "url": "https://www.ibm.com/docs/en/zos/2.5.0?topic=commands-define-nonvsam",
+      "context": "Difference between catalog state and physical allocation of sequential data."
+    }
+  ],
+  "capstone_connection": "J12C01 copies a five-record banking review manifest with IEBGENER and IDCAMS REPRO. Its details come from COBOL Module 15, where the 3-account, 12-transaction fixture expects 4 accepted and 8 rejected rows with a held proposal at application RC 4. The planned Module 17 job will keep actual records, outputs and reconciliation evidence in separately identified resources before any release gate."
+}

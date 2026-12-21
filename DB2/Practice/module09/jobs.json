@@ -1,0 +1,1271 @@
+{
+  "execution": "embedded-cobol",
+  "jobs": [
+    {
+      "filename": "DB09L01.cbl",
+      "id": "DB09L01",
+      "member": "DB09L01",
+      "title": "Read the opening account roster with a row cursor",
+      "purpose": "Walk DECLARE, OPEN, one-row FETCH, EOF and CLOSE while displaying the three original opening balances.",
+      "expected": "The application emits three roster rows in account order and END|00003. The zero balance on 30003 appears as 0.00. An approved normal run should reach COBOL return code 0.",
+      "output_file": "expected-01.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Translate the downloaded fixed-format COBOL to the approved FB 80 source data set with the site’s text transfer settings. Keep source through column 72.",
+        "Use the authorized training build, bind and run route from Module 08. Use a distinct DBRM, load member and private package for this program. Bind the unqualified table references to the schema containing the shared banking fixture.",
+        "Retain the build and run identifiers and compare the ordered DISPLAY rows separately from Db2 command messages and JES step completion.",
+        "Verify the three original master rows with Db2 Module 01 before running this member."
+      ],
+      "observations": [
+        "The first fetch delivers account 10001 and the final successful fetch delivers 30003.",
+        "A fourth fetch normally yields +100. It adds no row and does not reuse the old contents of the host variables.",
+        "The END marker is written after CLOSE succeeds. A SQL-ERROR line or a missing END marker requires investigation even when some account rows were written."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Begin the program identity."
+        },
+        {
+          "line": 2,
+          "text": "Name the external COBOL program and load member."
+        },
+        {
+          "line": 3,
+          "text": "State the exercise purpose in column-7 comment format."
+        },
+        {
+          "line": 4,
+          "text": "Introduce application storage and the SQL diagnostics area."
+        },
+        {
+          "line": 5,
+          "text": "Declare storage retained across all paragraph calls in this run."
+        },
+        {
+          "line": 6,
+          "text": "Request the Db2 SQL communication area in the native preparation step."
+        },
+        {
+          "line": 7,
+          "text": "Keep the EOF state separate from failed SQL or batch checks."
+        },
+        {
+          "line": 8,
+          "text": "Retain any failure across a later cursor close."
+        },
+        {
+          "line": 9,
+          "text": "Label the last lifecycle operation for the diagnostic display."
+        },
+        {
+          "line": 10,
+          "text": "Edit signed SQLCODE for readable output in failure cases."
+        },
+        {
+          "line": 11,
+          "text": "Receive the five-character account key without losing leading zeroes."
+        },
+        {
+          "line": 12,
+          "text": "Receive the name in a fixed display buffer large enough for VARCHAR(20)."
+        },
+        {
+          "line": 13,
+          "text": "Match the signed packed representation of DECIMAL(9,2)."
+        },
+        {
+          "line": 14,
+          "text": "Format a sign when needed and show two decimal places."
+        },
+        {
+          "line": 15,
+          "text": "Count delivered roster records and preserve five output positions."
+        },
+        {
+          "line": 16,
+          "text": "Begin the executable COBOL instructions."
+        },
+        {
+          "line": 17,
+          "text": "Define the single application entry and setup paragraph."
+        },
+        {
+          "line": 18,
+          "text": "Begin the static cursor declaration for the SQL processor."
+        },
+        {
+          "line": 19,
+          "text": "Name a row cursor and associate its read query."
+        },
+        {
+          "line": 20,
+          "text": "Select the key, human-readable name and original balance in fetch order."
+        },
+        {
+          "line": 21,
+          "text": "Read the original account master in the bound qualifier."
+        },
+        {
+          "line": 22,
+          "text": "Give the roster a stable unique order."
+        },
+        {
+          "line": 23,
+          "text": "End the declaration without ending the COBOL paragraph."
+        },
+        {
+          "line": 24,
+          "text": "Save the operation name before executing its SQL statement."
+        },
+        {
+          "line": 25,
+          "text": "Open the declared result and position before its first fetched row."
+        },
+        {
+          "line": 26,
+          "text": "Enter the normal loop only after a clean OPEN."
+        },
+        {
+          "line": 27,
+          "text": "Show the result layout only after a successful OPEN."
+        },
+        {
+          "line": 28,
+          "text": "Stop the loop at EOF or at the first observed failure."
+        },
+        {
+          "line": 29,
+          "text": "Fetch and handle one result at a time."
+        },
+        {
+          "line": 30,
+          "text": "Complete the active cursor loop."
+        },
+        {
+          "line": 31,
+          "text": "Close the cursor opened on this branch, even after a failed fetch."
+        },
+        {
+          "line": 32,
+          "text": "Handle the OPEN diagnostic before any other SQL call."
+        },
+        {
+          "line": 33,
+          "text": "Mark the failure and leave the fetch loop unused."
+        },
+        {
+          "line": 34,
+          "text": "End the branch that owns the open cursor."
+        },
+        {
+          "line": 35,
+          "text": "Make a flagged SQL or business failure visible to the caller."
+        },
+        {
+          "line": 36,
+          "text": "Return the lab's application error condition code."
+        },
+        {
+          "line": 37,
+          "text": "Terminate normally only after clean EOF and close."
+        },
+        {
+          "line": 38,
+          "text": "Emit final application evidence after the entire scan."
+        },
+        {
+          "line": 39,
+          "text": "Set the intended successful condition code."
+        },
+        {
+          "line": 40,
+          "text": "Finish the return-code decision."
+        },
+        {
+          "line": 41,
+          "text": "Return to the caller and end the main paragraph."
+        },
+        {
+          "line": 42,
+          "text": "Begin one FETCH and decision for its immediate result."
+        },
+        {
+          "line": 43,
+          "text": "Mark the next native statement for diagnostics."
+        },
+        {
+          "line": 44,
+          "text": "Begin the embedded single-row fetch."
+        },
+        {
+          "line": 45,
+          "text": "Request the next result from the open cursor."
+        },
+        {
+          "line": 46,
+          "text": "Assign the three selected columns by position before processing."
+        },
+        {
+          "line": 47,
+          "text": "End the native fetch and inspect its SQLCA before any output use."
+        },
+        {
+          "line": 48,
+          "text": "Give end of data, success and failure distinct branches."
+        },
+        {
+          "line": 49,
+          "text": "Db2 signals no new row for normal forward exhaustion."
+        },
+        {
+          "line": 50,
+          "text": "Stop the main loop before reading host data again."
+        },
+        {
+          "line": 51,
+          "text": "Count or display a row after a clean delivery."
+        },
+        {
+          "line": 52,
+          "text": "Consume the current successful row only."
+        },
+        {
+          "line": 53,
+          "text": "Any other code or warning flag fails this strict training run."
+        },
+        {
+          "line": 54,
+          "text": "Preserve diagnostics before CLOSE can change them."
+        },
+        {
+          "line": 55,
+          "text": "Finish decision for this fetch request."
+        },
+        {
+          "line": 56,
+          "text": "Process the one account the clean fetch returned."
+        },
+        {
+          "line": 57,
+          "text": "Increment once per delivered account."
+        },
+        {
+          "line": 58,
+          "text": "Convert packed decimal to a readable money field."
+        },
+        {
+          "line": 59,
+          "text": "Print the account key and trim only the surrounding name padding."
+        },
+        {
+          "line": 60,
+          "text": "Append the formatted opening balance and end the line."
+        },
+        {
+          "line": 61,
+          "text": "Emit a completion marker after clean scanning and closing."
+        },
+        {
+          "line": 62,
+          "text": "Show the number of roster rows emitted."
+        },
+        {
+          "line": 63,
+          "text": "Complete the cursor lifecycle on the successful-open path."
+        },
+        {
+          "line": 64,
+          "text": "Identify the SQL operation in a later log entry."
+        },
+        {
+          "line": 65,
+          "text": "Release the open cursor and its row position."
+        },
+        {
+          "line": 66,
+          "text": "Check that CLOSE itself completed cleanly."
+        },
+        {
+          "line": 67,
+          "text": "Record CLOSE failure without clearing any earlier failure."
+        },
+        {
+          "line": 68,
+          "text": "Finish the cleanup paragraph."
+        },
+        {
+          "line": 69,
+          "text": "Record statement status immediately, while SQLCA describes it."
+        },
+        {
+          "line": 70,
+          "text": "Edit the most recent signed Db2 code."
+        },
+        {
+          "line": 71,
+          "text": "Print the operation that produced the SQL condition."
+        },
+        {
+          "line": 72,
+          "text": "Preserve the code, SQLSTATE and warning summary."
+        },
+        {
+          "line": 73,
+          "text": "Latch failure so a clean CLOSE can never hide it."
+        },
+        {
+          "line": 74,
+          "text": "Close this COBOL source member."
+        }
+      ]
+    },
+    {
+      "filename": "DB09L02.cbl",
+      "id": "DB09L02",
+      "member": "DB09L02",
+      "title": "Review duplicate and nullable transaction inputs",
+      "purpose": "Read four original physical arrivals and use an output indicator to distinguish numeric zero from a missing parsed amount.",
+      "expected": "Source lines 7, 8, 9 and 12 appear in arrival order. The two 00000008 rows remain separate, and line 12 has NULL. END reports four rows and one null.",
+      "output_file": "expected-02.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Translate the downloaded fixed-format COBOL to the approved FB 80 source data set with the site’s text transfer settings. Keep source through column 72.",
+        "Use the authorized training build, bind and run route from Module 08. Use a distinct DBRM, load member and private package for this program. Bind the unqualified table references to the schema containing the shared banking fixture.",
+        "Retain the build and run identifiers and compare the ordered DISPLAY rows separately from Db2 command messages and JES step completion.",
+        "Confirm all twelve arrivals are present. Use the held fixture, which carries the two duplicates and the malformed amount."
+      ],
+      "observations": [
+        "The cursor key is SOURCE_LINE, so the two repeated business IDs appear at ordinals 8 and 9.",
+        "A zero amount has indicator zero. The malformed amount is stored as SQL NULL and yields indicator -1 on the clean single-row fetch.",
+        "If a nullable amount leaves its host buffer unchanged, the indicator branch still prints NULL and bypasses formatting that buffer."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Begin the program identity."
+        },
+        {
+          "line": 2,
+          "text": "Name the external COBOL program and load member."
+        },
+        {
+          "line": 3,
+          "text": "State the exercise purpose in column-7 comment format."
+        },
+        {
+          "line": 4,
+          "text": "Introduce application storage and the SQL diagnostics area."
+        },
+        {
+          "line": 5,
+          "text": "Declare storage retained across all paragraph calls in this run."
+        },
+        {
+          "line": 6,
+          "text": "Request the Db2 SQL communication area in the native preparation step."
+        },
+        {
+          "line": 7,
+          "text": "Keep the EOF state separate from failed SQL or batch checks."
+        },
+        {
+          "line": 8,
+          "text": "Retain any failure across a later cursor close."
+        },
+        {
+          "line": 9,
+          "text": "Label the last lifecycle operation for the diagnostic display."
+        },
+        {
+          "line": 10,
+          "text": "Edit signed SQLCODE for readable output in failure cases."
+        },
+        {
+          "line": 11,
+          "text": "Receive a Db2 INTEGER as a signed four-byte native binary value."
+        },
+        {
+          "line": 12,
+          "text": "Receive a character transaction ID; repeated values remain valid evidence."
+        },
+        {
+          "line": 13,
+          "text": "Receive a packed decimal amount when its indicator permits use."
+        },
+        {
+          "line": 14,
+          "text": "Receive the signed halfword output indicator for the amount."
+        },
+        {
+          "line": 15,
+          "text": "Edit the source ordinal to seven digits like the COBOL record evidence."
+        },
+        {
+          "line": 16,
+          "text": "Edit present values to a sign when needed and exactly two decimal places."
+        },
+        {
+          "line": 17,
+          "text": "Count successfully displayed physical arrivals."
+        },
+        {
+          "line": 18,
+          "text": "Count displayed missing amounts separately from numeric zeroes."
+        },
+        {
+          "line": 19,
+          "text": "Begin the executable COBOL instructions."
+        },
+        {
+          "line": 20,
+          "text": "Define the single application entry and setup paragraph."
+        },
+        {
+          "line": 21,
+          "text": "Begin the static cursor declaration for the SQL processor."
+        },
+        {
+          "line": 22,
+          "text": "Name a row cursor and associate its read query."
+        },
+        {
+          "line": 23,
+          "text": "Fetch physical identity, business ID and the parsed amount."
+        },
+        {
+          "line": 24,
+          "text": "Use the staged raw input which preserves rejects and duplicate IDs."
+        },
+        {
+          "line": 25,
+          "text": "Isolate one zero, two duplicate-ID rows and one malformed amount."
+        },
+        {
+          "line": 26,
+          "text": "Make input evidence deterministic by the unique arrival ordinal."
+        },
+        {
+          "line": 27,
+          "text": "End the declaration without ending the COBOL paragraph."
+        },
+        {
+          "line": 28,
+          "text": "Save the operation name before executing its SQL statement."
+        },
+        {
+          "line": 29,
+          "text": "Open the declared result and position before its first fetched row."
+        },
+        {
+          "line": 30,
+          "text": "Enter the normal loop only after a clean OPEN."
+        },
+        {
+          "line": 31,
+          "text": "Print the application column headings after a clean OPEN."
+        },
+        {
+          "line": 32,
+          "text": "Stop the loop at EOF or at the first observed failure."
+        },
+        {
+          "line": 33,
+          "text": "Fetch and handle one result at a time."
+        },
+        {
+          "line": 34,
+          "text": "Complete the active cursor loop."
+        },
+        {
+          "line": 35,
+          "text": "Close the cursor opened on this branch, even after a failed fetch."
+        },
+        {
+          "line": 36,
+          "text": "Handle the OPEN diagnostic before any other SQL call."
+        },
+        {
+          "line": 37,
+          "text": "Mark the failure and leave the fetch loop unused."
+        },
+        {
+          "line": 38,
+          "text": "End the branch that owns the open cursor."
+        },
+        {
+          "line": 39,
+          "text": "Make a flagged SQL or business failure visible to the caller."
+        },
+        {
+          "line": 40,
+          "text": "Return the lab's application error condition code."
+        },
+        {
+          "line": 41,
+          "text": "Terminate normally only after clean EOF and close."
+        },
+        {
+          "line": 42,
+          "text": "Emit final application evidence after the entire scan."
+        },
+        {
+          "line": 43,
+          "text": "Set the intended successful condition code."
+        },
+        {
+          "line": 44,
+          "text": "Finish the return-code decision."
+        },
+        {
+          "line": 45,
+          "text": "Return to the caller and end the main paragraph."
+        },
+        {
+          "line": 46,
+          "text": "Begin one FETCH and decision for its immediate result."
+        },
+        {
+          "line": 47,
+          "text": "Mark the next native statement for diagnostics."
+        },
+        {
+          "line": 48,
+          "text": "Begin the embedded single-row fetch."
+        },
+        {
+          "line": 49,
+          "text": "Request the next result from the open cursor."
+        },
+        {
+          "line": 50,
+          "text": "Receive the ordinal and transaction identifier in select order."
+        },
+        {
+          "line": 51,
+          "text": "Pair the nullable result column with its separate output indicator."
+        },
+        {
+          "line": 52,
+          "text": "End the native fetch and inspect its SQLCA before any output use."
+        },
+        {
+          "line": 53,
+          "text": "Give end of data, success and failure distinct branches."
+        },
+        {
+          "line": 54,
+          "text": "Db2 signals no new row for normal forward exhaustion."
+        },
+        {
+          "line": 55,
+          "text": "Stop the main loop before reading host data again."
+        },
+        {
+          "line": 56,
+          "text": "Count or display a row after a clean delivery."
+        },
+        {
+          "line": 57,
+          "text": "Consume the current successful row only."
+        },
+        {
+          "line": 58,
+          "text": "Any other code or warning flag fails this strict training run."
+        },
+        {
+          "line": 59,
+          "text": "Preserve diagnostics before CLOSE can change them."
+        },
+        {
+          "line": 60,
+          "text": "Finish decision for this fetch request."
+        },
+        {
+          "line": 61,
+          "text": "Read one fetched transaction and its indicator."
+        },
+        {
+          "line": 62,
+          "text": "Format the original ordinal for the report."
+        },
+        {
+          "line": 63,
+          "text": "Dispatch on the SQL output indicator before using the amount."
+        },
+        {
+          "line": 64,
+          "text": "The amount is NULL, regardless of old numeric buffer contents."
+        },
+        {
+          "line": 65,
+          "text": "Count one source row with a missing parsed amount."
+        },
+        {
+          "line": 66,
+          "text": "Retain the original source row even without a usable amount."
+        },
+        {
+          "line": 67,
+          "text": "Emit the physical record identity and explicit NULL marker."
+        },
+        {
+          "line": 68,
+          "text": "A present value may equal zero and is safe to read on this branch."
+        },
+        {
+          "line": 69,
+          "text": "Count another displayed source row."
+        },
+        {
+          "line": 70,
+          "text": "Edit the actual numeric field only after the indicator check."
+        },
+        {
+          "line": 71,
+          "text": "Begin the output with the source and business identifiers."
+        },
+        {
+          "line": 72,
+          "text": "Append a normalized money value with two decimals."
+        },
+        {
+          "line": 73,
+          "text": "Treat conversion or other unexpected indicator conditions as failure."
+        },
+        {
+          "line": 74,
+          "text": "Identify which fetched source line requires diagnosis."
+        },
+        {
+          "line": 75,
+          "text": "Stop the loop and suppress a successful summary."
+        },
+        {
+          "line": 76,
+          "text": "Finish the per-row nullability decision."
+        },
+        {
+          "line": 77,
+          "text": "Emit final row and null counts once fetch and close completed."
+        },
+        {
+          "line": 78,
+          "text": "Confirm four physical rows and one SQL NULL."
+        },
+        {
+          "line": 79,
+          "text": "Complete the cursor lifecycle on the successful-open path."
+        },
+        {
+          "line": 80,
+          "text": "Identify the SQL operation in a later log entry."
+        },
+        {
+          "line": 81,
+          "text": "Release the open cursor and its row position."
+        },
+        {
+          "line": 82,
+          "text": "Check that CLOSE itself completed cleanly."
+        },
+        {
+          "line": 83,
+          "text": "Record CLOSE failure without clearing any earlier failure."
+        },
+        {
+          "line": 84,
+          "text": "Finish the cleanup paragraph."
+        },
+        {
+          "line": 85,
+          "text": "Record statement status immediately, while SQLCA describes it."
+        },
+        {
+          "line": 86,
+          "text": "Edit the most recent signed Db2 code."
+        },
+        {
+          "line": 87,
+          "text": "Print the operation that produced the SQL condition."
+        },
+        {
+          "line": 88,
+          "text": "Preserve the code, SQLSTATE and warning summary."
+        },
+        {
+          "line": 89,
+          "text": "Latch failure so a clean CLOSE can never hide it."
+        },
+        {
+          "line": 90,
+          "text": "Close this COBOL source member."
+        }
+      ]
+    },
+    {
+      "filename": "DB09L03.cbl",
+      "id": "DB09L03",
+      "member": "DB09L03",
+      "title": "Reconcile the held batch through a cursor",
+      "purpose": "Use a read-only cursor and one COBOL unit of work to count held input and sum accepted movements without changing any bank balance.",
+      "expected": "One control line reports 12 arrivals, 4 accepted, 8 rejected, 223.45 deposits, 50.00 withdrawals, 200.00 internal transfers and net +173.45. Normal output contains no SQL-ERROR or DATA-ERROR line.",
+      "output_file": "expected-03.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Translate the downloaded fixed-format COBOL to the approved FB 80 source data set with the site’s text transfer settings. Keep source through column 72.",
+        "Use the authorized training build, bind and run route from Module 08. Use a distinct DBRM, load member and private package for this program. Bind the unqualified table references to the schema containing the shared banking fixture.",
+        "Retain the build and run identifiers and compare the ordered DISPLAY rows separately from Db2 command messages and JES step completion.",
+        "Read the held COBOL summary and ensure the training input has all twelve rows and their original outcomes.",
+        "Use a stable, dedicated training snapshot for the full read. Leave committing and posting to later modules."
+      ],
+      "observations": [
+        "A left join preserves physical arrivals. A missing outcome would receive ? and cause a controlled failure with the original source line.",
+        "Only accepted D, W and T records contribute money. Raw rejected line 12 carries NULL and increments only the reject count.",
+        "The controls match Module 06 and prior COBOL reports. Add net 173.45 to opening total 1500.00 for the proposal 1673.45. The SQL program emits no balance changes."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Begin the program identity."
+        },
+        {
+          "line": 2,
+          "text": "Name the external COBOL program and load member."
+        },
+        {
+          "line": 3,
+          "text": "State the exercise purpose in column-7 comment format."
+        },
+        {
+          "line": 4,
+          "text": "Introduce application storage and the SQL diagnostics area."
+        },
+        {
+          "line": 5,
+          "text": "Declare storage retained across all paragraph calls in this run."
+        },
+        {
+          "line": 6,
+          "text": "Request the Db2 SQL communication area in the native preparation step."
+        },
+        {
+          "line": 7,
+          "text": "Keep the EOF state separate from failed SQL or batch checks."
+        },
+        {
+          "line": 8,
+          "text": "Retain any failure across a later cursor close."
+        },
+        {
+          "line": 9,
+          "text": "Label the last lifecycle operation for the diagnostic display."
+        },
+        {
+          "line": 10,
+          "text": "Edit signed SQLCODE for readable output in failure cases."
+        },
+        {
+          "line": 11,
+          "text": "Receive the original input ordinal for failure evidence."
+        },
+        {
+          "line": 12,
+          "text": "Receive the one-character original operation."
+        },
+        {
+          "line": 13,
+          "text": "Receive acceptance, rejection or the missing-outcome marker."
+        },
+        {
+          "line": 14,
+          "text": "Receive the persisted parsed amount for qualifying activity."
+        },
+        {
+          "line": 15,
+          "text": "Indicate whether the selected amount is safe to consume."
+        },
+        {
+          "line": 16,
+          "text": "Count fetched input rows including rejected ones."
+        },
+        {
+          "line": 17,
+          "text": "Count rows carrying the recorded acceptance status."
+        },
+        {
+          "line": 18,
+          "text": "Count rows carrying the recorded rejection status."
+        },
+        {
+          "line": 19,
+          "text": "Accumulate accepted deposits with more precision than one input."
+        },
+        {
+          "line": 20,
+          "text": "Accumulate positive accepted withdrawal magnitudes."
+        },
+        {
+          "line": 21,
+          "text": "Accumulate accepted internal transfer volume once per input."
+        },
+        {
+          "line": 22,
+          "text": "Hold external net activity for the control report."
+        },
+        {
+          "line": 23,
+          "text": "Edit the original source line for a data failure message."
+        },
+        {
+          "line": 24,
+          "text": "Edit cumulative deposit money for text output."
+        },
+        {
+          "line": 25,
+          "text": "Edit cumulative withdrawal money for text output."
+        },
+        {
+          "line": 26,
+          "text": "Edit cumulative transfer money for text output."
+        },
+        {
+          "line": 27,
+          "text": "Edit signed net change for text output."
+        },
+        {
+          "line": 28,
+          "text": "Begin the executable COBOL instructions."
+        },
+        {
+          "line": 29,
+          "text": "Define the single application entry and setup paragraph."
+        },
+        {
+          "line": 30,
+          "text": "Begin the static cursor declaration for the SQL processor."
+        },
+        {
+          "line": 31,
+          "text": "Name a row cursor and associate its read query."
+        },
+        {
+          "line": 32,
+          "text": "Retrieve physical source identity and operation first."
+        },
+        {
+          "line": 33,
+          "text": "Mark missing outcomes explicitly and return the nullable amount."
+        },
+        {
+          "line": 34,
+          "text": "Start with every input row in the held batch."
+        },
+        {
+          "line": 35,
+          "text": "Retain an input even when its recorded outcome is absent."
+        },
+        {
+          "line": 36,
+          "text": "Match outcomes by unique physical identity rather than by repeated ID."
+        },
+        {
+          "line": 37,
+          "text": "Process the fixed batch in original arrival order."
+        },
+        {
+          "line": 38,
+          "text": "End the declaration without ending the COBOL paragraph."
+        },
+        {
+          "line": 39,
+          "text": "Save the operation name before executing its SQL statement."
+        },
+        {
+          "line": 40,
+          "text": "Open the declared result and position before its first fetched row."
+        },
+        {
+          "line": 41,
+          "text": "Enter the normal loop only after a clean OPEN."
+        },
+        {
+          "line": 42,
+          "text": "Stop the loop at EOF or at the first observed failure."
+        },
+        {
+          "line": 43,
+          "text": "Fetch and handle one result at a time."
+        },
+        {
+          "line": 44,
+          "text": "Complete the active cursor loop."
+        },
+        {
+          "line": 45,
+          "text": "Close the cursor opened on this branch, even after a failed fetch."
+        },
+        {
+          "line": 46,
+          "text": "Handle the OPEN diagnostic before any other SQL call."
+        },
+        {
+          "line": 47,
+          "text": "Mark the failure and leave the fetch loop unused."
+        },
+        {
+          "line": 48,
+          "text": "End the branch that owns the open cursor."
+        },
+        {
+          "line": 49,
+          "text": "Make a flagged SQL or business failure visible to the caller."
+        },
+        {
+          "line": 50,
+          "text": "Return the lab's application error condition code."
+        },
+        {
+          "line": 51,
+          "text": "Terminate normally only after clean EOF and close."
+        },
+        {
+          "line": 52,
+          "text": "Emit final application evidence after the entire scan."
+        },
+        {
+          "line": 53,
+          "text": "Set the intended successful condition code."
+        },
+        {
+          "line": 54,
+          "text": "Finish the return-code decision."
+        },
+        {
+          "line": 55,
+          "text": "Return to the caller and end the main paragraph."
+        },
+        {
+          "line": 56,
+          "text": "Begin one FETCH and decision for its immediate result."
+        },
+        {
+          "line": 57,
+          "text": "Mark the next native statement for diagnostics."
+        },
+        {
+          "line": 58,
+          "text": "Begin the embedded single-row fetch."
+        },
+        {
+          "line": 59,
+          "text": "Request the next result from the open cursor."
+        },
+        {
+          "line": 60,
+          "text": "Map the key, operation and normalized status in select order."
+        },
+        {
+          "line": 61,
+          "text": "Receive numeric amount and nullability information as a pair."
+        },
+        {
+          "line": 62,
+          "text": "End the native fetch and inspect its SQLCA before any output use."
+        },
+        {
+          "line": 63,
+          "text": "Give end of data, success and failure distinct branches."
+        },
+        {
+          "line": 64,
+          "text": "Db2 signals no new row for normal forward exhaustion."
+        },
+        {
+          "line": 65,
+          "text": "Stop the main loop before reading host data again."
+        },
+        {
+          "line": 66,
+          "text": "Count or display a row after a clean delivery."
+        },
+        {
+          "line": 67,
+          "text": "Consume the current successful row only."
+        },
+        {
+          "line": 68,
+          "text": "Any other code or warning flag fails this strict training run."
+        },
+        {
+          "line": 69,
+          "text": "Preserve diagnostics before CLOSE can change them."
+        },
+        {
+          "line": 70,
+          "text": "Finish decision for this fetch request."
+        },
+        {
+          "line": 71,
+          "text": "Collect either one accepted movement or one reject count."
+        },
+        {
+          "line": 72,
+          "text": "Count every successful fetch regardless of outcome."
+        },
+        {
+          "line": 73,
+          "text": "Separate historical acceptance, rejection and broken coverage."
+        },
+        {
+          "line": 74,
+          "text": "Only saved accepted rows are eligible to contribute money."
+        },
+        {
+          "line": 75,
+          "text": "Validate amount and operation before accumulating."
+        },
+        {
+          "line": 76,
+          "text": "The original malformed row still contributes one reject."
+        },
+        {
+          "line": 77,
+          "text": "Accept a present value or expected SQL NULL on the reject path."
+        },
+        {
+          "line": 78,
+          "text": "Count this rejected line without reading its monetary buffer."
+        },
+        {
+          "line": 79,
+          "text": "Conversion and other indicator conditions are not fixture nulls."
+        },
+        {
+          "line": 80,
+          "text": "Report the problem and stop scanning."
+        },
+        {
+          "line": 81,
+          "text": "Close the rejected row validation."
+        },
+        {
+          "line": 82,
+          "text": "A missing or unrecognized outcome leaves the held batch unreconciled."
+        },
+        {
+          "line": 83,
+          "text": "Mark the input line as a batch evidence failure."
+        },
+        {
+          "line": 84,
+          "text": "Finish historical status handling."
+        },
+        {
+          "line": 85,
+          "text": "Only this paragraph uses a monetary input value."
+        },
+        {
+          "line": 86,
+          "text": "Check the indicator before looking at the numeric buffer."
+        },
+        {
+          "line": 87,
+          "text": "Accepted rows in this fixture must have a present amount."
+        },
+        {
+          "line": 88,
+          "text": "Avoid using an undefined or stale value on failure."
+        },
+        {
+          "line": 89,
+          "text": "Complete the indicator gate."
+        },
+        {
+          "line": 90,
+          "text": "All accepted movements in the fixture carry positive magnitudes."
+        },
+        {
+          "line": 91,
+          "text": "Stop on an inconsistent accepted amount."
+        },
+        {
+          "line": 92,
+          "text": "Avoid updating totals after a failed business check."
+        },
+        {
+          "line": 93,
+          "text": "Complete the amount gate."
+        },
+        {
+          "line": 94,
+          "text": "Add the positive magnitude to its separate control."
+        },
+        {
+          "line": 95,
+          "text": "A deposit increases external funds."
+        },
+        {
+          "line": 96,
+          "text": "Accumulate accepted deposit volume."
+        },
+        {
+          "line": 97,
+          "text": "A withdrawal decreases external funds."
+        },
+        {
+          "line": 98,
+          "text": "Keep withdrawal magnitude positive for the later formula."
+        },
+        {
+          "line": 99,
+          "text": "A transfer moves money within the tracked accounts."
+        },
+        {
+          "line": 100,
+          "text": "Accumulate transfer volume without changing external net."
+        },
+        {
+          "line": 101,
+          "text": "The operation is outside the supported accepted movement types."
+        },
+        {
+          "line": 102,
+          "text": "Flag a data failure."
+        },
+        {
+          "line": 103,
+          "text": "Keep an invalid operation out of the accepted count."
+        },
+        {
+          "line": 104,
+          "text": "Finish operation handling."
+        },
+        {
+          "line": 105,
+          "text": "Count this accepted row after all checks succeed."
+        },
+        {
+          "line": 106,
+          "text": "Report failed input evidence separately from SQL status."
+        },
+        {
+          "line": 107,
+          "text": "Format the exact original source ordinal."
+        },
+        {
+          "line": 108,
+          "text": "Show the source line and observed outcome marker."
+        },
+        {
+          "line": 109,
+          "text": "Append the original transaction operation."
+        },
+        {
+          "line": 110,
+          "text": "Latch failure and suppress publication of partial controls."
+        },
+        {
+          "line": 111,
+          "text": "Publish the controls after a clean scan and successful close."
+        },
+        {
+          "line": 112,
+          "text": "Derive external net; neither side of an internal transfer changes it."
+        },
+        {
+          "line": 113,
+          "text": "Prepare the deposit display column."
+        },
+        {
+          "line": 114,
+          "text": "Prepare the withdrawal display column."
+        },
+        {
+          "line": 115,
+          "text": "Prepare the transfer display column."
+        },
+        {
+          "line": 116,
+          "text": "Prepare the signed net change display column."
+        },
+        {
+          "line": 117,
+          "text": "Print the initial report headings."
+        },
+        {
+          "line": 118,
+          "text": "Finish the header in the same DISPLAY record."
+        },
+        {
+          "line": 119,
+          "text": "Begin the result line with the counted source dispositions."
+        },
+        {
+          "line": 120,
+          "text": "Append normalized deposit volume."
+        },
+        {
+          "line": 121,
+          "text": "Append normalized withdrawal volume."
+        },
+        {
+          "line": 122,
+          "text": "Append normalized internal transfer volume."
+        },
+        {
+          "line": 123,
+          "text": "End the final result with the external net change."
+        },
+        {
+          "line": 124,
+          "text": "Complete the cursor lifecycle on the successful-open path."
+        },
+        {
+          "line": 125,
+          "text": "Identify the SQL operation in a later log entry."
+        },
+        {
+          "line": 126,
+          "text": "Release the open cursor and its row position."
+        },
+        {
+          "line": 127,
+          "text": "Check that CLOSE itself completed cleanly."
+        },
+        {
+          "line": 128,
+          "text": "Record CLOSE failure without clearing any earlier failure."
+        },
+        {
+          "line": 129,
+          "text": "Finish the cleanup paragraph."
+        },
+        {
+          "line": 130,
+          "text": "Record statement status immediately, while SQLCA describes it."
+        },
+        {
+          "line": 131,
+          "text": "Edit the most recent signed Db2 code."
+        },
+        {
+          "line": 132,
+          "text": "Print the operation that produced the SQL condition."
+        },
+        {
+          "line": 133,
+          "text": "Preserve the code, SQLSTATE and warning summary."
+        },
+        {
+          "line": 134,
+          "text": "Latch failure so a clean CLOSE can never hide it."
+        },
+        {
+          "line": 135,
+          "text": "Close this COBOL source member."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,210 @@
+{
+  "module": 2,
+  "slug": "module-02-select.html",
+  "title": "SELECT, Filters & Data Types",
+  "hero_title": ["SELECT, Filters", "& Data Types"],
+  "subtitle": "Write single-table Db2 queries with explicit columns, exact amounts, deliberate NULL rules and repeatable output.",
+  "objectives": [
+    "Choose a source and projection whose row grain fits a banking review.",
+    "Match predicates and constants to character, exact numeric and datetime data types.",
+    "Predict which rows qualify under comparisons, ranges, patterns and three-valued logic.",
+    "Use typed expressions, CASE and COALESCE while preserving evidence about the source value.",
+    "Order and verify a result against the shared COBOL banking fixture."
+  ],
+  "sections": [
+    {
+      "id": "projection-grain",
+      "title": "Define the row and columns before writing the query",
+      "blocks": [
+        {"type": "p", "text": "Start with a business question, then state what a single output row represents. A review of opening balances starts at `BANK_ACCOUNT`, which contains one row per account. A review of incoming transactions starts at `BANK_TXN`, which contains one raw input record per `SOURCE_LINE`. The same transaction identifier appears on two input records. A projection of `TXN_ID` alone can legitimately return two identical visible values. Adding `SOURCE_LINE` preserves the evidence that there were two separate inputs."},
+        {"type": "p", "text": "The select list sets the order and meaning of the output columns. Choose just the fields the reader needs, and include a key that lets the reader trace a row back to the source. A quick interactive `SELECT *` can help you explore the fixture. An explicit column list makes a handoff stable and reviewable when the table later acquires additional columns. If a consumer expects `OPENING_BALANCE` as the third field, the select list is the place to make that position clear."},
+        {"type": "p", "text": "Before running a transaction query, record whether you expect rows per account, per transaction ID or per original record. This module selects from one table at a time and preserves one result row per qualifying input. If you apply `DISTINCT`, Db2 removes duplicate result rows across the projected columns. That choice changes what the resulting rows can prove. Here the duplicate submission is part of the reconciliation evidence, so retain both source lines in review queries."}
+      ],
+      "source_ids": ["select"]
+    },
+    {
+      "id": "clause-logical-order",
+      "title": "Read the query in logical order",
+      "blocks": [
+        {"type": "p", "text": "Read `FROM` to find the source, then `WHERE` to understand which rows qualify. Read `SELECT` to see what each surviving row looks like. Read `ORDER BY` to see how those results are presented. This is a reasoning model for a query block. Db2 can choose an access path and processing strategy that deliver the SQL result. The order in which you write subexpressions is independent of those physical choices."},
+        {"type": "p", "text": "A column alias from the current select list belongs to its result. Lab 01 publishes the calculated amount as `REVIEW_BALANCE`, while its own `WHERE` compares `OPENING_BALANCE`. If a new requirement filters on the calculated amount, write the calculation in the predicate or have an outer query filter on the inner query's named result. Db2 can use an unambiguous output alias as a sort key. Keep source column names and derived headings distinct so a reader can track the scope of each reference."},
+        {"type": "p", "text": "Make a small prediction before executing. For Lab 01, `BANK_ACCOUNT` supplies three candidate rows, then the range retains two. The expression and CASE add two named fields. Sorting by numeric balance places the 500.00 account before the 1000.00 account. Checking those steps in sequence can reveal a wrong balance or label even when the row count matches."},
+        {"type": "flow", "nodes": [{"title": "FROM", "text": "Identify the candidate rows and their source columns."}, {"title": "WHERE", "text": "Retain the rows that satisfy the search condition."}, {"title": "SELECT", "text": "Project source values and calculate the output expressions."}, {"title": "ORDER BY", "text": "Return the result in the requested sequence."}]}
+      ],
+      "source_ids": ["logical", "order"]
+    },
+    {
+      "id": "text-identifiers",
+      "title": "Choose character types for identifiers and raw evidence",
+      "blocks": [
+        {"type": "p", "text": "`ACCOUNT_ID` is `CHAR(5)` and `TXN_ID` is `CHAR(8)`. Although the values in the fixture are written with digits, they represent identifiers. Their width and leading zeros are part of the contract between the fixed-width COBOL record and the Db2 fixture. Use `TXN_ID = '00000008'` to find the two duplicate records. A numeric reconstruction would discard presentation information and open the door to conversions that the identity check never needed."},
+        {"type": "p", "text": "Fixed-length character storage fits the specified identifier widths. `BANK_ACCOUNT.ACCOUNT_NAME` uses `VARCHAR(20)` because the supplied names have different lengths. The original file pads the account name field with spaces so the amount always starts at the same offset. Report output can show the logical name without that record padding. `RAW_AMOUNT` uses `CHAR(9)` to hold the original field even if a character is invalid for numeric parsing. The transaction input for line 12 therefore still preserves `00000010X`."},
+        {"type": "p", "text": "Use single quotes for character constants. Before comparing field values exported from different environments, identify whether a client displayed fixed-width padding or removed it. Be especially careful with host variables passed as `LIKE` patterns. A padded pattern can ask Db2 to match additional blanks. When comparing these labs, keep the significant amount characters and identifier zeros in place and use the expected files' display convention for right-padding."},
+        {"type": "table", "headers": ["Column", "Declared type", "What the value represents"], "rows": [["TXN_ID", "CHAR(8)", "Submitted identifier with preserved leading zeros"], ["ACCOUNT_NAME", "VARCHAR(20)", "Logical name from the original field"], ["RAW_AMOUNT", "CHAR(9)", "Original amount characters, including a malformed value"], ["SOURCE_LINE", "INTEGER", "Unique numeric record position within the fixture"]]}
+      ],
+      "source_ids": ["strings", "constants", "like"]
+    },
+    {
+      "id": "fixed-decimal-money",
+      "title": "Read money as an exact decimal with a declared scale",
+      "blocks": [
+        {"type": "p", "text": "`DECIMAL(9,2)` has nine digits of total precision and two digits of scale. Seven digits remain for the whole part, so it can represent positive values up to 9999999.99 and corresponding negative values. The example balance 1000.00 occupies only a portion of that range. A precision choice must cover the business maximum and any intermediate calculation that will later be stored or passed to a caller."},
+        {"type": "p", "text": "The COBOL fixture has nine amount characters with an implied decimal point before the final two. For example, `000012345` becomes the amount 123.45. In the Db2 projection, `RAW_AMOUNT` keeps the characters and `AMOUNT` holds the corresponding decimal when parsing succeeds. The all-zero raw amount yields a valid numeric zero. The malformed amount yields a SQL null under the import mapping. This two-column design lets you explain both the value the query used and the bytes the capstone received."},
+        {"type": "p", "text": "Decimal values suit exact monetary comparisons such as an amount equal to 500.00. Use an integer for a source line number and a decimal literal such as `25.00` for the adjustment in Lab 01. A client might print the same stored value as `525`, `525.0` or `525.00` depending on its export settings. Inspect the type and the numeric value independently. The lab text consistently uses two fractional digits for money so comparisons are easy to reproduce."}
+      ],
+      "source_ids": ["numeric", "constants", "select"]
+    },
+    {
+      "id": "casts-calculations",
+      "title": "Declare the type and purpose of a derived amount",
+      "blocks": [
+        {"type": "p", "text": "Arithmetic expressions have result types. The precision and scale of a decimal result depend on the inputs and operation. Lab 01 deliberately wraps the sum in `CAST(... AS DECIMAL(10,2))` so the published field has a clear type. It also aliases the column as `REVIEW_BALANCE`. The original `OPENING_BALANCE` stays in the result alongside it, which makes the change of exactly 25.00 easy to check on each row."},
+        {"type": "p", "text": "Choose a cast that can hold the source-domain maximum plus the adjustment. 9999999.99 plus 25.00 produces 10000024.99. The result requires eight whole digits and two fractional digits, which fit the declared model. A smaller destination such as `DECIMAL(9,2)` has only seven whole digits. The fixture values are small enough to make both declarations appear successful, so testing only the supplied rows would miss the range problem. Include a design boundary calculation in the review."},
+        {"type": "p", "text": "Keep business calculation and data conversion separate. The account adjustment is an illustrative calculation in a read-only result. An application posting would require transaction validation, mutation and audit controls. Likewise, an arbitrary `CAST` on raw transaction characters needs a strategy for malformed input. The shared fixture records the parse outcome explicitly, so the labs can work directly with the typed amount and keep the source field for evidence."},
+        {"type": "code", "title": "Publish a hypothetical amount with a declared type", "text": "CAST(OPENING_BALANCE + 25.00 AS DECIMAL(10,2)) AS REVIEW_BALANCE"}
+      ],
+      "source_ids": ["cast", "decimal", "select"]
+    },
+    {
+      "id": "datetime-types",
+      "title": "Model a business date as a datetime value",
+      "blocks": [
+        {"type": "p", "text": "A future banking feed can carry a posting date, a cut-off time and an event timestamp. `DATE` represents a calendar day, `TIME` represents a time of day and `TIMESTAMP` represents both at a specified precision. Choose the type that reflects the business meaning. A monthly reconciliation needs a date definition and a time basis if postings are timestamped. Keep the output display format independent of the predicate so a change in presentation preserves date selection."},
+        {"type": "p", "text": "For an April reporting window in a future schema, use a lower bound that includes April 1 and an upper bound that excludes May 1. This half-open interval also gives adjacent timestamp batches one common boundary. For timestamp data, compare to typed timestamp bounds at the start of the relevant days using the agreed time basis. The approach avoids embedding assumptions about the final representable instant of April in the query."},
+        {"type": "p", "text": "This module's banking fixture tracks input sequence and the submitted identifiers. `SOURCE_LINE` records the order in the physical input and `TXN_ID` records the business identifier supplied on that row. Transaction 00000003 arrives first, ahead of 00000001 and 00000002. SQL can show each order explicitly. A future posting-date report would need a real date field and a business rule about where it comes from."},
+        {"type": "code", "title": "Db2 example for a future DATE column", "text": "WHERE POSTING_DATE >= DATE('2025-04-01')\n  AND POSTING_DATE < DATE('2025-05-01')"}
+      ],
+      "source_ids": ["datetime", "coalesce"]
+    },
+    {
+      "id": "range-membership",
+      "title": "Turn comparison, range and membership rules into predicates",
+      "blocks": [
+        {"type": "p", "text": "A predicate expresses a test on an input row. Begin with a single comparison such as `OPENING_BALANCE >= 500.00`. If a maximum is also required, specify both comparisons or an inclusive `BETWEEN` range. In Lab 01 both 500.00 and 1000.00 qualify. If the requirement says strictly between these two values, use two strict comparison operators. Since all qualifying accounts in the baseline sit on an endpoint, that change yields a successful query with an empty result."},
+        {"type": "p", "text": "Use `IN` to describe a set of allowed values of the same kind. `OPERATION IN ('D', 'W', 'T')` recognizes the known operation codes. In Lab 03 the test supplies a label in the projection and the source operation `X` still appears for review. Moving the same test to `WHERE` would remove that evidence from the queue. Decide whether you need to classify a row, select it, or apply both decisions under separate rules."},
+        {"type": "p", "text": "Use `LIKE` for a pattern with `%` for zero or more characters and `_` for exactly one character. `TXN_ID LIKE '000000__'` accepts the prefix followed by two arbitrary characters, including all identifiers in this fixture. It checks shape and prefix according to the given pattern. A requirement that each wildcard position contain a decimal digit would need a separate validation test. When matching a literal percent sign or underscore, define an `ESCAPE` character and escape the wildcard in the pattern."}
+      ],
+      "source_ids": ["between", "in", "like"]
+    },
+    {
+      "id": "compound-predicates",
+      "title": "Make the branches of a compound filter explicit",
+      "blocks": [
+        {"type": "p", "text": "Read a compound search condition as a set of business requirements. Lab 03 requires the ID pattern for every queued row, then allows a positive decimal amount or a missing parsed amount. Parentheses put those alternatives into a single group. For a row with a valid amount of zero, both alternatives are false. For an unparsed amount, the first alternative is unknown and the second is true, so the pattern determines whether the row qualifies."},
+        {"type": "p", "text": "Db2 applies logical precedence with `NOT` before `AND` and `AND` before `OR`, and parentheses specify grouping. If you write `pattern AND amount > 0.00 OR amount IS NULL`, an unparsed row can enter without satisfying the pattern. The broad pattern in the original lab makes this defect hard to detect because every fixture ID matches it. Exercise 12 introduces a narrower pattern that excludes source line 12 and makes the difference observable."},
+        {"type": "p", "text": "When reviewing a change, include a row that meets each OR branch and a row that fails a mandatory condition despite meeting one branch. State which test made the row qualify or fail. Review grouping as a logical property and check it through the resulting row keys. Db2 can choose the physical order of evaluation under its rules, so write expressions that are valid for the values they might receive."},
+        {"type": "code", "title": "Apply the identifier requirement to the two amount branches", "text": "WHERE TXN_ID LIKE '000000__'\n  AND (AMOUNT > 0.00 OR AMOUNT IS NULL)"}
+      ],
+      "source_ids": ["conditions", "logical"]
+    },
+    {
+      "id": "null-meaning",
+      "title": "Read NULL together with the source field",
+      "blocks": [
+        {"type": "p", "text": "A nullable column can represent the absence of a value. Its domain meaning comes from the feed contract. In `BANK_TXN.AMOUNT`, null means the raw input did not provide a parseable amount. In `BANK_TXN.TO_ACCOUNT`, null represents the absence of a supplied destination because the raw `00000` sentinel was mapped during fixture preparation. The source field semantics matter because the same SQL marker can arise for different reasons in different columns."},
+        {"type": "p", "text": "Use `AMOUNT IS NULL` to find the malformed example. Use `AMOUNT = 0.00` to find the recorded zero. On a null amount, the equality comparison evaluates to UNKNOWN, so only the first predicate identifies that row. `AMOUNT IS NOT NULL` selects the eleven records with parsed amounts, including zero. Keep `RAW_AMOUNT` visible long enough to verify that the numeric column tracks the source transform rather than a report's display choice."},
+        {"type": "p", "text": "Consider destination 99999. It remains an ordinary character value in the transaction row. Its presence shows that the source supplied a target identifier, while a lookup against the account inventory is needed to validate it. Compare that with a raw `00000` position, mapped to a SQL null. Collapsing these two states into a blank label would obscure the difference between a missing target and a supplied target absent from the account inventory."},
+        {"type": "table", "headers": ["Source example", "Stored value", "Diagnostic check"], "rows": [["Line 7 RAW_AMOUNT = 000000000", "AMOUNT = 0.00", "Known zero"], ["Line 12 RAW_AMOUNT = 00000010X", "AMOUNT IS NULL", "Unparsed amount"], ["Line 5 supplies 99999", "TO_ACCOUNT = '99999'", "Supplied ID requires lookup"]]}
+      ],
+      "source_ids": ["null", "null-handling"]
+    },
+    {
+      "id": "three-valued-logic",
+      "title": "Predict TRUE, FALSE and UNKNOWN",
+      "blocks": [
+        {"type": "p", "text": "A `WHERE` clause retains rows whose entire condition evaluates to TRUE. FALSE and UNKNOWN both leave the row outside the result. They are distinct logical values. For a null amount, `AMOUNT > 0.00` is UNKNOWN because Db2 has no amount to compare. Applying `NOT` to that test still yields UNKNOWN. Use `IS NULL` or `IS NOT NULL` for an explicit decision about the absent value."},
+        {"type": "p", "text": "You can predict a compound condition by evaluating it row by row. For source line 12, in Lab 02 the zero comparison is UNKNOWN and the null test is TRUE, so their OR is TRUE. For source line 7, TRUE OR FALSE is TRUE because it contains a known zero. For source line 1, FALSE OR FALSE is FALSE. Notice that false and unknown comparisons can produce different results after combination, so trace the whole search condition before declaring a row excluded."},
+        {"type": "p", "text": "Apply the same reasoning to membership. If an exclusion set has a null member alongside a concrete value, an unmatched value can produce UNKNOWN for `NOT IN`. For example, a known destination other than 99999 still has an unknown comparison with the null member of a set containing 99999 and NULL. Define your null policy and keep exclusion lists free of absent values when the rule expects concrete identifiers. When only present destinations matter, express that requirement as a separate null predicate."},
+        {"type": "table", "headers": ["First test", "Second test", "AND", "OR"], "rows": [["TRUE", "UNKNOWN", "UNKNOWN", "TRUE"], ["FALSE", "UNKNOWN", "FALSE", "UNKNOWN"], ["UNKNOWN", "UNKNOWN", "UNKNOWN", "UNKNOWN"]]}
+      ],
+      "source_ids": ["conditions", "in", "null"]
+    },
+    {
+      "id": "case-projection",
+      "title": "Use CASE to explain a selected row",
+      "blocks": [
+        {"type": "p", "text": "A searched `CASE` returns the result for the first `WHEN` condition that evaluates to TRUE. Conditions that evaluate to FALSE or UNKNOWN allow the expression to move on to the next branch. An explicit `ELSE` supplies a result for all remaining cases. Keep branch result types compatible. In the labs, the branches use character labels that can be presented together in one result column."},
+        {"type": "p", "text": "The conditions in a CASE are independent of the query's WHERE clause unless you deliberately align them. Lab 01 labels balances exactly on the two bounds and gives an interior label to any other retained balance. Widening the filter to reach zero creates a new lower endpoint. Update the label conditions as well as the filter if the label is supposed to describe position in the new range. This catches a defect that a count check alone would miss."},
+        {"type": "p", "text": "Review overlapping labels from most specific to most general when the specific category should take precedence. If an account with exactly 500.00 must be tagged `AT_LIMIT`, evaluate that equality before an above-or-at-500 bucket. Otherwise the broader test will claim that row. Pair each label with one example row and check its eligibility and branch independently. Use `AS` to publish a heading that tells downstream readers which classification the expression applied."},
+        {"type": "code", "title": "Give the exact threshold the first matching condition", "text": "CASE\n    WHEN OPENING_BALANCE = 500.00 THEN 'AT_LIMIT'\n    WHEN OPENING_BALANCE > 500.00 THEN 'ABOVE_LIMIT'\n    ELSE 'BELOW_LIMIT'\nEND AS LIMIT_POSITION"}
+      ],
+      "source_ids": ["case", "select"]
+    },
+    {
+      "id": "coalesce-presentation",
+      "title": "Choose a presentation fallback and preserve the original state",
+      "blocks": [
+        {"type": "p", "text": "`COALESCE` returns the first non-null value from compatible arguments. Lab 03 displays five dashes when `TO_ACCOUNT` is null. This is a presentation decision because a five-character placeholder helps a reader scan the destination column. An actual supplied destination such as 99999 is still visible. Character arguments keep this expression in the character domain, and its alias `DESTINATION_VIEW` signals a display projection."},
+        {"type": "p", "text": "Lab 02 deliberately creates the same `DISPLAY_AMOUNT` for two different inputs. On line 7, COALESCE returns the stored zero. On line 12, it returns the typed fallback because the parsed amount is null. The raw characters, the nullable numeric amount and the CASE label remain available. A totals report or a posting rule should define how to handle parse failures before it adopts a default, because a display approximation can erase the distinction between a known zero and missing monetary evidence."},
+        {"type": "p", "text": "Placement matters. In a select list, the fallback changes the returned value for rows that have already qualified. If the same expression appears in a filter, it changes the value on which eligibility is decided. `COALESCE(AMOUNT, CAST(0.00 AS DECIMAL(9,2))) = 0.00` groups the known zero and the unparsed amount under one test. Lab 02 spells out the two alternatives so the source conditions are visible to reviewers."},
+        {"type": "callout", "level": "info", "title": "Compare amount and amount status together", "text": "When reviewing an export, keep the value column and the parse label together so each displayed zero has a traceable meaning."}
+      ],
+      "source_ids": ["coalesce", "case", "logical"]
+    },
+    {
+      "id": "deterministic-ordering",
+      "title": "Sort by business priority and finish with a unique key",
+      "blocks": [
+        {"type": "p", "text": "Use `ORDER BY` on the result that the consumer receives. A database can return rows in a different sequence as access paths or data layout change. Even with a sort, two rows can tie on all specified keys. Use stable columns to resolve remaining ties when a reproducible export matters. Lab 01 sorts numerically by opening balance and then by the unique account ID, which stays stable if future fixture accounts share a balance."},
+        {"type": "p", "text": "Lab 03 uses four sort keys. A CASE expression puts parsed values in bucket 0 and null amounts in bucket 1. Within the parsed group, larger amounts appear first. Transaction ID distinguishes many equal-amount records. Source line then distinguishes lines 8 and 9, which have the same ID and amount. In Db2 for z/OS, `AMOUNT DESC` alone places nulls before non-null amounts. The explicit bucket records the opposite business preference directly in the query."},
+        {"type": "p", "text": "Compare order as part of the result contract. The first input record in the banking file is not the first numeric transaction ID, and ordering by amount produces a separate sequence again. Each is useful for a distinct check. Original input sequence helps locate record-level defects, transaction identifiers help trace business events, and amount order prioritizes this review. Carry `SOURCE_LINE` through each version so the same record remains identifiable."},
+        {"type": "table", "headers": ["Priority", "Key", "Reason"], "rows": [["1", "NULL bucket ASC", "Known amounts first"], ["2", "AMOUNT DESC", "Largest known amounts first"], ["3", "TXN_ID ASC", "Break amount ties by identifier"], ["4", "SOURCE_LINE ASC", "Resolve the remaining input-row ties"]]}
+      ],
+      "source_ids": ["order", "sort-results"]
+    },
+    {
+      "id": "banking-verification",
+      "title": "Verify a review query against the banking fixture",
+      "blocks": [
+        {"type": "p", "text": "Record the source table, condition, output columns and expected row identifiers before you run a lab. D02L01 expects two accounts, D02L02 expects the zero and unparsed amount records, and D02L03 expects eleven transactions with the null amount last. Then compare the complete result against the supplied text files. Match column labels, values, sequence and row count. Use the literal token `NULL` to denote SQL null in the comparisons and preserve identifiers with leading zeros."},
+        {"type": "p", "text": "The first sort key or filter may make a query look right at a glance while the rest of the rows remain wrong. Verify both amount endpoints for Lab 01, the difference between source and displayed amounts for Lab 02, and the consecutive duplicate-ID entries plus the final null row for Lab 03. This comparison also reveals why selecting only the business transaction ID would be insufficient evidence for the duplicate group."},
+        {"type": "p", "text": "A practical handoff includes a statement of what the result proves. `KNOWN_CODE` tells you that the captured operation is one of the recognized letters. The COBOL Module 15 audit and reject evidence tracks posting eligibility and the result of the validations. For example, the withdrawal on line 4 carries a known code and failed the funds check. The transfer on line 5 carries a known code and an unresolved destination. Preserve the source line in the SQL result so these conclusions remain traceable when JCL Module 17 gathers the evidence for the run."}
+      ],
+      "source_ids": ["select", "order", "case"]
+    }
+  ],
+  "run_steps": [
+    "Use the banking setup and training schema from Module 01. Confirm that BANK_ACCOUNT contains three account rows and BANK_TXN contains twelve input rows.",
+    "Run D02L01_BALANCE_RANGE.sql. Compare two inclusive endpoints, the output labels and the two fixed-decimal review amounts.",
+    "Run D02L02_AMOUNT_CHECK.sql. Compare the two raw amounts and keep SQL NULL visible beside the illustrative display default.",
+    "Run D02L03_REVIEW_QUEUE.sql. Compare eleven row identities in order and inspect lines 8, 9, 10 and 12.",
+    "Use the expected files and record your checks for row count, names, numeric amounts, NULL indicators and sequence. Then complete the exercises using copies of the lab statements."
+  ],
+  "notes": [
+    "The SQL files issue one SELECT each. Prepare the shared banking fixture once before running them.",
+    "Expected files use pipe separators, uppercase output headings, two digits after the decimal point for monetary columns and the token NULL for SQL null. Preserve source identifiers and meaningful blanks when comparing results.",
+    "The two transaction rows with TXN_ID 00000008 are both intentional and keep their original source lines. Grammar examples for a future datetime column use hypothetical schema names."
+  ],
+  "recap": [
+    "Trace how FROM, WHERE, SELECT and ORDER BY define the result contract.",
+    "Choose literal types that match the column and declare precision and scale for published decimal expressions.",
+    "Predict the effect of range boundaries, grouped conditions and unknown comparisons before executing.",
+    "Verify CASE labels and COALESCE fallbacks alongside source evidence.",
+    "Prove an ordered result with unique key tie-breakers and row-level checks."
+  ],
+  "limitations": [
+    "Use an authorized Db2 training schema and the connection instructions supplied for your environment. The result text represents logical values and order. Client grid styles, null markers and fixed-width padding can vary.",
+    "The examples use the common SQL required for this lesson. Confirm Db2-specific type enforcement, expression metadata and sort defaults on the target subsystem if using a local practice runner."
+  ],
+  "sources": [
+    {"id": "select", "title": "IBM Db2 13 for z/OS — SELECT clause", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=subselect-select-clause", "context": "Result columns, aliases, DISTINCT and output data types."},
+    {"id": "logical", "title": "IBM Db2 13 for z/OS — How a SELECT statement works", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=data-how-select-statement-works", "context": "Logical clause order and visibility of a select-list alias."},
+    {"id": "strings", "title": "IBM Db2 13 for z/OS — String data types", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=columns-string-data-types", "context": "Fixed-length and varying-length character storage."},
+    {"id": "numeric", "title": "IBM Db2 13 for z/OS — Numeric data types", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=columns-numeric-data-types", "context": "Integer types and exact decimal definitions."},
+    {"id": "constants", "title": "IBM Db2 13 for z/OS — Constants", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-constants", "context": "Literal forms and decimal precision and scale."},
+    {"id": "cast", "title": "IBM Db2 13 for z/OS — CAST specification", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=expressions-cast-specification", "context": "Declaring the data type of a derived expression."},
+    {"id": "decimal", "title": "IBM Db2 13 for z/OS — DECIMAL or DEC scalar function", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-decimal-dec", "context": "Precision and scale, including error conditions for decimal conversion."},
+    {"id": "datetime", "title": "IBM Db2 13 for z/OS — Date, time and timestamp data types", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=columns-date-time-timestamp-data-types", "context": "Datetime domain types and presentation options."},
+    {"id": "between", "title": "IBM Db2 13 for z/OS — Ranges of values", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=rows-ranges-values", "context": "Inclusive lower and upper limits of BETWEEN."},
+    {"id": "in", "title": "IBM Db2 13 for z/OS — IN predicate", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=predicates-in-predicate", "context": "Membership and unknown results for null comparisons."},
+    {"id": "like", "title": "IBM Db2 13 for z/OS — LIKE predicate", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=predicates-like-predicate", "context": "Pattern matching, single-character and multi-character wildcards, and escaping."},
+    {"id": "null", "title": "IBM Db2 13 for z/OS — NULL predicate", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=predicates-null-predicate", "context": "IS NULL and IS NOT NULL tests."},
+    {"id": "null-handling", "title": "IBM Db2 13 for z/OS — Handling null values", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statement-handling-null-values", "context": "Filtering nullable operands and distinguishing absent values."},
+    {"id": "conditions", "title": "IBM Db2 13 for z/OS — Search conditions", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-search-conditions", "context": "Three-valued logic and logical operator precedence."},
+    {"id": "case", "title": "IBM Db2 13 for z/OS — CASE expressions", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=e-case-expressions", "context": "Searched CASE evaluation and compatible result types."},
+    {"id": "coalesce", "title": "IBM Db2 13 for z/OS — COALESCE scalar function", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-coalesce", "context": "Compatible fallback arguments and first non-null result."},
+    {"id": "order", "title": "IBM Db2 13 for z/OS — ORDER BY clause", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=subselect-order-by-clause", "context": "Sort keys, completeness of sort specifications and Db2 null ordering."},
+    {"id": "sort-results", "title": "IBM Db2 13 for z/OS — Ordering the result table rows", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=table-ordering-result-rows", "context": "Practical examples of column and expression sort keys."}
+  ],
+  "capstone_connection": "The account and transaction rows are the SQL representation of the COBOL Module 15 posting exercise used by JCL Module 17. Module 02 builds independent checks for balances, invalid numeric input and an ordered review list. Use SOURCE_LINE to reconcile the query output with BANK_OUTCOME and the file-based audit or rejects."
+}

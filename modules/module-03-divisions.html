@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Module 03 — The Four Divisions · Mainframe Mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css">
+<style>
+  /* Module 3 specific: division-tree visualization */
+  .division-tree {
+    background: #0d0220;
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 1.5rem 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.88rem;
+    line-height: 1.8;
+  }
+  .tree-line { color: #6b6b8a; }
+  .tree-div { color: #ff66b3; font-weight: 700; }
+  .tree-sec { color: #ffaa00; font-weight: 700; }
+  .tree-para { color: #00d4ff; }
+  .tree-item { color: #7fffd4; }
+  .tree-comment { color: #6b6b8a; font-style: italic; }
+
+  /* Section nav for in-page jumping */
+  .section-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1.5rem 0;
+  }
+  .section-nav a {
+    padding: 0.4rem 0.85rem;
+    background: rgba(255, 0, 128, 0.1);
+    border: 1px solid rgba(255, 0, 128, 0.3);
+    border-radius: 999px;
+    color: #ff66b3;
+    text-decoration: none;
+    font-size: 0.85rem;
+    transition: all 0.3s;
+  }
+  .section-nav a:hover {
+    background: rgba(255, 0, 128, 0.25);
+    transform: translateY(-2px);
+  }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<nav class="top-nav">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">⚡ Mainframe Mastery</a>
+    <div class="nav-links">
+      <a href="../index.html">Home</a>
+      <a href="module-01-intro.html">M01</a>
+      <a href="module-02-structure.html">M02</a>
+      <a href="module-03-divisions.html">M03</a>
+      <a href="../index.html#roadmap">All Modules</a>
+      <a href="../interview-prep/questions.html">Interview Prep</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+
+<header class="hero">
+  <div class="badge">🏛️ Module 03 of 15</div>
+  <h1 class="main-title">The Four Divisions</h1>
+  <p class="subtitle">IDENTIFICATION · ENVIRONMENT · DATA · PROCEDURE — every COBOL program's bones. Master each division's anatomy, its sections, and its purpose.</p>
+</header>
+
+<section class="reveal">
+  <div class="section-nav">
+    <a href="#big-picture">Big Picture</a>
+    <a href="#identification">Identification</a>
+    <a href="#environment">Environment</a>
+    <a href="#data">Data</a>
+    <a href="#procedure">Procedure</a>
+    <a href="#programs">Programs</a>
+    <a href="#interview">Interview</a>
+  </div>
+</section>
+
+<!-- ============= 1. BIG PICTURE ============= -->
+<section class="reveal" id="big-picture">
+  <span class="section-tag">// 1. THE BIG PICTURE</span>
+  <h2>Four Divisions, <span class="highlight">Four Purposes</span></h2>
+
+  <p>Every COBOL program has the same skeleton — four divisions, each with a distinct role. Think of them as <strong>"Who, Where, What, Do"</strong>:</p>
+
+  <div class="card-grid">
+    <div class="card bouncy" style="--accent: #ff0080;">
+      <div class="card-icon">🆔</div>
+      <h4>1. IDENTIFICATION — Who?</h4>
+      <p>Names the program, identifies authorship, dates, security. Pure metadata. <strong>Mandatory.</strong></p>
+    </div>
+    <div class="card bouncy" style="--accent: #00d4ff;">
+      <div class="card-icon">🌍</div>
+      <h4>2. ENVIRONMENT — Where?</h4>
+      <p>Maps the program to its runtime environment: source/object computer, file-to-device assignments. <strong>Optional.</strong></p>
+    </div>
+    <div class="card bouncy" style="--accent: #ffaa00;">
+      <div class="card-icon">📦</div>
+      <h4>3. DATA — What?</h4>
+      <p>All variables, file records, parameters, work areas. Where you describe everything the program operates on. <strong>Optional.</strong></p>
+    </div>
+    <div class="card bouncy" style="--accent: #7928ca;">
+      <div class="card-icon">⚙️</div>
+      <h4>4. PROCEDURE — Do?</h4>
+      <p>The actual logic — the executable statements. This is where the program "runs". <strong>Mandatory.</strong></p>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <strong>Senior interview gem:</strong> Only IDENTIFICATION and PROCEDURE divisions are mandatory in standard COBOL. A program can technically be: <code class="inline">IDENTIFICATION DIVISION. PROGRAM-ID. X. PROCEDURE DIVISION. STOP RUN.</code> — that's a legal COBOL program with zero data and zero environment configuration.
+  </div>
+
+  <h3>🌳 The Complete Division Tree</h3>
+
+  <div class="division-tree">
+<span class="tree-div">IDENTIFICATION DIVISION.</span>          <span class="tree-comment">// MANDATORY</span>
+<span class="tree-line">└─</span> <span class="tree-para">PROGRAM-ID.</span> name.            <span class="tree-comment">// REQUIRED inside IDENT</span>
+<span class="tree-line">   ├─</span> AUTHOR.                  <span class="tree-comment">// optional, comment-only since '85</span>
+<span class="tree-line">   ├─</span> INSTALLATION.            <span class="tree-comment">// optional</span>
+<span class="tree-line">   ├─</span> DATE-WRITTEN.            <span class="tree-comment">// optional</span>
+<span class="tree-line">   ├─</span> DATE-COMPILED.           <span class="tree-comment">// optional</span>
+<span class="tree-line">   ├─</span> SECURITY.                <span class="tree-comment">// optional</span>
+<span class="tree-line">   └─</span> REMARKS.                 <span class="tree-comment">// optional, IBM extension</span>
+
+<span class="tree-div">ENVIRONMENT DIVISION.</span>             <span class="tree-comment">// OPTIONAL whole division</span>
+<span class="tree-line">├─</span> <span class="tree-sec">CONFIGURATION SECTION.</span>          <span class="tree-comment">// describes the computer</span>
+<span class="tree-line">│  ├─</span> SOURCE-COMPUTER.
+<span class="tree-line">│  ├─</span> OBJECT-COMPUTER.
+<span class="tree-line">│  └─</span> SPECIAL-NAMES.            <span class="tree-comment">// device aliases, currency</span>
+<span class="tree-line">└─</span> <span class="tree-sec">INPUT-OUTPUT SECTION.</span>           <span class="tree-comment">// describes external files</span>
+<span class="tree-line">   ├─</span> FILE-CONTROL.             <span class="tree-comment">// SELECT...ASSIGN statements</span>
+<span class="tree-line">   └─</span> I-O-CONTROL.              <span class="tree-comment">// rerun, multi-file tape</span>
+
+<span class="tree-div">DATA DIVISION.</span>                    <span class="tree-comment">// OPTIONAL whole division</span>
+<span class="tree-line">├─</span> <span class="tree-sec">FILE SECTION.</span>                   <span class="tree-comment">// FD entries for files</span>
+<span class="tree-line">│  └─</span> FD/SD records (01 levels)
+<span class="tree-line">├─</span> <span class="tree-sec">WORKING-STORAGE SECTION.</span>        <span class="tree-comment">// program variables</span>
+<span class="tree-line">│  └─</span> 01/77/88 level data
+<span class="tree-line">├─</span> <span class="tree-sec">LOCAL-STORAGE SECTION.</span>          <span class="tree-comment">// per-call local vars</span>
+<span class="tree-line">│  └─</span> 01 level data (re-init each call)
+<span class="tree-line">└─</span> <span class="tree-sec">LINKAGE SECTION.</span>                <span class="tree-comment">// subprogram parameters</span>
+<span class="tree-line">   └─</span> 01 level data (no storage)
+
+<span class="tree-div">PROCEDURE DIVISION</span> [USING params]. <span class="tree-comment">// MANDATORY</span>
+<span class="tree-line">├─</span> [DECLARATIVES.]                 <span class="tree-comment">// error handling section</span>
+<span class="tree-line">├─</span> <span class="tree-sec">SECTION-NAME SECTION.</span>           <span class="tree-comment">// optional grouping</span>
+<span class="tree-line">│  ├─</span> <span class="tree-para">paragraph-name.</span>
+<span class="tree-line">│  │  └─</span> sentences and statements
+<span class="tree-line">│  └─</span> <span class="tree-para">another-paragraph.</span>
+<span class="tree-line">└─</span> END PROGRAM name.</div>
+
+  <p>This entire tree is what we'll dissect in this module. Don't worry if some sections (like LOCAL-STORAGE or DECLARATIVES) feel exotic — they're rare but interview-relevant.</p>
+</section>
+
+<!-- ============= 2. IDENTIFICATION DIVISION ============= -->
+<section class="reveal" id="identification">
+  <span class="section-tag">// 2. IDENTIFICATION DIVISION</span>
+  <h2>Identification: <span class="highlight">Who Am I?</span></h2>
+
+  <p>The simplest division. Its job: identify the program. Only one paragraph is mandatory — <code class="inline">PROGRAM-ID</code>. Everything else is documentation.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">📐 IDENTIFICATION DIVISION TEMPLATE</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">IDENTIFICATION DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>.    PAYROLL01.                <span class="com">*&gt; MANDATORY</span>
+       <span class="kw">AUTHOR</span>.        SENIOR-DEV.               <span class="com">*&gt; comment only</span>
+       <span class="kw">INSTALLATION</span>.  ACME-BANK-NYC.            <span class="com">*&gt; comment only</span>
+       <span class="kw">DATE-WRITTEN</span>.  2026-05-05.               <span class="com">*&gt; comment only</span>
+       <span class="kw">DATE-COMPILED</span>. <span class="com">*&gt; auto-filled by compiler ←</span>
+       <span class="kw">SECURITY</span>.      CONFIDENTIAL-DO-NOT-SHARE. <span class="com">*&gt; comment only</span>
+       <span class="kw">REMARKS</span>.       This program calculates payroll.</pre>
+  </div>
+
+  <h3>📋 Each Paragraph Explained</h3>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Paragraph</th><th>Mandatory?</th><th>Purpose</th><th>Note</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>PROGRAM-ID</code></td><td>✅ YES</td><td>Names the program</td><td>1-30 chars, must match COBOL identifier rules. This becomes the load module name.</td></tr>
+        <tr><td><code>AUTHOR</code></td><td>❌ No</td><td>Documents author</td><td>Treated as comment since COBOL-85. Compiler ignores content.</td></tr>
+        <tr><td><code>INSTALLATION</code></td><td>❌ No</td><td>Documents the shop/site</td><td>Comment only. Rarely used today.</td></tr>
+        <tr><td><code>DATE-WRITTEN</code></td><td>❌ No</td><td>When the program was written</td><td>Comment only. Most shops fill this manually.</td></tr>
+        <tr><td><code>DATE-COMPILED</code></td><td>❌ No</td><td>Auto-replaced by compiler</td><td>Compiler substitutes today's date when listed. Rare bonus.</td></tr>
+        <tr><td><code>SECURITY</code></td><td>❌ No</td><td>Security/clearance notes</td><td>Comment only.</td></tr>
+        <tr><td><code>REMARKS</code></td><td>❌ No</td><td>Free-form description</td><td>IBM extension. Standard COBOL replaced this with regular comments.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>🔑 PROGRAM-ID — The Important One</h3>
+
+  <p>The <code class="inline">PROGRAM-ID</code> name has these rules and gotchas:</p>
+
+  <ul>
+    <li>1 to 30 characters (older compilers limit to 8 — that's the famous "8-character load module" limit on z/OS).</li>
+    <li>Follows user-defined word rules: letters, digits, hyphens. Cannot start/end with hyphen.</li>
+    <li>This name is what other programs use in <code class="inline">CALL "PAYROLL01"</code> statements.</li>
+    <li>On z/OS, the compiler creates a load module with this name in the load library.</li>
+    <li>Optional clauses: <code class="inline">IS COMMON PROGRAM</code> (nested programs), <code class="inline">IS INITIAL PROGRAM</code> (fresh storage each call), <code class="inline">IS RECURSIVE</code> (allows recursive calls).</li>
+  </ul>
+
+  <div class="callout warn">
+    <strong>z/OS gotcha:</strong> Even though COBOL allows 30-char PROGRAM-IDs, the z/OS PDS (load library) limits member names to <strong>8 characters</strong>. So <code class="inline">PROGRAM-ID. CUSTOMER-PAYROLL-CALCULATOR.</code> compiles fine but you'll need a special bind to invoke it. Most shops keep PROGRAM-ID ≤ 8 chars to match the load module.
+  </div>
+</section>
+
+<!-- ============= 3. ENVIRONMENT DIVISION ============= -->
+<section class="reveal" id="environment">
+  <span class="section-tag">// 3. ENVIRONMENT DIVISION</span>
+  <h2>Environment: <span class="highlight">Where Do I Run?</span></h2>
+
+  <p>The Environment Division is the bridge between your COBOL program and the operating system. It has two sections:</p>
+
+  <h3>3.1 — CONFIGURATION SECTION</h3>
+
+  <p>Describes the computer the program is being compiled on (source) and intended to run on (object). In modern code, this is mostly vestigial — but it's where <code class="inline">SPECIAL-NAMES</code> lives, and that's still important.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">CONFIGURATION SECTION example</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">ENVIRONMENT DIVISION</span>.
+       <span class="kw">CONFIGURATION SECTION</span>.
+
+       <span class="kw">SOURCE-COMPUTER</span>.   IBM-Z16.        <span class="com">*&gt; documentation</span>
+       <span class="kw">OBJECT-COMPUTER</span>.   IBM-Z16.        <span class="com">*&gt; documentation</span>
+
+       <span class="kw">SPECIAL-NAMES</span>.
+           <span class="kw">CURRENCY SIGN IS</span> <span class="str">"$"</span>             <span class="com">*&gt; default $</span>
+           <span class="kw">DECIMAL-POINT IS COMMA</span>          <span class="com">*&gt; European style</span>
+           <span class="kw">CONSOLE IS</span> CONSOLE-DEV          <span class="com">*&gt; alias for console</span>
+           <span class="kw">CLASS</span> VALID-DIGIT <span class="kw">IS</span> <span class="str">"0"</span> <span class="kw">THRU</span> <span class="str">"9"</span>.</pre>
+  </div>
+
+  <p>The most useful <code class="inline">SPECIAL-NAMES</code> options for senior interviews:</p>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Clause</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>CURRENCY SIGN IS "€"</code></td><td>Change the currency symbol used in PIC clauses (default is $).</td></tr>
+        <tr><td><code>DECIMAL-POINT IS COMMA</code></td><td>Swap meaning of comma and period in numeric literals (European convention).</td></tr>
+        <tr><td><code>CLASS VALID-NAME IS "A" THRU "Z"</code></td><td>Define a custom class for use in <code>IF X IS VALID-NAME</code>.</td></tr>
+        <tr><td><code>ALPHABET name IS EBCDIC</code></td><td>Define a custom collating sequence for SORT/MERGE.</td></tr>
+        <tr><td><code>SYMBOLIC CHARACTERS BELL IS 7</code></td><td>Name a specific character by its ordinal position.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>3.2 — INPUT-OUTPUT SECTION</h3>
+
+  <p>This is where COBOL connects to <strong>files</strong>. Every file your program reads or writes must be declared here with a <code class="inline">SELECT</code> statement.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">INPUT-OUTPUT SECTION example</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">INPUT-OUTPUT SECTION</span>.
+       <span class="kw">FILE-CONTROL</span>.
+
+           <span class="kw">SELECT</span> CUSTOMER-FILE
+               <span class="kw">ASSIGN TO</span> CUSTFILE              <span class="com">*&gt; DDname on z/OS</span>
+               <span class="kw">ORGANIZATION IS</span> SEQUENTIAL
+               <span class="kw">ACCESS MODE IS</span> SEQUENTIAL
+               <span class="kw">FILE STATUS IS</span> WS-CUST-STATUS.
+
+           <span class="kw">SELECT</span> ACCOUNT-MASTER
+               <span class="kw">ASSIGN TO</span> ACCTMSTR
+               <span class="kw">ORGANIZATION IS</span> INDEXED
+               <span class="kw">ACCESS MODE IS</span> RANDOM
+               <span class="kw">RECORD KEY IS</span> ACCT-NUMBER
+               <span class="kw">FILE STATUS IS</span> WS-ACCT-STATUS.</pre>
+  </div>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>SELECT</h4>
+      <p>Internal name for the file in your program (e.g., <code class="inline">CUSTOMER-FILE</code>).</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>ASSIGN TO</h4>
+      <p>The external DDname (z/OS) or filename (distributed) the SELECT maps to.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>ORGANIZATION</h4>
+      <p>SEQUENTIAL, INDEXED (KSDS), RELATIVE, LINE SEQUENTIAL.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>ACCESS MODE</h4>
+      <p>SEQUENTIAL (read in order), RANDOM (by key), DYNAMIC (both).</p>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <strong>Forward reference:</strong> All this file machinery (SELECT, ASSIGN, ORGANIZATION, ACCESS MODE, FILE STATUS) gets covered in extreme detail in <strong>Module 12: File Handling</strong>. For now, just understand: this is where you tell COBOL "I'll be working with these files."
+  </div>
+</section>
+
+<!-- ============= 4. DATA DIVISION ============= -->
+<section class="reveal" id="data">
+  <span class="section-tag">// 4. DATA DIVISION</span>
+  <h2>Data: <span class="highlight">What Do I Work With?</span></h2>
+
+  <p>The Data Division is the heart of any COBOL program. It declares every piece of data — variables, records, file structures, parameters. Four sections, in order:</p>
+
+  <h3>4.1 — FILE SECTION</h3>
+
+  <p>Describes the <strong>record structure</strong> of every file declared in <code class="inline">FILE-CONTROL</code>. Each file gets one or more <code class="inline">FD</code> (File Description) entries.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">FILE SECTION example</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">DATA DIVISION</span>.
+       <span class="kw">FILE SECTION</span>.
+
+       <span class="kw">FD</span>  CUSTOMER-FILE
+           <span class="kw">RECORDING MODE IS</span> F                  <span class="com">*&gt; Fixed</span>
+           <span class="kw">RECORD CONTAINS</span> 100 <span class="kw">CHARACTERS</span>
+           <span class="kw">BLOCK CONTAINS</span> 0 <span class="kw">RECORDS</span>.            <span class="com">*&gt; system-determined</span>
+       <span class="lvl">01</span>  <span class="var">CUST-RECORD</span>.
+           <span class="lvl">05</span>  <span class="var">CUST-ID</span>           <span class="kw">PIC</span> 9(<span class="num">7</span>).
+           <span class="lvl">05</span>  <span class="var">CUST-NAME</span>         <span class="kw">PIC</span> X(<span class="num">30</span>).
+           <span class="lvl">05</span>  <span class="var">CUST-BALANCE</span>      <span class="kw">PIC</span> S9(<span class="num">9</span>)V99 <span class="kw">COMP-3</span>.
+           <span class="lvl">05</span>  <span class="var">FILLER</span>            <span class="kw">PIC</span> X(<span class="num">58</span>).</pre>
+  </div>
+
+  <ul>
+    <li><strong>FD</strong> = File Description. <strong>SD</strong> = Sort Description (used in SORT/MERGE).</li>
+    <li>The <code class="inline">01</code>-level record below the FD describes the layout of each record in that file.</li>
+    <li>Modern compilers ignore <code class="inline">RECORDING MODE</code> and <code class="inline">BLOCK CONTAINS</code> — JCL controls those at runtime — but they still appear in legacy code.</li>
+    <li><code class="inline">FILLER</code> is reserved for unnamed fields (padding, reserved areas).</li>
+  </ul>
+
+  <h3>4.2 — WORKING-STORAGE SECTION</h3>
+
+  <p>The most-used section. Declares <strong>all variables</strong> the program needs that aren't tied to a file. These are allocated when the program starts and persist for the program's entire run.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">WORKING-STORAGE SECTION example</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">WORKING-STORAGE SECTION</span>.
+
+      <span class="com">*&gt; --- Single elementary items use level 77 (or 01) ---</span>
+       <span class="lvl">77</span>  <span class="var">WS-RECORD-COUNT</span>     <span class="kw">PIC</span> 9(<span class="num">7</span>)  <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="lvl">77</span>  <span class="var">WS-EOF-FLAG</span>         <span class="kw">PIC</span> X      <span class="kw">VALUE</span> <span class="str">"N"</span>.
+
+      <span class="com">*&gt; --- Group items use 01 with sub-levels 02-49 ---</span>
+       <span class="lvl">01</span>  <span class="var">WS-TOTALS</span>.
+           <span class="lvl">05</span>  <span class="var">WS-TOTAL-CREDITS</span>  <span class="kw">PIC</span> 9(<span class="num">9</span>)V99 <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+           <span class="lvl">05</span>  <span class="var">WS-TOTAL-DEBITS</span>   <span class="kw">PIC</span> 9(<span class="num">9</span>)V99 <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+           <span class="lvl">05</span>  <span class="var">WS-NET-AMOUNT</span>     <span class="kw">PIC</span> S9(<span class="num">9</span>)V99 <span class="kw">COMP-3</span>.
+
+      <span class="com">*&gt; --- 88-level condition names ---</span>
+       <span class="lvl">01</span>  <span class="var">WS-FILE-STATUS</span>      <span class="kw">PIC</span> XX.
+           <span class="lvl">88</span>  <span class="var">FILE-OK</span>            <span class="kw">VALUE</span> <span class="str">"00"</span>.
+           <span class="lvl">88</span>  <span class="var">FILE-EOF</span>           <span class="kw">VALUE</span> <span class="str">"10"</span>.
+           <span class="lvl">88</span>  <span class="var">FILE-NOT-FOUND</span>     <span class="kw">VALUE</span> <span class="str">"35"</span>.</pre>
+  </div>
+
+  <div class="callout">
+    <strong>Working-Storage lives forever:</strong> Variables here are allocated at program load and keep their values until the program ends. Each subsequent <code class="inline">CALL</code> to a subprogram sees the same Working-Storage values (unless <code class="inline">CANCEL</code> was issued or program is <code class="inline">INITIAL</code>).
+  </div>
+
+  <h3>4.3 — LOCAL-STORAGE SECTION</h3>
+
+  <p>Introduced in COBOL 2002. Variables here are <strong>re-initialized on every program invocation</strong>. Useful for recursive programs and programs called repeatedly with different state.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">LOCAL-STORAGE example (rare but interview-worthy)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">LOCAL-STORAGE SECTION</span>.
+       <span class="lvl">01</span>  <span class="var">LS-SCRATCH-AREA</span>     <span class="kw">PIC</span> X(<span class="num">100</span>).
+       <span class="lvl">01</span>  <span class="var">LS-CALL-COUNTER</span>     <span class="kw">PIC</span> 9(<span class="num">3</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+      <span class="com">*&gt; LS-CALL-COUNTER resets to 0 on EVERY call to this program.</span>
+      <span class="com">*&gt; If it were in WORKING-STORAGE, it would persist between calls.</span></pre>
+  </div>
+
+  <div class="callout warn">
+    <strong>WS vs LS — interview classic:</strong> "What's the difference between WORKING-STORAGE and LOCAL-STORAGE?" → WS is allocated once and persists across all CALLs to a program (unless CANCEL'd). LS is allocated and initialized fresh on every entry — like local variables in C/Java. Critical for recursive programs.
+  </div>
+
+  <h3>4.4 — LINKAGE SECTION</h3>
+
+  <p>Describes data <strong>passed in from a calling program</strong>. The variables here have NO storage allocated — they're just descriptions overlaid on memory provided by the caller.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">LINKAGE SECTION example</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">LINKAGE SECTION</span>.
+       <span class="lvl">01</span>  <span class="var">LK-CUSTOMER-ID</span>       <span class="kw">PIC</span> 9(<span class="num">7</span>).
+       <span class="lvl">01</span>  <span class="var">LK-RESPONSE-CODE</span>     <span class="kw">PIC</span> X(<span class="num">2</span>).
+       <span class="lvl">01</span>  <span class="var">LK-AMOUNT</span>            <span class="kw">PIC</span> S9(<span class="num">9</span>)V99 <span class="kw">COMP-3</span>.
+
+       <span class="kw">PROCEDURE DIVISION USING</span> <span class="var">LK-CUSTOMER-ID</span>
+                                <span class="var">LK-RESPONSE-CODE</span>
+                                <span class="var">LK-AMOUNT</span>.</pre>
+  </div>
+
+  <p>Key points:</p>
+
+  <ul>
+    <li>No storage is allocated for LINKAGE items — they're memory aliases for the caller's data.</li>
+    <li>The <code class="inline">PROCEDURE DIVISION USING ...</code> clause lists which LINKAGE items are received as parameters.</li>
+    <li>Common naming convention: <code class="inline">LK-</code> prefix for all LINKAGE variables.</li>
+    <li>Used heavily in subprograms — covered fully in <strong>Module 14: Subprograms & Communication</strong>.</li>
+  </ul>
+</section>
+
+<!-- ============= 5. PROCEDURE DIVISION ============= -->
+<section class="reveal" id="procedure">
+  <span class="section-tag">// 5. PROCEDURE DIVISION</span>
+  <h2>Procedure: <span class="highlight">What Do I Do?</span></h2>
+
+  <p>Where the actual work happens. The Procedure Division contains the executable logic — every <code class="inline">MOVE</code>, <code class="inline">IF</code>, <code class="inline">PERFORM</code>, <code class="inline">DISPLAY</code>, <code class="inline">CALL</code>. It's organized into paragraphs (and optionally sections).</p>
+
+  <h3>📐 Procedure Division Structure</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">PROCEDURE DIVISION anatomy</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">PROCEDURE DIVISION</span> [<span class="kw">USING</span> param1 param2 ...]
+                          [<span class="kw">RETURNING</span> ret-var].
+
+      <span class="com">*&gt; --- Optional DECLARATIVES section (error handlers) ---</span>
+       <span class="kw">DECLARATIVES</span>.
+       ERROR-HANDLER <span class="kw">SECTION</span>.
+           <span class="kw">USE AFTER ERROR PROCEDURE ON</span> CUSTOMER-FILE.
+       0001-LOG-ERROR.
+           <span class="kw">DISPLAY</span> <span class="str">"File error occurred."</span>.
+       <span class="kw">END DECLARATIVES</span>.
+
+      <span class="com">*&gt; --- Main program logic - paragraph (no SECTION needed) ---</span>
+       <span class="var">0000-MAIN-PROCESS</span>.
+           <span class="kw">PERFORM</span> <span class="num">1000</span>-INITIALIZE
+           <span class="kw">PERFORM</span> <span class="num">2000</span>-PROCESS-DATA
+           <span class="kw">PERFORM</span> <span class="num">9000</span>-FINALIZE
+           <span class="kw">GOBACK</span>.
+
+       <span class="num">1000</span>-INITIALIZE.
+           <span class="kw">OPEN INPUT</span> CUSTOMER-FILE
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> <span class="var">WS-RECORD-COUNT</span>.
+
+       <span class="num">2000</span>-PROCESS-DATA.
+           <span class="kw">READ</span> CUSTOMER-FILE <span class="kw">AT END</span> <span class="kw">SET</span> END-OF-FILE <span class="kw">TO</span> <span class="kw">TRUE</span>
+           <span class="kw">END-READ</span>.
+
+       <span class="num">9000</span>-FINALIZE.
+           <span class="kw">CLOSE</span> CUSTOMER-FILE
+           <span class="kw">DISPLAY</span> <span class="str">"Records processed: "</span> <span class="var">WS-RECORD-COUNT</span>.
+
+       <span class="kw">END PROGRAM</span> CUSTPROG.</pre>
+  </div>
+
+  <h3>🧱 Paragraphs vs Sections</h3>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>📄 Paragraph</h4>
+      <p>Smallest named block. Just a name + period + statements. Most modern programs use paragraphs only — no sections.</p>
+      <div class="code-block" style="margin-top:0.75rem; padding:0.75rem 1rem;">
+<pre><span class="var">2000-PROCESS</span>.
+    <span class="kw">DISPLAY</span> <span class="str">"working"</span>.</pre>
+      </div>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>📚 Section</h4>
+      <p>Named group of paragraphs. <code class="inline">PERFORM section-name</code> executes <em>all</em> paragraphs in that section. Used for grouping related logic and required for SORT input/output procedures.</p>
+      <div class="code-block" style="margin-top:0.75rem; padding:0.75rem 1rem;">
+<pre>MAIN-LOGIC <span class="kw">SECTION</span>.
+<span class="var">2000-PROCESS</span>.
+    <span class="kw">DISPLAY</span> <span class="str">"x"</span>.
+<span class="var">2010-CLEANUP</span>.
+    <span class="kw">DISPLAY</span> <span class="str">"y"</span>.</pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <strong>Senior interview classic:</strong> <em>"When would you use a SECTION instead of just paragraphs?"</em> → Three valid answers: (1) Required for SORT/MERGE INPUT/OUTPUT PROCEDURE; (2) Required for DECLARATIVES; (3) When using <code class="inline">PERFORM section-name THRU</code> to execute a related group. In modern code, paragraphs alone are preferred for readability.
+  </div>
+
+  <h3>🛡️ DECLARATIVES — Error Handling Block</h3>
+
+  <p>A special <code class="inline">DECLARATIVES</code>...<code class="inline">END DECLARATIVES</code> block at the very start of Procedure Division. Contains <code class="inline">USE</code> statements that automatically fire on specific events (file errors, exceptions). It's old-school but still appears in legacy code.</p>
+
+  <h3>🏁 Ending the Program</h3>
+
+  <p>How a Procedure Division ends matters. Senior interviewers ask this:</p>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Statement</th><th>Effect</th><th>When to Use</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>STOP RUN</code></td><td>Terminates the entire run unit</td><td>Main program only.</td></tr>
+        <tr><td><code>GOBACK</code></td><td>Returns to caller (if subprogram) or OS (if main)</td><td>Always — works for both cases.</td></tr>
+        <tr><td><code>EXIT PROGRAM</code></td><td>Returns to caller (subprogram only)</td><td>Subprograms. NO-OP if used in main program.</td></tr>
+        <tr><td><code>END PROGRAM name</code></td><td>Marker for end of source code</td><td>Required when multiple programs in one source file.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <strong>Best practice we covered in Module 1:</strong> Always use <code class="inline">GOBACK</code>. It works whether your program runs as a main program or as a called subprogram. <code class="inline">STOP RUN</code> in a subprogram terminates everything (bad). <code class="inline">EXIT PROGRAM</code> in a main program does nothing (also bad). <code class="inline">GOBACK</code> always does the right thing.
+  </div>
+</section>
+
+<!-- ============= 6. PROGRAMS ============= -->
+<section class="reveal" id="programs">
+  <span class="section-tag">// 6. PROGRAMS FOR THIS MODULE</span>
+  <h2>Three Programs to <span class="highlight">Lock It In</span></h2>
+
+  <div class="program-list">
+    <div class="prog">
+      <div class="prog-name">📘 M03P01_DIVISIONS.cbl</div>
+      <div class="prog-desc">Topic Program 1 — All four divisions visibly labeled. Demonstrates the complete skeleton with comments explaining each section.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">📗 M03P02_SECTIONS.cbl</div>
+      <div class="prog-desc">Topic Program 2 — Working-Storage with all level structures (77, 01 group, 88 condition names) plus paragraphs vs sections in Procedure.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">🏆 M03C01_REPORT.cbl</div>
+      <div class="prog-desc">Cumulative — Combines M1 + M2 + M3. A formatted report program using ALL four divisions, SPECIAL-NAMES, group items, figurative constants, and proper paragraph structure.</div>
+    </div>
+  </div>
+
+  <!-- Program 1 -->
+  <h3>📘 Program 1: M03P01_DIVISIONS.cbl</h3>
+  <p>The complete COBOL skeleton with every division annotated.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">📄 M03P01_DIVISIONS.cbl</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 03 - The Four Divisions</span>
+      <span class="com">*&gt; Program: M03P01_DIVISIONS</span>
+      <span class="com">*&gt; Topics : All 4 divisions, all sections clearly labeled</span>
+      <span class="com">*&gt; ============================================================</span>
+
+      <span class="com">*&gt; ====================== DIVISION 1 of 4 =====================</span>
+       <span class="kw">IDENTIFICATION DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>.    M03P01-DIVISIONS.
+       <span class="kw">AUTHOR</span>.        SENIOR-DEV.
+       <span class="kw">DATE-WRITTEN</span>.  2026-05-05.
+       <span class="kw">SECURITY</span>.      Educational - public.
+
+      <span class="com">*&gt; ====================== DIVISION 2 of 4 =====================</span>
+       <span class="kw">ENVIRONMENT DIVISION</span>.
+       <span class="kw">CONFIGURATION SECTION</span>.
+       <span class="kw">SOURCE-COMPUTER</span>.   IBM-Z16.
+       <span class="kw">OBJECT-COMPUTER</span>.   IBM-Z16.
+       <span class="kw">SPECIAL-NAMES</span>.
+           <span class="kw">DECIMAL-POINT IS PERIOD</span>.
+
+      <span class="com">*&gt; ====================== DIVISION 3 of 4 =====================</span>
+       <span class="kw">DATA DIVISION</span>.
+       <span class="kw">WORKING-STORAGE SECTION</span>.
+       <span class="lvl">01</span>  <span class="var">WS-LABEL</span>     <span class="kw">PIC</span> X(<span class="num">35</span>)
+                       <span class="kw">VALUE</span> <span class="str">"All 4 divisions are present here."</span>.
+
+      <span class="com">*&gt; ====================== DIVISION 4 of 4 =====================</span>
+       <span class="kw">PROCEDURE DIVISION</span>.
+       <span class="var">0000-MAIN</span>.
+           <span class="kw">DISPLAY</span> <span class="str">"=== M03P01 - All 4 Divisions ==="</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-LABEL</span>
+           <span class="kw">DISPLAY</span> <span class="str">"DIVISION 1: IDENTIFICATION (mandatory)"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"DIVISION 2: ENVIRONMENT    (optional)"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"DIVISION 3: DATA           (optional)"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"DIVISION 4: PROCEDURE      (mandatory)"</span>
+           <span class="kw">GOBACK</span>.
+       <span class="kw">END PROGRAM</span> M03P01-DIVISIONS.</pre>
+  </div>
+
+  <!-- Program 2 -->
+  <h3>📗 Program 2: M03P02_SECTIONS.cbl</h3>
+  <p>Demonstrates Working-Storage organization (77, 01-group, 88-level) and paragraphs vs sections in Procedure Division.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">📄 M03P02_SECTIONS.cbl</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 03 - The Four Divisions</span>
+      <span class="com">*&gt; Program: M03P02_SECTIONS</span>
+      <span class="com">*&gt; Topics : Sections inside divisions, level numbers,</span>
+      <span class="com">*&gt;          88-condition names, paragraphs, sections in</span>
+      <span class="com">*&gt;          Procedure Division</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>.    M03P02-SECTIONS.
+
+       <span class="kw">DATA DIVISION</span>.
+       <span class="kw">WORKING-STORAGE SECTION</span>.
+
+      <span class="com">*&gt; ---- Level 77: standalone elementary item ----</span>
+       <span class="lvl">77</span>  <span class="var">WS-COUNTER</span>    <span class="kw">PIC</span> 9(<span class="num">3</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+
+      <span class="com">*&gt; ---- Level 01 group with sub-elementary items ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-CUSTOMER</span>.
+           <span class="lvl">05</span>  <span class="var">WS-CUST-ID</span>     <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="num">10001</span>.
+           <span class="lvl">05</span>  <span class="var">WS-CUST-NAME</span>   <span class="kw">PIC</span> X(<span class="num">20</span>) <span class="kw">VALUE</span> <span class="str">"Ada Lovelace"</span>.
+           <span class="lvl">05</span>  <span class="var">WS-CUST-TIER</span>   <span class="kw">PIC</span> X     <span class="kw">VALUE</span> <span class="str">"P"</span>.
+
+      <span class="com">*&gt; ---- 88-level condition names (forward reference, M3) ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-DAY-CODE</span>   <span class="kw">PIC</span> 9 <span class="kw">VALUE</span> <span class="num">1</span>.
+           <span class="lvl">88</span>  <span class="var">WEEKEND</span>     <span class="kw">VALUE</span> <span class="num">6</span>, <span class="num">7</span>.
+           <span class="lvl">88</span>  <span class="var">WEEKDAY</span>     <span class="kw">VALUE</span> <span class="num">1</span> <span class="kw">THRU</span> <span class="num">5</span>.
+
+       <span class="kw">PROCEDURE DIVISION</span>.
+
+      <span class="com">*&gt; ---- Demonstrating SECTIONs grouping paragraphs ----</span>
+       MAIN-LOGIC <span class="kw">SECTION</span>.
+       <span class="var">0000-MAIN</span>.
+           <span class="kw">DISPLAY</span> <span class="str">"=== M03P02 - Sections & Levels ==="</span>
+           <span class="kw">PERFORM</span> <span class="num">1000</span>-PRINT-CUSTOMER
+           <span class="kw">PERFORM</span> <span class="num">2000</span>-CHECK-DAY
+           <span class="kw">GOBACK</span>.
+
+       UTILITY-PARAGRAPHS <span class="kw">SECTION</span>.
+       <span class="num">1000</span>-PRINT-CUSTOMER.
+           <span class="kw">DISPLAY</span> <span class="str">"Customer ID  : "</span> <span class="var">WS-CUST-ID</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Customer Name: "</span> <span class="var">WS-CUST-NAME</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Tier         : "</span> <span class="var">WS-CUST-TIER</span>.
+
+       <span class="num">2000</span>-CHECK-DAY.
+           <span class="kw">IF</span> <span class="var">WEEKDAY</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Day code "</span> <span class="var">WS-DAY-CODE</span> <span class="str">" is a weekday"</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> <span class="var">WEEKEND</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Day code "</span> <span class="var">WS-DAY-CODE</span> <span class="str">" is a weekend"</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="kw">END PROGRAM</span> M03P02-SECTIONS.</pre>
+  </div>
+
+  <!-- Cumulative Program -->
+  <h3>🏆 Cumulative Program: M03C01_REPORT.cbl</h3>
+  <p>This is where it gets serious. Combines <strong>everything from Modules 1, 2, and 3</strong>: all four divisions, SPECIAL-NAMES, group items, 88-level condition names, figurative constants, ALL keyword, hex literals, mixed comment styles, paragraphs AND sections.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">📄 M03C01_REPORT.cbl</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 03 - The Four Divisions (CUMULATIVE)</span>
+      <span class="com">*&gt; Program: M03C01_REPORT</span>
+      <span class="com">*&gt; Purpose: Customer tier report - demonstrates all 4 divs,</span>
+      <span class="com">*&gt;          all sections, levels 77/01/88, sections in</span>
+      <span class="com">*&gt;          Procedure, figurative constants, group items.</span>
+      <span class="com">*&gt; Cumul. : Combines Modules 1 + 2 + 3:</span>
+      <span class="com">*&gt;          M1: Identification, group items</span>
+      <span class="com">*&gt;          M2: Figurative constants, ALL, mixed comments</span>
+      <span class="com">*&gt;          M3: All 4 divisions, sections, 88-level, sect.</span>
+      <span class="com">*&gt;              in Procedure Division</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>.    M03C01-REPORT.
+       <span class="kw">AUTHOR</span>.        SENIOR-DEV.
+       <span class="kw">DATE-WRITTEN</span>.  2026-05-05.
+
+       <span class="kw">ENVIRONMENT DIVISION</span>.
+       <span class="kw">CONFIGURATION SECTION</span>.
+       <span class="kw">SPECIAL-NAMES</span>.
+           <span class="kw">DECIMAL-POINT IS PERIOD</span>.
+
+       <span class="kw">DATA DIVISION</span>.
+       <span class="kw">WORKING-STORAGE SECTION</span>.
+
+      <span class="com">*&gt; ---- Banner lines using ALL figurative (M2) ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-EQ-LINE</span>      <span class="kw">PIC</span> X(<span class="num">55</span>) <span class="kw">VALUE</span> <span class="kw">ALL</span> <span class="str">"="</span>.
+       <span class="lvl">01</span>  <span class="var">WS-DASH-LINE</span>    <span class="kw">PIC</span> X(<span class="num">55</span>) <span class="kw">VALUE</span> <span class="kw">ALL</span> <span class="str">"-"</span>.
+
+      <span class="com">*&gt; ---- Title (alphanumeric literal) ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-TITLE</span>        <span class="kw">PIC</span> X(<span class="num">55</span>)
+           <span class="kw">VALUE</span> <span class="str">"   CUSTOMER TIER REPORT - M03 CUMULATIVE"</span>.
+
+      <span class="com">*&gt; ---- Counters (level 77 - M3 concept) ----</span>
+       <span class="lvl">77</span>  <span class="var">WS-PREMIUM-COUNT</span>  <span class="kw">PIC</span> 9(<span class="num">3</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="lvl">77</span>  <span class="var">WS-STANDARD-COUNT</span> <span class="kw">PIC</span> 9(<span class="num">3</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="lvl">77</span>  <span class="var">WS-BASIC-COUNT</span>    <span class="kw">PIC</span> 9(<span class="num">3</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+
+      <span class="com">*&gt; ---- Customer records (group items - M1) ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-CUST-1</span>.
+           <span class="lvl">05</span>  <span class="var">C1-ID</span>      <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="num">10001</span>.
+           <span class="lvl">05</span>  <span class="var">C1-NAME</span>    <span class="kw">PIC</span> X(<span class="num">20</span>) <span class="kw">VALUE</span> <span class="str">"Ada Lovelace"</span>.
+           <span class="lvl">05</span>  <span class="var">C1-TIER</span>    <span class="kw">PIC</span> X     <span class="kw">VALUE</span> <span class="str">"P"</span>.
+
+       <span class="lvl">01</span>  <span class="var">WS-CUST-2</span>.
+           <span class="lvl">05</span>  <span class="var">C2-ID</span>      <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="num">10002</span>.
+           <span class="lvl">05</span>  <span class="var">C2-NAME</span>    <span class="kw">PIC</span> X(<span class="num">20</span>) <span class="kw">VALUE</span> <span class="str">"Alan Turing"</span>.
+           <span class="lvl">05</span>  <span class="var">C2-TIER</span>    <span class="kw">PIC</span> X     <span class="kw">VALUE</span> <span class="str">"S"</span>.
+
+       <span class="lvl">01</span>  <span class="var">WS-CUST-3</span>.
+           <span class="lvl">05</span>  <span class="var">C3-ID</span>      <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="num">10003</span>.
+           <span class="lvl">05</span>  <span class="var">C3-NAME</span>    <span class="kw">PIC</span> X(<span class="num">20</span>) <span class="kw">VALUE</span> <span class="str">"Grace Hopper"</span>.
+           <span class="lvl">05</span>  <span class="var">C3-TIER</span>    <span class="kw">PIC</span> X     <span class="kw">VALUE</span> <span class="str">"P"</span>.
+
+       <span class="lvl">01</span>  <span class="var">WS-CUST-4</span>.
+           <span class="lvl">05</span>  <span class="var">C4-ID</span>      <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="num">10004</span>.
+           <span class="lvl">05</span>  <span class="var">C4-NAME</span>    <span class="kw">PIC</span> X(<span class="num">20</span>) <span class="kw">VALUE</span> <span class="str">"Linus Torvalds"</span>.
+           <span class="lvl">05</span>  <span class="var">C4-TIER</span>    <span class="kw">PIC</span> X     <span class="kw">VALUE</span> <span class="str">"B"</span>.
+
+      <span class="com">*&gt; ---- Tier classifier (88-level - M3 concept) ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-CURRENT-TIER</span>  <span class="kw">PIC</span> X.
+           <span class="lvl">88</span>  <span class="var">IS-PREMIUM</span>   <span class="kw">VALUE</span> <span class="str">"P"</span>.
+           <span class="lvl">88</span>  <span class="var">IS-STANDARD</span>  <span class="kw">VALUE</span> <span class="str">"S"</span>.
+           <span class="lvl">88</span>  <span class="var">IS-BASIC</span>     <span class="kw">VALUE</span> <span class="str">"B"</span>.
+
+       <span class="kw">PROCEDURE DIVISION</span>.
+
+      <span class="com">*&gt; ==== SECTION grouping in Procedure Div (M3 concept) ====</span>
+       MAIN-CONTROL <span class="kw">SECTION</span>.
+       <span class="var">0000-DRIVER</span>.
+           <span class="kw">PERFORM</span> <span class="num">1000</span>-PRINT-HEADER
+           <span class="kw">PERFORM</span> <span class="num">2000</span>-PROCESS-CUSTOMERS
+           <span class="kw">PERFORM</span> <span class="num">3000</span>-PRINT-SUMMARY
+           <span class="kw">GOBACK</span>.
+
+       PRESENTATION-LOGIC <span class="kw">SECTION</span>.
+       <span class="num">1000</span>-PRINT-HEADER.
+           <span class="kw">DISPLAY</span> <span class="var">WS-EQ-LINE</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-TITLE</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-EQ-LINE</span>
+           <span class="kw">DISPLAY</span> <span class="str">" "</span>
+           <span class="kw">DISPLAY</span> <span class="str">"  ID    Name                 Tier"</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-DASH-LINE</span>.
+
+       PROCESSING-LOGIC <span class="kw">SECTION</span>.
+       <span class="num">2000</span>-PROCESS-CUSTOMERS.
+      <span class="com">*&gt;     Process each of our 4 customers in turn</span>
+           <span class="kw">DISPLAY</span> <span class="str">"  "</span> <span class="var">C1-ID</span> <span class="str">"  "</span> <span class="var">C1-NAME</span> <span class="str">"  "</span> <span class="var">C1-TIER</span>
+           <span class="kw">MOVE</span> <span class="var">C1-TIER</span> <span class="kw">TO</span> <span class="var">WS-CURRENT-TIER</span>
+           <span class="kw">PERFORM</span> <span class="num">2100</span>-CLASSIFY-TIER
+
+           <span class="kw">DISPLAY</span> <span class="str">"  "</span> <span class="var">C2-ID</span> <span class="str">"  "</span> <span class="var">C2-NAME</span> <span class="str">"  "</span> <span class="var">C2-TIER</span>
+           <span class="kw">MOVE</span> <span class="var">C2-TIER</span> <span class="kw">TO</span> <span class="var">WS-CURRENT-TIER</span>
+           <span class="kw">PERFORM</span> <span class="num">2100</span>-CLASSIFY-TIER
+
+           <span class="kw">DISPLAY</span> <span class="str">"  "</span> <span class="var">C3-ID</span> <span class="str">"  "</span> <span class="var">C3-NAME</span> <span class="str">"  "</span> <span class="var">C3-TIER</span>
+           <span class="kw">MOVE</span> <span class="var">C3-TIER</span> <span class="kw">TO</span> <span class="var">WS-CURRENT-TIER</span>
+           <span class="kw">PERFORM</span> <span class="num">2100</span>-CLASSIFY-TIER
+
+           <span class="kw">DISPLAY</span> <span class="str">"  "</span> <span class="var">C4-ID</span> <span class="str">"  "</span> <span class="var">C4-NAME</span> <span class="str">"  "</span> <span class="var">C4-TIER</span>
+           <span class="kw">MOVE</span> <span class="var">C4-TIER</span> <span class="kw">TO</span> <span class="var">WS-CURRENT-TIER</span>
+           <span class="kw">PERFORM</span> <span class="num">2100</span>-CLASSIFY-TIER.
+
+       <span class="num">2100</span>-CLASSIFY-TIER.
+      <span class="com">*&gt;     Use 88-level condition names (M3 concept!)</span>
+           <span class="kw">IF</span> <span class="var">IS-PREMIUM</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> <span class="var">WS-PREMIUM-COUNT</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> <span class="var">IS-STANDARD</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> <span class="var">WS-STANDARD-COUNT</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> <span class="var">IS-BASIC</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> <span class="var">WS-BASIC-COUNT</span>
+           <span class="kw">END-IF</span>.
+
+       SUMMARY-LOGIC <span class="kw">SECTION</span>.
+       <span class="num">3000</span>-PRINT-SUMMARY.
+           <span class="kw">DISPLAY</span> <span class="var">WS-DASH-LINE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"  Premium customers : "</span> <span class="var">WS-PREMIUM-COUNT</span>
+           <span class="kw">DISPLAY</span> <span class="str">"  Standard customers: "</span> <span class="var">WS-STANDARD-COUNT</span>
+           <span class="kw">DISPLAY</span> <span class="str">"  Basic customers   : "</span> <span class="var">WS-BASIC-COUNT</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-EQ-LINE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"  M3 cumulative demo complete."</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-EQ-LINE</span>.
+
+       <span class="kw">END PROGRAM</span> M03C01-REPORT.</pre>
+  </div>
+
+  <h3>🖥️ Verified Output</h3>
+  <p>All 3 programs compile and run cleanly with GnuCOBOL 3.1.2. The Customer Tier Report output:</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M03C01_REPORT OUTPUT</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>=======================================================
+   CUSTOMER TIER REPORT - M03 CUMULATIVE
+=======================================================
+ 
+  ID    Name                 Tier
+-------------------------------------------------------
+  10001  Ada Lovelace          P
+  10002  Alan Turing           S
+  10003  Grace Hopper          P
+  10004  Linus Torvalds        B
+-------------------------------------------------------
+  Premium customers : 002
+  Standard customers: 001
+  Basic customers   : 001
+=======================================================
+  M3 cumulative demo complete.
+=======================================================</pre>
+  </div>
+</section>
+
+<!-- ============= 7. INTERVIEW QUESTIONS ============= -->
+<section class="reveal" id="interview">
+  <span class="section-tag">// 7. INTERVIEW DRILL</span>
+  <h2>Module 3 <span class="highlight">Interview Questions</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q1. Which divisions are mandatory?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Only IDENTIFICATION (with PROGRAM-ID) and PROCEDURE divisions are mandatory in standard COBOL. ENVIRONMENT and DATA are optional. Most candidates wrongly say all four.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q2. WORKING-STORAGE vs LOCAL-STORAGE?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Working-Storage is allocated once and persists across CALLs (unless CANCEL'd or program is INITIAL). Local-Storage is allocated and re-initialized on every entry. Critical for recursion.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q3. What is LINKAGE SECTION?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Describes data passed in from a calling program. NO storage is allocated — these are memory aliases for the caller's data. Listed in PROCEDURE DIVISION USING clause.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>Q4. What is FD vs SD?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> FD = File Description (regular files). SD = Sort Description (work files used by SORT/MERGE). Both describe record layout in FILE SECTION.</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>Q5. SECTION vs PARAGRAPH in Procedure?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Paragraph = single named block. Section = group of paragraphs. <code class="inline">PERFORM section-name</code> runs all paragraphs in that section. Sections required for SORT INPUT/OUTPUT PROCEDURE and DECLARATIVES.</p>
+    </div>
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>Q6. What is SPECIAL-NAMES used for?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Inside CONFIGURATION SECTION. Defines: currency sign (CURRENCY SIGN IS), decimal point convention (DECIMAL-POINT IS COMMA for European), custom CLASSes, alternate ALPHABET for collating sequences, device aliases.</p>
+    </div>
+    <div class="card" style="--accent: #ff66b3;">
+      <h4>Q7. What goes inside FILE-CONTROL?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> SELECT statements that map internal file names to external DDnames/datasets. Each SELECT specifies ASSIGN, ORGANIZATION, ACCESS MODE, RECORD KEY (for indexed), FILE STATUS.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q8. What is DECLARATIVES?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Special block at the very start of Procedure Division. Contains USE statements that fire automatically on file errors or exceptions. Old-school error handling — modern code uses FILE STATUS checks instead.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 8. SUMMARY ============= -->
+<section class="reveal" id="summary">
+  <span class="section-tag">// 8. MODULE SUMMARY</span>
+  <h2>What You <span class="highlight">Locked In</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>🆔 Identification</h4>
+      <p>Mandatory. Only PROGRAM-ID required. Others (AUTHOR, DATE-WRITTEN, SECURITY) are documentation. PROGRAM-ID becomes the load module name on z/OS.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>🌍 Environment</h4>
+      <p>Optional. Two sections: CONFIGURATION (computer, SPECIAL-NAMES) and INPUT-OUTPUT (FILE-CONTROL with SELECT statements).</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>📦 Data</h4>
+      <p>Optional. Four sections: FILE (FD entries), WORKING-STORAGE (program vars), LOCAL-STORAGE (per-call vars), LINKAGE (caller's vars, no storage).</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>⚙️ Procedure</h4>
+      <p>Mandatory. Optional DECLARATIVES + paragraphs (or sections grouping paragraphs). Use GOBACK to end. END PROGRAM marks end-of-source.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Coming up — Module 04:</strong> Data Declaration & Level Numbers. We'll dive into the level number system (01, 02-49, 66, 77, 88), data item attributes (PIC, USAGE, VALUE, JUST), group vs elementary items, and the GLOBAL clause. The foundation for understanding ANY COBOL data structure.
+  </div>
+</section>
+
+<div style="max-width:1100px; margin:0 auto; padding: 0 2rem;">
+  <div class="module-nav">
+    <a href="module-02-structure.html">
+      <span class="nav-label">← Previous</span>
+      <span class="nav-title">Module 02: Coding Sheet</span>
+    </a>
+    <a href="module-04-data.html" class="next">
+      <span class="nav-label">Next →</span>
+      <span class="nav-title">Module 04: Data Declaration</span>
+    </a>
+  </div>
+</div>
+
+<footer>
+  <p>🎯 Module 03 complete · Mainframe Mastery · Senior Track</p>
+</footer>
+
+<script src="../js/main.js"></script>
+</body>
+</html>

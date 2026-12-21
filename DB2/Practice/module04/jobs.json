@@ -1,0 +1,377 @@
+{
+  "execution": "schema",
+  "jobs": [
+    {
+      "id": "DB04L01",
+      "filename": "DB04L01_ACCOUNT.sql",
+      "title": "Give the account master an enforceable key",
+      "purpose": "Create an independent account snapshot and load all three opening master rows. Read the column definitions and the named key and balance rules, then compare the stored rows with the source master.",
+      "decimal_columns": [
+        "OPENING_BALANCE"
+      ],
+      "expected": "Three accounts in ID order with opening balances 1000.00, 500.00 and 0.00. Their combined opening balance is 1500.00.",
+      "output_file": "expected-account.txt",
+      "preparation": [
+        "Use a fresh training schema or provision fresh module-specific table names consistently. Resolve the shared BANK_* names to the training fixture and treat those tables as read-only.",
+        "Check that M04_ACCOUNT is new, that the training ID can create and populate the practice object and that it has SELECT authority on BANK_ACCOUNT. Determine the expected result from the fixture before running."
+      ],
+      "observations": [
+        "Distinguish successful table creation and INSERT diagnostics from the three-row result of the final SELECT.",
+        "Account 30003 demonstrates that exactly 0.00 passes the nonnegative opening snapshot rule. The deposit or withdrawal amount has a different business rule.",
+        "Compare character IDs, names and amounts with the original master. A CREATE TABLE collision on rerun means the first object's existence must be checked."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the definition of the new private M04_ACCOUNT table, with one row per account."
+        },
+        {
+          "line": 2,
+          "text": "Preserve the five-character account identifier and require a value."
+        },
+        {
+          "line": 3,
+          "text": "Store a varying-length display name of up to twenty characters and require a value."
+        },
+        {
+          "line": 4,
+          "text": "Store opening dollars with precision nine and scale two, and require an amount."
+        },
+        {
+          "line": 5,
+          "text": "Name the primary-key constraint M04A_PK and enforce a unique account ID per row."
+        },
+        {
+          "line": 6,
+          "text": "Name the M04A_BAL constraint and allow opening balances of zero and above in this teaching table."
+        },
+        {
+          "line": 7,
+          "text": "Close and terminate the CREATE TABLE statement. At this point it defines an empty table."
+        },
+        {
+          "line": 8,
+          "text": "Name the three receiving columns explicitly in their result order."
+        },
+        {
+          "line": 9,
+          "text": "Select the values for those three columns in exactly the same positional order."
+        },
+        {
+          "line": 10,
+          "text": "Read the three original accounts from BANK_ACCOUNT to complete the insert."
+        },
+        {
+          "line": 11,
+          "text": "Project the three columns from the loaded private object for a content check."
+        },
+        {
+          "line": 12,
+          "text": "Verify the result from M04_ACCOUNT, the target of the insert."
+        },
+        {
+          "line": 13,
+          "text": "Order the reported rows by their character key and end the lab."
+        }
+      ]
+    },
+    {
+      "id": "DB04L02",
+      "filename": "DB04L02_REVIEW.sql",
+      "title": "Use a nullable foreign key without losing raw evidence",
+      "purpose": "Define a small reference table of the fixture operation codes and a review table that can preserve an unknown raw code. Compare the confirmed code, the descriptive look-up and the default review state.",
+      "decimal_columns": [],
+      "expected": "Three lines in source order. Line 5 resolves T to TRANSFER and line 12 resolves D to DEPOSIT. Line 10 keeps raw X, has NULL in KNOWN_OP and OP_NAME, and remains visible. All three new rows have REVIEW_STATE N.",
+      "output_file": "expected-review.txt",
+      "preparation": [
+        "Use a fresh training schema or provision fresh module-specific table names consistently. Resolve the shared BANK_* names to the training fixture and treat those tables as read-only.",
+        "Use new M04_OPERATION and M04_REVIEW names in the selected training schema. Verify that the approved account can create both tables and the foreign key, and insert the reference rows before loading the dependent rows."
+      ],
+      "observations": [
+        "Line 10 preserves the X in RAW_OP while the validated FK column and its joined label are null.",
+        "Line 5 is a known operation with an unknown destination. Line 12 has a known operation and a malformed amount. Neither property makes the full transaction acceptable.",
+        "Review state N comes from the omitted target column's default. This local workflow flag is separate from the capstone's accepted and rejected outcomes."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the reference table for one row per recognized banking operation."
+        },
+        {
+          "line": 2,
+          "text": "Store the one-character operation code, which must have a value."
+        },
+        {
+          "line": 3,
+          "text": "Store the required display label with enough length for WITHDRAWAL."
+        },
+        {
+          "line": 4,
+          "text": "Name the primary key and prevent duplicate operation codes."
+        },
+        {
+          "line": 5,
+          "text": "Name an alternate unique key so each nonnull operation label identifies at most one reference row."
+        },
+        {
+          "line": 6,
+          "text": "Complete the definition before loading the parent rows."
+        },
+        {
+          "line": 7,
+          "text": "Load the deposit code from the banking operation vocabulary."
+        },
+        {
+          "line": 8,
+          "text": "Load the transfer code."
+        },
+        {
+          "line": 9,
+          "text": "Load the withdrawal code and finish populating the reference table."
+        },
+        {
+          "line": 10,
+          "text": "Start a dependent review table at the original source-line grain."
+        },
+        {
+          "line": 11,
+          "text": "Require the captured one-based physical source position."
+        },
+        {
+          "line": 12,
+          "text": "Preserve the incoming operation byte even when its value is unknown to the reference."
+        },
+        {
+          "line": 13,
+          "text": "Allow null in the confirmed code field when the raw operation cannot be mapped."
+        },
+        {
+          "line": 14,
+          "text": "Give omitted review states the value N for new and require a nonnull stored state."
+        },
+        {
+          "line": 15,
+          "text": "Use source position as the review row's primary key."
+        },
+        {
+          "line": 16,
+          "text": "Name the foreign key on KNOWN_OP, the confirmed code rather than the raw byte."
+        },
+        {
+          "line": 17,
+          "text": "Point the foreign key to the primary reference code. A nonnull confirmed code must have a matching parent row."
+        },
+        {
+          "line": 18,
+          "text": "Limit the private workflow state to N for new or R for reviewed."
+        },
+        {
+          "line": 19,
+          "text": "Close the definition of the child table."
+        },
+        {
+          "line": 20,
+          "text": "Name three loaded columns and omit REVIEW_STATE so the default applies."
+        },
+        {
+          "line": 21,
+          "text": "Select the source position and raw byte with the confirmed code from the look-up."
+        },
+        {
+          "line": 22,
+          "text": "Use the original BANK_TXN input rows as the source of evidence."
+        },
+        {
+          "line": 23,
+          "text": "Preserve selected input rows even when their raw codes have no reference match. The unmatched code projects as SQL null."
+        },
+        {
+          "line": 24,
+          "text": "Choose one transfer, the unknown operation and the malformed-amount deposit for this focused demonstration."
+        },
+        {
+          "line": 25,
+          "text": "Return the stored source identity, both operation fields, the related label and the defaulted state."
+        },
+        {
+          "line": 26,
+          "text": "Read the three rows from the review table just populated."
+        },
+        {
+          "line": 27,
+          "text": "Keep each review row even if no parent label can be joined to it."
+        },
+        {
+          "line": 28,
+          "text": "Make the display order deterministic by ordering on each row's source position."
+        }
+      ]
+    },
+    {
+      "id": "DB04L03",
+      "filename": "DB04L03_ACCEPTED.sql",
+      "title": "Define a constrained snapshot of accepted input",
+      "purpose": "Use the held run's saved decisions to select the four accepted events. Load their source identities and values into a table with primary and alternate keys, two account foreign keys and rules for amount and transaction shape.",
+      "decimal_columns": [
+        "AMOUNT"
+      ],
+      "expected": "Four rows at original source positions 1, 2, 3 and 11. Only the transfer on line 1 has a destination. Both occurrences of rejected transaction 00000008 remain solely in the shared input and outcome evidence.",
+      "output_file": "expected-accepted.txt",
+      "preparation": [
+        "Use a fresh training schema or provision fresh module-specific table names consistently. Resolve the shared BANK_* names to the training fixture and treat those tables as read-only.",
+        "Use new M04_POST_ACCOUNT and M04_ACCEPTED names. Check the expected accepted positions in BANK_OUTCOME and keep the account parent setup before the dependent load."
+      ],
+      "observations": [
+        "The result confirms the key and row-shape contract for selected accepted transactions. The INSERT source selects decisions already recorded by COBOL.",
+        "Source lines 8 and 9 both keep transaction ID 00000008 in BANK_TXN. No uniqueness rule in M04_ACCEPTED changes this input.",
+        "The four rows describe transfers, deposits and withdrawals with their original amounts. The lab does not update a balance or release the held batch."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Create a narrow parent-reference table for the cumulative lab."
+        },
+        {
+          "line": 2,
+          "text": "Store the original identifiers as required character values."
+        },
+        {
+          "line": 3,
+          "text": "Give the reference a primary key so either account role can use it as a target."
+        },
+        {
+          "line": 4,
+          "text": "Finish creating the parent before loading its values."
+        },
+        {
+          "line": 5,
+          "text": "Declare the one receiving account column."
+        },
+        {
+          "line": 6,
+          "text": "Copy all three IDs from the original read-only master."
+        },
+        {
+          "line": 7,
+          "text": "Start the constrained table for the held batch's accepted projection."
+        },
+        {
+          "line": 8,
+          "text": "Require the original physical line position for tracing to source."
+        },
+        {
+          "line": 9,
+          "text": "Require the eight-character transaction ID, including leading zeros."
+        },
+        {
+          "line": 10,
+          "text": "Require the operation code needed for the row-shape rule."
+        },
+        {
+          "line": 11,
+          "text": "Require the originating account as a character identifier."
+        },
+        {
+          "line": 12,
+          "text": "Allow a null destination for operations with no destination."
+        },
+        {
+          "line": 13,
+          "text": "Store a required exact amount at two decimal places."
+        },
+        {
+          "line": 14,
+          "text": "Label the physical source-line primary key. Each line can appear once in this projection."
+        },
+        {
+          "line": 15,
+          "text": "Enforce a second candidate key on transaction ID within this one-batch table."
+        },
+        {
+          "line": 16,
+          "text": "Define the mandatory origin's foreign key."
+        },
+        {
+          "line": 17,
+          "text": "Point origin IDs at the private account parent table."
+        },
+        {
+          "line": 18,
+          "text": "Define an independent foreign key for a supplied destination."
+        },
+        {
+          "line": 19,
+          "text": "Point any nonnull destination IDs at the same account parent table."
+        },
+        {
+          "line": 20,
+          "text": "Require a positive amount, with the column's NOT NULL covering the unknown value case."
+        },
+        {
+          "line": 21,
+          "text": "Begin the named check that couples an operation with its allowed account shape."
+        },
+        {
+          "line": 22,
+          "text": "For a transfer, require a nonnull destination so the comparison can validate it."
+        },
+        {
+          "line": 23,
+          "text": "Require different origin and destination IDs on the transfer branch."
+        },
+        {
+          "line": 24,
+          "text": "For deposits and withdrawals, require a null destination. Other operation codes satisfy neither branch."
+        },
+        {
+          "line": 25,
+          "text": "Close the table check constraint."
+        },
+        {
+          "line": 26,
+          "text": "Finish the constrained target definition."
+        },
+        {
+          "line": 27,
+          "text": "Begin the insert into the accepted projection table."
+        },
+        {
+          "line": 28,
+          "text": "Enumerate all six receiving columns in order."
+        },
+        {
+          "line": 29,
+          "text": "Project the first four corresponding transaction values, starting with the traceable line position."
+        },
+        {
+          "line": 30,
+          "text": "Project destination and amount into their named target columns last."
+        },
+        {
+          "line": 31,
+          "text": "Use the complete original transaction fixture as the input stream."
+        },
+        {
+          "line": 32,
+          "text": "Match recorded outcomes by source line, preserving the distinction between duplicate business IDs."
+        },
+        {
+          "line": 33,
+          "text": "Use the accepted outcome code from the COBOL run to determine which rows to load."
+        },
+        {
+          "line": 34,
+          "text": "Project the stored constrained values for the final evidence table."
+        },
+        {
+          "line": 35,
+          "text": "Read the accepted snapshot created by this lab."
+        },
+        {
+          "line": 36,
+          "text": "Restore arrival sequence for the four accepted source records and end the script."
+        }
+      ]
+    }
+  ]
+}

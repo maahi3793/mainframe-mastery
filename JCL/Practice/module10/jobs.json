@@ -1,0 +1,357 @@
+{
+  "jobs": [
+    {
+      "id": "J10P01",
+      "filename": "J10P01_COND.jcl",
+      "member": "J10P01",
+      "title": "Read COND as a bypass test",
+      "purpose": "Compare the same earlier code against a boundary and an equality test. Trace the kept path in SYSUT2 and prove that a bypassed step never produced a normal return code.",
+      "expected": "On a normal target run, START0 returns 0000 and WARN returns 0004. The literal 4 is not less than WARN's 4, so BOUND executes and normally returns 0000. Its SYSUT2 matches expected-cond-text.txt. The equality test bypasses STRICT. FINISH executes after the one-step bypass and normally returns 0000.",
+      "preparation": [
+        "Use an authorized z/OS training job and replace the literal ACCT placeholder and MSGCLASS as required. Confirm IDCAMS, IEBGENER and IEFBR14 are available under their standard names.",
+        "The lab writes to spool only. Keep source at most 71 columns and preserve the in-stream control record and delimiter."
+      ],
+      "observations": [
+        "Locate WARN's actual condition code and SYSPRINT. Then identify BOUND, STRICT and FINISH in step messages. A zero on FINISH does not provide a zero for STRICT.",
+        "Compare BOUND SYSUT2 with the expected three visible records. Use step-qualified spool identifiers when examining streams."
+      ],
+      "output_file": "expected-cond-text.txt",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start J10COND with the site accounting placeholder and a job label. The trailing comma continues the JOB parameters."
+        },
+        {
+          "line": 2,
+          "text": "Request detailed statement and allocation messages where the installation allows them."
+        },
+        {
+          "line": 3,
+          "text": "Identify the site values to review before submitting."
+        },
+        {
+          "line": 4,
+          "text": "Run a baseline step that is expected to return zero. Set no job-level COND."
+        },
+        {
+          "line": 5,
+          "text": "Start Access Method Services to supply the controlled normal condition code."
+        },
+        {
+          "line": 6,
+          "text": "Send WARN's IDCAMS messages to the job's message output class."
+        },
+        {
+          "line": 7,
+          "text": "Open the IDCAMS control input as in-stream data."
+        },
+        {
+          "line": 8,
+          "text": "Set the utility's maximum condition code to four. A successful SET simulation yields normal completion with condition code 4."
+        },
+        {
+          "line": 9,
+          "text": "Close WARN's control input. This delimiter is not an IDCAMS command."
+        },
+        {
+          "line": 10,
+          "text": "Test whether literal 4 is less than WARN's return code. With WARN=4 the test is false, so BOUND copies the fixture."
+        },
+        {
+          "line": 11,
+          "text": "Route BOUND's own utility messages to spool."
+        },
+        {
+          "line": 12,
+          "text": "Open BOUND's input as a separate in-stream data set."
+        },
+        {
+          "line": 13,
+          "text": "Supply the header row of the visible report."
+        },
+        {
+          "line": 14,
+          "text": "Supply a fixed label for this run's boundary demonstration. JCL does not interpolate the RC into this row."
+        },
+        {
+          "line": 15,
+          "text": "Supply a trace marker that appears on SYSUT2 only when BOUND copies this payload successfully."
+        },
+        {
+          "line": 16,
+          "text": "End BOUND's input records."
+        },
+        {
+          "line": 17,
+          "text": "Route BOUND's copied text to its own SYSUT2 spool data set."
+        },
+        {
+          "line": 18,
+          "text": "Give IEBGENER an empty control stream for an unedited copy."
+        },
+        {
+          "line": 19,
+          "text": "Bypass STRICT if literal 4 equals WARN's return code. The normal run satisfies that comparison."
+        },
+        {
+          "line": 20,
+          "text": "Run an independent final step to show that bypassing one EXEC leaves later steps eligible."
+        },
+        {
+          "line": 21,
+          "text": "End the job with a null JCL statement."
+        }
+      ]
+    },
+    {
+      "id": "J10P02",
+      "filename": "J10P02_BRANCH.jcl",
+      "member": "J10P02",
+      "title": "Choose the ELSE path after a normal RC 8",
+      "purpose": "Make a two-way choice on a named prior return code, then compare how EVEN and ONLY react to the same normal nonzero completion.",
+      "expected": "On a normal target run, CHECK returns 0008. APPROVE is bypassed and REVIEW runs. REVIEW SYSUT2 matches expected-branch-text.txt. FAILONLY is bypassed because no preceding step abended. ALWAYS is eligible and normally returns 0000. No abend is deliberately generated.",
+      "preparation": [
+        "Replace site JOB values and verify the training system supplies IDCAMS, IEBGENER and IEFBR14. The lab requires no disk data sets.",
+        "Keep the in-stream literals as supplied for a direct comparison. An approved practice variation that changes the code needs a separate expected trace."
+      ],
+      "observations": [
+        "Find CHECK's real step code and verify REVIEW's presence and APPROVE's absence from the executed steps. Use the step results to explain why the ELSE body ran.",
+        "Confirm FAILONLY was bypassed and ALWAYS completed. A missing spool data set alone is weaker evidence of bypass than the JES step disposition."
+      ],
+      "output_file": "expected-branch-text.txt",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start J10IF and continue its JOB operands on the next record."
+        },
+        {
+          "line": 2,
+          "text": "Request statement and allocation detail for the condition trace."
+        },
+        {
+          "line": 3,
+          "text": "Record that the lab uses normal program completion with a nonzero code."
+        },
+        {
+          "line": 4,
+          "text": "Invoke the utility in CHECK to produce the controlled test result."
+        },
+        {
+          "line": 5,
+          "text": "Give CHECK its own spool stream for command diagnostics."
+        },
+        {
+          "line": 6,
+          "text": "Begin IDCAMS's in-stream input."
+        },
+        {
+          "line": 7,
+          "text": "Set the final normal condition code for this utility test to eight."
+        },
+        {
+          "line": 8,
+          "text": "Close the utility's in-stream commands."
+        },
+        {
+          "line": 9,
+          "text": "Evaluate CHECK's normal return code against limit four. Eight is outside this example's THEN criterion."
+        },
+        {
+          "line": 10,
+          "text": "Mark the THEN path with a harmless program that would normally return zero if this branch ran."
+        },
+        {
+          "line": 11,
+          "text": "Switch to the branch selected when CHECK's tested code fails the limit."
+        },
+        {
+          "line": 12,
+          "text": "Invoke the utility in the alternate branch to emit a review message."
+        },
+        {
+          "line": 13,
+          "text": "Retain REVIEW's messages separately from CHECK's SYSPRINT."
+        },
+        {
+          "line": 14,
+          "text": "Open the fixed review trace as in-stream input."
+        },
+        {
+          "line": 15,
+          "text": "Supply the first trace record identifying REVIEW."
+        },
+        {
+          "line": 16,
+          "text": "Supply the second trace record identifying the simulated outcome type."
+        },
+        {
+          "line": 17,
+          "text": "Supply the third trace record explaining the normal-path setup."
+        },
+        {
+          "line": 18,
+          "text": "End the review fixture."
+        },
+        {
+          "line": 19,
+          "text": "Expose the reached branch's payload on REVIEW SYSUT2."
+        },
+        {
+          "line": 20,
+          "text": "Supply no IEBGENER editing instructions."
+        },
+        {
+          "line": 21,
+          "text": "Close DECIDE before reaching the two separate abend-policy examples."
+        },
+        {
+          "line": 22,
+          "text": "Make the step eligible only after a preceding step abends. A normal RC of eight does not satisfy that rule."
+        },
+        {
+          "line": 23,
+          "text": "Allow this marker after normal completion or an otherwise recoverable prior abend, subject to other execution restrictions."
+        },
+        {
+          "line": 24,
+          "text": "End the job with a null statement."
+        }
+      ]
+    },
+    {
+      "id": "J10C01",
+      "filename": "J10C01_BANKHOLD.jcl",
+      "member": "J10C01",
+      "title": "Route the simulated banking proposal to hold",
+      "purpose": "Distinguish a clean proposal candidate, an expected business hold and another normal outcome with nested branches. Keep the release decision outside the laboratory job.",
+      "expected": "On a normal target run, BANKSIM returns 0004. ELIGIBLE and STOPPATH are bypassed. HOLD executes and normally returns zero. Its SYSUT2 matches expected-bankhold-text.txt. ENDMARK executes after both ENDIF records. This run produces a policy marker and has no account data, proposal file or ledger update.",
+      "preparation": [
+        "Use an authorized training system and a site-correct job card. Keep the job spool-only and the lab's IDCAMS, IEBGENER and IEFBR14 names unchanged unless the site requires an approved equivalent.",
+        "Read COBOL Module 15's capstone and its expected fixture result before tracing the job. The IDCAMS test stands in for the normal business code only."
+      ],
+      "observations": [
+        "Compare BANKSIM's step code with HOLD's code and SYSUT2. Confirm ELIGIBLE and STOPPATH were bypassed. A successful HOLD marker does not reconcile the fixture or authorize release.",
+        "Save the decision step and its outcome along with the branch and copy evidence. If a scheduler or JES view summarizes the job differently, retain the separately observed per-step code and explain the available summary policy."
+      ],
+      "output_file": "expected-bankhold-text.txt",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the spool-only banking branch demonstration with the site accounting placeholder."
+        },
+        {
+          "line": 2,
+          "text": "Request detailed messages to trace the reached and skipped steps."
+        },
+        {
+          "line": 3,
+          "text": "Identify the lab as a return-code simulation without live inputs."
+        },
+        {
+          "line": 4,
+          "text": "Use IDCAMS in BANKSIM as the return-code producer for a controlled run."
+        },
+        {
+          "line": 5,
+          "text": "Route the IDCAMS messages separately from any branch's payload."
+        },
+        {
+          "line": 6,
+          "text": "Start the in-stream command for BANKSIM."
+        },
+        {
+          "line": 7,
+          "text": "Generate the normal status associated with the held proposal fixture. No banking program is invoked."
+        },
+        {
+          "line": 8,
+          "text": "End the IDCAMS control statement stream."
+        },
+        {
+          "line": 9,
+          "text": "Select a clean-candidate branch only if BANKSIM's normal return code is zero."
+        },
+        {
+          "line": 10,
+          "text": "Mark eligibility for further validation in the zero case. The step has no publication capability."
+        },
+        {
+          "line": 11,
+          "text": "Open the outer alternate clause for the other normal codes in this training trace."
+        },
+        {
+          "line": 12,
+          "text": "Distinguish the expected business hold from other codes inside the outer ELSE."
+        },
+        {
+          "line": 13,
+          "text": "Emit the training hold notice when the inner comparison is true."
+        },
+        {
+          "line": 14,
+          "text": "Give HOLD a diagnostic spool stream."
+        },
+        {
+          "line": 15,
+          "text": "Open the input notice as in-stream data."
+        },
+        {
+          "line": 16,
+          "text": "Supply the simulated status in the first notice row."
+        },
+        {
+          "line": 17,
+          "text": "Copy the two known COBOL fixture input counts as documentation."
+        },
+        {
+          "line": 18,
+          "text": "Copy the known fixture outcomes. HOLD does not compute them."
+        },
+        {
+          "line": 19,
+          "text": "Supply the operator-facing action marker for the held proposal."
+        },
+        {
+          "line": 20,
+          "text": "Supply the final row, which distinguishes routing evidence from release approval."
+        },
+        {
+          "line": 21,
+          "text": "Close the five-record notice input."
+        },
+        {
+          "line": 22,
+          "text": "Expose the notice on HOLD SYSUT2 for comparison and inspection."
+        },
+        {
+          "line": 23,
+          "text": "Request a straight copy with an empty edit-control stream."
+        },
+        {
+          "line": 24,
+          "text": "Open the inner alternate path for a remaining normal outcome, such as 8."
+        },
+        {
+          "line": 25,
+          "text": "Mark a stop path for investigation. The marker itself creates no bank report and issues no release."
+        },
+        {
+          "line": 26,
+          "text": "Close the inner REJECTS decision while still in the outer ELSE."
+        },
+        {
+          "line": 27,
+          "text": "Close the outer CLEAN decision so later steps fall outside both branches."
+        },
+        {
+          "line": 28,
+          "text": "Provide an independent end-of-trace step. Its result does not replace BANKSIM's result."
+        },
+        {
+          "line": 29,
+          "text": "End the job with a null statement."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,947 @@
+{
+  "questions": [
+    {
+      "id": "D01",
+      "role": "developer",
+      "band": "2-4",
+      "topic": "Data representation",
+      "kind": "scenario",
+      "title": "Change numeric storage without breaking the file",
+      "prompt": "A nine-digit DISPLAY amount becomes S9(7)V99 COMP-3. Why do downstream fields shift, and how would you release it?",
+      "answer": [
+        "The old unsigned DISPLAY amount occupies nine bytes; S9(7)V99 COMP-3 has nine digits plus a sign nibble and occupies five bytes on Enterprise COBOL for z/OS. V does not add a stored decimal-point byte. Replacing the field changes subsequent offsets unless the external layout deliberately preserves its size.",
+        "Identify every producer and consumer and decide whether the external record really needs to change. A safer enhancement may retain the original exchange layout and convert internally. If a new layout is required, version it and coordinate compatible builds and data conversion. Test raw record lengths, field boundaries, positive and negative values, and old consumers rather than relying on readable DISPLAY output."
+      ],
+      "followups": [
+        "Would adding FILLER alone make old readers understand the packed value?",
+        "How would you prove a historical file still matches its original layout?"
+      ],
+      "pitfall": "Changing a storage clause in a shared file layout without checking offsets and every consumer.",
+      "provenance": "reported-topic",
+      "source_ids": [
+        "D-R1"
+      ],
+      "reference_ids": [
+        "D-T01"
+      ]
+    },
+    {
+      "id": "D02",
+      "role": "developer",
+      "band": "2-4",
+      "topic": "Control flow",
+      "kind": "code",
+      "title": "Process zero through N table entries",
+      "prompt": "Write a PERFORM loop for a table with a valid count from zero to its capacity; explain TEST AFTER.",
+      "answer": [
+        "Validate the count against the table capacity before referencing any occurrence. An inline PERFORM VARYING index FROM 1 BY 1 UNTIL index > count uses TEST BEFORE by default and therefore processes no elements when count is zero. Keep the operation inside explicit scope terminators.",
+        "TEST AFTER executes the body at least once, so it is unsuitable for this zero-entry case without a separate guard. Test counts zero, one, the maximum, and an invalid value above the maximum. Explain what the loop variable contains on exit and avoid relying on an equality-only exit if the increment can skip that value."
+      ],
+      "followups": [
+        "What happens if the table count is uninitialized?",
+        "How would nested VARYING loops change the bounds checks?"
+      ],
+      "pitfall": "Using TEST AFTER and accessing occurrence one even when no entries exist.",
+      "provenance": "reported-topic",
+      "source_ids": [
+        "D-R1"
+      ],
+      "reference_ids": [
+        "D-T02"
+      ]
+    },
+    {
+      "id": "D03",
+      "role": "developer",
+      "band": "2-4",
+      "topic": "File handling",
+      "kind": "scenario",
+      "title": "Prevent processing the last record twice",
+      "prompt": "Your sequential-file program produces the last customer twice. Show how you would inspect the READ loop and file status handling.",
+      "answer": [
+        "Trace one successful READ and the following end-of-file READ. The record area must only be processed after an operation that actually delivered a valid record; a failed READ does not create a new business record. A priming-read loop or a read-and-process loop can work if this rule is explicit.",
+        "Check OPEN before starting and distinguish normal end-of-file status from other READ failures. Preserve the actual operation and status in diagnostics instead of treating every nonzero value as EOF. Reproduce with empty, one-record, and two-record files, then add a deliberately failing read path to prove that stale data is never posted."
+      ],
+      "followups": [
+        "Would the same loop work with a keyed random READ?",
+        "What would you do if CLOSE reports a failure?"
+      ],
+      "pitfall": "Processing unconditionally after READ, or using the previous successful record after EOF.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T03"
+      ]
+    },
+    {
+      "id": "D04",
+      "role": "developer",
+      "band": "2-4",
+      "topic": "Tables and searching",
+      "kind": "scenario",
+      "title": "Diagnose intermittent SEARCH ALL misses",
+      "prompt": "SEARCH finds an account that SEARCH ALL misses after loading a table. Which ordering and key contracts would you check?",
+      "answer": [
+        "First establish the actual populated count and whether the table is ordered on exactly the declared search keys. SEARCH can inspect entries serially, while SEARCH ALL relies on the required ascending or descending ordering. Defining an ASCENDING KEY does not sort input, and an unsorted tail can make binary-search results unreliable.",
+        "Compare argument and key descriptions, the leading keys in a compound search, and the duplicate-key policy. Search only valid occurrences using the supported table definition. If duplicates exist, a single hit does not identify all matches or guarantee the first. Reproduce missing, first and last keys, empty input, duplicate groups, and intentionally disordered input before calling it a compiler problem."
+      ],
+      "followups": [
+        "What would you do if all duplicate-key rows must be returned?",
+        "How does the key comparison change for alphanumeric keys of different lengths?"
+      ],
+      "pitfall": "Claiming that declaring ASCENDING KEY automatically sorts the table.",
+      "provenance": "reported-topic",
+      "source_ids": [
+        "D-R2"
+      ],
+      "reference_ids": [
+        "D-T04"
+      ]
+    },
+    {
+      "id": "D05",
+      "role": "developer",
+      "band": "2-4",
+      "topic": "Arithmetic and precision",
+      "kind": "scenario",
+      "title": "Reconcile amounts that differ by one paisa",
+      "prompt": "Two implementations produce different tax totals although both use COMP-3. How would you establish the correct calculation?",
+      "answer": [
+        "Start with the business rule: round each line or the final total, at which decimal place, and with which policy. Packed storage alone cannot answer those questions. Retain enough intermediate scale and sufficient integral capacity, then round at the specified receiver boundary.",
+        "Use an independent expected result for positive, negative, half-cent, zero, and maximum inputs. Explain the difference between loss of fractional digits and integral overflow. Use ON SIZE ERROR where the arithmetic contract requires it, with the target runtime configuration verified; it is not a substitute for validating incoming numeric bytes. Never silently replace an overflowed financial result with zero."
+      ],
+      "followups": [
+        "Can a ROUNDED result itself overflow its receiver?",
+        "How would you compare a COBOL calculation with an integer-paise oracle?"
+      ],
+      "pitfall": "Assuming COMP-3 automatically gives the required business rounding policy.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T05"
+      ]
+    },
+    {
+      "id": "D06",
+      "role": "developer",
+      "band": "2-4",
+      "topic": "Strings and validation",
+      "kind": "code",
+      "title": "Mask a variable-length identifier",
+      "prompt": "A report must retain the first four and last four characters of a customer identifier and mask the middle. Handle short and malformed values.",
+      "answer": [
+        "Clarify the input contract and how the actual identifier length is supplied; the declared PIC X size includes padding. Validate that the usable length is inside the buffer. For a length above eight, copy to an output buffer and replace the middle slice, beginning at position five, with mask characters for length minus eight.",
+        "Define an explicit rule for lengths eight or less, such as full masking or rejecting the record. Do not evaluate a zero or negative substring length. Test lengths zero, one, eight, nine, and the maximum, as well as embedded spaces. Keep unmasked input out of ordinary diagnostic messages."
+      ],
+      "followups": [
+        "Would the same positions mean bytes for UTF-8 data items?",
+        "How would you preserve the input buffer for rejection evidence?"
+      ],
+      "pitfall": "Using LENGTH OF a padded field as if it were always the business identifier length.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T06"
+      ]
+    },
+    {
+      "id": "D07",
+      "role": "developer",
+      "band": "2-4",
+      "topic": "Subprogram interfaces",
+      "kind": "scenario",
+      "title": "Stop a helper changing its input request",
+      "prompt": "Program A calls B with a request and a response. B accidentally changes the request. Explain the interface and a suitable return path.",
+      "answer": [
+        "Specify the request and response layouts, order, sizes, usage, and passing modes in a shared contract. BY REFERENCE exposes the caller's storage, so B can change A's argument. BY CONTENT gives B a copy of that argument; use it for an input request when its cost and supported interface are appropriate, while returning the response through a separately documented parameter.",
+        "The callee defines the matching items in LINKAGE and names them in PROCEDURE DIVISION USING. Data names need not be identical, but physical descriptions must agree. Return to the caller with GOBACK in the ordinary COBOL subprogram design, rather than terminating the run unit."
+      ],
+      "followups": [
+        "What happens if the callee describes a longer response than A allocated?",
+        "When would BY VALUE be required by an external ABI?"
+      ],
+      "pitfall": "Assuming similarly named data items make caller and callee layouts compatible.",
+      "provenance": "reported-topic",
+      "source_ids": [
+        "D-R2"
+      ],
+      "reference_ids": [
+        "D-T07",
+        "D-T23"
+      ]
+    },
+    {
+      "id": "D08",
+      "role": "developer",
+      "band": "2-4",
+      "topic": "JCL and program entry",
+      "kind": "scenario",
+      "title": "Pass a business date from JCL",
+      "prompt": "Pass an eight-digit business date using JCL PARM and explain how the COBOL entry point validates it.",
+      "answer": [
+        "For conventional z/OS PARM entry, account for the binary halfword length prefix before the character data in the LINKAGE description and receive the group through PROCEDURE DIVISION USING. Validate the supplied length before reading the date characters, then validate both their digits and calendar meaning.",
+        "Keep this distinct from SYSIN records, environment variables, and parameters to a called subprogram. State the configured maximum accepted length and reject longer data rather than silently truncating it. Test missing, blank, short, long, nonnumeric, and impossible dates. The program should report its effective business date so a rerun cannot accidentally use today's date."
+      ],
+      "followups": [
+        "How would CEE3PR2 change the entry interface?",
+        "Why should a restart normally reuse the original business date?"
+      ],
+      "pitfall": "Defining only PIC X(8) and overlooking the conventional length prefix.",
+      "provenance": "reported-topic",
+      "source_ids": [
+        "D-R1"
+      ],
+      "reference_ids": [
+        "D-T08"
+      ]
+    },
+    {
+      "id": "D09",
+      "role": "developer",
+      "band": "2-4",
+      "topic": "Db2 host variables",
+      "kind": "scenario",
+      "title": "Handle nullable account data safely",
+      "prompt": "A SELECT into a COBOL field fails only for certain customers with SQLCODE -305. What would you change and test?",
+      "answer": [
+        "Identify the selected expression and the output host-variable position from the diagnostic details. A nullable value can be returned from the column or from an expression, including an aggregate over an empty qualifying set. Supply a compatible indicator variable and handle its result before consuming the host field.",
+        "Distinguish NULL from spaces, zero, and no matching row. Check the SQL outcome first; a not-found or failed statement does not authorize reuse of the previous customer's host value. Test a non-null value, a null value, no row, and any defined truncation path. Only apply a default when the business contract explicitly specifies one."
+      ],
+      "followups": [
+        "What would COALESCE change in the business meaning?",
+        "Can a LEFT JOIN introduce a null even for a NOT NULL base column?"
+      ],
+      "pitfall": "Replacing NULL with zero merely to avoid an SQL error.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T09"
+      ]
+    },
+    {
+      "id": "D10",
+      "role": "developer",
+      "band": "2-4",
+      "topic": "Copybooks and builds",
+      "kind": "scenario",
+      "title": "Explain why a copybook edit did not change production",
+      "prompt": "A copybook changed, but the deployed program behaves as before. Explain what must be rebuilt and inspected.",
+      "answer": [
+        "COPY includes source during compilation; it is not a runtime fetch of the current library member. Locate the actual copybook selected by the build's library concatenation and inspect the expanded compiler listing. A shadowed member or an unchanged executable can explain the result.",
+        "Identify all dependent callers, callees, files, and generated artifacts when the layout changes. Rebuild and deploy the compatible set through the project's controlled process, then prove which executable version ran. Test against representative old and new data contracts. A successful compile of one consumer does not establish that every other consumer was rebuilt or that historical records now have the new layout."
+      ],
+      "followups": [
+        "How would you detect two different copybooks with the same member name?",
+        "What does COPY REPLACING change, and when is it applied?"
+      ],
+      "pitfall": "Expecting an existing executable to pick up a source copybook edit at execution time.",
+      "provenance": "reported-topic",
+      "source_ids": [
+        "D-R1"
+      ],
+      "reference_ids": [
+        "D-T10"
+      ]
+    },
+    {
+      "id": "D11",
+      "role": "developer",
+      "band": "5-8",
+      "topic": "File matching",
+      "kind": "code",
+      "title": "Find matching business keys in two large files",
+      "prompt": "Two files cannot fit in memory. Produce common customer keys in COBOL, then explain how duplicate keys alter the design.",
+      "answer": [
+        "Clarify whether the requirement is distinct intersecting keys, one output per matching input row, or every matching pair. Sort both inputs by the same normalized key contract if their ordering is not guaranteed. Use a two-stream comparison: advance the lower key and handle an equal-key group according to the chosen multiplicity rule.",
+        "For a many-to-many join, preserve one matching group while enumerating the other, or choose an external join strategy that supports the required group sizes. Reconcile unmatched and matched counts independently. Test empty inputs, disjoint ranges, duplicate groups, unmatched tails, and a group large enough to invalidate an all-in-memory assumption."
+      ],
+      "followups": [
+        "Why can advancing both files once on equality lose matches?",
+        "How would you prove that keys are ordered consistently across encodings?"
+      ],
+      "pitfall": "Implementing a one-to-one match without first defining duplicate multiplicity.",
+      "provenance": "reported-topic",
+      "source_ids": [
+        "D-R2"
+      ],
+      "reference_ids": [
+        "D-T11"
+      ]
+    },
+    {
+      "id": "D12",
+      "role": "developer",
+      "band": "5-8",
+      "topic": "Control breaks and duplicates",
+      "kind": "scenario",
+      "title": "Aggregate unsorted transactions without losing evidence",
+      "prompt": "An input has repeated customer keys and individual transaction IDs. Produce customer totals while detecting repeated transaction IDs anywhere in the file.",
+      "answer": [
+        "Separate two identities: customer grouping controls the total, while transaction identity controls whether a row is eligible to contribute. Adjacent duplicate detection on customer-sorted data cannot reliably find a transaction ID repeated under another customer or in a distant group.",
+        "Validate raw layouts, detect duplicate transaction groups using a global ID-oriented stage or a bounded persistent index, and apply the documented reject policy. Then sort accepted rows by customer and perform group accumulation with a final-group flush at EOF. Reconcile read, accepted, rejected, and output totals. Include duplicate IDs with conflicting amounts, zero accepted records, and the last group in tests."
+      ],
+      "followups": [
+        "Would you keep the first duplicate or reject the whole duplicate group?",
+        "How would the design change for duplicates across different runs?"
+      ],
+      "pitfall": "Calling every repeated customer key a duplicate transaction.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T11"
+      ]
+    },
+    {
+      "id": "D13",
+      "role": "developer",
+      "band": "5-8",
+      "topic": "Record layouts",
+      "kind": "scenario",
+      "title": "Read several variable record types correctly",
+      "prompt": "A vendor adds a longer detail record to an existing variable-record feed. What must the COBOL reader validate before using the extra fields?",
+      "answer": [
+        "Treat the record type, version, and actual logical length as a joint contract. Match the FD's permitted length range and the data-set attributes, obtain the delivered record length through the supported interface, and check each type-specific minimum before referencing its fields. A larger receiving buffer does not validate the bytes it contains.",
+        "Preserve the raw record when a layout or numeric check fails. Define whether unknown versions are rejected or routed elsewhere, and check both old and new records in the same run if that is supported. Test the shortest legal record, the new maximum, truncated records, and an oversized record, including the expected file-status path."
+      ],
+      "followups": [
+        "Which length includes the RDW, and which length belongs in the COBOL layout?",
+        "Can REDEFINES determine which layout the vendor actually sent?"
+      ],
+      "pitfall": "Inferring the input version from whatever bytes happen to remain in a reused buffer.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T12"
+      ]
+    },
+    {
+      "id": "D14",
+      "role": "developer",
+      "band": "5-8",
+      "topic": "Call binding and deployment",
+      "kind": "scenario",
+      "title": "Explain a call that still uses old code",
+      "prompt": "A helper was replaced in a load library, but the application still uses old behavior. How do you establish whether the call is static or dynamic?",
+      "answer": [
+        "Do not infer binding only from a quoted program name. Examine the CALL form, the Enterprise COBOL compiler options, and the link/binder map. A literal call under the relevant DYNAM configuration can be dynamic; a statically bound implementation can be part of the caller's executable.",
+        "Trace the library search path and the exact deployed program object. Also account for a loaded dynamic program that remains in use within a run unit rather than assuming replacement on disk forces an immediate reload. Use a controlled version marker in testing. Choose binding from deployment independence, compatibility, performance evidence, and operational rules; neither form is universally better."
+      ],
+      "followups": [
+        "Why is CALL identifier not the same evidence as CALL literal?",
+        "What must be redeployed when a statically linked helper changes?"
+      ],
+      "pitfall": "Claiming every literal CALL is static regardless of compiler and link options.",
+      "provenance": "reported-topic",
+      "source_ids": [
+        "D-R3"
+      ],
+      "reference_ids": [
+        "D-T13"
+      ]
+    },
+    {
+      "id": "D15",
+      "role": "developer",
+      "band": "5-8",
+      "topic": "State and repeated calls",
+      "kind": "scenario",
+      "title": "A callable service is correct only on the first call",
+      "prompt": "A premium calculator returns the right answer once but carries an old customer discount into the next request. How do you fix the design?",
+      "answer": [
+        "Reproduce two calls in the same run unit with contrasting inputs, then reverse their order. Inspect accumulators, switches, table counts, and saved request data that survive between invocations. Dynamic loading does not imply a fresh initial state for every call.",
+        "Define which data is per request and explicitly establish its valid starting state on every invocation, or use the appropriate storage/lifecycle design. Keep deliberate caches separate, with a version, a valid flag, and a refresh policy. Test success followed by failure, failure followed by success, repeated identical input, and multiple callers. CANCEL or INITIAL can affect lifecycle but should not hide an undocumented state dependency."
+      ],
+      "followups": [
+        "Would LOCAL-STORAGE solve every form of shared state?",
+        "How would you test a cache without making tests depend on execution order?"
+      ],
+      "pitfall": "Testing a helper only in a fresh executable and missing repeated-call behavior.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T13"
+      ]
+    },
+    {
+      "id": "D16",
+      "role": "developer",
+      "band": "5-8",
+      "topic": "Db2 cursor lifecycle",
+      "kind": "scenario",
+      "title": "Commit a long-running cursor loop deliberately",
+      "prompt": "A batch program fetches accounts and commits periodically. The next FETCH sometimes fails. Explain cursor options and what restart still requires.",
+      "answer": [
+        "Check whether the cursor is held across commit and inspect the SQL result at OPEN, FETCH, update, and COMMIT. In the ordinary Db2 cursor contract, a non-held cursor closes on commit; WITH HOLD changes that behavior, with cursor-type-specific positioning rules. It does not make the whole extraction an immutable snapshot.",
+        "Decide how committed work and a stable restart key are recorded together, and what happens if data changes between units of work. Rollback and attachment/task boundaries need their own lifecycle analysis; do not assume a held cursor survives a new CICS task. Test commits at boundaries, an empty result, and failure immediately before and after commit."
+      ],
+      "followups": [
+        "How would you reopen and reposition a cursor after failure?",
+        "Why can a restart based only on an unstable row number be unsafe?"
+      ],
+      "pitfall": "Treating WITH HOLD as a complete checkpoint/restart mechanism.",
+      "provenance": "reported-topic",
+      "source_ids": [
+        "D-R4"
+      ],
+      "reference_ids": [
+        "D-T14"
+      ]
+    },
+    {
+      "id": "D17",
+      "role": "developer",
+      "band": "5-8",
+      "topic": "Db2 transactions",
+      "kind": "scenario",
+      "title": "Retry the correct scope after a deadlock",
+      "prompt": "A COBOL-Db2 batch transfer updates a debit and credit, then encounters a deadlock-related failure. Which work can you retry?",
+      "answer": [
+        "Capture the failing operation, SQLCODE, reason details, resource, and transaction environment. Establish whether the unit of work was rolled back and which component owns rollback; the reported behavior can depend on the attachment and transaction manager. Do not apply a universal batch rule blindly to CICS or IMS.",
+        "Retry a complete logical transfer from a known durable boundary, with a bounded policy and a reason to expect progress. Reinitialize in-memory totals and reconcile sequential outputs because database rollback does not undo arbitrary COBOL storage or external files. Test the failure between debit and credit and after commit but before the program records its local completion."
+      ],
+      "followups": [
+        "What prevents a retried transfer from being posted twice?",
+        "How would consistent account lock ordering reduce deadlocks?"
+      ],
+      "pitfall": "Retrying only the failing SQL statement after other work in the unit has been undone.",
+      "provenance": "reported-topic",
+      "source_ids": [
+        "D-R4"
+      ],
+      "reference_ids": [
+        "D-T15"
+      ]
+    },
+    {
+      "id": "D18",
+      "role": "developer",
+      "band": "5-8",
+      "topic": "VSAM access design",
+      "kind": "scenario",
+      "title": "Choose keyed access or a sequential pass",
+      "prompt": "A daily file contains millions of requests against a KSDS master. Would you perform a random READ for every request or sort and process sequentially?",
+      "answer": [
+        "Measure the request volume, unique-key count, key distribution, update rules, and availability constraints. Random access can fit a small selective request set; a sorted sequential merge can reduce repeated key lookups for a large dense set. Dynamic access supports mixed keyed and sequential processing, but it does not decide the business algorithm.",
+        "Define duplicate requests and missing keys before comparing timings. If an alternate access path is proposed, include its definition, supported duplicate keys, allocation, and maintenance cost. Validate status after each operation and prove that the chosen path preserves required ordering, concurrency, and recovery behavior. Benchmark representative data rather than declaring one access mode always fastest."
+      ],
+      "followups": [
+        "What happens when many requests target one hot account?",
+        "Which access mode would you use for START followed by READ NEXT?"
+      ],
+      "pitfall": "Choosing an access mode from its name without measuring the workload or considering duplicate keys.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T16"
+      ]
+    },
+    {
+      "id": "D19",
+      "role": "developer",
+      "band": "5-8",
+      "topic": "CICS program boundaries",
+      "kind": "scenario",
+      "title": "Select CALL, LINK, or XCTL from control flow",
+      "prompt": "A CICS controller needs validation, pricing, and a final response step. Explain where LINK, XCTL, or an ordinary COBOL CALL would fit.",
+      "answer": [
+        "Draw the required return paths first. LINK invokes another CICS program at a lower logical level and allows return to its linker; XCTL transfers control at the same logical level, so the replaced program is not resumed afterward. Ordinary COBOL CALL follows the language subprogram/run-unit rules rather than creating the same CICS boundary.",
+        "State how request data, response status, exceptions, and unit-of-work ownership cross each boundary. Choose the final transfer only when the controller has no remaining work. Test failures and each return path, not just successful pricing. Avoid a helper committing caller-owned work unless that responsibility is explicit in the application contract."
+      ],
+      "followups": [
+        "What would change if the linked program executes remotely?",
+        "How would you validate the length of a received COMMAREA?"
+      ],
+      "pitfall": "Choosing XCTL for a helper while still expecting the controller to continue afterward.",
+      "provenance": "reported-topic",
+      "source_ids": [
+        "D-R3"
+      ],
+      "reference_ids": [
+        "D-T17"
+      ]
+    },
+    {
+      "id": "D20",
+      "role": "developer",
+      "band": "5-8",
+      "topic": "Testing and diagnostics",
+      "kind": "scenario",
+      "title": "Design tests for a calculation enhancement",
+      "prompt": "A rule changes interest calculation for one product. Give a test strategy that proves the enhancement and protects other products.",
+      "answer": [
+        "Translate the rule into decision cases and obtain expected results independently of the production implementation. Cover the affected product, unaffected products, effective-date boundaries, zero and negative values where legal, rounding, maximum balances, invalid inputs, and repeated helper calls. Include file/control totals and the returned status as observable outcomes.",
+        "Use diagnostic builds where appropriate to expose invalid numeric data and bounds assumptions, then verify the intended release configuration too. Retain representative before-and-after evidence and explain any approved differences. Avoid writing a test that merely copies the same formula and mistake. A passing happy-path sample does not establish that historical products or malformed data remain correct."
+      ],
+      "followups": [
+        "How would you distinguish an approved changed result from a regression?",
+        "Which tests would protect a shared copybook consumer?"
+      ],
+      "pitfall": "Using the new program itself to generate every expected answer.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T18"
+      ]
+    },
+    {
+      "id": "D21",
+      "role": "developer",
+      "band": "9-12",
+      "topic": "Performance engineering",
+      "kind": "scenario",
+      "title": "Diagnose a batch window regression",
+      "prompt": "A job elapsed time doubled after volume grew, but CPU time barely changed. Lead the investigation and propose a measurable improvement.",
+      "answer": [
+        "Separate service time from waits before changing code. Compare normalized input volumes, step timings, CPU, I/O activity, SQL activity, contention, and scheduler dependencies under comparable conditions. Little CPU growth with large elapsed growth suggests investigating waits or external work, but it is evidence to test rather than a diagnosis.",
+        "Establish the dominant path, then compare options such as reducing repeated I/O, set-oriented SQL, better grouping, or removing an avoidable serialization point. Preserve result reconciliation and recovery semantics while benchmarking representative peaks. State the predicted improvement, the metric that will verify it, and rollback criteria. A faster microbenchmark is insufficient evidence for a shorter business-critical chain."
+      ],
+      "followups": [
+        "How would you prove that SQL rather than file I/O dominates the elapsed time?",
+        "What would you measure before recommending more parallel jobs?"
+      ],
+      "pitfall": "Calling a job CPU-bound from elapsed duration alone, or promising a percentage gain without a baseline.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T19"
+      ]
+    },
+    {
+      "id": "D22",
+      "role": "developer",
+      "band": "9-12",
+      "topic": "Recovery architecture",
+      "kind": "scenario",
+      "title": "Design a restartable mixed-output batch",
+      "prompt": "A batch updates Db2 and writes an extract file. It may fail at any instruction. Design a recovery contract without claiming both resources commit together automatically.",
+      "answer": [
+        "Start by listing every durable side effect, its owner, and the business unit of work. Define a stable run identity and input version. Prefer a design where database updates and progress metadata share a transactional boundary, while extract content is staged or regenerated from durable committed results.",
+        "A checkpoint must describe committed progress, not just the last record read. Show crash cases before commit, after commit, during extract writing, and during publication; define which outputs consumers may see and how partial versions are rejected. Test those boundaries deliberately. If the environment supplies coordinated recoverable resources, document that capability; otherwise make the residual reconciliation and recovery steps explicit."
+      ],
+      "followups": [
+        "What prevents a restart with a different input file under the same run ID?",
+        "How would you recover after the file is published but the success acknowledgement is lost?"
+      ],
+      "pitfall": "Equating a saved record counter with coordinated recovery of database and file side effects.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": []
+    },
+    {
+      "id": "D23",
+      "role": "developer",
+      "band": "9-12",
+      "topic": "Idempotency and concurrency",
+      "kind": "scenario",
+      "title": "Handle an unknown transfer outcome",
+      "prompt": "An API times out after requesting a COBOL transfer. The caller retries with the same request ID, while two application instances may handle it. Design the outcome.",
+      "answer": [
+        "Define the idempotency scope and a stable business request key. Store that key with the financial outcome and relevant request fingerprint under a database-enforced uniqueness contract in the same transaction as the transfer where the architecture permits. A read-then-insert pre-check alone races with another instance.",
+        "An identical retry should obtain the recorded outcome; reuse of the key for a different transfer must be rejected. An in-progress or uncertain outcome needs a documented inquiry/reconciliation path rather than a second debit. Explain retention, authorization, failure after commit before response, and concurrency tests. The protocol must cover external side effects too; a unique key alone does not make every downstream action atomic."
+      ],
+      "followups": [
+        "What response would you give while the original request is still in progress?",
+        "How would you retain idempotency evidence across an operational archive?"
+      ],
+      "pitfall": "Claiming exactly-once delivery merely because the caller supplies a request ID.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T20"
+      ]
+    },
+    {
+      "id": "D24",
+      "role": "developer",
+      "band": "9-12",
+      "topic": "Service interface design",
+      "kind": "scenario",
+      "title": "Expose a COBOL function through a versioned API",
+      "prompt": "You must expose a mature pricing program to a new API while older batch callers continue running. What belongs in the boundary design?",
+      "answer": [
+        "Keep business calculation separate from transport mapping. Specify field meaning, lengths, decimal scale, null/optional semantics, code pages, status outcomes, and version compatibility. Validate the external request before populating the internal contract, and reject values that cannot be represented instead of silently truncating them.",
+        "If CICS channels and containers are used, their names and payloads still need an application schema; the mechanism does not supply automatic version compatibility. Test old callers, new callers, malformed payloads, timeout/retry outcomes, and known financial examples. Include authorization and diagnostic correlation without exposing raw sensitive requests. Release the adapter and core through a deployment plan with measurable compatibility checks."
+      ],
+      "followups": [
+        "When would you introduce a new contract rather than extend the old one?",
+        "How would you preserve a distinction between omitted, null, blank, and zero?"
+      ],
+      "pitfall": "Treating a JSON-to-copybook mapping that compiles as proof of semantic compatibility.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T21"
+      ]
+    },
+    {
+      "id": "D25",
+      "role": "developer",
+      "band": "9-12",
+      "topic": "Isolation and business integrity",
+      "kind": "scenario",
+      "title": "Explain why WITH UR is not a blanket fix",
+      "prompt": "A developer proposes adding WITH UR to every lookup because locking delays the overnight job. Assess the proposal for account balances and reference data.",
+      "answer": [
+        "Identify the business use of each result and the consistency it requires. Uncommitted read can expose values that are later rolled back, so it can be unacceptable for decisions that move money or certify balances. Read-only reference data may have a different contract, but that should be established rather than assumed.",
+        "Investigate access paths, transaction size, update ordering, hot rows, and unnecessary work before weakening isolation. Cursor stability also does not automatically make multiple separate reads a single stable snapshot. Present a tested choice for each flow and explain what concurrent changes can be observed. Include correctness-under-concurrency tests alongside response time; a faster inconsistent result is still a defect."
+      ],
+      "followups": [
+        "How would two independent account balance reads produce an inconsistent business view?",
+        "Which evidence would you take to the DBA before changing isolation?"
+      ],
+      "pitfall": "Using WITH UR as a universal performance hint without assessing dirty-data consequences.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T22"
+      ]
+    },
+    {
+      "id": "D26",
+      "role": "developer",
+      "band": "9-12",
+      "topic": "Contract evolution",
+      "kind": "scenario",
+      "title": "Deploy a wider field without corrupting old callers",
+      "prompt": "An account identifier grows from ten to sixteen bytes in a shared request layout. Plan a phased release with old and new callers in service.",
+      "answer": [
+        "Map every producer and consumer, including stored records, online programs, batch jobs, SQL hosts, utilities, and external interfaces. Moving a field boundary changes later offsets; widening only the callee can make it read beyond the actual argument supplied by the caller. A shared source member does not update already-built programs.",
+        "Use an explicit new contract or a version-and-length protocol that old callers can satisfy safely, with an adapter where required. Prove old-to-old, new-to-new, and every supported mixed-version combination. Plan data conversion, cutover, rollback compatibility, and rejection of unsupported versions. If a field expansion is irreversible for old software, state that rollback needs a compatible data strategy as well as executable backups."
+      ],
+      "followups": [
+        "How would you protect historical files from being interpreted with new offsets?",
+        "Why might appending a field still be unsafe without a length contract?"
+      ],
+      "pitfall": "Deploying a longer callee layout and assuming old caller storage is automatically extended.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T23"
+      ]
+    },
+    {
+      "id": "D27",
+      "role": "developer",
+      "band": "9-12",
+      "topic": "Cross-platform data",
+      "kind": "scenario",
+      "title": "Move mixed text and packed records safely",
+      "prompt": "A modernization team wants to transfer a mainframe record containing text, COMP, and COMP-3 by applying EBCDIC-to-UTF-8 conversion to the entire file. Review it.",
+      "answer": [
+        "Reject a whole-record character conversion for a mixed representation without a field-aware contract. Text fields have an encoding, while packed and binary fields carry numeric representations whose bytes are not ordinary characters. Even a binary transfer preserves bytes rather than translating their business meaning for the new consumer.",
+        "Define an exchange layout or field-aware transformation with explicit decimal scale, signs, byte order, lengths, null markers, and record framing. Test representative raw bytes and independently decoded values, including negatives, maximum amounts, non-ASCII names, and malformed input. Reconcile records and amounts before publication. Keep the original data version available so failed conversion can be investigated or rerun."
+      ],
+      "followups": [
+        "Would a successful ASCII text preview prove the packed fields survived?",
+        "What would make a portable decimal text exchange easier to validate?"
+      ],
+      "pitfall": "Calling a mixed binary record a text file because some of its fields are readable.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T01"
+      ]
+    },
+    {
+      "id": "D28",
+      "role": "developer",
+      "band": "9-12",
+      "topic": "Batch decomposition",
+      "kind": "scenario",
+      "title": "Parallelize an account posting job safely",
+      "prompt": "A serial posting job misses its window. You are asked to split it into ten workers. Which correctness questions come before implementation?",
+      "answer": [
+        "Identify dependencies, ordering, shared totals, and the resources updated by each transaction. Account-based partitions may suit independent account updates, but transfers touch two accounts and can cross partitions. Define ownership or coordination, deterministic lock ordering, and a supported strategy for cross-partition work before estimating speedup.",
+        "Specify restart identity per partition, duplicate handling across workers, aggregation of results, and a completion barrier that prevents partial publication. Test skewed keys, one hot account, worker failure, retry, and transfer conflicts. Measure the real bottleneck first: more workers can amplify contention or I/O waits. Present correctness and recovery evidence together with the achievable window improvement."
+      ],
+      "followups": [
+        "How would you prevent one input row being assigned to two workers?",
+        "What happens if nine partitions finish and the tenth fails after committing?"
+      ],
+      "pitfall": "Partitioning by input row count while ignoring shared accounts, ordering, and restart semantics.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T25"
+      ]
+    },
+    {
+      "id": "D29",
+      "role": "developer",
+      "band": "9-12",
+      "topic": "Compiler migration",
+      "kind": "scenario",
+      "title": "Lead a compiler upgrade that changes results",
+      "prompt": "After a compiler upgrade, only a few policies calculate differently. How do you separate invalid legacy assumptions from a compiler defect?",
+      "answer": [
+        "Freeze a reproducible case with input bytes, expected business result, source/copybook versions, old and new executable details, and compiler/runtime options. Compare expanded layouts and intermediate values, not just final reports. Look for invalid numeric bytes, out-of-range access, uninitialized data, overpopulated binary values, and parameter mismatches that older builds happened to tolerate.",
+        "Use the appropriate diagnostic options for the target compiler and regression procedure, then retest the intended release build. A diagnostic-free run does not alone prove all cases valid, and a difference is not automatically a compiler bug. Escalate a minimal valid reproducer when needed, while securing a compatible rollback and documenting any approved business-result change."
+      ],
+      "followups": [
+        "Why can optimization make an existing invalid-data defect look new?",
+        "What evidence would you include in a compiler support case?"
+      ],
+      "pitfall": "Changing arithmetic or compatibility options until a sample matches without understanding the data defect.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": [
+        "D-T24"
+      ]
+    },
+    {
+      "id": "D30",
+      "role": "developer",
+      "band": "9-12",
+      "topic": "Technical leadership",
+      "kind": "scenario",
+      "title": "Defend a design using project evidence",
+      "prompt": "An interviewer asks you to describe the most difficult COBOL design decision you owned. How do you answer at a 9-12 year level without overstating your role?",
+      "answer": [
+        "Choose a real decision and state the business invariant, scale, operational constraint, and your precise responsibility. Present alternatives, the evidence that ruled each in or out, and why the chosen design was acceptable. Include a concrete failure mode, test or measurement, rollout plan, and recovery path.",
+        "Distinguish what you implemented from what a DBA, architect, operations team, or colleague owned. Quantify a result only when you can explain its baseline and measurement. Close with a limitation or later improvement you learned from. If you have only studied a scenario, say so and discuss the proposed approach; invented production experience collapses under follow-up questions."
+      ],
+      "followups": [
+        "What evidence would persuade you to reverse your original choice?",
+        "Which part of the result can you personally demonstrate or explain in detail?"
+      ],
+      "pitfall": "Reciting an architecture diagram without explaining the decision, evidence, failure boundaries, or your own contribution.",
+      "provenance": "practice",
+      "source_ids": [],
+      "reference_ids": []
+    }
+  ],
+  "sources": [
+    {
+      "id": "D-R1",
+      "title": "Capgemini candidate report - Surat, 1 September 2024",
+      "url": "https://www.jointaro.com/interviews/companies/capgemini/experiences/mainframe-developer-surat-city-september-1-2024-no-offer-positive-8a12f7d0/",
+      "type": "candidate-report",
+      "context": "Anonymous India report; topics paraphrased, situations and answers added for practice.",
+      "date": "2024-09-01"
+    },
+    {
+      "id": "D-R2",
+      "title": "Wells Fargo candidate report - Hyderabad, 3 February 2019",
+      "url": "https://www.jointaro.com/interviews/companies/wells-fargo/experiences/mainframe-developer-hyderabad-telangana-february-3-2019-no-offer-positive-571d11b8/",
+      "type": "candidate-report",
+      "context": "Anonymous Hyderabad report covering file matching, table searching, and linkage. An older anecdote, not current employer policy.",
+      "date": "2019-02-03"
+    },
+    {
+      "id": "D-R3",
+      "title": "Capgemini candidate report - India, 21 May 2025",
+      "url": "https://www.jointaro.com/interviews/companies/capgemini/experiences/mainframe-developer-india-may-21-2025-no-offer-positive-e3b11bea/",
+      "type": "candidate-report",
+      "context": "Anonymous India report mentioning call binding and CICS program control; extended scenarios are original.",
+      "date": "2025-05-21"
+    },
+    {
+      "id": "D-R4",
+      "title": "Capgemini candidate report - India, 1 January 2025",
+      "url": "https://www.jointaro.com/interviews/companies/capgemini/experiences/mainframe-developer-india-january-1-2025-no-offer-positive-b2bbfd81/",
+      "type": "candidate-report",
+      "context": "Anonymous India report mentioning cursor scenarios and a deadlock SQL code; situations and answer reasoning are original.",
+      "date": "2025-01-01"
+    },
+    {
+      "id": "D-T01",
+      "title": "IBM - numeric storage formats",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=arithmetic-formats-numeric-data",
+      "type": "technical-reference",
+      "context": "Enterprise COBOL for z/OS representation rules.",
+      "date": null
+    },
+    {
+      "id": "D-T02",
+      "title": "IBM - PERFORM VARYING",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=statement-perform-varying-phrase",
+      "type": "technical-reference",
+      "context": "Loop initialization, increment and TEST BEFORE/AFTER.",
+      "date": null
+    },
+    {
+      "id": "D-T03",
+      "title": "IBM - using file status keys",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=operations-using-file-status-keys",
+      "type": "technical-reference",
+      "context": "Check each file operation before consuming its result.",
+      "date": null
+    },
+    {
+      "id": "D-T04",
+      "title": "IBM - binary table search",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=table-doing-binary-search-search-all",
+      "type": "technical-reference",
+      "context": "SEARCH ALL requires correct declared key ordering.",
+      "date": null
+    },
+    {
+      "id": "D-T05",
+      "title": "IBM - SIZE ERROR phrases",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=operations-size-error-phrases",
+      "type": "technical-reference",
+      "context": "Rounding and receiver overflow behavior.",
+      "date": null
+    },
+    {
+      "id": "D-T06",
+      "title": "IBM - reference modification",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=reference-modification",
+      "type": "technical-reference",
+      "context": "Substring positions and lengths must remain inside the item.",
+      "date": null
+    },
+    {
+      "id": "D-T07",
+      "title": "IBM - passing data between programs",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=data-passing",
+      "type": "technical-reference",
+      "context": "BY REFERENCE, BY CONTENT and BY VALUE have different effects.",
+      "date": null
+    },
+    {
+      "id": "D-T08",
+      "title": "IBM - accessing JCL parameters",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=appendixes-accessing-jcl-parameters",
+      "type": "technical-reference",
+      "context": "Conventional z/OS PARM length prefix and CEE3PR2.",
+      "date": null
+    },
+    {
+      "id": "D-T09",
+      "title": "IBM - Db2 for z/OS SQLCODE -305",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=codes-305",
+      "type": "technical-reference",
+      "context": "Nullable output requires an indicator when null can be returned.",
+      "date": null
+    },
+    {
+      "id": "D-T10",
+      "title": "IBM - COPY source inclusion",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=coding-eliminating-repetitive",
+      "type": "technical-reference",
+      "context": "Source is included at compilation using configured copy libraries.",
+      "date": null
+    },
+    {
+      "id": "D-T11",
+      "title": "IBM - SORT statement",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statements-sort-statement",
+      "type": "technical-reference",
+      "context": "File and table sorting and duplicate order contracts.",
+      "date": null
+    },
+    {
+      "id": "D-T12",
+      "title": "IBM - variable records and FD entries",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=operations-file-section-entries",
+      "type": "technical-reference",
+      "context": "Logical lengths and FD/data-set attribute consistency.",
+      "date": null
+    },
+    {
+      "id": "D-T13",
+      "title": "IBM - dynamic calls",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=program-making-dynamic-calls",
+      "type": "technical-reference",
+      "context": "Resolution depends on call form and options; calls may retain state.",
+      "date": null
+    },
+    {
+      "id": "D-T14",
+      "title": "IBM - Db2 held and non-held cursors",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cursors-held-non-held",
+      "type": "technical-reference",
+      "context": "Commit behavior, positioning and task boundaries.",
+      "date": null
+    },
+    {
+      "id": "D-T15",
+      "title": "IBM - Db2 deadlock handling",
+      "url": "https://www.ibm.com/docs/en/SSEPEK_12.0.0/pdf/db2z_12_perfbook.pdf#page=211",
+      "type": "technical-reference",
+      "context": "Attachment and environment affect rollback and reported outcomes.",
+      "date": null
+    },
+    {
+      "id": "D-T16",
+      "title": "IBM - VSAM access modes",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=records-specifying-access-modes-vsam-files",
+      "type": "technical-reference",
+      "context": "Sequential, random and dynamic access contracts.",
+      "date": null
+    },
+    {
+      "id": "D-T17",
+      "title": "IBM - CICS program control flow",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-flow-control-between-subprograms",
+      "type": "technical-reference",
+      "context": "COBOL CALL and CICS LINK/XCTL have different boundaries.",
+      "date": null
+    },
+    {
+      "id": "D-T18",
+      "title": "IBM - NUMCHECK",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=ecco-numcheck",
+      "type": "technical-reference",
+      "context": "Diagnostic checks expose invalid numeric sending data.",
+      "date": null
+    },
+    {
+      "id": "D-T19",
+      "title": "IBM - COBOL performance measurement",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=answers-performance",
+      "type": "technical-reference",
+      "context": "Measure comparable workloads; distinguish CPU and elapsed time.",
+      "date": null
+    },
+    {
+      "id": "D-T20",
+      "title": "IBM - Db2 unique indexes",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=gia-unique-indexes",
+      "type": "technical-reference",
+      "context": "Database-enforced uniqueness avoids an unsafe application pre-check.",
+      "date": null
+    },
+    {
+      "id": "D-T21",
+      "title": "IBM - CICS channels and containers",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=channels-containers",
+      "type": "technical-reference",
+      "context": "Named payload mechanisms still require application schemas.",
+      "date": null
+    },
+    {
+      "id": "D-T22",
+      "title": "IBM - Db2 isolation phenomena",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=option-phenomena-that-might-occur-various-isolation-levels",
+      "type": "technical-reference",
+      "context": "Dirty and non-repeatable reads differ by isolation.",
+      "date": null
+    },
+    {
+      "id": "D-T23",
+      "title": "IBM - describing called-program parameters",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=data-describing-parameters-in-called-program",
+      "type": "technical-reference",
+      "context": "The callee cannot access beyond the supplied argument.",
+      "date": null
+    },
+    {
+      "id": "D-T24",
+      "title": "IBM - COBOL developer migration tasks",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=tasks-cobol-application-developer",
+      "type": "technical-reference",
+      "context": "Regression and diagnostic builds expose invalid assumptions.",
+      "date": null
+    },
+    {
+      "id": "D-T25",
+      "title": "IBM - tuning program algorithms",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=productivity-tuning-your-program",
+      "type": "technical-reference",
+      "context": "Understand algorithms and data access before statement tuning.",
+      "date": null
+    }
+  ]
+}

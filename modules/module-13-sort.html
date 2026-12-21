@@ -1,0 +1,1679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Module 13 — Sorting &amp; Merging · Mainframe Mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css">
+<style>
+  .section-nav { display:flex; flex-wrap:wrap; gap:.6rem; }
+  .section-nav a { color:#00d4ff; text-decoration:none; border:1px solid rgba(0,212,255,.25); border-radius:20px; padding:.4rem .8rem; font-size:.9rem; }
+  .section-nav a:hover, .section-nav a:focus-visible { background:rgba(0,212,255,.12); }
+  .download-row a, .source-note a, section p a, section li a { color:#7fffd4; }
+  .file-flow { display:grid; grid-template-columns:1fr auto 1fr auto 1fr; align-items:stretch; gap:.75rem; margin:1.5rem 0; }
+  .file-node { background:#0d0220; border:1px solid rgba(0,212,255,.35); border-radius:10px; padding:1.1rem; }
+  .file-node h4 { color:#00d4ff; margin-bottom:.5rem; font-family:'JetBrains Mono',monospace; }
+  .file-node p { margin:0; font-size:.9rem; }
+  .file-arrow { align-self:center; color:#ffaa00; font-size:1.8rem; }
+  .table-wrap { overflow-x:auto; margin:1.2rem 0; }
+  .table-wrap .tbl { margin:0; min-width:580px; }
+  .source-note { font-size:.82rem; opacity:.8; line-height:1.6; }
+  .source-note a { text-decoration:underline; text-underline-offset:3px; }
+  .record-strip { font-family:'JetBrains Mono',monospace; display:flex; flex-wrap:wrap; margin:1rem 0; gap:.4rem; }
+  .record-part { padding:.75rem; background:rgba(0,212,255,.08); border:1px solid rgba(0,212,255,.4); border-radius:6px; color:#00d4ff; }
+  .record-part.name { color:#ff66b3; border-color:rgba(255,102,179,.5); background:rgba(255,102,179,.08); }
+  .record-part.money { color:#ffaa00; border-color:rgba(255,170,0,.5); background:rgba(255,170,0,.08); }
+  .record-part small { display:block; color:#e0d4ff; font-size:.75rem; margin-top:.3rem; }
+  .lab-steps { padding-left:1.4rem; }
+  .lab-steps li { margin:.7rem 0; }
+  .download-row { display:flex; flex-wrap:wrap; gap:.6rem; margin:1rem 0; }
+  .download-row a { border:1px solid rgba(255,170,0,.4); border-radius:7px; padding:.45rem .7rem; font-size:.9rem; }
+  .source-listing summary { cursor:pointer; color:#00d4ff; padding:.8rem 0; font-family:'JetBrains Mono',monospace; }
+  .file-checklist { padding-left:1.4rem; }
+  .file-checklist li { margin:.55rem 0; }
+  .code-block pre { overflow-x:auto; }
+  .module-nav { max-width:1100px; margin:3rem auto 2rem; padding:0 2rem; }
+  section[id] { scroll-margin-top:105px; }
+  @media (max-width:760px) {
+    .file-flow { grid-template-columns:1fr; }
+    .file-arrow { text-align:center; transform:rotate(90deg); }
+    .record-part { flex:1 1 100%; }
+    .code-title { overflow-wrap:anywhere; }
+    section[id] { scroll-margin-top:230px; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<nav class="top-nav">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">⚡ Mainframe Mastery</a>
+    <div class="nav-links">
+      <a href="../index.html">Home</a>
+      <a href="module-01-intro.html">M01</a>
+      <a href="module-02-structure.html">M02</a>
+      <a href="module-03-divisions.html">M03</a>
+      <a href="module-04-data.html">M04</a>
+      <a href="module-05-picture.html">M05</a>
+      <a href="module-06-usage.html">M06</a>
+      <a href="module-07-statements.html">M07</a>
+      <a href="module-08-arith.html">M08</a>
+      <a href="module-09-perform.html">M09</a>
+      <a href="module-10-tables.html">M10</a>
+      <a href="module-11-memory.html">M11</a>
+      <a href="module-12-files.html">M12</a>
+      <a href="module-13-sort.html">M13</a>
+      <a href="module-14-subprograms.html">M14</a>
+      <a href="../index.html#roadmap">All</a>
+      <a href="../interview-prep/questions.html">Interview</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+
+<header class="hero">
+  <div class="badge">🔀 Module 13 of 15</div>
+  <h1 class="main-title">Sorting<br>&amp; Merging</h1>
+  <p class="subtitle">Order a batch by meaningful keys, combine already ordered feeds, and build a customer report through input and output procedures. SORT handles sequencing; your code owns validation, grouping, and the final business outcome.</p>
+</header>
+
+<section class="reveal">
+  <div class="section-nav">
+    <a href="#big-picture">SORT vs MERGE</a>
+    <a href="#sd">SD &amp; FD</a>
+    <a href="#keys">Sort Keys</a>
+    <a href="#ties">Stable Ties</a>
+    <a href="#using-giving">USING / GIVING</a>
+    <a href="#combinations">Legal Combinations</a>
+    <a href="#input-procedure">RELEASE</a>
+    <a href="#output-procedure">RETURN</a>
+    <a href="#restrictions">Procedure Rules</a>
+    <a href="#merge">Presorted MERGE</a>
+    <a href="#outcomes">Results &amp; Errors</a>
+    <a href="#control-break">Control Breaks</a>
+    <a href="#scale">Large Files &amp; z/OS</a>
+    <a href="#programs">Programs</a>
+    <a href="#run">Run &amp; Experiment</a>
+    <a href="#interview">Interview</a>
+  </div>
+</section>
+
+<!-- ============= 1. SORT VERSUS MERGE ============= -->
+<section class="reveal" id="big-picture">
+  <span class="section-tag">// 1. CHOOSE THE OPERATION</span>
+  <h2><span class="highlight">SORT</span> Arranges; MERGE Combines</h2>
+  <p>Module 12 gave you checked file loops. Now consider an employee feed arriving in arbitrary order or two branch feeds that already follow the same key sequence. Those are different starting conditions.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Operation</th><th>Input condition</th><th>What it produces</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td>SORT</td><td>Order may be arbitrary</td><td>Records sequenced by declared keys</td><td>Department ascending, salary descending</td></tr>
+        <tr><td>MERGE</td><td>Two or more files, each already in the required order</td><td>One combined sequence</td><td>East and west sales feeds by customer/date/sequence</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=program-sorting-merging-files">IBM — sorting and merging files</a>.</p>
+  <div class="file-flow" aria-label="Three-stage sorting pipeline">
+    <div class="file-node">
+      <h4>Accept records</h4>
+      <p>Read whole files with USING, or validate and RELEASE selected records through an input procedure.</p>
+    </div>
+    <div class="file-arrow" aria-hidden="true">→</div>
+    <div class="file-node">
+      <h4>Sequence</h4>
+      <p>Apply the declared keys, their directions, and the appropriate comparison rules.</p>
+    </div>
+    <div class="file-arrow" aria-hidden="true">→</div>
+    <div class="file-node">
+      <h4>Consume records</h4>
+      <p>Write directly with GIVING, or RETURN records through an output procedure for reporting.</p>
+    </div>
+  </div>
+  <div class="callout warn">
+    <strong>MERGE is not a join or deduplication:</strong> it interleaves complete records in order. It does not match east records to west records, add their amounts, or remove repeated keys. Implement those business rules explicitly in processing logic.
+  </div>
+  <p>The three labs progress from an employee SORT, to a presorted two-file MERGE, to a SORT with validation before sequencing and customer subtotals afterward.</p>
+</section>
+
+<!-- ============= 2. SD AND FD ============= -->
+<section class="reveal" id="sd">
+  <span class="section-tag">// 2. DESCRIBE THE WORK RECORD</span>
+  <h2><span class="highlight">SD</span> Is the Sort Description</h2>
+  <p>The name after SORT or MERGE belongs to an SD entry. The ordinary input and output files use FD entries. Describe each record layout, even when the records originate in WORKING-STORAGE.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">LOGICAL SORT WORK FILE AND ITS RECORD</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">ENVIRONMENT DIVISION.</span>
+       <span class="kw">INPUT-OUTPUT SECTION.</span>
+       <span class="kw">FILE-CONTROL.</span>
+           <span class="kw">SELECT</span> EMPLOYEE-SORT <span class="kw">ASSIGN TO</span> <span class="str">"employee-sort-work"</span>.
+
+       <span class="kw">DATA DIVISION.</span>
+       <span class="kw">FILE SECTION.</span>
+       <span class="kw">SD</span> EMPLOYEE-SORT.
+       <span class="num">01</span> SORT-EMPLOYEE.
+           <span class="num">05</span> SORT-DEPARTMENT     <span class="kw">PIC</span> X(<span class="num">3</span>).
+           <span class="num">05</span> SORT-EMPLOYEE-ID    <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span> SORT-EMPLOYEE-NAME  <span class="kw">PIC</span> X(<span class="num">20</span>).
+           <span class="num">05</span> SORT-SALARY         <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V<span class="num">99</span>.</pre>
+  </div>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Description</th><th>Purpose</th><th>How records move</th></tr></thead>
+      <tbody>
+        <tr><td>FD INPUT-FILE</td><td>Ordinary external input</td><td>READ, or implicit input through USING</td></tr>
+        <tr><td>SD EMPLOYEE-SORT</td><td>Sort/merge work record</td><td>RELEASE / RETURN under sort control</td></tr>
+        <tr><td>FD OUTPUT-FILE</td><td>Ordinary external output</td><td>WRITE, or implicit output through GIVING</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Do not OPEN, CLOSE, READ, or WRITE the SD work file as an ordinary file. Its SELECT name identifies the sort operation; its ASSIGN literal is not an output artifact you should expect to edit. On z/OS the SD does not require its own ordinary DD allocation.</p>
+  <p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-describing-sort-merge-file">IBM — describing the sort or merge file</a>.</p>
+  <div class="callout info">
+    <strong>Preserve positions:</strong> the lab's employee records are 37 characters: department(3), ID(5), name(20), salary cents(9). The SD key fields must describe the same bytes and data formats as the external records. A shifted layout sorts the wrong data even when the source compiles.
+  </div>
+</section>
+
+<!-- ============= 3. KEY DESIGN ============= -->
+<section class="reveal" id="keys">
+  <span class="section-tag">// 3. DEFINE THE BUSINESS ORDER</span>
+  <h2>Major Keys, Minor Keys &amp; <span class="highlight">Directions</span></h2>
+  <p>Keys are evaluated from left to right in decreasing significance. A later key resolves a tie in all earlier keys. Mix ascending and descending phrases when the business rule requires it.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">DEPARTMENT ASCENDING; SALARY DESCENDING; ID ASCENDING</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">SORT</span> EMPLOYEE-SORT
+               <span class="kw">ON ASCENDING KEY</span> SORT-DEPARTMENT
+               <span class="kw">ON DESCENDING KEY</span> SORT-SALARY
+               <span class="kw">ON ASCENDING KEY</span> SORT-EMPLOYEE-ID
+               <span class="kw">WITH DUPLICATES IN ORDER</span>
+               <span class="kw">USING</span> EMPLOYEE-INPUT
+               <span class="kw">GIVING</span> EMPLOYEE-OUTPUT.</pre>
+  </div>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Comparison</th><th>Decision</th><th>Reason</th></tr></thead>
+      <tbody>
+        <tr><td>FIN versus OPS</td><td>FIN first</td><td>Department is the major key</td></tr>
+        <tr><td>OPS salary 90,000 versus 80,000</td><td>90,000 first</td><td>Salary is descending within department</td></tr>
+        <tr><td>Same department and salary; IDs 10001 and 10002</td><td>10001 first</td><td>ID is the final ascending key</td></tr>
+        <tr><td>All three keys equal</td><td>Preserve encounter order explicitly</td><td>The names are not part of the sort key</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h3>Numeric value versus character sequence</h3>
+  <p>Use numeric descriptions for numeric keys. A PIC X field compares as character data; a formatted amount such as “$9,000.00” is a poor numeric sort key. The lab validates digit fields before allowing them into numeric SD fields.</p>
+  <p>Fixed-width, zero-filled unsigned digit strings can share numeric ordering, but that property depends on the contract. Different widths, signs, punctuation, and spaces can break the assumption. Do not substitute string comparison for numeric comparison without proving equivalence.</p>
+  <h3>Collation is part of the contract</h3>
+  <p>Character ordering can differ between the ASCII environment used by a local build and EBCDIC mainframe data. Mixed letters, digits, lowercase, punctuation, and spaces deserve explicit test cases. A COLLATING SEQUENCE selects an alphabet for applicable character comparisons; it does not convert a file's encoding.</p>
+  <p class="source-note">Key significance and category rules: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statements-sort-statement">IBM — SORT statement</a>. Alphabet selection: <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=section-alphabet-clause">IBM — ALPHABET clause</a>. The sample uses uppercase department codes and validated numeric fields to keep its intended order explicit.</p>
+  <div class="callout warn">
+    <strong>MERGE must use the same ordering contract:</strong> customer/date/sequence ascending is not the same order as date/customer/sequence ascending. The same key names do not help if positions, lengths, directions, or collation differ.
+  </div>
+</section>
+
+<!-- ============= 4. DUPLICATE KEYS ============= -->
+<section class="reveal" id="ties">
+  <span class="section-tag">// 4. KEEP TIES INTENTIONAL</span>
+  <h2><span class="highlight">WITH DUPLICATES IN ORDER</span></h2>
+  <p>A stable sort retains the original relative order of records whose <em>entire declared sort key</em> is equal. It does not remove them. In the employee fixture, two Alan rows share department, salary, and employee ID; the second row's different name text lets you inspect the tie order.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">THESE TWO ROWS TIE ON ALL DECLARED KEYS</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>Department   Salary      ID       Non-key name
+OPS          same value  10002    Alan Turing
+OPS          same value  10002    Alan tie second
+
+<span class="com">After a stable sort, Alan Turing remains before Alan tie second.</span></pre>
+  </div>
+  <p>Write the phrase explicitly in a portable file SORT when tie order matters. IBM documents unspecified relative order without it. GnuCOBOL documents stable behavior even when the clause is omitted; that local default is not a portable substitute for stating the requirement.</p>
+  <p class="source-note">References: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statements-sort-statement">IBM — SORT duplicate-key rule</a>; <a href="https://gnucobol.sourceforge.io/HTML/gnucobpg.html#File_002dBased-SORT">GnuCOBOL — file-based SORT</a>.</p>
+  <div class="callout info">
+    <strong>Business precedence needs a business key:</strong> stable order preserves encounter order. If two transactions must follow a timestamp, source priority, or event sequence, include that information in the ordering contract. A repeatable incidental input order is not an audit rule.
+  </div>
+  <p>Keep uniqueness separate as well. An indexed primary key rejects duplicate identity; a SORT key groups equal values. It is normal for many sales to have the same customer, and a subtotal must include each accepted sale.</p>
+</section>
+
+<!-- ============= 5. USING AND GIVING ============= -->
+<section class="reveal" id="using-giving">
+  <span class="section-tag">// 5. LET SORT OWN DIRECT FILE TRANSFER</span>
+  <h2><span class="highlight">USING</span> In; GIVING Out</h2>
+  <p>For direct file-to-file sorting, USING supplies the ordinary input FD and GIVING supplies the ordinary output FD. The runtime performs the corresponding open, record transfer, and close operations. Those files must be closed when the SORT begins.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">FILES MUST BE CLOSED WHEN SORT/MERGE STARTS</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">SORT</span> EMPLOYEE-SORT
+               <span class="kw">ON ASCENDING KEY</span> SORT-DEPARTMENT
+               <span class="kw">ON DESCENDING KEY</span> SORT-SALARY
+               <span class="kw">ON ASCENDING KEY</span> SORT-EMPLOYEE-ID
+               <span class="kw">WITH DUPLICATES IN ORDER</span>
+               <span class="kw">USING</span> EMPLOYEE-INPUT
+               <span class="kw">GIVING</span> EMPLOYEE-OUTPUT
+
+           <span class="kw">IF</span> SORT-RETURN <span class="kw">NOT</span> = <span class="num">0</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Employee SORT failed"</span>
+               <span class="com">*&gt; Record a failing program outcome.</span>
+           <span class="kw">END-IF</span></pre>
+  </div>
+  <div class="callout warn">
+    <strong>GIVING writes a new result:</strong> its implicit output open replaces the demonstration output. Keep input and output filenames distinct. A sorted output should become a downstream feed only after the job's complete success checks pass.
+  </div>
+  <p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-requesting-sort-merge">IBM — requesting a sort or merge</a>.</p>
+  <h3>Why the employee lab has a preflight pass</h3>
+  <p>USING transfers every input record without an application validation callback. P1 first reads the employee input explicitly to check its 37-character layout and fields, closes it, and then invokes SORT USING/GIVING. P1 and P2 also perform a checked OPEN OUTPUT and CLOSE after input validation, before SORT/MERGE, to detect an unusable output destination on the local runtime. That preflight output open replaces an existing result; the FD is closed again when GIVING begins.</p>
+  <p>The programs check sort/merge completion and file statuses. The supplied verification script checks the generated record order and content separately. Inspect the actual files alongside those checks rather than assuming a successful status proves the business order.</p>
+  <p>That two-pass pattern assumes the source remains unchanged between validation and sorting. A production feed needs a stable input snapshot or equivalent coordination. The cumulative lab demonstrates the single input-procedure path when validation and selection should occur as records enter the sort.</p>
+</section>
+
+<!-- ============= 6. LEGAL COMBINATIONS ============= -->
+<section class="reveal" id="combinations">
+  <span class="section-tag">// 6. PICK ONE INPUT PATH AND ONE OUTPUT PATH</span>
+  <h2>The <span class="highlight">Legal Combinations</span></h2>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Operation</th><th>Input path</th><th>Output path</th><th>Use case</th></tr></thead>
+      <tbody>
+        <tr><td>SORT</td><td>USING</td><td>GIVING</td><td>Direct file sequencing</td></tr>
+        <tr><td>SORT</td><td>INPUT PROCEDURE</td><td>GIVING</td><td>Validate/filter before direct output</td></tr>
+        <tr><td>SORT</td><td>USING</td><td>OUTPUT PROCEDURE</td><td>Direct input followed by custom reporting</td></tr>
+        <tr><td>SORT</td><td>INPUT PROCEDURE</td><td>OUTPUT PROCEDURE</td><td>Validate/filter and then group/report</td></tr>
+        <tr><td>MERGE</td><td>USING two or more presorted files</td><td>GIVING or OUTPUT PROCEDURE</td><td>Combine compatible ordered feeds</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>USING and INPUT PROCEDURE are alternative input paths for one SORT. GIVING and OUTPUT PROCEDURE are alternative output paths. MERGE does not have an INPUT PROCEDURE.</p>
+  <p class="source-note">Combination reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-requesting-sort-merge">IBM — requesting the sort or merge</a>.</p>
+  <div class="callout info">
+    <strong>Ownership follows the path:</strong> a procedure opens and closes the ordinary files it explicitly processes. The runtime owns the direct USING/GIVING transfers and the SD work file. Avoid mixing those responsibilities in one phase.
+  </div>
+</section>
+
+<!-- ============= 7. INPUT PROCEDURE AND RELEASE ============= -->
+<section class="reveal" id="input-procedure">
+  <span class="section-tag">// 7. VALIDATE BEFORE RECORDS ENTER THE SORT</span>
+  <h2>INPUT PROCEDURE &amp; <span class="highlight">RELEASE</span></h2>
+  <p>An input procedure runs under SORT control. Read the source with the checked M12 loop, validate each record, and RELEASE only the records that belong in the sorted result. The procedure can also supply records already held in application storage.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">THE CUMULATIVE PIPELINE — CONCEPT SKELETON</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">SORT</span> SALES-SORT
+               <span class="kw">ON ASCENDING KEY</span> SORT-CUSTOMER SORT-DATE
+                   SORT-SEQUENCE
+               <span class="kw">WITH DUPLICATES IN ORDER</span>
+               <span class="kw">INPUT PROCEDURE IS</span> SUPPLY-SALES
+               <span class="kw">OUTPUT PROCEDURE IS</span> REPORT-SALES
+
+      <span class="com">*&gt; The named procedures are entered by SORT.</span>
+      <span class="com">*&gt; After SORT finishes, execution continues after SORT.</span>
+      <span class="com">*&gt; The complete source prevents fall-through into procedures.</span></pre>
+  </div>
+  <p>RELEASE names the SD <em>record</em>. RELEASE FROM first moves a separate sending item into that record and then supplies it to the sort. The sending item remains available for application use.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">SUPPLY ONE VALID, NONZERO SALE</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; Within the INPUT PROCEDURE, after successful READ:</span>
+           <span class="kw">EVALUATE TRUE</span>
+               <span class="kw">WHEN</span> RECORD-IS-INVALID
+                   <span class="kw">PERFORM</span> WRITE-REJECTION
+               <span class="kw">WHEN</span> WS-AMOUNT-CENTS = <span class="num">0</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-FILTERED-COUNT
+               <span class="kw">WHEN OTHER</span>
+                   <span class="kw">RELEASE</span> SORT-SALE <span class="kw">FROM</span> WS-VALID-SALE
+                   <span class="kw">IF</span> SORT-RETURN = <span class="num">0</span>
+                       <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-ACCEPTED-COUNT
+                   <span class="kw">ELSE</span>
+                       <span class="kw">SET</span> IO-FAILED <span class="kw">TO TRUE</span>
+                   <span class="kw">END-IF</span>
+           <span class="kw">END-EVALUATE</span></pre>
+  </div>
+  <p>The complete C1 checks exact record length and digit fields before numeric processing. A valid zero amount is filtered intentionally. A malformed amount is rejected and makes the final business outcome fail. Neither record is released.</p>
+  <p class="source-note">Procedure and RELEASE semantics: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-coding-input-procedure">IBM — coding the input procedure</a>. Local statement behavior: <a href="https://gnucobol.sourceforge.io/HTML/gnucobpg.html#RELEASE">GnuCOBOL — RELEASE</a>.</p>
+  <div class="callout warn">
+    <strong>Filtering and rejection have different meanings:</strong> “valid zero sale excluded by rule” is a successful selection decision. “Amount contains a letter” violates the record contract. Keep separate counters and return a nonzero validation result when rejects exist.
+  </div>
+</section>
+
+<!-- ============= 8. OUTPUT PROCEDURE AND RETURN ============= -->
+<section class="reveal" id="output-procedure">
+  <span class="section-tag">// 8. CONSUME THE SORTED STREAM</span>
+  <h2>OUTPUT PROCEDURE &amp; <span class="highlight">RETURN</span></h2>
+  <p>RETURN retrieves the next sequenced record inside a SORT or MERGE output procedure. It names the SD <em>file</em>. RETURN INTO additionally copies the retrieved record to a separate application area.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">RETURN IS THE SORTED-STREAM COUNTERPART OF READ</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       REPORT-SALES.
+           <span class="com">*&gt; Open the report and initialize flags before this loop.</span>
+           <span class="kw">PERFORM UNTIL</span> SORT-EXHAUSTED <span class="kw">OR</span> IO-FAILED
+               <span class="kw">RETURN</span> SALES-SORT <span class="kw">INTO</span> WS-RETURNED-SALE
+                   <span class="kw">AT END</span>
+                       <span class="kw">SET</span> SORT-EXHAUSTED <span class="kw">TO TRUE</span>
+                   <span class="kw">NOT AT END</span>
+                       <span class="kw">IF</span> SORT-RETURN = <span class="num">0</span>
+                           <span class="kw">PERFORM</span> PROCESS-SORTED-SALE
+                       <span class="kw">ELSE</span>
+                           <span class="kw">SET</span> IO-FAILED <span class="kw">TO TRUE</span>
+                       <span class="kw">END-IF</span>
+               <span class="kw">END-RETURN</span>
+           <span class="kw">END-PERFORM</span>
+           <span class="com">*&gt; Flush the last real group and perform checked cleanup.</span>
+           .</pre>
+  </div>
+  <p>The snippet shows normal draining to AT END and a failure branch; production failure cleanup must follow the actual sort product's termination rules. Once AT END occurs, do not issue another RETURN or process the old work area as a fresh sale.</p>
+  <p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=statements-return-statement">IBM — RETURN, INTO, and AT END</a>.</p>
+  <h3>Finish the stream deliberately</h3>
+  <p>A normal output procedure should consume through AT END. IBM documents a possible DFSORT abnormal end when a program finishes without exhausting RETURN. The correct loop treats the final unsuccessful retrieval as end-of-stream and exits without duplicating the last row.</p>
+  <p class="source-note">DFSORT-specific guidance: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-coding-output-procedure">IBM — coding the output procedure</a>.</p>
+  <div class="callout info">
+    <strong>READ, RELEASE, RETURN, WRITE:</strong> READ gets an external input record; RELEASE supplies a sort record; RETURN gets a sorted/merged record; WRITE emits an external output record. The two middle operations describe the sort pipeline, not ordinary FD file I/O.
+  </div>
+</section>
+
+<!-- ============= 9. PROCEDURE RESTRICTIONS ============= -->
+<section class="reveal" id="restrictions">
+  <span class="section-tag">// 9. KEEP CONTROL FLOW STRUCTURED</span>
+  <h2>Procedure <span class="highlight">Rules &amp; Traps</span></h2>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Context</th><th>Use</th><th>Avoid</th></tr></thead>
+      <tbody>
+        <tr><td>Input procedure</td><td>Validate ordinary input; RELEASE accepted records</td><td>RETURN from the sort; nested file SORT/MERGE</td></tr>
+        <tr><td>Output procedure</td><td>RETURN records; format/write ordinary output</td><td>RELEASE more records into that operation</td></tr>
+        <tr><td>SD work file</td><td>SORT/MERGE and their phase-specific verbs</td><td>OPEN/CLOSE/READ/WRITE</td></tr>
+        <tr><td>Control flow</td><td>Let the named procedure finish and return to SORT</td><td>Jump into a procedure from unrelated mainline code</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Do not overwrite the SD record in an output procedure before its first RETURN. Use a separate WORKING-STORAGE area for group keys, counters, totals, and formatted lines. Keep procedure ranges obvious so an accidental fall-through cannot re-enter the pipeline.</p>
+  <p>IBM's restrictions extend to called programs reached from these procedures: calling a helper is not a way to nest another sort/merge operation inside the active one. Keep the input and output work within the documented phase rules.</p>
+  <p class="source-note">Reference: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-restrictions-input-output-procedures">IBM — restrictions on input and output procedures</a>.</p>
+  <div class="callout warn">
+    <strong>RELEASE and RETURN are not interchangeable:</strong> RELEASE is legal within the associated SORT input procedure; RETURN belongs within the associated SORT/MERGE output procedure. Let these procedures finish naturally. GOBACK, EXIT PROGRAM, and STOP RUN are not ways to return control to the active SORT; keep program termination in the mainline after SORT completes.
+  </div>
+</section>
+
+<!-- ============= 10. MERGE ============= -->
+<section class="reveal" id="merge">
+  <span class="section-tag">// 10. COMBINE COMPATIBLE ORDERED FEEDS</span>
+  <h2><span class="highlight">MERGE</span> Requires Presorted Inputs</h2>
+  <p>The branch example combines east and west records ordered by customer, date, and sequence, all ascending. Each source must already satisfy that complete key order. MERGE does not repair a disorder within one branch.</p>
+  <div class="record-strip" aria-label="Branch sale record fields and widths">
+    <div class="record-part">10001<small>Customer · 5 digits</small></div>
+    <div class="record-part name">20261201<small>Date text · 8 digits</small></div>
+    <div class="record-part">001<small>Sequence · 3 digits</small></div>
+    <div class="record-part money">000010050<small>Amount cents · 9 digits</small></div>
+  </div>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">TWO CLOSED FD INPUTS, ONE SD WORK FILE</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">MERGE</span> BRANCH-MERGE
+               <span class="kw">ON ASCENDING KEY</span> MERGE-CUSTOMER
+                   MERGE-DATE MERGE-SEQUENCE
+               <span class="kw">USING</span> EAST-INPUT WEST-INPUT
+               <span class="kw">GIVING</span> MERGED-OUTPUT
+           <span class="kw">IF</span> SORT-RETURN <span class="kw">NOT</span> = <span class="num">0</span>
+               <span class="com">*&gt; Record merge failure and reject the run's output.</span>
+               <span class="kw">DISPLAY</span> <span class="str">"MERGE failed"</span>
+           <span class="kw">END-IF</span></pre>
+  </div>
+  <p>At least two input files are required. Their key fields must agree in position and format with the SD. Choose either GIVING or an output procedure. MERGE has no input procedure; validate or prepare the source files before invoking it.</p>
+  <p class="source-note">References: <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=statements-merge-statement">IBM — MERGE statement and identical sequence requirement</a>; <a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=statements-merge-statement">IBM — MERGE USING ownership</a>.</p>
+  <h3>Preflight each branch with a previous-key check</h3>
+  <p>P2 explicitly reads both files before MERGE. For each valid 25-character record, it compares the current customer/date/sequence with the previous key from that <em>same file</em>. A descending step rejects the run. Equal keys are allowed and both records survive.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">LAB PREFLIGHT KEY — 16 VALIDATED DIGITS</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>Customer(5) + Date(8) + Sequence(3) = 16-character key
+
+10001 20261201 001
+10001 20261201 002    <span class="com">&lt;-- nondecreasing: acceptable</span>
+10003 20261202 001    <span class="com">&lt;-- nondecreasing: acceptable</span>
+10002 20261203 001    <span class="com">&lt;-- customer moved backward: reject</span></pre>
+  </div>
+  <p>That simple composite text comparison works here because every component is validated, fixed-width, zero-filled, and ascending. A descending amount or variable-width text key would require a matching comparison routine. Reset the previous-key state when moving from east to west.</p>
+  <div class="callout warn">
+    <strong>Do not rely on the runtime to detect unsorted input:</strong> P2 proves the precondition before MERGE; the verification script checks the generated sequence afterward. Equal keys from different sources remain separate rows; a portable business tie policy should be stated separately when source precedence matters.
+  </div>
+</section>
+
+<!-- ============= 11. OUTCOMES ============= -->
+<section class="reveal" id="outcomes">
+  <span class="section-tag">// 11. THREE DISTINCT KINDS OF RESULT</span>
+  <h2>SORT-RETURN, FILE STATUS &amp; <span class="highlight">Business Outcome</span></h2>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Signal</th><th>Question answered</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td>SORT-RETURN</td><td>Did the sort/merge operation succeed?</td><td>0 success; 16 unsuccessful</td></tr>
+        <tr><td>FILE STATUS</td><td>Did an ordinary file operation succeed?</td><td>00 read; 10 EOF; 35 required input absent</td></tr>
+        <tr><td>Validation state / process return code</td><td>Did this job meet its business contract?</td><td>A rejected sales amount makes C1 return 1</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Check SORT-RETURN after SORT/MERGE and check explicit file operations where you own them. Do not assume displaying SORT-RETURN automatically changes the program's final RETURN-CODE. Preserve an earlier failure when cleanup runs.</p>
+  <p class="source-note">IBM documents the 0/16 completion result and the need to propagate failure: <a href="https://www.ibm.com/support/pages/ice158a-and-igz0026w-messages-when-embedded-dfsort-sort-fails-job-returns-rc00-enterprise-cobol-zos">IBM — embedded SORT failure with a successful job return code</a>. Local RELEASE/RETURN and AT END behavior: <a href="https://gnucobol.sourceforge.io/HTML/gnucobpg.html#Special-Registers">GnuCOBOL — special registers</a>.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">MAP THE COMPLETE OUTCOME TO THE PROCESS RETURN CODE</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">EVALUATE TRUE</span>
+               <span class="kw">WHEN</span> IO-FAILED
+               <span class="kw">WHEN</span> SORT-RETURN <span class="kw">NOT</span> = <span class="num">0</span>
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> RETURN-CODE
+               <span class="kw">WHEN</span> WS-REJECTED-COUNT &gt; <span class="num">0</span>
+                   <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> RETURN-CODE
+               <span class="kw">WHEN OTHER</span>
+                   <span class="kw">MOVE</span> <span class="num">0</span> <span class="kw">TO</span> RETURN-CODE
+           <span class="kw">END-EVALUATE</span>
+           <span class="kw">GOBACK</span>.</pre>
+  </div>
+  <p>The lab's return-code policy is 0 for a valid run, 1 for invalid input/order, and 2 for I/O/sort failure or an unsupported command-line argument. A business reject can coexist with SORT-RETURN 0 because the accepted records were sorted successfully.</p>
+  <div class="callout warn">
+    <strong>The supplied C1 fixture intentionally returns 1:</strong> it contains one malformed row. The accepted sales still produce a report, clearly labeled VALIDATION FAILED. Inspect the reject file and final return code before treating a report as a complete accepted batch.
+  </div>
+</section>
+
+<!-- ============= 12. CONTROL BREAKS ============= -->
+<section class="reveal" id="control-break">
+  <span class="section-tag">// 12. GROUP THE SORTED STREAM</span>
+  <h2>Customer <span class="highlight">Control Breaks</span></h2>
+  <p>Once customer is the major key, all accepted sales for one customer are adjacent. A control break detects the transition to a new customer, emits the old subtotal, and starts a new accumulator. WORKING-STORAGE must retain that old group identity across RETURN calls.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">PERSISTENT GROUP STATE — CONCEPT EXAMPLE</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="num">01</span> WS-HAVE-GROUP-FLAG       <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">"N"</span>.
+           <span class="num">88</span> HAVE-CUSTOMER-GROUP    <span class="kw">VALUE</span> <span class="str">"Y"</span>.
+       <span class="num">01</span> WS-CURRENT-CUSTOMER      <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+       <span class="num">01</span> WS-CUSTOMER-TOTAL        <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">11</span>)V<span class="num">99</span> <span class="kw">COMP-3</span>.
+       <span class="num">01</span> WS-GRAND-TOTAL           <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">13</span>)V<span class="num">99</span> <span class="kw">COMP-3</span>.</pre>
+  </div>
+  <h3>The first record starts a group; a changed key finishes one</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">RUN FOR EACH SUCCESSFULLY RETURNED SALE</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       PROCESS-SORTED-SALE.
+           <span class="kw">IF NOT</span> HAVE-CUSTOMER-GROUP
+               <span class="kw">MOVE</span> WS-SALE-CUSTOMER <span class="kw">TO</span> WS-CURRENT-CUSTOMER
+               <span class="kw">MOVE</span> <span class="num">0</span> <span class="kw">TO</span> WS-CUSTOMER-TOTAL
+               <span class="kw">SET</span> HAVE-CUSTOMER-GROUP <span class="kw">TO TRUE</span>
+           <span class="kw">ELSE</span>
+               <span class="kw">IF</span> WS-SALE-CUSTOMER <span class="kw">NOT</span> = WS-CURRENT-CUSTOMER
+                   <span class="kw">PERFORM</span> WRITE-CUSTOMER-SUBTOTAL
+                   <span class="kw">MOVE</span> WS-SALE-CUSTOMER <span class="kw">TO</span> WS-CURRENT-CUSTOMER
+                   <span class="kw">MOVE</span> <span class="num">0</span> <span class="kw">TO</span> WS-CUSTOMER-TOTAL
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">ADD</span> WS-SALE-AMOUNT <span class="kw">TO</span> WS-CUSTOMER-TOTAL
+           <span class="kw">ADD</span> WS-SALE-AMOUNT <span class="kw">TO</span> WS-GRAND-TOTAL
+           <span class="kw">PERFORM</span> WRITE-DETAIL-LINE.</pre>
+  </div>
+  <p>In complete code, guard accumulator capacity and check every report WRITE. The compact example focuses on group state; the full C1 source includes its validation and I/O outcome handling.</p>
+  <h3>The final group needs an explicit flush</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">AFTER RETURN REACHES AT END</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>           <span class="kw">IF</span> HAVE-CUSTOMER-GROUP
+               <span class="kw">PERFORM</span> WRITE-CUSTOMER-SUBTOTAL
+           <span class="kw">ELSE</span>
+               <span class="kw">DISPLAY</span> <span class="str">"NO ACCEPTED SALES"</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> WRITE-GRAND-TOTAL.</pre>
+  </div>
+  <div class="callout warn">
+    <strong>Three classic control-break bugs:</strong> printing a subtotal for a fictional first customer, overwriting the old key before printing its subtotal, and forgetting the last subtotal because no later customer triggers a break. A separate “have group” flag solves the empty-stream case cleanly.
+  </div>
+  <p>C1's valid accepted sales produce customer 10001 subtotal 310.75 and customer 20002 subtotal 84.99, for grand total 395.74. Its one zero-value row is filtered and its malformed row is rejected before RELEASE. Empty or all-filtered input is valid and produces no invented customer group.</p>
+</section>
+
+<!-- ============= 13. SCALE AND MAINFRAME CONTEXT ============= -->
+<section class="reveal" id="scale">
+  <span class="section-tag">// 13. THINK BEYOND THE SMALL FIXTURE</span>
+  <h2>Large Files &amp; <span class="highlight">Mainframe Context</span></h2>
+  <p>A file sort need not load a whole batch into your own OCCURS table. The sort facility can manage records and intermediate work. Conceptually, external sorting forms ordered portions and combines them; your program supplies the ordering contract and a checked pipeline.</p>
+  <p>Avoid hard-coding an employee-table limit and hand-writing a quadratic sort merely because the first fixture has eight rows. Measure representative record sizes, volumes, elapsed time, temporary-storage needs, and the actual runtime's diagnostics before proposing resource settings.</p>
+  <p class="source-note">Local file-sort behavior: <a href="https://gnucobol.sourceforge.io/HTML/gnucobpg.html#File_002dBased-SORT">GnuCOBOL — file-based SORT</a>. This lesson supplies no universal memory size or disk tuning prescription.</p>
+  <h3>COBOL SORT on z/OS uses a sort product</h3>
+  <p>Enterprise COBOL's file SORT/MERGE interface uses DFSORT or an equivalent supported product. Mainframe jobs can have work allocations such as SORTWKnn and product diagnostics. Those are operational concerns of the deployed sort product and job, not local GnuCOBOL filenames or a reason to OPEN the SD record yourself.</p>
+  <p class="source-note">Platform references: <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=program-sorting-merging-files">IBM — sorting and merging files with DFSORT or an equivalent</a>; <a href="https://www.ibm.com/support/pages/system/files/inline-files/%24FILE/SORTASKP.pdf">IBM — DFSORT questions, including work-data-set allocation</a>.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Portable lesson</th><th>Platform-specific implementation</th></tr></thead>
+      <tbody>
+        <tr><td>Keys, directions, and record layout</td><td>Encoding and collating sequence</td></tr>
+        <tr><td>SD, RELEASE, RETURN, USING/GIVING</td><td>Sort engine and resource configuration</td></tr>
+        <tr><td>Check operation and business outcomes</td><td>Runtime/product messages and job allocations</td></tr>
+        <tr><td>Valid inputs; stable feeds; explicit publication decision</td><td>Restart, scheduling, and data-set management</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout info">
+    <strong>The SD is not SORTWK01:</strong> the SD defines the logical records exposed to COBOL. A sort product's work files are its intermediate resources. Keep that distinction clear when reading a JCL job or diagnosing a full-work-storage failure.
+  </div>
+</section>
+
+<!-- ============= 14. COMPLETE PROGRAMS ============= -->
+<section id="programs">
+  <span class="section-tag">// 14. PROGRAMS FOR THIS MODULE</span>
+  <h2>Three Programs to <span class="highlight">Lock It In</span></h2>
+  <div class="program-list">
+    <div class="prog">
+      <div class="prog-name">📘 M13P01_SORT.cbl</div>
+      <div class="prog-desc">Preflight 37-character employee records, then SORT USING/GIVING by department ascending, salary descending, and ID ascending. Preserve complete-key ties and inspect the resulting sequence.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">📗 M13P02_MERGE.cbl</div>
+      <div class="prog-desc">Validate both branch feeds and their existing customer/date/sequence order, close them, then MERGE USING/GIVING. Equal keys remain separate records.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">🏆 M13C01_SALES.cbl</div>
+      <div class="prog-desc">Use an input procedure to validate, reject malformed rows, filter valid zero sales, and RELEASE accepted sales. RETURN them in an output procedure and write customer subtotals and a grand total.</div>
+    </div>
+  </div>
+  <div class="download-row">
+    <a href="../programs/M13P01_SORT.cbl" download>↓ SORT source</a>
+    <a href="../programs/M13P02_MERGE.cbl" download>↓ MERGE source</a>
+    <a href="../programs/M13C01_SALES.cbl" download>↓ Cumulative source</a>
+    <a href="../Practice/module13/README.md">Fixture and run guide</a>
+  </div>
+  <p>The sources use fixed-format COBOL. Download the actual files to compile. All three programs use fixed filenames in the current directory and reject command-line arguments with return code 2.</p>
+
+  <h3>📘 Program 1: employee file SORT</h3>
+  <p>Input: <a href="../Practice/module13/employees-unsorted.txt" download>employees-unsorted.txt</a>. Output: <code class="inline">employees-sorted.txt</code>. Eight records remain eight records. Sorting changes order; it does not aggregate salaries or enforce employee-ID uniqueness.</p>
+  <details class="source-listing" open>
+    <summary>Full source · M13P01_SORT.cbl</summary>
+    <div class="code-block"><div class="code-header"><span class="code-title">M13P01_SORT.cbl · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="M13P01_SORT.cbl">      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 13 - Sorting and Merging</span>
+      <span class="com">*&gt; Program: M13P01_SORT</span>
+      <span class="com">*&gt; Compile: cobc -x -Wall -debug M13P01_SORT.cbl</span>
+      <span class="com">*&gt; Input  : employees-unsorted.txt in the current directory</span>
+      <span class="com">*&gt; Output : employees-sorted.txt (replaced after validation)</span>
+      <span class="com">*&gt; Layout : dept 3 + ID 5 + name 20 + salary 9 = 37 bytes</span>
+      <span class="com">*&gt; Sort   : dept ASCENDING, salary DESCENDING, ID ASCENDING</span>
+      <span class="com">*&gt; Ties   : WITH DUPLICATES IN ORDER preserves input tie order.</span>
+      <span class="com">*&gt; Returns: 0 success, 1 invalid data, 2 I/O/CLI/sort failure</span>
+      <span class="com">*&gt; Empty input is valid and produces an empty output file.</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M13P01-SORT.
+
+       <span class="kw">ENVIRONMENT</span> <span class="kw">DIVISION</span>.
+       <span class="kw">INPUT-OUTPUT</span> <span class="kw">SECTION</span>.
+       <span class="kw">FILE-CONTROL</span>.
+      <span class="com">*&gt; The preflight FD can see malformed physical line lengths.</span>
+      <span class="com">*&gt; The USING FD has exactly the same size as the SD record.</span>
+           <span class="kw">SELECT</span> CHECK-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;employees-unsorted.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-CHECK-STATUS.
+           <span class="kw">SELECT</span> EMPLOYEE-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;employees-unsorted.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-INPUT-STATUS.
+           <span class="kw">SELECT</span> OUTPUT-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;employees-sorted.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-OUTPUT-STATUS.
+           <span class="kw">SELECT</span> SORT-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;employee-sort-work&quot;</span>
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-SORT-STATUS.
+
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">FILE</span> <span class="kw">SECTION</span>.
+       <span class="kw">FD</span>  CHECK-FILE
+           <span class="kw">RECORD</span> <span class="kw">IS</span> <span class="kw">VARYING</span> <span class="kw">IN</span> <span class="kw">SIZE</span> <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">TO</span> <span class="num">256</span>
+               <span class="kw">DEPENDING</span> <span class="kw">ON</span> WS-CHECK-LENGTH.
+       <span class="num">01</span>  CHECK-RECORD <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="kw">FD</span>  EMPLOYEE-FILE.
+       <span class="num">01</span>  EMPLOYEE-RECORD <span class="kw">PIC</span> X(<span class="num">37</span>).
+       <span class="kw">FD</span>  OUTPUT-FILE.
+       <span class="num">01</span>  OUTPUT-RECORD <span class="kw">PIC</span> X(<span class="num">37</span>).
+
+      <span class="com">*&gt; SD declares the sort work record. Never OPEN or CLOSE it.</span>
+       <span class="kw">SD</span>  SORT-FILE.
+       <span class="num">01</span>  SORT-RECORD.
+           <span class="num">05</span>  SORT-DEPARTMENT <span class="kw">PIC</span> X(<span class="num">3</span>).
+           <span class="num">05</span>  SORT-EMPLOYEE-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  SORT-EMPLOYEE-NAME <span class="kw">PIC</span> X(<span class="num">20</span>).
+           <span class="num">05</span>  SORT-SALARY <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99.
+
+       <span class="kw">WORKING-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  WS-ARG-COUNT <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-CHECK-LENGTH <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-CHECK-STATUS <span class="kw">PIC</span> XX <span class="kw">VALUE</span> <span class="str">&quot;00&quot;</span>.
+       <span class="num">01</span>  WS-INPUT-STATUS <span class="kw">PIC</span> XX <span class="kw">VALUE</span> <span class="str">&quot;00&quot;</span>.
+       <span class="num">01</span>  WS-OUTPUT-STATUS <span class="kw">PIC</span> XX <span class="kw">VALUE</span> <span class="str">&quot;00&quot;</span>.
+       <span class="num">01</span>  WS-SORT-STATUS <span class="kw">PIC</span> XX <span class="kw">VALUE</span> <span class="str">&quot;00&quot;</span>.
+       <span class="num">01</span>  WS-CHECK-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-EOF <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-RC <span class="kw">PIC</span> <span class="num">9</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-LINE-NO <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-DEPT-IDX <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-DEPT-VALID <span class="kw">PIC</span> X.
+       <span class="num">01</span>  WS-REASON <span class="kw">PIC</span> X(<span class="num">50</span>).
+       <span class="num">01</span>  WS-EMPLOYEE.
+           <span class="num">05</span>  IN-DEPARTMENT <span class="kw">PIC</span> X(<span class="num">3</span>).
+           <span class="num">05</span>  IN-EMPLOYEE-ID <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  IN-EMPLOYEE-NAME <span class="kw">PIC</span> X(<span class="num">20</span>).
+           <span class="num">05</span>  IN-SALARY <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99.
+
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span>.
+       <span class="num">0000</span>-MAIN.
+           <span class="kw">ACCEPT</span> WS-ARG-COUNT <span class="kw">FROM</span> <span class="kw">ARGUMENT-NUMBER</span>
+           <span class="kw">IF</span> WS-ARG-COUNT <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;Usage: M13P01_SORT (no arguments)&quot;</span>
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">PERFORM</span> <span class="num">1000</span>-PREFLIGHT
+               <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+                   <span class="kw">PERFORM</span> <span class="num">3500</span>-CHECK-OUTPUT
+               <span class="kw">END-IF</span>
+               <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+                   <span class="kw">PERFORM</span> <span class="num">4000</span>-SORT-EMPLOYEES
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">MOVE</span> WS-RC <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+
+       <span class="num">1000</span>-PREFLIGHT.
+           <span class="kw">OPEN</span> <span class="kw">INPUT</span> CHECK-FILE
+           <span class="kw">IF</span> WS-CHECK-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT OPEN failed: &quot;</span> WS-CHECK-STATUS
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-CHECK-OPEN
+               <span class="kw">PERFORM</span> <span class="num">2000</span>-READ-AND-CHECK <span class="kw">UNTIL</span> WS-EOF = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">PERFORM</span> <span class="num">9000</span>-CLOSE-CHECK
+           <span class="kw">END-IF</span>.
+
+       <span class="num">2000</span>-READ-AND-CHECK.
+           <span class="kw">READ</span> CHECK-FILE
+           <span class="kw">EVALUATE</span> WS-CHECK-STATUS
+               <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-LINE-NO
+                   <span class="kw">PERFORM</span> <span class="num">3000</span>-VALIDATE-EMPLOYEE
+               <span class="kw">WHEN</span> <span class="str">&quot;04&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-LINE-NO
+                   <span class="kw">MOVE</span> <span class="str">&quot;INVALID PHYSICAL LENGTH&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">3100</span>-INVALID-EMPLOYEE
+               <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-EOF
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT READ failed: &quot;</span> WS-CHECK-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-EOF
+           <span class="kw">END-EVALUATE</span>.
+
+       <span class="num">3000</span>-VALIDATE-EMPLOYEE.
+           <span class="kw">IF</span> WS-CHECK-LENGTH <span class="kw">NOT</span> = <span class="num">37</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;EXPECTED 37 CHARACTERS&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">PERFORM</span> <span class="num">3100</span>-INVALID-EMPLOYEE
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> CHECK-RECORD(<span class="num">1</span>:<span class="num">37</span>) <span class="kw">TO</span> WS-EMPLOYEE
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-DEPT-VALID
+      <span class="com">*&gt; ALPHABETIC-UPPER alone permits spaces; require three A-Zs.</span>
+               <span class="kw">PERFORM</span> <span class="kw">VARYING</span> WS-DEPT-IDX <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span>
+                   <span class="kw">UNTIL</span> WS-DEPT-IDX &gt; <span class="num">3</span>
+                   <span class="kw">IF</span> IN-DEPARTMENT(WS-DEPT-IDX:<span class="num">1</span>) &lt; <span class="str">&quot;A&quot;</span> <span class="kw">OR</span> &gt; <span class="str">&quot;Z&quot;</span>
+                       <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-DEPT-VALID
+                   <span class="kw">END-IF</span>
+               <span class="kw">END-PERFORM</span>
+               <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+                   <span class="kw">WHEN</span> WS-DEPT-VALID <span class="kw">NOT</span> = <span class="str">&quot;Y&quot;</span>
+                       <span class="kw">MOVE</span> <span class="str">&quot;DEPARTMENT MUST BE THREE A-Z LETTERS&quot;</span>
+                           <span class="kw">TO</span> WS-REASON
+                       <span class="kw">PERFORM</span> <span class="num">3100</span>-INVALID-EMPLOYEE
+                   <span class="kw">WHEN</span> IN-EMPLOYEE-ID <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                       <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC EMPLOYEE ID&quot;</span> <span class="kw">TO</span> WS-REASON
+                       <span class="kw">PERFORM</span> <span class="num">3100</span>-INVALID-EMPLOYEE
+                   <span class="kw">WHEN</span> IN-EMPLOYEE-NAME = <span class="kw">SPACES</span>
+                       <span class="kw">MOVE</span> <span class="str">&quot;BLANK EMPLOYEE NAME&quot;</span> <span class="kw">TO</span> WS-REASON
+                       <span class="kw">PERFORM</span> <span class="num">3100</span>-INVALID-EMPLOYEE
+                   <span class="kw">WHEN</span> IN-SALARY <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                       <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC SALARY&quot;</span> <span class="kw">TO</span> WS-REASON
+                       <span class="kw">PERFORM</span> <span class="num">3100</span>-INVALID-EMPLOYEE
+               <span class="kw">END-EVALUATE</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">3100</span>-INVALID-EMPLOYEE.
+           <span class="kw">DISPLAY</span> <span class="str">&quot;INVALID EMPLOYEE line &quot;</span> WS-LINE-NO <span class="str">&quot;: &quot;</span>
+               <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-REASON)
+           <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-EOF.
+
+       <span class="num">3500</span>-CHECK-OUTPUT.
+      <span class="com">*&gt; Some runtimes do not expose every GIVING OPEN failure in</span>
+      <span class="com">*&gt; SORT-RETURN. Check the destination only AFTER valid input.</span>
+      <span class="com">*&gt; This OPEN replaces the output; CLOSE it before SORT GIVING.</span>
+           <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> OUTPUT-FILE
+           <span class="kw">IF</span> WS-OUTPUT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;OUTPUT OPEN failed: &quot;</span> WS-OUTPUT-STATUS
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">CLOSE</span> OUTPUT-FILE
+               <span class="kw">IF</span> WS-OUTPUT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;OUTPUT CLOSE failed: &quot;</span> WS-OUTPUT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">4000</span>-SORT-EMPLOYEES.
+      <span class="com">*&gt; Both preflight FDs are closed. SORT manages USING/GIVING.</span>
+      <span class="com">*&gt; Do not explicitly OPEN any of these files during SORT.</span>
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> <span class="kw">SORT-RETURN</span>
+           <span class="kw">SORT</span> SORT-FILE
+               <span class="kw">ON</span> <span class="kw">ASCENDING</span> <span class="kw">KEY</span> SORT-DEPARTMENT
+               <span class="kw">ON</span> <span class="kw">DESCENDING</span> <span class="kw">KEY</span> SORT-SALARY
+               <span class="kw">ON</span> <span class="kw">ASCENDING</span> <span class="kw">KEY</span> SORT-EMPLOYEE-ID
+               WITH <span class="kw">DUPLICATES</span> <span class="kw">IN</span> <span class="kw">ORDER</span>
+               <span class="kw">USING</span> EMPLOYEE-FILE
+               <span class="kw">GIVING</span> OUTPUT-FILE
+      <span class="com">*&gt; SORT-RETURN is an operation result, not a two-byte status.</span>
+           <span class="kw">IF</span> <span class="kw">SORT-RETURN</span> <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">OR</span> WS-SORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">OR</span> WS-INPUT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">OR</span> WS-OUTPUT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;SORT FAILED: SORT-RETURN=&quot;</span> <span class="kw">SORT-RETURN</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;  SD=&quot;</span> WS-SORT-STATUS
+                   <span class="str">&quot; INPUT=&quot;</span> WS-INPUT-STATUS
+                   <span class="str">&quot; OUTPUT=&quot;</span> WS-OUTPUT-STATUS
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;SORT COMPLETE: records=&quot;</span> WS-LINE-NO
+               <span class="kw">DISPLAY</span> <span class="str">&quot;KEYS: DEPT ASC, SALARY DESC, ID ASC&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;OUTPUT: employees-sorted.txt&quot;</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">9000</span>-CLOSE-CHECK.
+           <span class="kw">IF</span> WS-CHECK-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> CHECK-FILE
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-CHECK-OPEN
+               <span class="kw">IF</span> WS-CHECK-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT CLOSE failed: &quot;</span> WS-CHECK-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       END PROGRAM M13P01-SORT.
+</pre></div>
+  </details>
+  <h4>Output example</h4>
+  <div class="code-block"><div class="code-header"><span class="code-title">Captured with GnuCOBOL 3.1.2 · supplied fixtures</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre>Console
+SORT COMPLETE: records=0000008
+KEYS: DEPT ASC, SALARY DESC, ID ASC
+OUTPUT: employees-sorted.txt
+
+employees-sorted.txt
+FIN10001Ada Lovelace        009000000
+FIN10002Grace Hopper        009000000
+HRD10005Katherine Johnson   006000000
+OPS10004Linus Torvalds      011000000
+OPS10001Donald Knuth        009000000
+OPS10002Alan Turing         009000000
+OPS10002Alan tie second     009000000
+OPS10003Alice Chen          007500000
+
+Exit code: 0
+</pre></div>
+
+  <h3>📗 Program 2: branch-file MERGE</h3>
+  <p>Inputs: <a href="../Practice/module13/branch-east.txt" download>branch-east.txt</a> and <a href="../Practice/module13/branch-west.txt" download>branch-west.txt</a>. Output: <code class="inline">branches-merged.txt</code>. Four rows from each source produce eight merged rows. The equal-key rows from different branches are retained.</p>
+  <details class="source-listing" open>
+    <summary>Full source · M13P02_MERGE.cbl</summary>
+    <div class="code-block"><div class="code-header"><span class="code-title">M13P02_MERGE.cbl · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="M13P02_MERGE.cbl">      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 13 - Sorting and Merging</span>
+      <span class="com">*&gt; Program: M13P02_MERGE</span>
+      <span class="com">*&gt; Compile: cobc -x -Wall -debug M13P02_MERGE.cbl</span>
+      <span class="com">*&gt; Input  : branch-east.txt and branch-west.txt in cwd</span>
+      <span class="com">*&gt; Output : branches-merged.txt (replaced after validation)</span>
+      <span class="com">*&gt; Layout : customer 5 + date 8 + sequence 3 + amount 9 = 25</span>
+      <span class="com">*&gt; Keys   : customer/date/sequence, all ASCENDING</span>
+      <span class="com">*&gt; Each input must already be sorted by the same composite key.</span>
+      <span class="com">*&gt; Duplicate keys are retained; no aggregation or deduplication.</span>
+      <span class="com">*&gt; Dates need eight digits; calendar dates are not checked.</span>
+      <span class="com">*&gt; Returns: 0 success, 1 invalid data/order, 2 I/O/CLI/failure</span>
+      <span class="com">*&gt; One or both input files may be empty.</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M13P02-MERGE.
+
+       <span class="kw">ENVIRONMENT</span> <span class="kw">DIVISION</span>.
+       <span class="kw">INPUT-OUTPUT</span> <span class="kw">SECTION</span>.
+       <span class="kw">FILE-CONTROL</span>.
+      <span class="com">*&gt; One dynamic preflight FD validates each source independently.</span>
+           <span class="kw">SELECT</span> CHECK-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="kw">DYNAMIC</span> WS-CHECK-PATH
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-CHECK-STATUS.
+           <span class="kw">SELECT</span> EAST-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;branch-east.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-EAST-STATUS.
+           <span class="kw">SELECT</span> WEST-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;branch-west.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-WEST-STATUS.
+           <span class="kw">SELECT</span> OUTPUT-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;branches-merged.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-OUTPUT-STATUS.
+           <span class="kw">SELECT</span> MERGE-FILE <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;branch-merge-work&quot;</span>
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-MERGE-STATUS.
+
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">FILE</span> <span class="kw">SECTION</span>.
+       <span class="kw">FD</span>  CHECK-FILE
+           <span class="kw">RECORD</span> <span class="kw">IS</span> <span class="kw">VARYING</span> <span class="kw">IN</span> <span class="kw">SIZE</span> <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">TO</span> <span class="num">256</span>
+               <span class="kw">DEPENDING</span> <span class="kw">ON</span> WS-CHECK-LENGTH.
+       <span class="num">01</span>  CHECK-RECORD <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="kw">FD</span>  EAST-FILE.
+       <span class="num">01</span>  EAST-RECORD <span class="kw">PIC</span> X(<span class="num">25</span>).
+       <span class="kw">FD</span>  WEST-FILE.
+       <span class="num">01</span>  WEST-RECORD <span class="kw">PIC</span> X(<span class="num">25</span>).
+       <span class="kw">FD</span>  OUTPUT-FILE.
+       <span class="num">01</span>  OUTPUT-RECORD <span class="kw">PIC</span> X(<span class="num">25</span>).
+
+      <span class="com">*&gt; MERGE uses an SD, but never explicitly OPENs that SD.</span>
+       <span class="kw">SD</span>  MERGE-FILE.
+       <span class="num">01</span>  MERGE-RECORD.
+           <span class="num">05</span>  MERGE-CUSTOMER <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  MERGE-DATE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">8</span>).
+           <span class="num">05</span>  MERGE-SEQUENCE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">3</span>).
+           <span class="num">05</span>  MERGE-AMOUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99.
+
+       <span class="kw">WORKING-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  WS-ARG-COUNT <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-CHECK-PATH <span class="kw">PIC</span> X(<span class="num">30</span>).
+       <span class="num">01</span>  WS-CHECK-LENGTH <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-CHECK-STATUS <span class="kw">PIC</span> XX <span class="kw">VALUE</span> <span class="str">&quot;00&quot;</span>.
+       <span class="num">01</span>  WS-EAST-STATUS <span class="kw">PIC</span> XX <span class="kw">VALUE</span> <span class="str">&quot;00&quot;</span>.
+       <span class="num">01</span>  WS-WEST-STATUS <span class="kw">PIC</span> XX <span class="kw">VALUE</span> <span class="str">&quot;00&quot;</span>.
+       <span class="num">01</span>  WS-OUTPUT-STATUS <span class="kw">PIC</span> XX <span class="kw">VALUE</span> <span class="str">&quot;00&quot;</span>.
+       <span class="num">01</span>  WS-MERGE-STATUS <span class="kw">PIC</span> XX <span class="kw">VALUE</span> <span class="str">&quot;00&quot;</span>.
+       <span class="num">01</span>  WS-CHECK-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-EOF <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-HAVE-PREVIOUS <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-RC <span class="kw">PIC</span> <span class="num">9</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-LINE-NO <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-TOTAL-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-CURRENT-KEY <span class="kw">PIC</span> X(<span class="num">16</span>).
+       <span class="num">01</span>  WS-PREVIOUS-KEY <span class="kw">PIC</span> X(<span class="num">16</span>).
+       <span class="num">01</span>  WS-REASON <span class="kw">PIC</span> X(<span class="num">50</span>).
+       <span class="num">01</span>  WS-TRANSACTION.
+           <span class="num">05</span>  IN-CUSTOMER <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  IN-DATE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">8</span>).
+           <span class="num">05</span>  IN-SEQUENCE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">3</span>).
+           <span class="num">05</span>  IN-AMOUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99.
+
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span>.
+       <span class="num">0000</span>-MAIN.
+           <span class="kw">ACCEPT</span> WS-ARG-COUNT <span class="kw">FROM</span> <span class="kw">ARGUMENT-NUMBER</span>
+           <span class="kw">IF</span> WS-ARG-COUNT <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;Usage: M13P02_MERGE (no arguments)&quot;</span>
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;branch-east.txt&quot;</span> <span class="kw">TO</span> WS-CHECK-PATH
+               <span class="kw">PERFORM</span> <span class="num">1000</span>-PREFLIGHT
+               <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;branch-west.txt&quot;</span> <span class="kw">TO</span> WS-CHECK-PATH
+                   <span class="kw">PERFORM</span> <span class="num">1000</span>-PREFLIGHT
+               <span class="kw">END-IF</span>
+               <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+                   <span class="kw">PERFORM</span> <span class="num">3500</span>-CHECK-OUTPUT
+               <span class="kw">END-IF</span>
+               <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+                   <span class="kw">PERFORM</span> <span class="num">4000</span>-MERGE-BRANCHES
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">MOVE</span> WS-RC <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+
+       <span class="num">1000</span>-PREFLIGHT.
+      <span class="com">*&gt; Reset prior-key state for EACH source, not across sources.</span>
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> WS-LINE-NO
+           <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-EOF WS-HAVE-PREVIOUS
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-PREVIOUS-KEY
+           <span class="kw">OPEN</span> <span class="kw">INPUT</span> CHECK-FILE
+           <span class="kw">IF</span> WS-CHECK-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT OPEN failed: &quot;</span> WS-CHECK-STATUS <span class="str">&quot; &quot;</span>
+                   <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-CHECK-PATH)
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-CHECK-OPEN
+               <span class="kw">PERFORM</span> <span class="num">2000</span>-READ-AND-CHECK <span class="kw">UNTIL</span> WS-EOF = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">PERFORM</span> <span class="num">9000</span>-CLOSE-CHECK
+           <span class="kw">END-IF</span>.
+
+       <span class="num">2000</span>-READ-AND-CHECK.
+           <span class="kw">READ</span> CHECK-FILE
+           <span class="kw">EVALUATE</span> WS-CHECK-STATUS
+               <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-LINE-NO
+                   <span class="kw">PERFORM</span> <span class="num">3000</span>-VALIDATE-TRANSACTION
+               <span class="kw">WHEN</span> <span class="str">&quot;04&quot;</span>
+                   <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-LINE-NO
+                   <span class="kw">MOVE</span> <span class="str">&quot;INVALID PHYSICAL LENGTH&quot;</span> <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">3200</span>-INVALID-INPUT
+               <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-EOF
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT READ failed: &quot;</span> WS-CHECK-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-EOF
+           <span class="kw">END-EVALUATE</span>.
+
+       <span class="num">3000</span>-VALIDATE-TRANSACTION.
+           <span class="kw">IF</span> WS-CHECK-LENGTH <span class="kw">NOT</span> = <span class="num">25</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;EXPECTED 25 CHARACTERS&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">PERFORM</span> <span class="num">3200</span>-INVALID-INPUT
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> CHECK-RECORD(<span class="num">1</span>:<span class="num">25</span>) <span class="kw">TO</span> WS-TRANSACTION
+               <span class="kw">IF</span> IN-CUSTOMER <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">OR</span> IN-DATE <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">OR</span> IN-SEQUENCE <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">OR</span> IN-AMOUNT <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;ALL FIELDS MUST CONTAIN DIGITS&quot;</span>
+                       <span class="kw">TO</span> WS-REASON
+                   <span class="kw">PERFORM</span> <span class="num">3200</span>-INVALID-INPUT
+               <span class="kw">ELSE</span>
+                   <span class="kw">PERFORM</span> <span class="num">3100</span>-CHECK-KEY-ORDER
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">3100</span>-CHECK-KEY-ORDER.
+      <span class="com">*&gt; Equal-width digit strings compare in numeric key order.</span>
+      <span class="com">*&gt; Equality is allowed: MERGE retains duplicate records.</span>
+           <span class="kw">MOVE</span> CHECK-RECORD(<span class="num">1</span>:<span class="num">16</span>) <span class="kw">TO</span> WS-CURRENT-KEY
+           <span class="kw">IF</span> WS-HAVE-PREVIOUS = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">AND</span> WS-CURRENT-KEY &lt; WS-PREVIOUS-KEY
+               <span class="kw">MOVE</span> <span class="str">&quot;INPUT IS NOT IN ASCENDING KEY ORDER&quot;</span>
+                   <span class="kw">TO</span> WS-REASON
+               <span class="kw">PERFORM</span> <span class="num">3200</span>-INVALID-INPUT
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> WS-CURRENT-KEY <span class="kw">TO</span> WS-PREVIOUS-KEY
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-HAVE-PREVIOUS
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-TOTAL-COUNT
+           <span class="kw">END-IF</span>.
+
+       <span class="num">3200</span>-INVALID-INPUT.
+           <span class="kw">DISPLAY</span> <span class="str">&quot;INVALID INPUT &quot;</span> <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-CHECK-PATH)
+               <span class="str">&quot; line &quot;</span> WS-LINE-NO <span class="str">&quot;: &quot;</span>
+               <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-REASON)
+           <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-EOF.
+
+       <span class="num">3500</span>-CHECK-OUTPUT.
+      <span class="com">*&gt; Check GIVING&#x27;s destination after BOTH inputs pass preflight.</span>
+      <span class="com">*&gt; This explicit OPEN replaces valid-run output. CLOSE before</span>
+      <span class="com">*&gt; MERGE so its automatic GIVING OPEN has a closed FD.</span>
+           <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> OUTPUT-FILE
+           <span class="kw">IF</span> WS-OUTPUT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;OUTPUT OPEN failed: &quot;</span> WS-OUTPUT-STATUS
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">CLOSE</span> OUTPUT-FILE
+               <span class="kw">IF</span> WS-OUTPUT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;OUTPUT CLOSE failed: &quot;</span> WS-OUTPUT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">4000</span>-MERGE-BRANCHES.
+      <span class="com">*&gt; Both preflight handles are closed before implicit USING OPEN.</span>
+      <span class="com">*&gt; MERGE assumes sorted inputs; it does not sort bad inputs.</span>
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> <span class="kw">SORT-RETURN</span>
+           <span class="kw">MERGE</span> MERGE-FILE
+               <span class="kw">ON</span> <span class="kw">ASCENDING</span> <span class="kw">KEY</span> MERGE-CUSTOMER
+                   MERGE-DATE MERGE-SEQUENCE
+               <span class="kw">USING</span> EAST-FILE WEST-FILE
+               <span class="kw">GIVING</span> OUTPUT-FILE
+           <span class="kw">IF</span> <span class="kw">SORT-RETURN</span> <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">OR</span> WS-MERGE-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">OR</span> WS-EAST-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">OR</span> WS-WEST-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">OR</span> WS-OUTPUT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;MERGE FAILED: SORT-RETURN=&quot;</span> <span class="kw">SORT-RETURN</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;  SD=&quot;</span> WS-MERGE-STATUS
+                   <span class="str">&quot; EAST=&quot;</span> WS-EAST-STATUS <span class="str">&quot; WEST=&quot;</span> WS-WEST-STATUS
+                   <span class="str">&quot; OUTPUT=&quot;</span> WS-OUTPUT-STATUS
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;MERGE COMPLETE: records=&quot;</span> WS-TOTAL-COUNT
+               <span class="kw">DISPLAY</span> <span class="str">&quot;KEYS: CUSTOMER, DATE, SEQUENCE ASC&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;OUTPUT: branches-merged.txt&quot;</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">9000</span>-CLOSE-CHECK.
+           <span class="kw">IF</span> WS-CHECK-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> CHECK-FILE
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-CHECK-OPEN
+               <span class="kw">IF</span> WS-CHECK-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT CLOSE failed: &quot;</span> WS-CHECK-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       END PROGRAM M13P02-MERGE.
+</pre></div>
+  </details>
+  <h4>Output example</h4>
+  <div class="code-block"><div class="code-header"><span class="code-title">Captured with GnuCOBOL 3.1.2 · supplied fixtures</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre>Console
+MERGE COMPLETE: records=0000008
+KEYS: CUSTOMER, DATE, SEQUENCE ASC
+OUTPUT: branches-merged.txt
+
+branches-merged.txt
+1000120261201001000125000
+1000120261202001000050000
+1000120261203001000025050
+1000320261202001000300000
+1000320261202001000075000
+1000320261202002000100000
+1000420261201001000200000
+1000520261204002000010000
+
+Exit code: 0
+</pre></div>
+
+  <h3>🏆 Cumulative: sales report through procedures</h3>
+  <p>Input: <a href="../Practice/module13/sales-unsorted.txt" download>sales-unsorted.txt</a>. Outputs: <code class="inline">sales-report.txt</code> and <code class="inline">sales-rejects.txt</code>. The 25-character record is customer(5), date digits(8), sequence(3), and amount cents(9). Date validation checks digits, not calendar validity.</p>
+  <details class="source-listing" open>
+    <summary>Full source · M13C01_SALES.cbl</summary>
+    <div class="code-block"><div class="code-header"><span class="code-title">M13C01_SALES.cbl · fixed format</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre data-source="M13C01_SALES.cbl">      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 13 - Sorting and Merging (CUMULATIVE M1-M13)</span>
+      <span class="com">*&gt; Program: M13C01_SALES</span>
+      <span class="com">*&gt; Purpose: Validate, RELEASE, SORT, RETURN and control-break.</span>
+      <span class="com">*&gt; Compile: cobc -x -Wall -debug M13C01_SALES.cbl</span>
+      <span class="com">*&gt; Input  : sales-unsorted.txt in the current directory</span>
+      <span class="com">*&gt; Layout : customer 5 + date 8 + sequence 3 + cents 9 = 25</span>
+      <span class="com">*&gt; Output : sales-report.txt and sales-rejects.txt in cwd</span>
+      <span class="com">*&gt; Returns: 0 = valid, 1 = rejected data, 2 = I/O/SORT/CLI</span>
+      <span class="com">*&gt; Input OPEN must succeed before either output is replaced.</span>
+      <span class="com">*&gt; Demo outputs are replaced; use ordinary practice files.</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION</span> <span class="kw">DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>. M13C01-SALES.
+
+       <span class="kw">ENVIRONMENT</span> <span class="kw">DIVISION</span>.
+       <span class="kw">INPUT-OUTPUT</span> <span class="kw">SECTION</span>.
+       <span class="kw">FILE-CONTROL</span>.
+           <span class="kw">SELECT</span> SALES-INPUT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;sales-unsorted.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-IN-STATUS.
+           <span class="kw">SELECT</span> SALES-REPORT <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;sales-report.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-REPORT-STATUS.
+           <span class="kw">SELECT</span> SALES-REJECTS <span class="kw">ASSIGN</span> <span class="kw">TO</span> <span class="str">&quot;sales-rejects.txt&quot;</span>
+               <span class="kw">ORGANIZATION</span> <span class="kw">IS</span> <span class="kw">LINE</span> SEQUENTIAL
+               <span class="kw">FILE</span> <span class="kw">STATUS</span> <span class="kw">IS</span> WS-REJECT-STATUS.
+           <span class="kw">SELECT</span> SALES-SORT <span class="kw">ASSIGN</span> <span class="kw">TO</span> SORT-WORK.
+
+       <span class="kw">DATA</span> <span class="kw">DIVISION</span>.
+       <span class="kw">FILE</span> <span class="kw">SECTION</span>.
+       <span class="kw">FD</span>  SALES-INPUT
+           <span class="kw">RECORD</span> <span class="kw">IS</span> <span class="kw">VARYING</span> <span class="kw">IN</span> <span class="kw">SIZE</span> <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">TO</span> <span class="num">256</span>
+               <span class="kw">DEPENDING</span> <span class="kw">ON</span> WS-INPUT-LENGTH.
+       <span class="num">01</span>  SALES-INPUT-RECORD <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="kw">FD</span>  SALES-REPORT.
+       <span class="num">01</span>  SALES-REPORT-RECORD <span class="kw">PIC</span> X(<span class="num">132</span>).
+       <span class="kw">FD</span>  SALES-REJECTS.
+       <span class="num">01</span>  SALES-REJECT-RECORD <span class="kw">PIC</span> X(<span class="num">400</span>).
+
+      <span class="com">*&gt; SD is controlled by SORT. Never OPEN or CLOSE SALES-SORT.</span>
+      <span class="com">*&gt; Display digit keys sort in customer/date/sequence order.</span>
+       <span class="kw">SD</span>  SALES-SORT.
+       <span class="num">01</span>  SORT-RECORD.
+           <span class="num">05</span>  SORT-CUSTOMER <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  SORT-DATE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">8</span>).
+           <span class="num">05</span>  SORT-SEQUENCE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">3</span>).
+           <span class="num">05</span>  SORT-AMOUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99.
+
+       <span class="kw">WORKING-STORAGE</span> <span class="kw">SECTION</span>.
+       <span class="num">01</span>  WS-ARG-COUNT <span class="kw">BINARY-LONG</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-INPUT-LENGTH <span class="kw">BINARY-LONG</span>.
+       <span class="num">01</span>  WS-IN-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-REPORT-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-REJECT-STATUS <span class="kw">PIC</span> XX.
+       <span class="num">01</span>  WS-IN-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-REPORT-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-REJECT-OPEN <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-INPUT-END <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+           <span class="num">88</span>  INPUT-EXHAUSTED <span class="kw">VALUE</span> <span class="str">&quot;Y&quot;</span>.
+       <span class="num">01</span>  WS-SORT-END <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+           <span class="num">88</span>  SORT-EXHAUSTED <span class="kw">VALUE</span> <span class="str">&quot;Y&quot;</span>.
+       <span class="num">01</span>  WS-VALID <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-RC <span class="kw">PIC</span> <span class="num">9</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-READ-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-ACCEPTED-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-FILTERED-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-REJECTED-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-RETURNED-COUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>) <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-LINE-NUMBER <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>).
+       <span class="num">01</span>  WS-REASON <span class="kw">PIC</span> X(<span class="num">60</span>).
+
+      <span class="com">*&gt; Numeric views are used only after length/class checks (M11).</span>
+       <span class="num">01</span>  WS-INPUT-BUFFER <span class="kw">PIC</span> X(<span class="num">256</span>).
+       <span class="num">01</span>  WS-SALE <span class="kw">REDEFINES</span> WS-INPUT-BUFFER.
+           <span class="num">05</span>  SALE-CUSTOMER <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+           <span class="num">05</span>  SALE-DATE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">8</span>).
+           <span class="num">05</span>  SALE-SEQUENCE <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">3</span>).
+           <span class="num">05</span>  SALE-AMOUNT <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">7</span>)V99.
+           <span class="num">05</span>  FILLER <span class="kw">PIC</span> X(<span class="num">231</span>).
+
+      <span class="com">*&gt; Hold the current group separately from RETURN&#x27;s record area.</span>
+       <span class="num">01</span>  WS-HAVE-CUSTOMER <span class="kw">PIC</span> X <span class="kw">VALUE</span> <span class="str">&quot;N&quot;</span>.
+       <span class="num">01</span>  WS-CURRENT-CUSTOMER <span class="kw">PIC</span> <span class="num">9</span>(<span class="num">5</span>).
+       <span class="num">01</span>  WS-CUSTOMER-TOTAL <span class="kw">PIC</span> S9(<span class="num">15</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-GRAND-TOTAL <span class="kw">PIC</span> S9(<span class="num">15</span>)V99 <span class="kw">COMP-3</span> <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="num">01</span>  WS-MONEY <span class="kw">PIC</span> $$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-TOTAL-DISPLAY <span class="kw">PIC</span> $$$,$$$,$$$,$$$,$$$,$$<span class="num">9.99</span>.
+       <span class="num">01</span>  WS-COUNT-DISPLAY <span class="kw">PIC</span> ZZZZZZ9.
+       <span class="num">01</span>  WS-REPORT-LINE <span class="kw">PIC</span> X(<span class="num">132</span>).
+
+       <span class="kw">PROCEDURE</span> <span class="kw">DIVISION</span>.
+       <span class="num">0000</span>-MAIN.
+           <span class="kw">ACCEPT</span> WS-ARG-COUNT <span class="kw">FROM</span> <span class="kw">ARGUMENT-NUMBER</span>
+           <span class="kw">IF</span> WS-ARG-COUNT <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;Usage: M13C01_SALES (no arguments)&quot;</span>
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+               <span class="kw">GOBACK</span>
+           <span class="kw">END-IF</span>
+
+      <span class="com">*&gt; Business rejection state is WS-RC, not SORT-RETURN.</span>
+           <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> <span class="kw">SORT-RETURN</span>
+           <span class="kw">SORT</span> SALES-SORT
+               <span class="kw">ON</span> <span class="kw">ASCENDING</span> <span class="kw">KEY</span> SORT-CUSTOMER SORT-DATE
+                   SORT-SEQUENCE
+               WITH <span class="kw">DUPLICATES</span> <span class="kw">IN</span> <span class="kw">ORDER</span>
+               <span class="kw">INPUT</span> <span class="kw">PROCEDURE</span> <span class="kw">IS</span> <span class="num">1000</span>-<span class="kw">INPUT-PROCEDURE</span>
+               <span class="kw">OUTPUT</span> <span class="kw">PROCEDURE</span> <span class="kw">IS</span> <span class="num">5000</span>-<span class="kw">OUTPUT-PROCEDURE</span>
+           <span class="kw">IF</span> <span class="kw">SORT-RETURN</span> <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;SORT failed: SORT-RETURN=&quot;</span> <span class="kw">SORT-RETURN</span>
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">END-IF</span>
+           <span class="kw">MOVE</span> WS-RC <span class="kw">TO</span> <span class="kw">RETURN-CODE</span>
+           <span class="kw">GOBACK</span>.
+
+       <span class="num">1000</span>-<span class="kw">INPUT-PROCEDURE</span>.
+      <span class="com">*&gt; SORT calls this paragraph. Its natural end returns to SORT.</span>
+      <span class="com">*&gt; Read a real file, validate/filter, then RELEASE accepted rows.</span>
+           <span class="kw">OPEN</span> <span class="kw">INPUT</span> SALES-INPUT
+           <span class="kw">IF</span> WS-IN-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+               <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT OPEN failed: &quot;</span> WS-IN-STATUS
+               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-IN-OPEN
+               <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> SALES-REJECTS
+               <span class="kw">IF</span> WS-REJECT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REJECT OPEN failed: &quot;</span> WS-REJECT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">ELSE</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-REJECT-OPEN
+                   <span class="kw">PERFORM</span> <span class="kw">UNTIL</span> INPUT-EXHAUSTED <span class="kw">OR</span> WS-RC = <span class="num">2</span>
+                       <span class="kw">READ</span> SALES-INPUT
+                       <span class="kw">EVALUATE</span> WS-IN-STATUS
+                           <span class="kw">WHEN</span> <span class="str">&quot;00&quot;</span>
+                               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-READ-COUNT
+                               <span class="kw">MOVE</span> SALES-INPUT-RECORD
+                                   <span class="kw">TO</span> WS-INPUT-BUFFER
+                               <span class="kw">PERFORM</span> <span class="num">8100</span>-VALIDATE-SALE
+                               <span class="kw">IF</span> WS-VALID = <span class="str">&quot;Y&quot;</span>
+                                   <span class="kw">IF</span> SALE-AMOUNT = <span class="kw">ZERO</span>
+                                       <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-FILTERED-COUNT
+                                   <span class="kw">ELSE</span>
+                                       <span class="kw">MOVE</span> WS-INPUT-BUFFER(<span class="num">1</span>:<span class="num">25</span>)
+                                           <span class="kw">TO</span> SORT-RECORD
+                                       <span class="kw">RELEASE</span> SORT-RECORD
+                                       <span class="kw">IF</span> <span class="kw">SORT-RETURN</span> = <span class="kw">ZERO</span>
+                                           <span class="kw">ADD</span> <span class="num">1</span>
+                                             <span class="kw">TO</span> WS-ACCEPTED-COUNT
+                                       <span class="kw">ELSE</span>
+                                           <span class="kw">DISPLAY</span> <span class="str">&quot;RELEASE failed&quot;</span>
+                                           <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                                       <span class="kw">END-IF</span>
+                                   <span class="kw">END-IF</span>
+                               <span class="kw">END-IF</span>
+                           <span class="kw">WHEN</span> <span class="str">&quot;04&quot;</span>
+                               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-READ-COUNT
+                               <span class="kw">MOVE</span> SALES-INPUT-RECORD
+                                   <span class="kw">TO</span> WS-INPUT-BUFFER
+                               <span class="kw">MOVE</span> <span class="str">&quot;INVALID PHYSICAL LENGTH&quot;</span>
+                                   <span class="kw">TO</span> WS-REASON
+                               <span class="kw">PERFORM</span> <span class="num">8200</span>-REJECT-SALE
+                           <span class="kw">WHEN</span> <span class="str">&quot;10&quot;</span>
+                               <span class="kw">SET</span> INPUT-EXHAUSTED <span class="kw">TO</span> <span class="kw">TRUE</span>
+                           <span class="kw">WHEN</span> OTHER
+                               <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT READ failed: &quot;</span>
+                                   WS-IN-STATUS
+                               <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                       <span class="kw">END-EVALUATE</span>
+                   <span class="kw">END-PERFORM</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">8900</span>-CLOSE-INPUTS.
+
+       <span class="num">5000</span>-<span class="kw">OUTPUT-PROCEDURE</span>.
+      <span class="com">*&gt; Do not replace a report after input or SORT failed.</span>
+      <span class="com">*&gt; RETURN is executed here, inside the output procedure.</span>
+           <span class="kw">IF</span> <span class="kw">SORT-RETURN</span> <span class="kw">NOT</span> = <span class="kw">ZERO</span> <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+               <span class="kw">OPEN</span> <span class="kw">OUTPUT</span> SALES-REPORT
+               <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT OPEN failed: &quot;</span> WS-REPORT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">ELSE</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-REPORT-OPEN
+                   <span class="kw">MOVE</span> <span class="str">&quot;SORTED CUSTOMER SALES REPORT&quot;</span>
+                       <span class="kw">TO</span> WS-REPORT-LINE
+                   <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+                   <span class="kw">PERFORM</span> <span class="kw">UNTIL</span> SORT-EXHAUSTED <span class="kw">OR</span> WS-RC = <span class="num">2</span>
+                       <span class="kw">RETURN</span> SALES-SORT
+                           AT END
+                               <span class="kw">SET</span> SORT-EXHAUSTED <span class="kw">TO</span> <span class="kw">TRUE</span>
+                           <span class="kw">NOT</span> AT END
+                               <span class="kw">IF</span> <span class="kw">SORT-RETURN</span> = <span class="kw">ZERO</span>
+                                   <span class="kw">PERFORM</span> <span class="num">8300</span>-PROCESS-RETURNED
+                               <span class="kw">END-IF</span>
+                       END-RETURN
+                       <span class="kw">IF</span> <span class="kw">SORT-RETURN</span> <span class="kw">NOT</span> = <span class="kw">ZERO</span>
+                           <span class="kw">DISPLAY</span> <span class="str">&quot;RETURN failed: &quot;</span> <span class="kw">SORT-RETURN</span>
+                           <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                       <span class="kw">END-IF</span>
+                   <span class="kw">END-PERFORM</span>
+                   <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+                       <span class="kw">IF</span> WS-HAVE-CUSTOMER = <span class="str">&quot;Y&quot;</span>
+                           <span class="kw">PERFORM</span> <span class="num">8400</span>-CUSTOMER-SUBTOTAL
+                       <span class="kw">ELSE</span>
+                           <span class="kw">MOVE</span> <span class="str">&quot;NO ACCEPTED SALES&quot;</span>
+                               <span class="kw">TO</span> WS-REPORT-LINE
+                           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+                       <span class="kw">END-IF</span>
+                       <span class="kw">IF</span> WS-RETURNED-COUNT <span class="kw">NOT</span> = WS-ACCEPTED-COUNT
+                           <span class="kw">DISPLAY</span> <span class="str">&quot;SORT record count mismatch&quot;</span>
+                           <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+                       <span class="kw">END-IF</span>
+                       <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+                           <span class="kw">PERFORM</span> <span class="num">8500</span>-SUMMARY
+                       <span class="kw">END-IF</span>
+                   <span class="kw">END-IF</span>
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">8950</span>-CLOSE-REPORT.
+
+       <span class="num">8100</span>-VALIDATE-SALE.
+      <span class="com">*&gt; Every class test precedes numeric use of the shared bytes.</span>
+           <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-VALID
+           <span class="kw">EVALUATE</span> <span class="kw">TRUE</span>
+               <span class="kw">WHEN</span> WS-INPUT-LENGTH <span class="kw">NOT</span> = <span class="num">25</span>
+                   <span class="kw">MOVE</span> <span class="str">&quot;INVALID RECORD LENGTH&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> SALE-CUSTOMER <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC CUSTOMER&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> SALE-DATE <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC DATE&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> SALE-SEQUENCE <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC SEQUENCE&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> SALE-AMOUNT <span class="kw">IS</span> <span class="kw">NOT</span> NUMERIC
+                   <span class="kw">MOVE</span> <span class="str">&quot;NONNUMERIC AMOUNT&quot;</span> <span class="kw">TO</span> WS-REASON
+               <span class="kw">WHEN</span> OTHER
+                   <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-VALID
+           <span class="kw">END-EVALUATE</span>
+           <span class="kw">IF</span> WS-VALID <span class="kw">NOT</span> = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">PERFORM</span> <span class="num">8200</span>-REJECT-SALE
+           <span class="kw">END-IF</span>.
+
+       <span class="num">8200</span>-REJECT-SALE.
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+               <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-REJECTED-COUNT
+               <span class="kw">MOVE</span> <span class="num">1</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">MOVE</span> WS-READ-COUNT <span class="kw">TO</span> WS-LINE-NUMBER
+               <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> SALES-REJECT-RECORD
+               <span class="kw">STRING</span> <span class="str">&quot;LINE &quot;</span> WS-LINE-NUMBER <span class="str">&quot; &quot;</span>
+                   <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-REASON) <span class="str">&quot; | &quot;</span>
+                   <span class="kw">FUNCTION</span> <span class="kw">TRIM</span>(WS-INPUT-BUFFER TRAILING)
+                   <span class="kw">INTO</span> SALES-REJECT-RECORD
+               <span class="kw">END-STRING</span>
+               <span class="kw">WRITE</span> SALES-REJECT-RECORD
+               <span class="kw">IF</span> WS-REJECT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REJECT WRITE failed: &quot;</span> WS-REJECT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">8300</span>-PROCESS-RETURNED.
+      <span class="com">*&gt; A changed key flushes the previous customer BEFORE resetting.</span>
+           <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-RETURNED-COUNT
+           <span class="kw">IF</span> WS-HAVE-CUSTOMER = <span class="str">&quot;N&quot;</span>
+               <span class="kw">MOVE</span> SORT-CUSTOMER <span class="kw">TO</span> WS-CURRENT-CUSTOMER
+               <span class="kw">MOVE</span> <span class="str">&quot;Y&quot;</span> <span class="kw">TO</span> WS-HAVE-CUSTOMER
+           <span class="kw">ELSE</span>
+               <span class="kw">IF</span> SORT-CUSTOMER <span class="kw">NOT</span> = WS-CURRENT-CUSTOMER
+                   <span class="kw">PERFORM</span> <span class="num">8400</span>-CUSTOMER-SUBTOTAL
+                   <span class="kw">MOVE</span> SORT-CUSTOMER <span class="kw">TO</span> WS-CURRENT-CUSTOMER
+                   <span class="kw">MOVE</span> <span class="kw">ZERO</span> <span class="kw">TO</span> WS-CUSTOMER-TOTAL
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+               <span class="kw">ADD</span> SORT-AMOUNT <span class="kw">TO</span> WS-CUSTOMER-TOTAL WS-GRAND-TOTAL
+               <span class="kw">MOVE</span> SORT-AMOUNT <span class="kw">TO</span> WS-MONEY
+               <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+               <span class="kw">STRING</span> <span class="str">&quot;DETAIL &quot;</span> SORT-CUSTOMER <span class="str">&quot; DATE &quot;</span> SORT-DATE
+                   <span class="str">&quot; SEQ &quot;</span> SORT-SEQUENCE <span class="str">&quot; AMOUNT &quot;</span> WS-MONEY
+                   <span class="kw">INTO</span> WS-REPORT-LINE
+               <span class="kw">END-STRING</span>
+               <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+           <span class="kw">END-IF</span>.
+
+       <span class="num">8400</span>-CUSTOMER-SUBTOTAL.
+           <span class="kw">MOVE</span> WS-CUSTOMER-TOTAL <span class="kw">TO</span> WS-TOTAL-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;CUSTOMER &quot;</span> WS-CURRENT-CUSTOMER
+               <span class="str">&quot; SUBTOTAL &quot;</span> WS-TOTAL-DISPLAY <span class="kw">INTO</span> WS-REPORT-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT.
+
+       <span class="num">8500</span>-SUMMARY.
+      <span class="com">*&gt; This includes the final customer, empty and all-filtered cases.</span>
+           <span class="kw">MOVE</span> WS-GRAND-TOTAL <span class="kw">TO</span> WS-TOTAL-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;GRAND TOTAL: &quot;</span> WS-TOTAL-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-READ-COUNT <span class="kw">TO</span> WS-COUNT-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;READ RECORDS: &quot;</span> WS-COUNT-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-ACCEPTED-COUNT <span class="kw">TO</span> WS-COUNT-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;ACCEPTED RECORDS: &quot;</span> WS-COUNT-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-FILTERED-COUNT <span class="kw">TO</span> WS-COUNT-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;FILTERED RECORDS: &quot;</span> WS-COUNT-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+           <span class="kw">MOVE</span> WS-REJECTED-COUNT <span class="kw">TO</span> WS-COUNT-DISPLAY
+           <span class="kw">MOVE</span> <span class="kw">SPACES</span> <span class="kw">TO</span> WS-REPORT-LINE
+           <span class="kw">STRING</span> <span class="str">&quot;REJECTED RECORDS: &quot;</span> WS-COUNT-DISPLAY
+               <span class="kw">INTO</span> WS-REPORT-LINE
+           <span class="kw">END-STRING</span>
+           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+           <span class="kw">IF</span> WS-RC = <span class="kw">ZERO</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;VALIDATED OK&quot;</span> <span class="kw">TO</span> WS-REPORT-LINE
+               <span class="kw">DISPLAY</span> <span class="str">&quot;VALIDATED OK&quot;</span>
+           <span class="kw">ELSE</span>
+               <span class="kw">MOVE</span> <span class="str">&quot;VALIDATION FAILED - SEE sales-rejects.txt&quot;</span>
+                   <span class="kw">TO</span> WS-REPORT-LINE
+               <span class="kw">DISPLAY</span> <span class="str">&quot;VALIDATION FAILED&quot;</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> <span class="num">8700</span>-WRITE-REPORT
+           <span class="kw">DISPLAY</span> <span class="str">&quot;READ=&quot;</span> WS-READ-COUNT
+               <span class="str">&quot; ACCEPTED=&quot;</span> WS-ACCEPTED-COUNT
+               <span class="str">&quot; FILTERED=&quot;</span> WS-FILTERED-COUNT
+               <span class="str">&quot; REJECTED=&quot;</span> WS-REJECTED-COUNT.
+
+       <span class="num">8700</span>-WRITE-REPORT.
+           <span class="kw">IF</span> WS-RC <span class="kw">NOT</span> = <span class="num">2</span>
+               <span class="kw">MOVE</span> WS-REPORT-LINE <span class="kw">TO</span> SALES-REPORT-RECORD
+               <span class="kw">WRITE</span> SALES-REPORT-RECORD
+               <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT WRITE failed: &quot;</span> WS-REPORT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">8900</span>-CLOSE-INPUTS.
+           <span class="kw">IF</span> WS-IN-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> SALES-INPUT
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-IN-OPEN
+               <span class="kw">IF</span> WS-IN-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;INPUT CLOSE failed: &quot;</span> WS-IN-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">IF</span> WS-REJECT-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> SALES-REJECTS
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-REJECT-OPEN
+               <span class="kw">IF</span> WS-REJECT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REJECT CLOSE failed: &quot;</span> WS-REJECT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+
+       <span class="num">8950</span>-CLOSE-REPORT.
+           <span class="kw">IF</span> WS-REPORT-OPEN = <span class="str">&quot;Y&quot;</span>
+               <span class="kw">CLOSE</span> SALES-REPORT
+               <span class="kw">MOVE</span> <span class="str">&quot;N&quot;</span> <span class="kw">TO</span> WS-REPORT-OPEN
+               <span class="kw">IF</span> WS-REPORT-STATUS <span class="kw">NOT</span> = <span class="str">&quot;00&quot;</span>
+                   <span class="kw">DISPLAY</span> <span class="str">&quot;REPORT CLOSE failed: &quot;</span> WS-REPORT-STATUS
+                   <span class="kw">MOVE</span> <span class="num">2</span> <span class="kw">TO</span> WS-RC
+               <span class="kw">END-IF</span>
+           <span class="kw">END-IF</span>.
+       END PROGRAM M13C01-SALES.
+</pre></div>
+  </details>
+  <h4>Output example · supplied fixture intentionally has a reject</h4>
+  <div class="code-block"><div class="code-header"><span class="code-title">Captured with GnuCOBOL 3.1.2 · supplied fixtures</span><div class="code-dots"><span></span><span></span><span></span></div></div><pre>Console
+VALIDATION FAILED
+READ=0000008 ACCEPTED=0000006 FILTERED=0000001 REJECTED=0000001
+
+sales-report.txt
+SORTED CUSTOMER SALES REPORT
+DETAIL 10001 DATE 20261201 SEQ 001 AMOUNT       $100.50
+DETAIL 10001 DATE 20261201 SEQ 001 AMOUNT        $10.25
+DETAIL 10001 DATE 20261201 SEQ 002 AMOUNT       $200.00
+CUSTOMER 10001 SUBTOTAL                    $310.75
+DETAIL 20002 DATE 20261201 SEQ 001 AMOUNT        $50.00
+DETAIL 20002 DATE 20261202 SEQ 001 AMOUNT         $9.99
+DETAIL 20002 DATE 20261202 SEQ 002 AMOUNT        $25.00
+CUSTOMER 20002 SUBTOTAL                     $84.99
+GRAND TOTAL:                    $395.74
+READ RECORDS:       8
+ACCEPTED RECORDS:       6
+FILTERED RECORDS:       1
+REJECTED RECORDS:       1
+VALIDATION FAILED - SEE sales-rejects.txt
+
+sales-rejects.txt
+LINE 0000008 NONNUMERIC AMOUNT | 400042026120400100000X100
+
+Exit code: 1
+</pre></div>
+  <div class="callout warn">
+    <strong>Expected supplied-fixture outcome:</strong> eight rows read, six accepted sales, one valid zero filtered, and one malformed amount rejected. The accepted rows total 395.74; the report says VALIDATION FAILED and the process returns 1. That failure flag is intentional evidence that the feed was incomplete.
+  </div>
+</section>
+
+<!-- ============= 15. RUN AND EXERCISES ============= -->
+<section class="reveal" id="run">
+  <span class="section-tag">// 15. COMPILE, RUN, THEN CHANGE ONE CONDITION</span>
+  <h2>Run &amp; <span class="highlight">Experiment</span></h2>
+  <p>Start at the project root. Compile into <code class="inline">Practice/module13</code>, then change into that directory before running. Its fixed input filenames are resolved from the current working directory. Generated outputs are replaced on normal reruns.</p>
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">POWERSHELL — COMPILE FROM THE PROJECT ROOT</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>cobc -x -Wall -o Practice/module13/M13P01_SORT.exe programs/M13P01_SORT.cbl
+cobc -x -Wall -o Practice/module13/M13P02_MERGE.exe programs/M13P02_MERGE.cbl
+cobc -x -Wall -o Practice/module13/M13C01_SALES.exe programs/M13C01_SALES.cbl
+
+Set-Location Practice/module13
+
+.\M13P01_SORT.exe
+$LASTEXITCODE
+Get-Content employees-sorted.txt
+
+.\M13P02_MERGE.exe
+$LASTEXITCODE
+Get-Content branches-merged.txt
+
+.\M13C01_SALES.exe
+$LASTEXITCODE
+Get-Content sales-report.txt
+Get-Content sales-rejects.txt
+
+Set-Location ../..</pre>
+  </div>
+  <p>With Linux/WSL, compile to the same directory without <code class="inline">.exe</code>, <code class="inline">cd Practice/module13</code>, invoke with <code class="inline">./M13P01_SORT</code> and its peers, check <code class="inline">$?</code> immediately, and inspect output with <code class="inline">cat</code>.</p>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Return code</th><th>Lab meaning</th><th>Supplied fixture</th></tr></thead>
+      <tbody>
+        <tr><td>0</td><td>Valid input and successful operation</td><td>P1 and P2</td></tr>
+        <tr><td>1</td><td>Invalid input fields/order or rejected records</td><td>C1 intentionally</td></tr>
+        <tr><td>2</td><td>I/O/sort failure or unsupported argument</td><td>A failure case to investigate</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Read the <a href="../Practice/module13/README.md">fixture guide</a> before editing. Use a separate copied lab directory for experiments: the programs use fixed input names, so rename/copy the fixture within that directory rather than passing a path argument.</p>
+  <h3>Practical exercises</h3>
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Experiment</th><th>Predict the result</th><th>Explain the evidence</th></tr></thead>
+      <tbody>
+        <tr><td>Inspect P1's two Alan rows</td><td>Encounter order retained within the complete-key tie</td><td>Which fields are keys and which are payload?</td></tr>
+        <tr><td>Change only an employee's salary</td><td>Position changes inside that department</td><td>Why does descending apply only after department?</td></tr>
+        <tr><td>Insert a letter into the salary digits</td><td>Preflight rejects input; return 1</td><td>Why validate before a numeric comparison?</td></tr>
+        <tr><td>Reverse two increasing east-branch records</td><td>Preflight detects disorder; return 1</td><td>Why cannot MERGE fix this?</td></tr>
+        <tr><td>Inspect the cross-branch equal keys</td><td>Both complete rows survive</td><td>Where would a deduplication policy belong?</td></tr>
+        <tr><td>Remove C1's one malformed row in a copy</td><td>Same accepted total, no rejects, return 0</td><td>Why was SORT-RETURN success insufficient before?</td></tr>
+        <tr><td>Supply only valid zero sales</td><td>No accepted sales, zero total, return 0</td><td>Why is filtering different from rejection?</td></tr>
+        <tr><td>Supply an empty input / two empty branches</td><td>Valid empty result for all three labs</td><td>How is the absent first customer handled?</td></tr>
+        <tr><td>Leave one valid customer group</td><td>Exactly one subtotal plus grand total</td><td>What flushes the group after the last RETURN?</td></tr>
+        <tr><td>Pass a command-line argument</td><td>Argument diagnostic and return 2</td><td>Which program contract was violated?</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout info">
+    <strong>Keep an outcome ledger:</strong> record the input change, expected return code, actual return code, row counts, and totals. For C1, verify that read rows are accounted for by accepted, filtered, and rejected categories. A sorted-looking report is not sufficient evidence by itself.
+  </div>
+</section>
+
+<!-- ============= 16. INTERVIEW QUESTIONS ============= -->
+<section class="reveal" id="interview">
+  <span class="section-tag">// 16. INTERVIEW DRILL</span>
+  <h2>Module 13 <span class="highlight">Interview Questions</span></h2>
+  <div class="card-grid">
+    <div class="card" style="--accent:#ff0080;">
+      <h4>Q1. SORT versus MERGE?</h4>
+      <p><strong>A:</strong> SORT sequences input that may be unordered. MERGE combines at least two inputs already ordered by the same keys, directions, and comparison rules.</p>
+    </div>
+    <div class="card" style="--accent:#00d4ff;">
+      <h4>Q2. SD versus FD?</h4>
+      <p><strong>A:</strong> SD describes the logical sort/merge work record. FD describes an ordinary external file. Do not OPEN, CLOSE, READ, or WRITE the SD as a regular file.</p>
+    </div>
+    <div class="card" style="--accent:#ffaa00;">
+      <h4>Q3. Who opens USING/GIVING files?</h4>
+      <p><strong>A:</strong> SORT/MERGE performs their direct transfer lifecycle. They must be closed at invocation. Explicitly processed files inside procedures remain the application's responsibility.</p>
+    </div>
+    <div class="card" style="--accent:#7928ca;">
+      <h4>Q4. Why an input procedure?</h4>
+      <p><strong>A:</strong> To validate, transform, or select records before sequencing, then RELEASE accepted records. It is an alternative to USING on that SORT.</p>
+    </div>
+    <div class="card" style="--accent:#27c93f;">
+      <h4>Q5. RELEASE FROM versus RETURN INTO?</h4>
+      <p><strong>A:</strong> RELEASE FROM supplies an SD record from a separate sending area during input. RETURN INTO retrieves a sequenced SD-file record into a separate receiving area during output.</p>
+    </div>
+    <div class="card" style="--accent:#ff5f56;">
+      <h4>Q6. Can MERGE use INPUT PROCEDURE?</h4>
+      <p><strong>A:</strong> No. It takes presorted USING files. Validate or prepare them first. It can use an output procedure to process the merged stream.</p>
+    </div>
+    <div class="card" style="--accent:#ff66b3;">
+      <h4>Q7. What does the duplicates phrase do?</h4>
+      <p><strong>A:</strong> WITH DUPLICATES IN ORDER preserves encounter order among complete-key ties. It does not remove duplicates. State it explicitly in portable SORT code when that order matters.</p>
+    </div>
+    <div class="card" style="--accent:#ffaa00;">
+      <h4>Q8. Does MERGE join matching customers?</h4>
+      <p><strong>A:</strong> No. It interleaves complete records in sequence. Matching, aggregation, and duplicate rejection require separate business logic.</p>
+    </div>
+    <div class="card" style="--accent:#ff0080;">
+      <h4>Q9. SORT-RETURN versus RETURN-CODE?</h4>
+      <p><strong>A:</strong> SORT-RETURN reports operation success/failure, commonly 0/16 here. RETURN-CODE communicates the program outcome. Explicitly propagate I/O, sort, and validation failures.</p>
+    </div>
+    <div class="card" style="--accent:#00d4ff;">
+      <h4>Q10. Why can ASCII/EBCDIC matter?</h4>
+      <p><strong>A:</strong> Character keys can order differently by collation. Confirm encoding, field types, and comparison rules across producers and consumers; a collating sequence is not encoding conversion.</p>
+    </div>
+    <div class="card" style="--accent:#27c93f;">
+      <h4>Q11. How do you handle the last group?</h4>
+      <p><strong>A:</strong> Keep its key and accumulator in WORKING-STORAGE. At end-of-stream, flush the subtotal only if a real group was started. Empty input must not create a fictional customer.</p>
+    </div>
+    <div class="card" style="--accent:#7928ca;">
+      <h4>Q12. Can SORT succeed while the job fails?</h4>
+      <p><strong>A:</strong> Yes. C1 successfully sorts accepted sales but rejects a malformed input row. Its partial report remains labeled failed and its process return code is 1.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 17. SUMMARY ============= -->
+<section class="reveal" id="summary">
+  <span class="section-tag">// 17. MODULE SUMMARY</span>
+  <h2>What You <span class="highlight">Locked In</span></h2>
+  <div class="card-grid">
+    <div class="card" style="--accent:#ff0080;">
+      <h4>🔀 Sequencing contract</h4>
+      <p>Major/minor keys, directions, numeric formats, collation, and explicit complete-key tie behavior.</p>
+    </div>
+    <div class="card" style="--accent:#00d4ff;">
+      <h4>📂 File ownership</h4>
+      <p>SD work records, closed USING/GIVING files, and application-owned files inside procedures.</p>
+    </div>
+    <div class="card" style="--accent:#ffaa00;">
+      <h4>🔁 RELEASE and RETURN</h4>
+      <p>Validate and supply accepted records, then consume a sequenced stream through AT END.</p>
+    </div>
+    <div class="card" style="--accent:#7928ca;">
+      <h4>🧾 Verifiable reports</h4>
+      <p>Rejects, filters, customer breaks, final subtotals, grand totals, and an explicit process outcome.</p>
+    </div>
+  </div>
+  <ul class="file-checklist">
+    <li>I can choose SORT or MERGE from the actual input-order guarantee.</li>
+    <li>I can explain which verb uses a file name and which uses an SD record name.</li>
+    <li>I can run and inspect a direct SORT, a checked MERGE, and a procedure-driven report.</li>
+    <li>I can account for ties, rejected rows, filtered rows, empty streams, and the final customer group.</li>
+    <li>I can distinguish SORT-RETURN, FILE STATUS, and the job's business return code.</li>
+  </ul>
+  <div class="callout">
+    <strong>Coming up — Module 14:</strong> Subprograms &amp; Communication. CALL with BY REFERENCE, BY CONTENT, and BY VALUE; static/dynamic linkage; CANCEL; safe program termination; and shared copybook interfaces. See the <a href="../index.html#roadmap">curriculum roadmap</a> for the remaining modules.
+  </div>
+</section>
+
+<div class="module-nav">
+  <a href="module-12-files.html">
+    <span class="nav-label">← Previous</span>
+    <span class="nav-title">Module 12: File Handling</span>
+  </a>
+  <a href="module-14-subprograms.html" class="next">
+    <span class="nav-label">Next →</span>
+    <span class="nav-title">Module 14: Subprograms &amp; Communication</span>
+  </a>
+</div>
+
+<footer>
+  <p>🔀 Module 13 complete · Mainframe Mastery · Senior Track</p>
+</footer>
+<script src="../js/main.js"></script>
+</body>
+</html>

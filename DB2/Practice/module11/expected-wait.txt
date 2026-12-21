@@ -1,0 +1,16 @@
+Lab 2 reference observations, not a captured Db2 session
+
+B1 reads account 10001 at 1000.00. A2 updates one row.
+Early-release route: B2 waits for A2. A3 rolls back, B2 updates
+one row, and B3 reads B's own pending 995.00. B4 rolls it back.
+Timeout route: if the installation returns a lock timeout, save
+the actual SQLCODE, SQLSTATE, reason and resource. A common timeout
+reason is 00C9008E. Skip B3, then use A3 and B4 for cleanup.
+If B2 updates before A releases a confirmed lock, stop and verify
+the session IDs, target schema, and transaction settings.
+B5 shows the committed snapshot after both units have ended.
+
+ACCOUNT_ID|BALANCE
+10001|1000.00
+20002|500.00
+30003|0.00

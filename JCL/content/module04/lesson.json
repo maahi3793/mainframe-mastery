@@ -1,0 +1,641 @@
+{
+  "module": 4,
+  "slug": "module-04-dd.html",
+  "title": "DD Statements & Input/Output",
+  "hero_title": [
+    "DD Statements",
+    "& Input/Output"
+  ],
+  "subtitle": "Bind a program's logical files to real input, output, control and message streams, then trace those bindings across a temporary-data-set handoff.",
+  "objectives": [
+    "Explain how a DD connects a program-facing logical name to an input or output resource.",
+    "Distinguish a ddname, a data-set name and a PDS or PDSE member name.",
+    "Assign ordinary DD statements to the correct job step and preserve the names required by its program.",
+    "Separate copied data, utility controls, utility messages and JES execution evidence.",
+    "Use DUMMY deliberately and explain why empty input does not define every application's behavior.",
+    "Trace an IEBGENER copy through a temporary data set without claiming banking processing."
+  ],
+  "sections": [
+    {
+      "id": "binding",
+      "title": "A DD supplies a binding, not a business operation",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A program needs a way to ask for its input and output without embedding every installation's data-set name. A Data Definition statement supplies that connection for a job step. Read a DD as an answer to a practical question: when this program opens a particular logical file, what resource should it receive? The resource might be an existing data set, records carried with the job, a new temporary data set, spool output or a deliberately dummy stream."
+        },
+        {
+          "type": "p",
+          "text": "The EXEC statement chooses the program; its documented interface tells you which logical names the program uses. The DD statements then describe the resources under those names. A beautifully spelled data-set name cannot compensate for binding it to a name the program never opens. Conversely, changing a data-set name can redirect the same program-facing DD without changing the program's business logic."
+        },
+        {
+          "type": "flow",
+          "nodes": [
+            {
+              "title": "Program request",
+              "text": "IEBGENER reads the logical input SYSUT1."
+            },
+            {
+              "title": "DD binding",
+              "text": "The current step defines SYSUT1 as in-stream data or a named data set."
+            },
+            {
+              "title": "Resource",
+              "text": "The utility receives records from that resource and copies them to SYSUT2."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Keep resource preparation and record processing distinct when explaining a job. JCL describes the environment in which execution occurs. It does not learn an account layout, choose transaction validation rules or implement a posting algorithm from a DD label. Our examples select a real copy utility so that the promised record operation has a documented meaning."
+        }
+      ],
+      "source_ids": [
+        "dd-purpose",
+        "iebgener"
+      ]
+    },
+    {
+      "id": "three-names",
+      "title": "Keep ddnames, data-set names and member names separate",
+      "blocks": [
+        {
+          "type": "code",
+          "title": "Reading example: an existing library member",
+          "text": "//SYSUT1   DD DSN=TRAINING.COPYLIB(SEED),DISP=SHR"
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Text",
+            "Role",
+            "Question it answers"
+          ],
+          "rows": [
+            [
+              "SYSUT1",
+              "ddname",
+              "Which logical input does the program open?"
+            ],
+            [
+              "TRAINING.COPYLIB",
+              "Data-set name",
+              "Which PDS or PDSE library contains the records?"
+            ],
+            [
+              "SEED",
+              "Member name",
+              "Which member of that library is selected?"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "DSN is an abbreviation for DSNAME. It identifies the data set, while the name field after // supplies the ddname. The member notation selects content within a partitioned library; it does not rename the DD or the executable selected by PGM. These roles remain different even if a site chooses similar-looking names for them."
+        },
+        {
+          "type": "p",
+          "text": "Also separate the member in which you store a JCL example from the member that a DD reads. Saving this lesson's first source as J04P01 in a JCL library helps you find and submit it. It does not make J04P01 an input that IEBGENER automatically reads. Submission supplies the job, and the actual SYSUT1 definition supplies the copy input."
+        },
+        {
+          "type": "callout",
+          "level": "info",
+          "title": "Reading example only",
+          "text": "TRAINING.COPYLIB(SEED) illustrates the naming roles. The runnable jobs provide their own in-stream input or use a temporary data set, so they require no such pre-existing library member."
+        }
+      ],
+      "source_ids": [
+        "dd-purpose",
+        "name-syntax"
+      ]
+    },
+    {
+      "id": "step-ownership",
+      "title": "Read each ordinary DD in its step's scope",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "For the ordinary step data definitions used here, start at EXEC and read downward until the next EXEC. Those DD statements describe resources for that execution of the program. A later step may use the same ddname with a completely different resource. When discussing a two-step job, qualify a binding as STAGE/SYSUT1 or SHOW/SYSUT1 so its owner is unambiguous."
+        },
+        {
+          "type": "p",
+          "text": "In the cumulative job, STAGE/SYSUT1 receives the five records carried in the job. SHOW/SYSUT1 receives the temporary data set created by STAGE. Both programs expect the logical input name SYSUT1, so both steps correctly use it. The first definition does not become a job-wide variable or silently carry forward into the next step."
+        },
+        {
+          "type": "p",
+          "text": "Repeat this ownership check for controls and diagnostics. SHOW needs its own SYSIN and SYSPRINT definitions. A copied record that merely contains the word ACCTIN is different again: it belongs to the input payload and does not allocate a resource. Identify both the current step and whether you are reading JCL or data before assigning meaning to a name."
+        },
+        {
+          "type": "callout",
+          "level": "info",
+          "title": "Scope of this rule",
+          "text": "These examples use direct EXEC PGM steps. Special job-level DDs such as JOBLIB and procedure overrides introduce additional placement rules in later modules."
+        }
+      ],
+      "source_ids": [
+        "dd-location"
+      ]
+    },
+    {
+      "id": "utility-contract",
+      "title": "Use the selected program's actual DD contract",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "IEBGENER DD",
+            "Meaning in these simple copies",
+            "Example resource"
+          ],
+          "rows": [
+            [
+              "SYSUT1",
+              "Records to copy",
+              "DD * or &&BANKDOC"
+            ],
+            [
+              "SYSUT2",
+              "Destination of copied records",
+              "SYSOUT=* or &&BANKDOC"
+            ],
+            [
+              "SYSIN",
+              "Utility control input",
+              "DUMMY when no editing controls are needed"
+            ],
+            [
+              "SYSPRINT",
+              "Utility messages",
+              "SYSOUT=*"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "These names form IEBGENER's interface. Renaming SYSUT1 to INPUT does not tell the utility that INPUT should take over its role. JCL can accept a syntactically valid name that still fails the program's contract. Preserve required names and change the resource parameters when the goal is to change the source or destination."
+        },
+        {
+          "type": "p",
+          "text": "The familiar names SYSIN, SYSOUT and SYSPRINT also occur with other programs, but their usage must come from that program's documentation. SYSIN is not a universal requirement that every program's business records arrive under that name. In this utility, the copied records arrive through SYSUT1 and SYSIN supplies controls. Another utility or application may define a different arrangement."
+        },
+        {
+          "type": "p",
+          "text": "Distinguish the name SYSOUT from the parameter SYSOUT=. A DD can have a program-required name such as SYSPRINT and use SYSOUT=* as its destination parameter. A program might itself require a DD named SYSOUT; that requirement would come from its interface. The keyword routes a resource and does not determine which logical file the program opens."
+        }
+      ],
+      "source_ids": [
+        "iebgener",
+        "copy-sample",
+        "sysout"
+      ]
+    },
+    {
+      "id": "instream-recap",
+      "title": "Recognize in-stream input without repeating the syntax lesson",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Module 02 established the physical boundary between JCL and in-stream records. Here we use that boundary to identify the input resource. SYSUT1 DD * begins ordinary supplied data, and the following /* delimiter ends it in our examples. The delimiter is a control boundary rather than an extra record copied by IEBGENER."
+        },
+        {
+          "type": "p",
+          "text": "For documentation containing leading // records, use DD DATA rather than treating those records as ordinary DD * input. A chosen DLM can protect a payload that also contains the usual /* marker; follow the JES rules established for the target environment. The purpose is to preserve the intended data, not to create a new application-control language."
+        },
+        {
+          "type": "p",
+          "text": "J04P01 uses three uncomplicated text records so you can focus on the four logical bindings. The stars in DD * and SYSOUT=* occur in different grammatical positions: the first introduces supplied input, while the second chooses an output class. Neither spelling makes the input data become utility controls."
+        }
+      ],
+      "source_ids": [
+        "dd-parameters",
+        "dlm",
+        "sysut1"
+      ]
+    },
+    {
+      "id": "dummy-meaning",
+      "title": "DUMMY supplies a deliberate I/O boundary",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "For the sequential processing used here, DUMMY suppresses actual data transfer. Reading a dummy input reaches end of data immediately. A write to a dummy output transmits no records to a real destination. The system does not allocate device or external storage space for that dummy data set and does not perform its disposition processing."
+        },
+        {
+          "type": "p",
+          "text": "That behavior describes the resource presented to a program. The program still decides how to respond. It may accept empty input, issue diagnostics, reject the run or follow some other documented path. Never describe DD DUMMY as a general instruction to return zero, skip business validation, manufacture an empty report or make a missing required file harmless."
+        },
+        {
+          "type": "p",
+          "text": "The role of the DD determines the practical consequence. SYSIN DD DUMMY is suitable for these unedited sequential copies because IEBGENER needs no control records. SYSUT1 DD DUMMY deliberately supplies no copied records. Replacing SYSUT2 with DUMMY would discard copy output; it would not prove that the right records had been written somewhere else."
+        },
+        {
+          "type": "callout",
+          "level": "warn",
+          "title": "Keep diagnostics observable",
+          "text": "The supplied jobs retain SYSPRINT on spool. Discarding diagnostics while experimenting would remove evidence needed to understand a failed or empty result."
+        }
+      ],
+      "source_ids": [
+        "dummy",
+        "iebgener"
+      ]
+    },
+    {
+      "id": "empty-input",
+      "title": "An empty copy still needs valid record attributes",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "J04P02 deliberately supplies dummy SYSUT1 to IEBGENER. IBM requires the input record format and logical record length to be specified for dummy input, and block-size information must be available. We make all three attributes explicit: RECFM=FB, LRECL=80 and BLKSIZE=80. The complete DD is continued onto its DCB record; deleting that continuation is not a harmless simplification."
+        },
+        {
+          "type": "p",
+          "text": "FB denotes fixed blocked records. Here each logical record would occupy 80 bytes and a block holds one record. Matching attributes are also supplied for SYSUT2. The copy has no input records to transfer, so the expected payload is empty, represented by a genuinely zero-byte expected-empty-text.txt file. An empty reference file is more accurate than a line saying NO DATA, which would invent an output record."
+        },
+        {
+          "type": "p",
+          "text": "A viewer may omit an empty spool DD or display it specially. Establish that EMPTY executed and inspect its actual completion and diagnostics before interpreting the absent text. This experiment writes only to spool; it is not an instruction for emptying an existing application data set. Changing a destination to an existing named file would change the operation and its risks."
+        }
+      ],
+      "source_ids": [
+        "sysut1",
+        "sysut2",
+        "dummy"
+      ]
+    },
+    {
+      "id": "spool-and-log",
+      "title": "Separate output class, message detail and content",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "SYSOUT=* on a DD creates a spool output data set using the JOB statement's MSGCLASS. In these sources MSGCLASS=A is only an installation-dependent example. If your accepted message class is H, each SYSOUT=* follows H. Class selection affects output handling; the site's JES and viewer configuration determine where and how you can inspect it."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Setting or stream",
+            "What to inspect"
+          ],
+          "rows": [
+            [
+              "JOB MSGCLASS",
+              "The output class for the job log"
+            ],
+            [
+              "JOB MSGLEVEL=(1,1)",
+              "Detailed JCL and system allocation/termination information"
+            ],
+            [
+              "COPY/SYSPRINT",
+              "Actual IEBGENER diagnostics"
+            ],
+            [
+              "COPY/SYSUT2",
+              "The copied payload records"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "MSGLEVEL does not define the program's report destination or change a record in SYSUT2. Two DDs can use the same output class and remain logically distinct streams. A spool browser may group them with a job listing, but that presentation does not turn utility diagnostics into application output or a copied sentence into execution evidence."
+        },
+        {
+          "type": "p",
+          "text": "Use a precise observation such as COPY/SYSUT2 contains the three expected records, followed by the separately observed step result. Avoid saying the job printed correctly solely because some familiar text appears somewhere in the spool. The same text could be visible in the submitted JCL listing as in-stream input; locate the output DD that the program actually wrote."
+        }
+      ],
+      "source_ids": [
+        "sysout",
+        "dd-parameters",
+        "job-listing"
+      ]
+    },
+    {
+      "id": "existing-input",
+      "title": "Recognize existing data sets and the DISP preview",
+      "blocks": [
+        {
+          "type": "code",
+          "title": "Reading example: an existing sequential source",
+          "text": "//SYSUT1   DD DSN=TRAINING.COPY.INPUT,DISP=SHR"
+        },
+        {
+          "type": "p",
+          "text": "This replaces supplied in-stream records with a named existing source. It still binds SYSUT1, and IEBGENER still performs a copy. Before using such a definition, the data set must exist, you must be authorized to access it, and its record attributes must suit the utility. For a cataloged source, its catalog and data-set information normally provide location and attributes rather than requiring you to invent them."
+        },
+        {
+          "type": "p",
+          "text": "DISP describes the resource's starting status and lifecycle handling. SHR indicates an existing data set and requests shared allocation. It is not an application-level read-only guarantee. The program's operations, OPEN mode and applicable access rules also matter. Do not infer safe update behavior from a sharing keyword."
+        },
+        {
+          "type": "p",
+          "text": "Module 06 develops the disposition choices and their normal and abnormal paths. For now, learn to spot whether a DD refers to an existing source, asks to create a new resource or identifies spool/dummy data. The runnable exercises avoid permanent named writes so that a beginner can examine input/output binding without choosing a publication or retention policy for real business data."
+        }
+      ],
+      "source_ids": [
+        "copy-sample",
+        "dd-parameters",
+        "sysut1"
+      ]
+    },
+    {
+      "id": "temporary-handoff",
+      "title": "Pass a real resource from one step to another",
+      "blocks": [
+        {
+          "type": "flow",
+          "nodes": [
+            {
+              "title": "STAGE/SYSUT1",
+              "text": "Five supplied manifest records enter the first copy."
+            },
+            {
+              "title": "STAGE/SYSUT2",
+              "text": "IEBGENER writes a temporary data set named &&BANKDOC."
+            },
+            {
+              "title": "SHOW/SYSUT1",
+              "text": "A new step binds its input to that same passed resource."
+            },
+            {
+              "title": "SHOW/SYSUT2",
+              "text": "The second copy sends the five records to spool."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The && prefix marks a job-local temporary name. STAGE creates it with DISP=(NEW,PASS). SHOW refers to the same name with DISP=(OLD,DELETE) and requests exclusive use followed by deletion. For temporary data sets, the second DISP position also applies after an abend once the step has begun execution. Inspect the producer result before treating the handoff as complete. Module 06 explains this temporary-data-set rule."
+        },
+        {
+          "type": "p",
+          "text": "The resource crosses the step boundary because the job passes and receives it. The ddname does not cross that boundary: STAGE writes through SYSUT2 and SHOW reads through SYSUT1. This gives you a concrete reason to distinguish a logical name from a data-set name. One resource can fill different logical roles in successive steps."
+        },
+        {
+          "type": "p",
+          "text": "Temporary storage is job-scoped and is not a permanent cataloged banking output. Submit both steps as one job; submitting SHOW separately cannot recover this job-local name. The example assumes successful copies for its expected-flow description and contains no application outcome gate or restart policy. Check both steps' evidence rather than treating normal disposition syntax as proof that good records were produced."
+        }
+      ],
+      "source_ids": [
+        "temporary",
+        "name-syntax",
+        "disposition",
+        "temporary-disposition"
+      ]
+    },
+    {
+      "id": "allocation-preview",
+      "title": "Read just enough allocation detail for the handoff",
+      "blocks": [
+        {
+          "type": "code",
+          "title": "STAGE's temporary output attributes",
+          "text": "//SYSUT2   DD DSN=&&BANKDOC,DISP=(NEW,PASS),\n//             UNIT=SYSDA,SPACE=(TRK,(1,1)),\n//             DCB=(RECFM=FB,LRECL=80,BLKSIZE=800)"
+        },
+        {
+          "type": "p",
+          "text": "UNIT=SYSDA assumes that this device-group name is defined and permitted at your installation. SPACE=(TRK,(1,1)) requests one primary track and one secondary track if needed for this tiny example. SMS policy may select or require different allocation attributes. Obtain the training system's accepted definition before submission; do not invent a storage class or volume serial number."
+        },
+        {
+          "type": "p",
+          "text": "The DCB list defines fixed blocked 80-byte records with an 800-byte block size. A fixed-blocked block size must be a multiple of the logical record length. This explicit choice makes the relationship visible; it is not a production performance recommendation. IEBGENER can copy fixed unblocked input into fixed blocked output when the required relationship is satisfied."
+        },
+        {
+          "type": "p",
+          "text": "SHOW reads the existing temporary data set without repeating its creation attributes. Keep those two cases separate: allocating a new output needs a suitable definition, while receiving that already-created data set uses its stored attributes. Detailed space sizing, SMS selection and record-format design belong to the dedicated data-set modules."
+        }
+      ],
+      "source_ids": [
+        "preparing",
+        "dd-parameters",
+        "sysut2"
+      ]
+    },
+    {
+      "id": "concatenation-preview",
+      "title": "Recognize an ordered concatenation of inputs",
+      "blocks": [
+        {
+          "type": "code",
+          "title": "Reading example: two compatible sequential sources",
+          "text": "//SYSUT1   DD DSN=TRAINING.PART1,DISP=SHR\n//         DD DSN=TRAINING.PART2,DISP=SHR"
+        },
+        {
+          "type": "p",
+          "text": "The second DD has no name. In this arrangement it continues the input concatenation that starts with SYSUT1. The program can consume records from the first source and then the second as one logical sequence. This is different from giving a second source an arbitrary new ddname and hoping the utility will discover it."
+        },
+        {
+          "type": "p",
+          "text": "Sequence is part of the contract: PART1 precedes PART2. Concatenation neither merges records by key nor sorts them. It also does not mean joining two bank files into account transactions. Those operations require program logic or a utility with an appropriate control language."
+        },
+        {
+          "type": "p",
+          "text": "Module 08 develops concatenation rules and compatibility checks. IEBGENER does not accept arbitrary unlike input attributes; its documented exceptions include block size and device type. Do not concatenate output DDs. The supplied jobs keep one source per logical input so this preview adds recognition skills without hiding the main binding and ownership lesson behind additional allocation cases."
+        }
+      ],
+      "source_ids": [
+        "concatenation",
+        "sysut1"
+      ]
+    },
+    {
+      "id": "parm-versus-input",
+      "title": "Program parameters and file records are different interfaces",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "An EXEC PARM value passes variable information to the selected processing program. Its meaning depends on that program's documented parameter interface. A DD instead defines a resource from which the program may read records or to which it may write. A control data set is still a data-set interface even when its records direct a utility's actions."
+        },
+        {
+          "type": "p",
+          "text": "These simple IEBGENER jobs need no invented PARM value and no transformation controls. Their text belongs to SYSUT1, and their SYSIN is dummy. If you wanted a different utility operation, you would consult that utility's control and parameter syntax rather than moving the payload into whichever place looks convenient."
+        },
+        {
+          "type": "p",
+          "text": "Adding PARM='POST' to an EXEC that selects IEBGENER does not make it a banking processor. Adding ACCTIN and TXNIN DDs likewise does not cause a copy utility to apply the banking program's account rules. Start with the executable and its actual interface, then bind the resources it expects. This order prevents a plausible-looking job from being mistaken for an implemented application workflow."
+        },
+        {
+          "type": "callout",
+          "level": "info",
+          "title": "Connect to Module 03",
+          "text": "Module 03 covers EXEC and program selection. Apply this module's distinction between parameter text and record streams when reviewing those examples."
+        }
+      ],
+      "source_ids": [
+        "exec-parameters",
+        "iebgener"
+      ]
+    },
+    {
+      "id": "evidence-and-capstone",
+      "title": "Prove the binding lesson and preserve the banking boundary",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "For each practice job, first identify the intended input, copied output, controls and diagnostics. After a target run, confirm which steps executed and inspect their actual completion evidence. Then compare only the appropriate output DD with the supplied expected payload. The reference files show visible teaching records; they are not captured JES output, byte-for-byte spool listings or invented utility messages."
+        },
+        {
+          "type": "p",
+          "text": "J04C01 advances the cumulative banking thread by transporting a manifest through actual DD bindings. Its references to ACCTIN, TXNIN, ACCTOUT, REPORT, REJECTS and AUDIT are documentation for a future interface. Both EXEC statements still select IEBGENER. No COBOL banking executable is loaded and no fixture accounts or transactions are processed."
+        },
+        {
+          "type": "p",
+          "text": "COBOL Module 15 remains the source for the banking record layouts, transaction business rules, accepted and rejected outcomes, audit and proposed-account outputs. Its local file assignments are not automatically z/OS DD bindings. JCL Module 17 is planned to build the orchestration around that application and will need a compatible target build and a DD/file adapter, plus explicit outcome gates, reconciliation and publication decisions consistent with its proposal contract."
+        },
+        {
+          "type": "callout",
+          "level": "warn",
+          "title": "Describe only what ran",
+          "text": "A copied manifest demonstrates record transport. It does not validate accounts, produce a proposal, publish balances or establish atomic durability. Keep those claims separate when writing your run evidence and your later capstone plan."
+        }
+      ],
+      "source_ids": [
+        "iebgener",
+        "job-listing"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "dd-purpose",
+      "title": "IBM: JCL statements - what the DD statement does",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=concepts-jcl-statements-what-does-dd-statement-do",
+      "context": "A DD identifies a program-facing ddname, a real data set and relevant attributes. DSN abbreviates DSNAME."
+    },
+    {
+      "id": "name-syntax",
+      "title": "IBM: data-set types and name syntax",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=jcl-coding-data-set-types-name-syntax",
+      "context": "Data-set and member notation differ from DD names. Temporary names use && within the job."
+    },
+    {
+      "id": "dd-location",
+      "title": "IBM: MVS JCL Reference - DD location in the JCL",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=138",
+      "context": "Ordinary step DD definitions follow their EXEC; special job-level DDs and procedure overrides have additional placement rules."
+    },
+    {
+      "id": "iebgener",
+      "title": "IBM: the IEBGENER utility",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set",
+      "context": "The utility's four required logical names separate copied input/output, controls and messages."
+    },
+    {
+      "id": "copy-sample",
+      "title": "IBM: reusable JCL for copying a sequential data set",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=sample-reusable-jcl-copying-sequential-data-set",
+      "context": "Retain the required SYSUT1 name. A simple sequential copy without editing controls uses dummy SYSIN; cataloged input and installation-specific allocations need appropriate definitions."
+    },
+    {
+      "id": "dd-parameters",
+      "title": "IBM: DD statement parameter field",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=d-parameter-field-2",
+      "context": "DD positional values, DISP, SPACE and SYSOUT parameters have distinct purposes. SYSOUT=* uses the JOB MSGCLASS."
+    },
+    {
+      "id": "dlm",
+      "title": "IBM: DLM parameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statement-dlm-parameter",
+      "context": "An assigned delimiter controls the end of an in-stream data set according to the documented JES rules; this module only recaps the Module 02 technique."
+    },
+    {
+      "id": "dummy",
+      "title": "IBM: suppressing processing with a dummy data set",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=control-processing-by-suppressing-processing",
+      "context": "Dummy reads immediately reach end of data and dummy writes transmit no data. Storage/disposition processing is suppressed, while required DCB information may still be needed."
+    },
+    {
+      "id": "sysut1",
+      "title": "IBM: IEBGENER SYSUT1 DD statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statements-sysut1-dd-statement",
+      "context": "Dummy input requires RECFM and LRECL. Block-size information must be available, DD DATA supports control-looking records, and IEBGENER input concatenation has attribute restrictions."
+    },
+    {
+      "id": "sysut2",
+      "title": "IBM: IEBGENER SYSUT2 DD statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statements-sysut2-dd-statement",
+      "context": "IEBGENER can copy fixed unblocked input to FB output with a block size that is a multiple of LRECL."
+    },
+    {
+      "id": "sysout",
+      "title": "IBM: SYSOUT parameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statement-sysout-parameter",
+      "context": "The parameter defines a spool output resource and class; output of the job's message class can be grouped with the job log."
+    },
+    {
+      "id": "job-listing",
+      "title": "IBM: job-control statements on the output listing",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=reference-job-control-statements-output-listing",
+      "context": "MSGLEVEL=(1,1) requests detailed statements and system processing information for inspecting execution evidence."
+    },
+    {
+      "id": "temporary",
+      "title": "IBM: temporary data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=set-temporary-data-sets",
+      "context": "Temporary resources are job-local; installation SMS policy affects allocation, and temporary data sets are deleted at job termination."
+    },
+    {
+      "id": "disposition",
+      "title": "IBM: normal termination disposition subparameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=definition-normal-termination-disposition-subparameter",
+      "context": "PASS makes a data set available to another step within the same job. This lesson previews lifecycle roles rather than the full disposition matrix."
+    },
+    {
+      "id": "concatenation",
+      "title": "IBM: concatenating data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=jcl-concatenating-data-sets",
+      "context": "A named input DD followed by unnamed DDs defines an ordered concatenation. Output concatenation is restricted; supported attributes and program behavior must be checked."
+    },
+    {
+      "id": "exec-parameters",
+      "title": "IBM: EXEC parameter field",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=d-parameter-field-3",
+      "context": "EXEC selects the program and PARM passes variable information to it; parameter meaning is program-specific."
+    },
+    {
+      "id": "preparing",
+      "title": "IBM: preparing to use the JCL samples",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=collection-preparing-use-jcl-samples-in-this",
+      "context": "JOB metadata, output classes, device groups and SMS conventions need installation-specific preparation."
+    },
+    {
+      "id": "temporary-disposition",
+      "title": "IBM JCL Reference · Temporary disposition example",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=206",
+      "context": "How the second disposition applies to this job-local data set after normal or abnormal step termination."
+    }
+  ],
+  "preparation": [
+    "Complete the earlier syntax and JOB-statement lessons, and use an authorized z/OS training environment with an approved submission method.",
+    "Replace the literal ACCT placeholder and adapt job names, execution class and message class to local rules. ACCT is not a resolved symbol.",
+    "For J04C01, confirm the local SYSDA disk group and SMS allocation policy. Have the trainer supply any required storage attributes rather than guessing them.",
+    "Transfer the ASCII sources with the site's approved text conversion while preserving fixed-column records. The repository sources use no tabs or BOM and stay within column 71."
+  ],
+  "run_steps": [
+    "Read each source and draw the input, copied-output, controls and messages bindings before submitting it.",
+    "Submit J04P01, inspect COPY's actual completion and SYSPRINT, then compare COPY/SYSUT2 with expected-stream-text.txt.",
+    "Submit J04P02 with both DCB continuations intact. Confirm EMPTY executed successfully before recording its expected zero payload records.",
+    "Submit all of J04C01 as one job. Inspect STAGE and SHOW independently, then compare SHOW/SYSUT2 with expected-bankflow-text.txt.",
+    "Record the site edits, job identifier, executed steps, actual results and DD-specific observations in the run-evidence template. Keep submitted input text separate from produced output evidence."
+  ],
+  "notes": [
+    "Expected files contain visible payload text, not captured mainframe logs. They omit fixed-record trailing padding and viewer-specific presentation.",
+    "No target z/OS execution is claimed for these repository examples. Actual diagnostics, completion codes and spool presentation must be observed on the training system.",
+    "The empty-output expectation belongs to this simple IEBGENER copy; each business program defines its own response to end of input.",
+    "Module 06 expands DISP and Module 08 expands concatenation. The temporary allocation here is a documented preview serving the DD-binding exercise."
+  ],
+  "recap": [
+    "Start with the selected program and its required logical names, then trace each DD to its resource.",
+    "A ddname, data-set name, member name and JCL storage member describe different roles.",
+    "Copied data, utility controls, utility diagnostics and system execution evidence remain distinct even when shown together.",
+    "DUMMY gives an I/O boundary; required attributes and the application's empty-input policy still matter.",
+    "A temporary resource can move between steps while each step owns its own input and output DD definitions."
+  ],
+  "capstone_connection": "COBOL Module 15 owns the banking business rules, fixture layouts and proposal-output contract. The J04C01 manifest copies proposed target DD names through two real utility steps. JCL Module 17 is planned to adapt a compatible banking build through a target DD/file adapter and add outcome gates, reconciliation, publication and recovery; these introductory copies do not perform that application work.",
+  "limitations": [
+    "The jobs assume the site's approved JOB card, utility availability, spool access and authorized temporary allocation policy.",
+    "Permanent output creation, comprehensive disposition processing, record-format design, conditional execution and restart policy are developed in later modules.",
+    "No account or transaction fixture is read, validated or posted, and no banking proposal is produced or published."
+  ]
+}

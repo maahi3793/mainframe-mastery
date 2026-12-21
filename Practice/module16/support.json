@@ -1,0 +1,391 @@
+{
+  "questions": [
+    {
+      "id": "P01", "role": "support", "band": "2-4", "topic": "S0C7 and dump analysis", "kind": "scenario",
+      "title": "Investigate an S0C7 abend",
+      "prompt": "What does S0C7 indicate, how would you investigate a batch failure, and what evidence would you require before rerunning?",
+      "answer": [
+        "S0C7 identifies a data exception; it does not identify the defective record or prove that the incoming feed is wrong. Preserve the job ID, failing step, messages, dump, exact input generation and executable identity. Map the failing instruction to the matching compile listing and inspect the operands in hexadecimal using the applicable record layout.",
+        "Investigate invalid numeric bytes, incompatible layouts, uninitialized storage and overlays. Establish which records and outputs were already processed before choosing recovery. Reproduce with controlled data, correct the verified cause through the incident/change procedure, and reconcile the restarted output before releasing downstream jobs."
+      ],
+      "followups": ["How would you prove that the compile listing matches the running module?", "Why could a valid packed-decimal input still lead to S0C7 later?"],
+      "pitfall": "Saying 'replace spaces with zero and rerun' before identifying the failing operands and business meaning.",
+      "provenance": "reported-topic", "source_ids": ["P-TM-REPORT"], "reference_ids": ["P-IBM-0CX"]
+    },
+    {
+      "id": "P02", "role": "support", "band": "2-4", "topic": "S0C4 and storage", "kind": "scenario",
+      "title": "S0C4 appears after a new subprogram release",
+      "prompt": "A batch job starts failing with S0C4 after a called program changes. How do you narrow down the fault without assuming that adding REGION will fix it?",
+      "answer": [
+        "Read the reason code and failing instruction, then identify the storage address and the caller/callee versions actually loaded. Compare the number, order, representation and lengths of USING parameters. Check LINKAGE descriptions, passed addresses, table limits, reference modification and whether the callee writes beyond the supplied area.",
+        "Use the matching listing and dump to distinguish the failing access from an earlier storage overlay. Reproduce with suitable compiler diagnostics such as SSRANGE in a controlled environment; its checks have defined scope and do not prove every pointer is valid. Recover with compatible artifacts only after establishing output state and restart safety."
+      ],
+      "followups": ["How can a callee overwrite a field successfully and cause an abend much later?", "What does SSRANGE check, and what does it not establish about a CALL interface?"],
+      "pitfall": "Treating every storage exception as insufficient allocation instead of an invalid address or overwritten data.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["P-IBM-0CX", "P-IBM-SSRANGE"]
+    },
+    {
+      "id": "P03", "role": "support", "band": "2-4", "topic": "S0CB and arithmetic", "kind": "scenario",
+      "title": "Diagnose a decimal-divide exception",
+      "prompt": "A calculation step ends with S0CB. The team wants to default the divisor to one. What would you investigate and how would you explain the recovery?",
+      "answer": [
+        "S0CB denotes a decimal-divide exception. Inspect the actual instruction, dividend, divisor, signs and field definitions; do not infer the full cause from the abend name. Confirm whether the divisor is zero or the division operands/result violate the instruction's constraints, and trace how those values were produced.",
+        "Defaulting a divisor changes business results and needs an agreed rule. Reproduce the failing case, add explicit validation and appropriate ON SIZE ERROR handling, and test both zero and capacity boundaries with the target compiler/runtime options. Determine whether any earlier results were published, then perform an approved restart and total-level reconciliation."
+      ],
+      "followups": ["How does a handled arithmetic size error differ from silently accepting a wrong result?", "What runtime-option dependency would you check for Enterprise COBOL arithmetic error handling?"],
+      "pitfall": "Changing an input to avoid the abend while leaving the financial meaning undefined.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["P-IBM-0CX", "P-IBM-ARITHMETIC"]
+    },
+    {
+      "id": "P04", "role": "support", "band": "2-4", "topic": "S806 and load libraries", "kind": "scenario",
+      "title": "A deployed program cannot be loaded",
+      "prompt": "The release team says a module was deployed, but the job receives S806. What evidence do you collect before requesting another deployment?",
+      "answer": [
+        "Capture the requested module or entry point, S806 reason code and loader messages. A common reason is that the requested module was not found, but other reasons exist. Check the executed JCL, actual STEPLIB/JOBLIB search configuration, member or alias spelling, library accessibility and the library into which the artifact was promoted.",
+        "For a dynamic call, inspect the run-time target value rather than only the source literal. Compare release evidence with the runtime environment and verify the expected executable attributes. Correct the demonstrated mismatch through the deployment procedure, then establish that the failed step made no partial business changes before rerunning."
+      ],
+      "followups": ["Why is a successful compile insufficient proof that the correct module can run?", "How would you distinguish a missing main program from a failed dynamic subprogram load?"],
+      "pitfall": "Copying a similarly named module into the first accessible library without proving version and search-path compatibility.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["P-IBM-806"]
+    },
+    {
+      "id": "P05", "role": "support", "band": "2-4", "topic": "Space abends", "kind": "scenario",
+      "title": "Explain and investigate space abends",
+      "prompt": "How would you investigate SB37, SD37 or SE37, and what must be checked before increasing space and restarting a job?",
+      "answer": [
+        "Use the accompanying IEC message and return code to identify the DD, data set, volume and precise allocation or extension failure. These codes have different reason-specific explanations; 'disk full' is only a starting hypothesis. Check allocation quantities, secondary allocation, extent/volume limits, organization and actual growth against the normal run.",
+        "Also investigate a loop, duplicated input or unexpected output explosion. Coordinate the allocation remedy with storage support and preserve incomplete output. Before restart, establish whether the program appends, replaces or resumes and whether earlier updates committed. Validate counts and totals after recovery instead of assuming that a larger allocation proves correct processing."
+      ],
+      "followups": ["Which message identifies the failing DD and data set?", "Why can more SPACE make a coding defect harder to notice?"],
+      "pitfall": "Deleting partial output or allocating much more space before understanding whether the output is evidence or a restart dependency.",
+      "provenance": "reported-topic", "source_ids": ["P-MPHASIS-REPORT"], "reference_ids": ["P-IBM-E37", "P-IBM-SPACE"]
+    },
+    {
+      "id": "P06", "role": "support", "band": "2-4", "topic": "S322 and time limits", "kind": "scenario",
+      "title": "Time limit exceeded versus a slow job",
+      "prompt": "A normally short job ends with S322. Would you increase TIME immediately? Explain your first checks and a controlled recovery.",
+      "answer": [
+        "S322 indicates that an applicable execution time limit was exceeded; it is not proof that the job was in an infinite loop. Compare CPU consumption, elapsed time, input volume, record progress and recent changes with a good run. Inspect the effective JOB/EXEC time limit and installation constraints.",
+        "A hot loop, legitimate growth, expensive SQL or a changed execution path need different remedies. Collect evidence while it is available and involve the relevant application or performance owner. Increase the limit only when justified and approved for the workload. Confirm partial-update and output state before resubmission, and monitor processing progress during recovery."
+      ],
+      "followups": ["Why does a long elapsed time alone not prove excessive CPU consumption?", "What evidence separates a loop from twice the normal input volume?"],
+      "pitfall": "Claiming that every infinite loop must produce S322 or that changing job class is the universal fix.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["P-IBM-322"]
+    },
+    {
+      "id": "P07", "role": "support", "band": "2-4", "topic": "JCL and spool triage", "kind": "scenario",
+      "title": "Did the COBOL program actually execute?",
+      "prompt": "A ticket says 'COBOL job failed'. The spool shows a JCL error and later steps were flushed. How do you distinguish conversion, allocation and program execution failures?",
+      "answer": [
+        "Start with the job ID, expanded JCL and the first relevant diagnostic message. Establish whether conversion failed, the step failed during allocation, or the program began and later returned a code or abended. Read step initiation/termination messages and program output together; a flushed step did not perform its normal work.",
+        "Identify the actual PROC, symbolic values, overrides and data sets used. Route the verified defect to the appropriate owner, correct it through the operating procedure, and assess any earlier executed steps before resubmission. A job-level label does not justify debugging COBOL source when its executable was never given control."
+      ],
+      "followups": ["Which artifacts would you attach to a handover so another shift can reproduce your conclusion?", "Can earlier steps have completed before a later allocation failure?"],
+      "pitfall": "Treating every nonzero job outcome as a COBOL logic defect or assuming flushed steps updated data.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["P-IBM-JCL-LISTING"]
+    },
+    {
+      "id": "P08", "role": "support", "band": "2-4", "topic": "File status 35 and 39", "kind": "scenario",
+      "title": "Distinguish an unavailable file from a layout mismatch",
+      "prompt": "OPEN fails after a feed change. One run reports file status 35 and another 39. What would you compare, and why would creating an empty file be a poor default recovery?",
+      "answer": [
+        "Capture the exact OPEN mode, file organization, DD binding, compiler/runtime level and associated messages. Status 35 commonly identifies an unavailable nonoptional file; status 39 indicates incompatible fixed attributes. Compare the actual cataloged data set and record/key attributes with the executing program's SELECT, FD and copybook, rather than only today's source.",
+        "Check upstream completion, catalog/generation identity, allocation and deployment versions. Some historical runtime behaviors differ, so use the target product documentation. An empty file can conceal an incomplete feed and create a false successful run. Restore the intended contract or obtain an explicit business decision about an absent feed before proceeding."
+      ],
+      "followups": ["How does an OPTIONAL file change the interpretation of OPEN outcomes?", "Why might a source copybook comparison miss the actual deployed mismatch?"],
+      "pitfall": "Treating 35, 39, and a missing DD as interchangeable errors with one workaround.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["P-IBM-FILE-STATUS", "P-IBM-RUNTIME-CHANGES"]
+    },
+    {
+      "id": "P09", "role": "support", "band": "2-4", "topic": "VSAM key lookup", "kind": "scenario",
+      "title": "File status 23 is not end of file",
+      "prompt": "A keyed account lookup returns file status 23. The caller continues using the previous account's buffer. How would you investigate and explain the correction?",
+      "answer": [
+        "For the relevant indexed/relative operation, status 23 identifies a missing requested record or key condition, not normal sequential end of file. Capture the operation, complete key bytes, key length, cluster and any alternate-index path. Verify whether the requested account should exist in that exact data set and processing date.",
+        "The application must branch on the result and avoid consuming an unsuccessful read's buffer as fresh data. Separate a valid business miss from a bad key or wrong-master defect. Correct the caller's outcome handling and test consecutive found/missing/found requests. Reconcile any accounts already processed with stale values before allowing further downstream use."
+      ],
+      "followups": ["How would a trailing-space or binary/display key mismatch affect this investigation?", "What test specifically exposes reuse of the previous successful record?"],
+      "pitfall": "Turning every missing key into a zero balance or continuing with whatever bytes remain in the FD area.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["P-IBM-FILE-STATUS"]
+    },
+    {
+      "id": "P10", "role": "support", "band": "2-4", "topic": "Reconciliation and incident updates", "kind": "scenario",
+      "title": "RC zero but the business total is wrong",
+      "prompt": "The job returned zero, yet the daily report is short by 200 records. What do you do and what do you tell the business in your first update?",
+      "answer": [
+        "Treat the reported mismatch as an unresolved correctness issue and hold publication or dependent processing where the operating procedure permits. Establish expected input, accepted, rejected, filtered and output counts for the same business date and file identity. Compare control totals and the last good run; a normal step termination does not establish business completeness.",
+        "The first update should name the affected service, observed discrepancy, confirmed impact, containment and next update time. Keep hypotheses separate from facts and avoid an unsupported recovery ETA. Preserve the input/output and logs, assign investigation owners, and validate both record-level reasons and aggregate reconciliation before declaring recovery."
+      ],
+      "followups": ["How would you distinguish legitimately filtered records from silent data loss?", "What information would you leave for the next shift if the investigation continues?"],
+      "pitfall": "Closing the incident because the scheduler is green or promising a fix time before the cause is understood.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "P11", "role": "support", "band": "5-8", "topic": "Db2 restart and checkpoints", "kind": "scenario",
+      "title": "Explain restart logic for Db2 batch updates",
+      "prompt": "How do you establish a safe restart point for a COBOL batch process that updates Db2 tables? Explain the evidence you would seek in an existing application.",
+      "answer": [
+        "Identify the documented unit of work, commit boundary and restart metadata. A useful checkpoint records the input identity, processing key or position and relevant totals in a way consistent with the committed business updates. Verify that the saved point denotes committed work, rather than merely the last record read or a DISPLAY message.",
+        "Inspect what happened after the last confirmed checkpoint, including any external file or message effects outside that transaction. Recovery may require replay from the committed boundary with duplicate protection, restoration, or an application-specific resume. Test the chosen procedure against failure windows and reconcile the final state. A JCL step restart alone does not undo committed SQL."
+      ],
+      "followups": ["What happens if the checkpoint is saved before the associated updates commit?", "How would you recover when an output file is not in the Db2 transaction?"],
+      "pitfall": "Using the last printed record number as proof of a durable commit boundary.",
+      "provenance": "reported-topic", "source_ids": ["P-ZENSAR-REPORT"], "reference_ids": []
+    },
+    {
+      "id": "P12", "role": "support", "band": "5-8", "topic": "Db2 deadlock and timeout", "kind": "scenario",
+      "title": "Handle -911 and -913 without losing work",
+      "prompt": "A posting job logs -911, while an online transaction logs -913. Can you apply the same automatic retry rule to both?",
+      "answer": [
+        "Capture SQLSTATE, reason code, resource identifiers, attachment environment and related Db2 messages. -911 reports rollback of the current unit of work; -913 reports an unsuccessful statement due to deadlock/timeout and must not be interpreted as proof that the entire unit rolled back. CICS behavior also depends on attachment rollback settings and the transaction's syncpoint handling.",
+        "Establish the actual recovery state before retrying. For a permitted retry, replay the correct complete unit with bounded attempts, duplicate protection and escalation. Use holder/waiter evidence to investigate lock ordering, long transactions, SQL access paths and workload overlap with the DBA. Retrying only the failed statement can leave an inconsistent business operation."
+      ],
+      "followups": ["Which reason codes distinguish a common deadlock from a timeout?", "Why is killing the blocking thread not an application-level recovery strategy?"],
+      "pitfall": "Claiming -913 always rolled back the whole transaction or issuing unbounded retries against the same contention.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["P-IBM-911", "P-IBM-913", "P-IBM-DEADLOCK-ENV"]
+    },
+    {
+      "id": "P13", "role": "support", "band": "5-8", "topic": "Db2 package deployment", "kind": "scenario",
+      "title": "A release causes -805 or -818",
+      "prompt": "After a release, the first SQL call fails with -805 or -818. How do you distinguish the failures and choose a controlled fix?",
+      "answer": [
+        "For -805, retain the full package/DBRM identity, collection/location, consistency token, plan and reason code; investigate the package search path and whether a matching prepared artifact exists. -818 identifies a mismatch between the precompile-related timestamp in the executable and the bound artifact. Both require deployment evidence, not a speculative recompile.",
+        "Compare the actual load library, DBRM, package/version and plan/collection selected in the failing environment against the release manifest. Restore a compatible approved set or complete the missing preparation step. Confirm bind output and test the intended runtime path. An arbitrary bind can replace the wrong version or introduce an access-path change."
+      ],
+      "followups": ["Why does a successful BIND in test not prove production can find the package?", "What artifacts should be retained to support a compatible rollback?"],
+      "pitfall": "Treating every -805 as a missing source member or recompiling without tracking the matching DBRM and executable.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["P-IBM-805", "P-IBM-818", "P-IBM-BIND-MATCH"]
+    },
+    {
+      "id": "P14", "role": "support", "band": "5-8", "topic": "Db2 unavailable resources", "kind": "scenario",
+      "title": "A -904 is not a universal restart request",
+      "prompt": "A production batch receives SQLCODE -904. A colleague suggests restarting Db2. How would you narrow the resource problem and protect the workload?",
+      "answer": [
+        "Read the complete reason code, resource type/name and related subsystem messages. -904 identifies an unavailable resource; the cause may involve a particular object, utility state, work-file capacity, connectivity or another documented condition. Establish which applications and objects are affected and whether earlier units of work committed.",
+        "Engage the DBA or relevant infrastructure owner with those exact diagnostics and release/utility timeline. Hold affected work and select the cause-specific recovery. Do not clear restrictive states or restart a subsystem merely to remove the symptom. After the resource owner confirms readiness, use the application's recovery contract and reconcile resumed processing and downstream dependencies."
+      ],
+      "followups": ["How could work-file space exhaustion appear as an unavailable-resource failure?", "Why is clearing an object state without resolving its cause dangerous?"],
+      "pitfall": "Saying -904 always means a stopped tablespace or resolving it by a broad subsystem restart.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["P-IBM-904", "P-IBM-WORKFILE"]
+    },
+    {
+      "id": "P15", "role": "support", "band": "5-8", "topic": "Duplicate SQL updates and reruns", "kind": "scenario",
+      "title": "-803 appears only during recovery",
+      "prompt": "A rerun starts receiving -803 on transaction inserts. The first run had abended after several commits. Can you ignore these rows and continue?",
+      "answer": [
+        "Identify the unique index/constraint and compare the conflicting business key and payload with the earlier run. -803 indicates a uniqueness violation; it does not prove a harmless replay. The conflict might be an identical committed transaction, a different transaction sharing a generated key, or incorrect restart logic.",
+        "Use durable run/checkpoint evidence to determine the already committed range. Follow an explicit idempotency policy that validates identity and payload before recognizing prior work. Reject or escalate inconsistent duplicates, and ensure associated balances, history and downstream messages agree. Do not remove the constraint or delete existing rows simply to make the rerun green."
+      ],
+      "followups": ["What fields distinguish an identical replay from a key collision with different business content?", "Why can an INSERT failure coexist with previously updated account balances?"],
+      "pitfall": "Treating every duplicate-key failure as success without verifying the complete business operation.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["P-IBM-803"]
+    },
+    {
+      "id": "P16", "role": "support", "band": "5-8", "topic": "Partial output and batch controls", "kind": "scenario",
+      "title": "A report exists after the posting step fails",
+      "prompt": "The posting step fails, but its report and payment file exist. A downstream team wants to use them to meet a cutoff. How do you decide whether either file is complete?",
+      "answer": [
+        "File existence and cataloging do not prove complete or approved contents. Preserve both files and identify their run ID, business date, source generation, record counts, control totals, reject population and completion/publication markers. Determine whether buffers were flushed, trailers were written and whether business updates correspond to the file's records.",
+        "Hold consumption until the documented completeness and reconciliation contract is satisfied. If a supported partial-release option exists, quantify its scope, excluded records and recovery implications and obtain the designated business/operational decision. Otherwise regenerate from a controlled consistent state. Record who authorized release and how later replay will prevent duplicate downstream processing."
+      ],
+      "followups": ["How would a manifest or completion marker help, and what consistency problem remains?", "What if the downstream team already consumed half the file?"],
+      "pitfall": "Using DISP=CATLG or a nonempty file as proof that the application's multi-output result committed atomically.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "P17", "role": "support", "band": "5-8", "topic": "JCL restart and GDGs", "kind": "scenario",
+      "title": "Explain RESTART and GDG identity",
+      "prompt": "Explain a JCL step restart and the GDG considerations you must check so that recovery uses the intended generation.",
+      "answer": [
+        "A step restart controls where execution resumes; it does not reconstruct every prerequisite or undo completed business work. Inspect completed/skipped steps, temporary or passed data sets, output dispositions and the application's restart contract. Resolve the exact input/output generations used by the failed run and their present catalog state.",
+        "Relative GDG references can denote different generations after catalog changes. Use the documented z/OS and scheduler restart rules, and preserve absolute generation identity in the recovery evidence where appropriate. Check whether the scheduler already performs GDG resolution before changing JCL. Validate that the restart neither creates an unintended new generation nor reads a later feed."
+      ],
+      "followups": ["Why can today's (0) differ from the generation read by last night's failed job?", "Which skipped-step data sets might need explicit allocation for a restart?"],
+      "pitfall": "Reusing the same relative GDG text and assuming it identifies the same bytes across separately submitted runs.",
+      "provenance": "reported-topic", "source_ids": ["P-TM-REPORT"], "reference_ids": ["P-IBM-GDG-RESTART", "P-IBM-SCHED-GDG"]
+    },
+    {
+      "id": "P18", "role": "support", "band": "5-8", "topic": "PROC overrides", "kind": "scenario",
+      "title": "The recovery DD override did not take effect",
+      "prompt": "A recovery job calls a PROC with an internal GO step. You changed DD INPUT but the job still read the original file. How would you verify and correct the override?",
+      "answer": [
+        "Inspect the actual expanded JCL and allocation messages rather than only the submitted member. A DD override for a procedure step uses the procedure-step-qualified DD name, such as GO.INPUT. Confirm that the qualifier names the internal step, the override follows the invoking EXEC, and ordering/concatenation rules are satisfied.",
+        "Check symbol substitution and parameters retained from the original DD: overriding DSN alone may leave incompatible UNIT or volume information. Use the smallest approved correction and validate the effective DD binding before the business step runs. Preserve original and recovery JCL in the incident record, including the absolute generation selected and the reason for the change."
+      ],
+      "followups": ["How are overrides different when the DD is part of a concatenation?", "Why might changing DSN while retaining VOL=SER still point to the wrong allocation?"],
+      "pitfall": "Assuming submitted source text proves which PROC parameters and DD statements actually took effect.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["P-IBM-PROC-OVERRIDE", "P-IBM-JCL-LISTING"]
+    },
+    {
+      "id": "P19", "role": "support", "band": "5-8", "topic": "Scheduler dependencies and late feeds", "kind": "scenario",
+      "title": "A late feed threatens the overnight batch",
+      "prompt": "An upstream feed is late and operations asks you to force-complete its dependency so downstream jobs can run. How do you respond?",
+      "answer": [
+        "Establish the feed's expected date, completeness controls, upstream status and latest safe arrival time. Map which dependent jobs require that exact feed and which can legitimately proceed independently. A scheduler dependency is a control on readiness; changing it does not create valid data.",
+        "Use the application's documented late-feed or no-feed procedure and the designated business decision owner. Quantify forecast completion, downstream cutoffs and the cost of waiting versus an approved fallback. Record any dependency override, scope and recovery plan, then monitor the actual feed arrival to prevent accidental duplicate execution. Validate business totals before releasing the recovered chain."
+      ],
+      "followups": ["What would you do if a stale file with yesterday's name is present?", "Which evidence would justify safely releasing an independent branch of the chain?"],
+      "pitfall": "Force-completing a predecessor to clear an alert while its data contract remains unsatisfied.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "P20", "role": "support", "band": "5-8", "topic": "Batch performance triage", "kind": "scenario",
+      "title": "CPU is normal but elapsed time has tripled",
+      "prompt": "The critical batch is three hours late, but CPU per record is close to baseline. How do you investigate without tuning COBOL prematurely?",
+      "answer": [
+        "Separate queue time, active processing and waits. Compare record volume and progress with a good run, then inspect I/O, locks, resource contention, external services, scheduling and workload-manager observations with the relevant teams. Similar CPU per record suggests that elapsed growth may come from waiting or volume, but it does not exclude a changed access path.",
+        "Identify the longest critical-path delay and forecast remaining work from measured progress. Preserve evidence before changing concurrency or canceling a thread. Choose an intervention that addresses the demonstrated bottleneck and has a recovery plan. Validate end-to-end completion, since optimizing one step can transfer contention or duplicate work downstream."
+      ],
+      "followups": ["Which measurements distinguish waiting for Db2 locks from slow sequential I/O?", "How do you communicate a revised completion estimate with uncertainty?"],
+      "pitfall": "Increasing TIME, REGION or parallelism as interchangeable fixes for every slow job.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "P21", "role": "support", "band": "9-12", "topic": "Cross-system recovery", "kind": "scenario",
+      "title": "Debit succeeded but downstream acknowledgement is missing",
+      "prompt": "A payment batch committed a debit, sent a request to another system, and failed before recording acknowledgement. You lead support. How do you decide what to replay?",
+      "answer": [
+        "Treat the external outcome as uncertain until correlated evidence proves otherwise. Freeze uncontrolled retries and establish the transaction ID, committed local state, outbound request identity and receiver-side outcome. Identify whether the interface supplies an idempotency key, status enquiry or reconciliation mechanism and which system owns the authoritative business result.",
+        "A local rollback cannot be assumed to undo an already committed or externally applied action. Coordinate a documented replay, completion or compensating action with the service and business owners. Preserve an audit of each decision and reconcile debit, settlement, acknowledgement and duplicate protection before release. The correct answer depends on the actual transaction boundary."
+      ],
+      "followups": ["What would you do if the receiving system is unavailable for status enquiry?", "Which application change would reduce this ambiguous recovery window?"],
+      "pitfall": "Equating a missing acknowledgement with a failed business operation and sending an unguarded duplicate payment.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "P22", "role": "support", "band": "9-12", "topic": "Recovery ownership and cutoffs", "kind": "scenario",
+      "title": "Choose among resume, restore and miss the cutoff",
+      "prompt": "A partially committed settlement batch will miss its external cutoff unless recovered in 30 minutes. The tested full restore takes two hours; an untested manual resume might be faster. How do you lead the decision?",
+      "answer": [
+        "Present confirmed business state, last consistent point, impacted downstream services and the evidence behind each recovery estimate. Distinguish a tested recovery path from an uncertain shortcut, including duplicate, missing-payment and reconciliation risks. Bring the accountable business and incident decision owners into the decision early; meeting a clock is not proof of correct settlement.",
+        "Contain further consumption and agree a controlled option: supported resume, consistent restore, delayed processing or an established contingency. Record the decision, owners, assumptions, stop conditions and communication cadence. Monitor recovery against checkpoints and independently validate balances and external acceptance before closure. Do not silently convert uncertainty into a confident ETA."
+      ],
+      "followups": ["What minimum evidence would make an application resume supportable?", "How do you report a missed cutoff while recovery is still progressing?"],
+      "pitfall": "Authorizing an untested data manipulation simply because its optimistic estimate fits the deadline.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "P23", "role": "support", "band": "9-12", "topic": "Upstream data containment", "kind": "scenario",
+      "title": "One bad layout causes failures across applications",
+      "prompt": "Five applications fail differently after the same upstream feed arrives: one S0C7, one file-status error, and three wrong totals. How do you organize recovery and root-cause analysis?",
+      "answer": [
+        "Recognize a possible shared cause without declaring it proven. Preserve the exact feed and contract versions, correlate arrival/release times and identify every consumer, including those that completed normally. Compare raw record lengths, field positions, encoding and controls against the agreed interface. Separate malformed source data from consumers interpreting a changed layout incorrectly.",
+        "Contain the distribution boundary and hold affected publications. Build a per-consumer state inventory: unstarted, failed without effects, partially updated or already published. Coordinate regeneration, replay or compensating recovery appropriate to each state and validate cross-application totals. Track the interface/versioning defect and why controls failed to detect it before consumption."
+      ],
+      "followups": ["Why are the three 'successful' applications part of the incident?", "How would you prove which consumers received the defective generation?"],
+      "pitfall": "Fixing each abend separately while leaving silent incorrect results and untracked downstream copies in circulation.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "P24", "role": "support", "band": "9-12", "topic": "Capacity and recurring growth", "kind": "scenario",
+      "title": "Repeated space increases no longer solve the batch problem",
+      "prompt": "The team has increased space and time limits every month. Volume is growing, but output has grown much faster. What evidence and longer-term actions do you require?",
+      "answer": [
+        "Create a trend of input volume, accepted/rejected records, output cardinality, CPU per record, I/O, elapsed time and allocation failures. Compare code, SQL plans, join cardinality, duplicate handling and business rules across the first abnormal run. Capacity growth and a logic defect can coexist; repeated allocation increases do not distinguish them.",
+        "Address the immediate risk through a measured and reversible operating change, then assign owners to the demonstrated structural cause. Set capacity forecasts, leading alerts and business-volume thresholds with platform teams. Validate the remedy at representative peak volume and failure conditions, including restart cost and downstream capacity. Define measurable success and a review date instead of another indefinite workaround."
+      ],
+      "followups": ["How could a many-to-many join or repeated WRITE explain superlinear output growth?", "Which alert would detect the defect earlier than the eventual space abend?"],
+      "pitfall": "Calling every growth-related incident a storage shortage while output amplification and control failures remain unexplained.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "P25", "role": "support", "band": "9-12", "topic": "Controlled production data fixes", "kind": "scenario",
+      "title": "A business owner requests an urgent balance correction",
+      "prompt": "A business owner asks you to update 500 account balances directly to remove an incident. What makes a production data fix reviewable, executable and reversible?",
+      "answer": [
+        "First prove the affected population, intended business rule and relationship to balances, history, totals and external outputs. Build a deterministic selection and preview the exact row count, keys, before/after values and aggregate changes. Test on a representative protected copy and document constraints, lock/concurrency implications and the required outage or isolation conditions.",
+        "Use the designated approval and access process, a reviewed executable script, captured evidence, stop conditions and a recovery plan that accounts for intervening business activity. Validate both changed and unaffected records and reconcile dependent systems. A request from one stakeholder is not proof that an isolated balance overwrite repairs the complete business state."
+      ],
+      "followups": ["Why is reversing by subtracting the same amount unsafe if new transactions have arrived?", "What controls protect against a predicate that selects 50,000 rows instead of 500?"],
+      "pitfall": "Running ad hoc updates from a chat request without a verified population, independent review and reconciled recovery plan.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "P26", "role": "support", "band": "9-12", "topic": "Disaster recovery and consistency", "kind": "scenario",
+      "title": "The recovery site is up but the application may be inconsistent",
+      "prompt": "Following a site failover, Db2 is available and the scheduler is running. File copies lag behind the database. What must you establish before releasing the banking chain?",
+      "answer": [
+        "Availability of components does not establish a consistent application recovery point. Identify the agreed RPO/RTO, restored database/log position, file and generation versions, checkpoint state, message/interface outcomes and scheduler history. Determine which transactions could be lost, replayed or present in only one resource.",
+        "Coordinate the documented consistency and reconciliation procedure with database, storage, middleware, scheduler and business owners. Freeze conflicting submissions while assigning a single recovery identity and boundary. Validate balances, control totals, input completeness and external settlement state before controlled release. Record any accepted data loss or deferred repair as an explicit business decision; a green infrastructure dashboard cannot make that decision."
+      ],
+      "followups": ["How would you distinguish meeting RTO from meeting RPO?", "What evidence would reveal that a recovered scheduler is about to replay already completed work?"],
+      "pitfall": "Declaring application recovery solely because the operating system and database started successfully.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "P27", "role": "support", "band": "9-12", "topic": "Automation and idempotent recovery", "kind": "scenario",
+      "title": "Design guardrails for automatic reruns",
+      "prompt": "Management asks you to auto-rerun every failed batch twice. How would you design a safer support automation policy?",
+      "answer": [
+        "Classify failures by operation, recovery contract and demonstrated transient cause. Eligible automation needs immutable input/run identity, a known consistent restart boundary, duplicate protection, bounded attempts, concurrency exclusion and evidence that retry is safe. Data exceptions, unknown external outcomes and partial publication should route to investigation unless an explicit tested recovery handles them.",
+        "Make the automation record its decision, attempted action, selected checkpoint and validation outcome. Include backoff, stop conditions, downstream holds and an escalation owner. Test failures before and after commits and acknowledgements, not just a clean second run. Measure reduced recovery time together with false recoveries, duplicate effects and reconciliation exceptions."
+      ],
+      "followups": ["Which failure signals can be transient while replay is still unsafe?", "How would you prevent both an operator and the automation from restarting the same run?"],
+      "pitfall": "Using an abend-code allowlist as the sole proof that a job is safe to replay.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "P28", "role": "support", "band": "9-12", "topic": "RCA and problem management", "kind": "scenario",
+      "title": "The workaround succeeds but the incident keeps recurring",
+      "prompt": "A monthly production failure is always recovered by a manual data fix. How do you turn the incident history into a useful root-cause and prevention plan?",
+      "answer": [
+        "Separate service restoration from eliminating the cause. Build a fact-based timeline across occurrences, preserve representative failed data and compare changes in code, contracts and business conditions. Explain the causal chain from defect to incorrect state, detection gap, impact and recovery, rather than labeling the cause 'human error' or repeating the abend description.",
+        "Assign a permanent correction, upstream validation, monitoring and runbook improvements to named owners with dates and measurable outcomes. Validate the fix against all known failure cases and the recovery boundary. Record residual risk and review whether subsequent business cycles actually remained correct. Keep the workaround controlled until the permanent solution has evidence."
+      ],
+      "followups": ["What is the difference between root cause, contributing factor and detection failure?", "How would you demonstrate that the prevention action worked three months later?"],
+      "pitfall": "Closing a problem record with 'reran successfully' while the same defect and manual dependency remain.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "P29", "role": "support", "band": "9-12", "topic": "Major-incident leadership", "kind": "scenario",
+      "title": "Lead a bridge with conflicting recovery actions",
+      "prompt": "During a major incident, one team restores a file while another prepares a rerun against it. You are the senior support lead. What do you do immediately and how do you keep the bridge effective?",
+      "answer": [
+        "Pause conflicting mutations through the incident command process and establish a single recorded recovery plan and current-state inventory. Identify which actions already completed, who owns each resource and whether any job is still active. Preserve the timeline and evidence; a well-intentioned restore can invalidate another team's restart assumptions.",
+        "Assign clear technical workstreams, one coordinator for execution decisions and a communication owner. Maintain confirmed facts, hypotheses, action owners, dependencies, checkpoints and next update time in a shared log. Use explicit start/stop decisions and independent validation before release. Escalate unresolved business-risk choices to the accountable owner instead of allowing the loudest team to choose."
+      ],
+      "followups": ["How do you delegate investigation while preserving one authoritative execution plan?", "What is the minimum shift-handover information during an active major incident?"],
+      "pitfall": "Equating incident leadership with personally issuing every command while teams perform incompatible actions in parallel.",
+      "provenance": "practice", "source_ids": [], "reference_ids": []
+    },
+    {
+      "id": "P30", "role": "support", "band": "9-12", "topic": "Release rollback and mixed versions", "kind": "scenario",
+      "title": "Rolling back the load module does not restore service",
+      "prompt": "A release changes a copybook, Db2 package and output layout. Replacing the old load module still leaves failures. How do you coordinate a complete rollback or forward recovery?",
+      "answer": [
+        "Inventory the actual executable, DBRM/package/version, plan selection, copybook contracts, schema, control parameters, output generations and consumer versions. Determine whether new-format data or committed updates already exist. An old executable may be incompatible with a new schema or file, so artifact rollback and business-data recovery are separate decisions.",
+        "Choose the tested compatible set or forward-fix path using the release manifest and recovery procedure. Coordinate consumers and resource owners, freeze conflicting deployments, and preserve audit and pre-change evidence. Validate both SQL execution and record-level/end-to-end reconciliation. A successful first SQL statement alone does not prove that the full interface and business state are compatible."
+      ],
+      "followups": ["Which pre-release evidence makes a data-format rollback possible?", "How would you handle consumers that already processed new-format outputs?"],
+      "pitfall": "Calling an executable copy-back a complete rollback while packages, schemas and published data remain at another level.",
+      "provenance": "practice", "source_ids": [], "reference_ids": ["P-IBM-818", "P-IBM-BIND-MATCH"]
+    }
+  ],
+  "sources": [
+    {"id":"P-TM-REPORT","title":"Glassdoor India — Tech Mahindra Mainframe Developer candidate reports","url":"https://www.glassdoor.co.in/Interview/Tech-Mahindra-Mainframe-Developer-Interview-Questions-EI_IE135932.0%2C13_KO14%2C33.htm","type":"candidate-report","context":"Anonymous reports: Chennai interview in June 2021, posted 17 July 2025, mentions S0C7; Bengaluru January 2025 report mentions restart and GDGs. Self-reported, not independently authenticated. Only matching topics are attributed; answers and recovery examples are original.","date":"2025-07-17"},
+    {"id":"P-ZENSAR-REPORT","title":"Glassdoor India — Mainframe Technical Support question aggregate","url":"https://www.glassdoor.co.in/Interview/mainframe-technical-support-interview-questions-SRCH_KO0%2C27_SDRD.htm","type":"candidate-report","context":"The aggregate includes a Zensar Technologies Senior Mainframe Developer report dated 28 August 2025 about restart logic with Db2 tables. The listed role is developer, showing topic overlap; it is not proof of a support-only interview or an authenticated company question set.","date":"2025-08-28"},
+    {"id":"P-MPHASIS-REPORT","title":"Glassdoor India — Mainframe Tester candidate question aggregate","url":"https://www.glassdoor.co.in/Interview/mainframe-tester-interview-questions-SRCH_KO0%2C16.htm","type":"candidate-report","context":"A Mphasis Senior Mainframe Tester report dated 3 February 2023 lists JCL restart and space abends. This is anonymous candidate evidence of overlapping operational topics, not proof of exact support scenarios or universal company practice.","date":"2023-02-03"},
+    {"id":"P-IBM-0CX","title":"IBM z/OS — 0Cx system completion codes","url":"https://www.ibm.com/docs/en/zos/2.5.0?topic=codes-0cx","type":"technical-reference","context":"Primary reference for the diagnostic categories S0C4, S0C7 and S0CB. The category alone does not establish an application root cause.","date":null},
+    {"id":"P-IBM-SSRANGE","title":"IBM Enterprise COBOL 6.4 — SSRANGE","url":"https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=options-ssrange","type":"technical-reference","context":"Primary reference for generated effective-address/range checks and their scope; not a blanket guarantee of CALL-interface safety.","date":null},
+    {"id":"P-IBM-ARITHMETIC","title":"IBM Enterprise COBOL 6.4 — Handling errors in arithmetic operations","url":"https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=errors-handling-in-arithmetic-operations","type":"technical-reference","context":"Primary reference for arithmetic size-error handling and relevant TRAP runtime requirements.","date":null},
+    {"id":"P-IBM-806","title":"IBM z/OS — System completion code 806","url":"https://www.ibm.com/docs/en/zos/2.5.0?topic=codes-806","type":"technical-reference","context":"Primary reference for loader reason codes; reason 04 is a common module-not-found case, not the only reason.","date":null},
+    {"id":"P-IBM-E37","title":"IBM z/OS — IEC032I E37 diagnostics","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=messages-iec032i","type":"technical-reference","context":"Primary reference illustrating reason-specific space/extension diagnostics and the identifying job, step, DD and data set fields.","date":null},
+    {"id":"P-IBM-SPACE","title":"IBM z/OS — ISPT071 space-abend investigation","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=isp-ispt071","type":"technical-reference","context":"Product-specific primary example distinguishing allocation/volume issues from application loops that generate excessive output; actual recovery uses the failing IEC message.","date":null},
+    {"id":"P-IBM-322","title":"IBM z/OS 3.1 — System completion code 322","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=codes-322","type":"technical-reference","context":"Primary reference for execution time-limit failure and checking a program error before adjusting a limit.","date":null},
+    {"id":"P-IBM-FILE-STATUS","title":"IBM Enterprise COBOL 6.4 — Changed file-status language elements","url":"https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=programs-language-elements-that-changed-from-osvs-cobol","type":"technical-reference","context":"Primary status tables distinguish unavailable nonoptional files, fixed-attribute conflicts, missing keys and missing DD identification. Consult current target-runtime details for the operation and organization.","date":null},
+    {"id":"P-IBM-RUNTIME-CHANGES","title":"IBM Enterprise COBOL — Runtime changes with Enterprise COBOL 6","url":"https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=6-changes-run-time-enterprise-cobol","type":"technical-reference","context":"Primary reference for corrected 35/39 behavior on certain VSAM OPEN attribute mismatches, illustrating why the compiler/runtime version matters.","date":null},
+    {"id":"P-IBM-JCL-LISTING","title":"IBM z/OS 3.1 — Job control statements on the output listing","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=reference-job-control-statements-output-listing","type":"technical-reference","context":"Primary reference for interpreting procedure/override statements and symbolic substitution messages in job output.","date":null},
+    {"id":"P-IBM-911","title":"IBM Db2 13 for z/OS — SQLCODE -911","url":"https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-911","type":"technical-reference","context":"Primary reference for rollback of the current unit of work, reason-code diagnostics and the need to recover the appropriate unit.","date":null},
+    {"id":"P-IBM-913","title":"IBM Db2 13 for z/OS — SQLCODE -913","url":"https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-913","type":"technical-reference","context":"Primary reference for deadlock/timeout statement failure and application transaction-resolution obligations.","date":null},
+    {"id":"P-IBM-DEADLOCK-ENV","title":"IBM Db2 13 — Lock contention, suspension, deadlock and timeout","url":"https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=locks-lock-contention-suspension-deadlock-timeout","type":"technical-reference","context":"Primary reference for environment-dependent TSO/batch/CAF, IMS and CICS rollback handling, including attachment rollback settings.","date":null},
+    {"id":"P-IBM-805","title":"IBM Support — Example of Db2 for z/OS -805 package lookup failure","url":"https://www.ibm.com/support/pages/node/434753","type":"technical-reference","context":"Primary support example exposes qualified package identity, consistency token, plan and reason code. It is a Data Studio example; the module uses the diagnostic pattern without prescribing its product-specific repair.","date":"2026-06-16"},
+    {"id":"P-IBM-818","title":"IBM Db2 13 for z/OS — SQLCODE -818","url":"https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-818","type":"technical-reference","context":"Primary reference for mismatched precompile timestamps between executable and bound DBRM-derived artifact.","date":null},
+    {"id":"P-IBM-BIND-MATCH","title":"IBM Db2 Bind Manager — Interpreting BNDA006 output","url":"https://www.ibm.com/docs/en/dbmfz?topic=bnda006-interpreting-output","type":"technical-reference","context":"Primary reference showing DBRM, load module, consistency token, subsystem and collection/version compatibility evidence.","date":null},
+    {"id":"P-IBM-904","title":"IBM Db2 13 — Troubleshooting unavailable resources","url":"https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_trbshootbook.pdf#page=308","type":"technical-reference","context":"Primary troubleshooting example explains why -904 requires reason, resource type and resource name rather than a universal restart action.","date":null},
+    {"id":"P-IBM-WORKFILE","title":"IBM Db2 13 — Reason code 00C90084","url":"https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-00c90084","type":"technical-reference","context":"Primary example of work-file space unavailability that can result in -904; it is one reason among many.","date":null},
+    {"id":"P-IBM-803","title":"IBM Db2 13 for z/OS — SQLCODE -803","url":"https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-803","type":"technical-reference","context":"Primary reference for uniqueness violations; a duplicate-key SQL error alone does not establish harmless idempotent replay.","date":null},
+    {"id":"P-IBM-GDG-RESTART","title":"IBM z/OS — Restarting a job with generation data sets","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-restarting-job-generation-data","type":"technical-reference","context":"Primary reference for generation-reference rules on step/checkpoint restart. Rules depend on the actual restart form and catalog state.","date":null},
+    {"id":"P-IBM-SCHED-GDG","title":"IBM Z Workload Scheduler — GDG resolution","url":"https://www.ibm.com/docs/en/workload-automation/10.2.5?topic=restart-gdg-resolution","type":"technical-reference","context":"Primary reference for scheduler resolution of prior-run GDG identities. This is product-specific behavior, not a promise for every scheduler.","date":null},
+    {"id":"P-IBM-PROC-OVERRIDE","title":"IBM z/OS 3.1 — Overriding and adding DD statements","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=procedures-overriding-adding-dd-statements","type":"technical-reference","context":"Primary reference for procstep.ddname overrides, ordering and concatenation considerations.","date":null}
+  ]
+}

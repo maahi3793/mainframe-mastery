@@ -1,0 +1,642 @@
+{
+  "module": 15,
+  "slug": "module-15-build.html",
+  "title": "Compile, Link & Execute COBOL",
+  "hero_title": [
+    "Compile, Link",
+    "& Execute COBOL"
+  ],
+  "subtitle": "Follow an Enterprise COBOL source member from compilation through binder output to a verified batch run.",
+  "objectives": [
+    "Trace a compilation from source and copy libraries to the compiler object stream.",
+    "Bind an object into a temporary executable and identify the chosen member and entry point.",
+    "Use cataloged build procedures and explicit steps with correct DD placement and diagnostic routing.",
+    "Qualify separate compiler, binder and application return codes and find the first failure.",
+    "Explain what changes for embedded Db2 SQL and z/OS UNIX batch execution.",
+    "Carry compiler, copybook, runtime and DD identities into the banking capstone."
+  ],
+  "sections": [
+    {
+      "id": "build-chain",
+      "title": "Distinguish source, object, program object and output",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A COBOL batch build has three different jobs to do. The compiler reads source and any required copybooks, records diagnostics, and can write object code to its SYSLIN. The binder takes that object code and resolves references to routines needed for execution. It places the result in the library and member named by SYSLMOD. A later EXEC names the program to load and run. An application record appears only if the final step reaches the code that produces it."
+        },
+        {
+          "type": "flow",
+          "nodes": [
+            {
+              "title": "Source",
+              "text": "Compiler SYSIN and any COPY libraries identify the input revision."
+            },
+            {
+              "title": "Object code",
+              "text": "Compiler SYSLIN becomes binder SYSLIN."
+            },
+            {
+              "title": "Executable",
+              "text": "Binder SYSLMOD stores an executable member."
+            },
+            {
+              "title": "Execution evidence",
+              "text": "The run step has its own diagnostics and result DDs."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Write down who produces and consumes each artifact before interpreting the messages. The compiler's listing can show the complete DISPLAY statement even if the binder was bypassed. The binder map can identify the main entry without showing that the job fetched it later. In the supplied labs each layer has a separate artifact and return code. Compare the application's SYSOUT to its expected rows after checking the earlier prerequisites."
+        },
+        {
+          "type": "p",
+          "text": "This module uses Enterprise COBOL on z/OS and 31-bit batch examples. A locally compiled executable demonstrates application behavior on that platform. Moving it to a z/OS library will not make it an Enterprise COBOL program object. What can move between platforms is the source, supported copybooks and test evidence, after adapting platform-specific file assignments, code page and compiler options. Record those adaptation choices with the build before comparing its behavior with a previous implementation."
+        }
+      ],
+      "source_ids": [
+        "how-compile",
+        "how-bind",
+        "write-jcl"
+      ]
+    },
+    {
+      "id": "source-contract",
+      "title": "Prepare compiler input and copybook libraries",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A source DD identifies the compiler's input, not its run-time data. The exercise programs appear directly after SYSIN DD * or COBOL.SYSIN DD *. They use fixed COBOL reference format. Keep columns 1–6 clear when sequence numbers are absent, column 7 clear for a normal source line, division headings in area A and ordinary statements in area B. A text transport that strips the leading spaces can turn correct statements into compiler errors."
+        },
+        {
+          "type": "p",
+          "text": "For a stored source member, use the same compiler DD name with a DSN that names the source library and its member. Match the input record organization and encoding to the compiler and preserve the source columns during conversion to the installation's code page. Keep the COBOL source distinct from JCL syntax even when they share one teaching file. End the in-stream source with its delimiter so the following JCL statements go to JES rather than to the compiler."
+        },
+        {
+          "type": "p",
+          "text": "A COPY statement draws source text from a designated compiler library. Add COBOL.SYSLIB to a compatible procedure call when the program needs it, or use the documented COPY library DD for the relevant library qualifier. Confirm the selected member and search order. Two libraries can contain the same member name with different layouts. A build receipt should identify the selected copybook revision along with the compiler and main source revision."
+        }
+      ],
+      "source_ids": [
+        "write-jcl",
+        "block-size",
+        "cataloged"
+      ]
+    },
+    {
+      "id": "cataloged-procedures",
+      "title": "Select a cataloged procedure that matches the task",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Procedure",
+            "Stages",
+            "Useful outcome"
+          ],
+          "rows": [
+            [
+              "IGYWC",
+              "Compile",
+              "Compiler diagnostics and object output if selected."
+            ],
+            [
+              "IGYWCL",
+              "Compile and bind",
+              "A named executable member for a separate later run."
+            ],
+            [
+              "IGYWCLG",
+              "Compile, bind and go",
+              "A short build-and-run test within one job."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The shipped Enterprise COBOL procedure names describe common workflows. IGYWC is the compile-only starting point. IGYWCL includes compiler and binder steps. IGYWCLG includes a run step as well. The installation can edit these members or offer a different approved name. Inspect the version and expansion available to the training job first. A procedure name by itself does not specify the compiler library, defaults, warning policy or runtime search."
+        },
+        {
+          "type": "p",
+          "text": "For a rapid test of a small program, IGYWCLG can pass temporary objects through all three stages with little caller JCL. A build that needs a separately controlled program member can use IGYWCL and an independent run step. That exposes an explicit gate and changes the operator's evidence. It also makes input and output contracts of the application step visible without mixing them with compiler or binder controls."
+        },
+        {
+          "type": "p",
+          "text": "J15P01 uses the IBM-compatible procedure step names COBOL, LKED and GO. The qualified GO.SYSOUT DD provides an application output destination. The caller supplies the in-stream COBOL.SYSIN after its other additions. PARM.COBOL changes only the compiler step. Verify that the listing shows the intended options and that the GO result belongs to BUILD's invocation. A second invocation of the same procedure would have the same internal names under a different outer step."
+        }
+      ],
+      "source_ids": [
+        "cataloged",
+        "igywcl",
+        "igywclg",
+        "proc-dd"
+      ]
+    },
+    {
+      "id": "direct-compiler",
+      "title": "Read the explicit compile step DD by DD",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The direct build in J15C01 invokes IGYCRCTL. Its STEPLIB selects the compiler and LE runtime libraries needed by that step in the example configuration. The site may supply some of those libraries through the system search path. If the compiler fetch fails, check the expanded library names first. A compiler error indexed to a source line demonstrates that the compiler was reached, which takes the investigation into a different layer."
+        },
+        {
+          "type": "p",
+          "text": "SYSPRINT is where the compiler writes its listing and diagnostics. The LIST option requests the compiler's assembler expansion information. The effective source and diagnostic listing controls can also depend on installed options. SYSLIN is the binary object artifact consumed by the binder, even though it has 80-byte logical records in this job. A readable character listing such as SYSPRINT cannot stand in for the object artifact. Do not transfer the object deck as text."
+        },
+        {
+          "type": "p",
+          "text": "The explicit job supplies the compiler's SYSUT1 through SYSUT15 work files and SYSMDECK. These DDs meet the documented Enterprise COBOL 6.x setup in the example. Work files use temporary DASD space and have little value as application test outputs. SYSMDECK can be temporary here because NOMDECK is in effect. Check effective options if the installation configures debug or optional auxiliary outputs, which can need other DDs and additional storage."
+        }
+      ],
+      "source_ids": [
+        "write-jcl",
+        "compiler-dd",
+        "block-size",
+        "cobol-options"
+      ]
+    },
+    {
+      "id": "bind-artifacts",
+      "title": "Feed the binder an object and inspect its map",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The binder reads primary input from its own SYSLIN. In J15C01 that DD names the passed object deck that COMP created. The same short DD name therefore has two different roles, as compiler output and as binder input. You can also concatenate compatible additional object input or supply binder control statements when a build has more than this one main module. The order and entry selection then form part of the build contract."
+        },
+        {
+          "type": "p",
+          "text": "SYSLIB on a binder step provides libraries for automatic resolution of external references, as allowed by the binder controls. The sample uses the LE libraries named in the IBM-compatible procedure. A source copy library is not a library of executable service members. When a name remains unresolved, read the printed symbol, the intended provider and the compile call model. A missing static reference and a missing dynamic target at run time lead to different fixes."
+        },
+        {
+          "type": "p",
+          "text": "The example requests LIST, MAP and XREF to help trace the output member and its dependencies. SYSPRINT is where to inspect those results and any binder messages. Run code after both the gate and your review establish an acceptable module. A policy that allows binder output after some unresolved or rejected conditions needs explicit treatment. Changing a procedure gate to force the next step can conceal an incomplete executable and obscure the earlier useful binder messages."
+        }
+      ],
+      "source_ids": [
+        "how-bind",
+        "syslin",
+        "igywcl",
+        "bind-rc"
+      ]
+    },
+    {
+      "id": "load-library",
+      "title": "Name and locate the executable that will actually run",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Identity",
+            "Example",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "Compiler source program",
+              "PROGRAM-ID. J15LAY.",
+              "Names source program and participates in entry naming."
+            ],
+            [
+              "Binder output member",
+              "&&J15PGM(J15LAY)",
+              "Names the program object actually stored in the library."
+            ],
+            [
+              "Runtime fetch",
+              "PGM=*.LINK.SYSLMOD",
+              "Uses the specific earlier DD identity."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The example stores the binder result as a program object in a temporary PDSE, requested with DSNTYPE=LIBRARY. The member name schedules a particular stored program. It need not be the same as the job name or the JCL step name. In a more complicated build, the output member name can also differ from the entry chosen inside the program object. Record both facts whenever the binder processes several source programs or uses entry controls."
+        },
+        {
+          "type": "p",
+          "text": "J15P02 uses `EXEC PGM=J15GATE` and puts the passed `&&RUNLIB` first in STEPLIB. That example highlights which library provides the member when the job names a program directly. J15C01 instead refers to the earlier member-bearing DD through `PGM=*.LINK.SYSLMOD`. That chooses the object previously built by LINK. The run step can still use an approved LE runtime library search for the services the application needs."
+        },
+        {
+          "type": "p",
+          "text": "A scratch member avoids overwriting an established executable and is suitable for a single lesson run. It cannot serve as a later job's retained input after the job has ended. Use a separately approved, versioned library and member when you need an independent deployable build. Record the exact identity, and verify that an old member of the same name cannot silently satisfy a subsequent program fetch after a failed build."
+        }
+      ],
+      "source_ids": [
+        "how-bind",
+        "temporary-library",
+        "igywcl",
+        "program-search"
+      ]
+    },
+    {
+      "id": "runtime-contract",
+      "title": "Separate Language Environment, output routing and application DDs",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "In a normal batch run the Enterprise COBOL program executes under Language Environment. Runtime libraries are selected according to the job and system search configuration. An incorrect library or inaccessible member can fail before any business code executes. Keep compiler and runtime libraries appropriate for their respective phases. The job's compilation and binder can both succeed while the final program fetch or initialization fails because a different run-time setup is in use."
+        },
+        {
+          "type": "p",
+          "text": "The supplied examples specify `OUTDD(SYSOUT)` so ordinary COBOL DISPLAY goes to the DD named SYSOUT. `SYSOUT=*` on its allocation requests spool output using the job message class. The first use of SYSOUT is a program-level DD name, while the second is a JCL keyword. LE messages can share the same DD if its MSGFILE option also names it. Identify the exact application lines and keep LE dump evidence separate when present."
+        },
+        {
+          "type": "p",
+          "text": "An application can also open its own data files. Its COBOL SELECT assignment for an MVS data set needs the matching runtime DD binding with the expected attributes. A GO caller can supply the qualified application DD for a procedure such as GO.ACCTIN. In an explicit standalone run the statement needs only the application DD name. Allocating an input at compile time would not give that input to the subsequently executing program."
+        }
+      ],
+      "source_ids": [
+        "outdd",
+        "display",
+        "igywclg",
+        "program-search"
+      ]
+    },
+    {
+      "id": "guard-build",
+      "title": "Evaluate compiler, binder and application return codes separately",
+      "blocks": [
+        {
+          "type": "code",
+          "title": "Qualified gate from the second lab",
+          "text": "//GOODBLD  IF (BLD.COBOL.RC = 0 & BLD.LKED.RC = 0) THEN\n//RUNRC    EXEC PGM=J15GATE"
+        },
+        {
+          "type": "p",
+          "text": "IBM Enterprise COBOL normally reports the highest severity encountered. Informational, warning, error, severe and unrecoverable diagnostics correspond to 0, 4, 8, 12 and 16 respectively. The creation of an object depends on the actual options and diagnostics. A compiler warning can be permitted by a local build policy, but it calls for review. Even when an object exists, an error can describe a program that would execute incorrectly."
+        },
+        {
+          "type": "p",
+          "text": "A supplied cataloged procedure may use permissive build thresholds. For example, the documented IGYWCLG binder COND tests whether literal 8 is less than the compiler RC, and the GO COND tests compiler and binder feedback. Those tests describe the procedure's behavior, not a recommendation to run after an error. Read the expanded local version. J15P02 and J15C01 independently require both named build results to be normal zero before their run steps."
+        },
+        {
+          "type": "p",
+          "text": "The application may define a separate meaning for its own normal codes. In J15P02 RUNRC prints the statement that its review code is 4 and explicitly moves 4 to RETURN-CODE before GOBACK. Neither action occurs in the compiler. Check the job's individual step results and both build listings before interpreting the job summary. If the qualified build prerequisite did not run, the zero-code IF comparison will not establish success."
+        }
+      ],
+      "source_ids": [
+        "compiler-rc",
+        "bind-rc",
+        "igywclg",
+        "if"
+      ]
+    },
+    {
+      "id": "spool-triage",
+      "title": "Locate the earliest failed layer in spool",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Observation",
+            "First evidence to read",
+            "Question it answers"
+          ],
+          "rows": [
+            [
+              "No build steps ran",
+              "JES conversion and expanded JCL",
+              "Did JES resolve the intended procedure and syntax?"
+            ],
+            [
+              "COMP ran and LINK was bypassed",
+              "Compiler SYSPRINT",
+              "What compiler diagnostic explains the gate?"
+            ],
+            [
+              "LINK ran and RECEIPT was bypassed",
+              "Binder SYSPRINT",
+              "Which external or output problem prevented an acceptable module?"
+            ],
+            [
+              "An application step ran",
+              "Runtime SYSOUT and any CEEDUMP",
+              "What did the executable do after load and setup?"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "For a build failure, start with the job identification and the converted JCL. Confirm the selected procedure, expanded symbolic paths, actual DD names and phase steps. An allocation failure before a step receives control will not produce the expected utility listing. Keep the meaningful diagnostic from that layer. A later message saying that a step was omitted can describe a correct response to the earlier cause."
+        },
+        {
+          "type": "p",
+          "text": "If compilation started, trace the first compiler diagnostic that explains the result and compare the original source columns with the expanded listing. A missing copybook may make many later syntax messages unhelpful. When binding started, use its messages and map to find the unresolved name, intended source library or output member. Compare its code and output against the accepted build policy before looking into application I/O."
+        },
+        {
+          "type": "p",
+          "text": "For a failed execution, locate the run step in system messages and read its diagnostic and result DDs. Decide whether the program failed to load, failed Language Environment initialization, or opened its input and reached application processing. Preserve actual messages and step results. The expected files supplied here are predictions of logical DISPLAY records and omit time stamps, site accounting and spool control records."
+        }
+      ],
+      "source_ids": [
+        "compiler-rc",
+        "bind-rc",
+        "igywclg",
+        "jes-scenario"
+      ]
+    },
+    {
+      "id": "compare-jobs",
+      "title": "Trace the three labs as one build progression",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start J15P01 with the smallest proof of run. Establish the actual compiler release and runtime library chain, identify all three procedure steps and find the single application banner under the GO step. Record compiler, binder and GO results. Then name an artifact you can see at each stage. A source string echoed in a compiler listing can match the final text exactly, so it is essential to record which DD produced it."
+        },
+        {
+          "type": "p",
+          "text": "Next run J15P02 as its own scratch job. Compare the listing paths with J15P01. The two build returns must be normal zero before RUNRC is eligible. Run output and normal RC 4 confirm the intended application review path. On paper, replace the compiler result with a warning and test the gate again. A library might have been allocated by this point, but its presence alone does not satisfy the defined eligibility check."
+        },
+        {
+          "type": "p",
+          "text": "In J15C01 trace the producer name on COMP SYSLIN into LINK SYSLIN, then locate J15LAY on LINK SYSLMOD and follow the RECEIPT program reference. That exercise attaches evidence to each edge of the build chain without relying on the cataloged procedure names. Compare the two output rows with the expected text. The sample's explicit DDs expose details that an installation's approved procedure can maintain centrally."
+        }
+      ],
+      "source_ids": [
+        "igywcl",
+        "igywclg",
+        "write-jcl"
+      ]
+    },
+    {
+      "id": "repeatable-build",
+      "title": "Plan a repeatable build and a separate recovery boundary",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Preserve the source revision, selected copybook revisions, compiler release and options, the binder member and listing, and the run's library search and DD bindings. A procedure title is insufficient if its contents can change between deployments. Capture the expanded steps or a vetted procedure revision with your evidence. Preserve an expected input snapshot as well so a future program change can be evaluated against the same data."
+        },
+        {
+          "type": "p",
+          "text": "All saved build intermediates in the lab belong to a single job. If the binder failed and the job ended, its passed object is no longer a normal input for a deferred restart. If the binder succeeded, its temporary program PDSE still does not constitute a reliable build artifact for another job. With these decks recreate the build from its source. In a versioned build pipeline, choose an explicit retained boundary and verify the retained object's identity before resuming."
+        },
+        {
+          "type": "p",
+          "text": "A safe retry also records which external effects might already have taken place. The examples use isolated resources and print evidence without updating business records. A real business run may have produced a valid-looking output before failing a later reconciliation or publication step. Separate program rebuild from application rerun and from any approved publication decision. Module 16 develops the recovery reasoning that distinguishes them."
+        }
+      ],
+      "source_ids": [
+        "temporary-library",
+        "compiler-dd",
+        "restart"
+      ]
+    },
+    {
+      "id": "db2-build",
+      "title": "Recognize the additional Db2 build artifacts",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The ordinary compiler and program binder chain does not by itself prepare an embedded SQL application to run against Db2 for z/OS. A Db2 precompile workflow processes EXEC SQL and emits modified host-language source plus a database request module, or DBRM. The Db2 coprocessor lets a compatible Enterprise COBOL compile process SQL with the SQL option and writes a DBRM through the configured DBRMLIB DD."
+        },
+        {
+          "type": "p",
+          "text": "The COBOL object and the DBRM go to different consumers. The z/OS program binder builds the executable member and resolves the selected application interface. Db2 BIND PACKAGE prepares the SQL package from the DBRM, and the chosen plan and runtime attachment must provide access to it. Align executable and package revisions. A package drift problem can surface in the application's SQL results after the executable was loaded successfully."
+        },
+        {
+          "type": "p",
+          "text": "Determine the site's approved Db2 attachment, authorization, package collection and test subsystem before writing an operational job. A procedure built for one subsystem may use different libraries or bind settings from another. The three supplied exercises compile ordinary COBOL without an SQL workload. Trace the additional preparation and runtime objects on paper, and keep the evidence for compiler, binder, Db2 bind and application execution separate."
+        }
+      ],
+      "source_ids": [
+        "db2-prep",
+        "db2-sql",
+        "db2-co"
+      ]
+    },
+    {
+      "id": "uss-launch",
+      "title": "Recognize the z/OS UNIX batch execution route",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "BPXBATCH hosts a z/OS UNIX shell command or executable within a batch job. The SH form runs a shell command or script in the configured shell environment. The PGM form is for an executable file, with its own invocation requirements. Use the site's approved OMVS setup and executable path. A pathname in this case identifies a UNIX filesystem artifact, while a conventional `EXEC PGM=J15GATE` identifies an MVS program for program fetch."
+        },
+        {
+          "type": "p",
+          "text": "Supply the applicable standard streams. STDOUT and STDERR can be routed to approved JCL outputs so the operator can inspect command and diagnostic records separately. STDENV can convey environment settings. When the parameter data does not fit the EXEC PARM field, IBM documents ways to supply STDPARM. Understand the command and the site wrapper's status mapping, including any distinction between SH or PGM and their RC forms."
+        },
+        {
+          "type": "p",
+          "text": "The COBOL banking program currently has a local test route that uses text fixtures. An Enterprise COBOL build for USS would still require a validated program format, compatible file and character handling, runtime setup and correct return-code propagation. A native MVS batch run instead requires application DDs with matching record attributes. The build and execution path chosen for teaching must match the available target resources and the integration exercise's documented contract."
+        }
+      ],
+      "source_ids": [
+        "bpxbatch",
+        "stdparm",
+        "uss-cobol"
+      ]
+    },
+    {
+      "id": "bank-build-contract",
+      "title": "Carry the real banking interface into the capstone",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The final receipt labels the COBOL Module 15 account input as 34 characters and the transaction input as 28 characters. These rows are deliberately printed by a small standalone program. They identify a build-and-run proof and do not inspect any account or transaction data. The bank capstone must preserve the original field positions, source ordinal and both duplicate transaction rows while adapting actual runtime input and output bindings."
+        },
+        {
+          "type": "p",
+          "text": "The existing application fixture has three accounts and twelve transactions, with four accepted and eight rejected. It produces proposed output plus a report, audit and reject evidence. Keep the known return-code and reconciliation rules attached to the specific bank program version. An RC 0 build establishes eligibility to run that version. An RC 4 banking run can still have a valid held proposal, with no reason to treat the build itself as a warning."
+        },
+        {
+          "type": "p",
+          "text": "For Module 17, connect the build record to the submitted input identities, output DD map, recorded run and validation evidence. Compare results with expected data before any release decision. The useful boundary between these lessons is concrete. This module proves that a chosen Enterprise COBOL program object can be prepared and its output identified. The capstone exercises the application contract and requires changing only scratch proposal resources."
+        }
+      ],
+      "source_ids": [
+        "write-jcl",
+        "outdd",
+        "how-bind",
+        "if"
+      ]
+    }
+  ],
+  "preparation": [
+    "Use an authorized z/OS training system with Enterprise COBOL 6.x, a compatible LE setup, the program binder and the approved IGYWCL and IGYWCLG equivalents.",
+    "Confirm JOB card, compiler and LE library qualifiers, scratch disk UNIT, procedure search and region settings. Review the expanded JCL and preserve each separate expected-output file.",
+    "Keep leading spaces in COBOL source and convert text to the site's code page as required. Never text-convert a real binary object deck or program library member."
+  ],
+  "run_steps": [
+    "Run J15P01. Locate BUILD/COBOL and BUILD/LKED listings, their step evidence, and the BUILD/GO result DD.",
+    "Run J15P02. Check both zero build results and the intentional normal 4 on RUNRC. Compare its own SYSOUT with the expected line.",
+    "Run J15C01. Trace COMP SYSLIN, LINK SYSLIN and SYSLMOD, then the RECEIPT program referback and two expected lines.",
+    "Record which stages are proven by each message and output. Preserve job and build identities when comparing across submissions."
+  ],
+  "notes": [
+    "DDs named SYSIN, SYSLIN, SYSPRINT and SYSOUT take their meaning from the program and phase.",
+    "The qualified procedure tests in J15P02 assume the IBM-compatible COBOL and LKED step names. Verify the local library and procedure definitions.",
+    "The Db2 and BPXBATCH introductions are paper analysis. They assume no Db2 credentials, USS path or associated resource exists in the training job."
+  ],
+  "recap": [
+    "Select a cataloged build workflow or trace an explicit compiler and binder chain.",
+    "Find the actual executable library/member and identify the step's runtime DDs.",
+    "Qualify a build gate and distinguish compiler diagnostics, binder results and the application's return code.",
+    "Identify the extra artifacts and execution requirements for Db2 SQL and USS paths.",
+    "Capture evidence for the banking capstone's executable and file bindings."
+  ],
+  "limitations": [
+    "The expected payloads are the supplied programs' logical DISPLAY records. Target job IDs, compiler listings, binder maps and run messages depend on actual execution.",
+    "These are isolated training jobs with site-selectable procedures, libraries and disk choices. A host run is needed to prove conversion, authorization, allocation and execution on your installation."
+  ],
+  "capstone_connection": "The explicit J15C01 build-and-run receipt identifies the account and transaction input widths used by the COBOL Module 15 banking exercise. JCL Module 17 uses the banking program and its distinct proposal, report, audit and reject contracts. Preserve the compiler and load member identity alongside the exact inputs, run outcome and reconciliation evidence.",
+  "sources": [
+    {
+      "id": "how-compile",
+      "title": "IBM — How programs are compiled on z/OS",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=zos-how-programs-are-compiled",
+      "context": "Batch compiler source and cataloged compile workflow."
+    },
+    {
+      "id": "how-bind",
+      "title": "IBM — How a load module is created",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=zos-how-load-module-is-created",
+      "context": "Binder inputs and executable outputs, including PDSE program objects."
+    },
+    {
+      "id": "write-jcl",
+      "title": "IBM — Enterprise COBOL, writing JCL to compile programs",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=jcl-writing-compile-programs",
+      "context": "Direct IGYCRCTL sample with compiler libraries and work files."
+    },
+    {
+      "id": "cataloged",
+      "title": "IBM — Using a cataloged procedure",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=jcl-using-cataloged-procedure",
+      "context": "Source and copybook DDs and standard procedure choices."
+    },
+    {
+      "id": "igywcl",
+      "title": "IBM — Compile and link-edit procedure (IGYWCL)",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=procedure-compile-link-edit-igywcl",
+      "context": "IBM procedure step names, parameters and temporary executable contract."
+    },
+    {
+      "id": "igywclg",
+      "title": "IBM — Compile, link-edit and run procedure (IGYWCLG)",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=procedure-compile-link-edit-run-igywclg",
+      "context": "IBM compatible compiler, binder and GO definitions, with execution gates."
+    },
+    {
+      "id": "proc-dd",
+      "title": "IBM — Location of DD statements in JCL",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=d-location-in-jcl-3",
+      "context": "Caller DD placement for overrides, additions and in-stream data."
+    },
+    {
+      "id": "compiler-dd",
+      "title": "IBM — Data sets used by the compiler under z/OS",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=output-data-sets-used-by-compiler-under-zos",
+      "context": "Compiler streams, SYSLIN, work files and options affecting allocation."
+    },
+    {
+      "id": "block-size",
+      "title": "IBM — Logical record length and block size",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=zos-logical-record-length-block-size",
+      "context": "Fixed source, copy library and object stream attributes."
+    },
+    {
+      "id": "cobol-options",
+      "title": "IBM — COBOL compiler options",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=options-cobol-compiler",
+      "context": "Effects of listing and DISPLAY options."
+    },
+    {
+      "id": "syslin",
+      "title": "IBM — Binder SYSLIN DD statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statements-syslin-dd-statement",
+      "context": "Primary binder input, supported object record formats and concatenation."
+    },
+    {
+      "id": "bind-rc",
+      "title": "IBM — z/OS MVS Program Management, Binder Return Codes",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=binder-return-codes",
+      "context": "Binder output status and the distinction between warnings and errors."
+    },
+    {
+      "id": "temporary-library",
+      "title": "IBM — Temporary program library",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=library-temporary",
+      "context": "EXEC PGM backward reference to a prior member-bearing DD."
+    },
+    {
+      "id": "program-search",
+      "title": "IBM — Program library definition and search order",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=load-program-library-definition-search-order",
+      "context": "JOBLIB, STEPLIB and program search."
+    },
+    {
+      "id": "outdd",
+      "title": "IBM — Enterprise COBOL OUTDD option",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=options-outdd",
+      "context": "DISPLAY routing and possible overlap with the selected LE message DD."
+    },
+    {
+      "id": "display",
+      "title": "IBM — Displaying data on the system logical output device",
+      "url": "https://www.ibm.com/docs/en/SS6SG3_6.4.0/pdf/pgmvs.pdf#page=72",
+      "context": "Default batch display allocation and differing USS defaults."
+    },
+    {
+      "id": "compiler-rc",
+      "title": "IBM — Enterprise COBOL message format and return codes",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=guide-message-format-return-codes",
+      "context": "Severity letters and normal compiler return code meanings."
+    },
+    {
+      "id": "if",
+      "title": "IBM — Using the IF/THEN/ELSE/ENDIF statement construct",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=steps-using-ifthenelseendif-statement-construct",
+      "context": "Step and procedure step return-code tests."
+    },
+    {
+      "id": "jes-scenario",
+      "title": "IBM — Batch processing and JES scenario",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=jobs-batch-processing-jes-scenario-1",
+      "context": "Tracing the separate compiler, binder and run phases in batch."
+    },
+    {
+      "id": "restart",
+      "title": "IBM — JCL requirements and restrictions on deferred step restart",
+      "url": "https://www.ibm.com/docs/en/zos/2.5.0?topic=restart-jcl-requirements-restrictions-deferred-step",
+      "context": "Resource and condition prerequisites for new submission restart."
+    },
+    {
+      "id": "db2-prep",
+      "title": "IBM — Preparing an application to run on Db2 for z/OS",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=zos-preparing-application-run-db2",
+      "context": "DBRM and package preparation in addition to the executable build."
+    },
+    {
+      "id": "db2-sql",
+      "title": "IBM — Compiling with the SQL option",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=environment-compiling-sql-option",
+      "context": "The compiler coprocessor and its DBRMLIB binding."
+    },
+    {
+      "id": "db2-co",
+      "title": "IBM — Db2 coprocessor",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=environment-db2-coprocessor",
+      "context": "SQL processing without a separate precompile step."
+    },
+    {
+      "id": "bpxbatch",
+      "title": "IBM — Invoking BPXBATCH in a batch job",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=utility-invoking-bpxbatch-in-batch-job",
+      "context": "Batch UNIX execution, SH/PGM and standard streams."
+    },
+    {
+      "id": "stdparm",
+      "title": "IBM — Ways to define STDPARM",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=bpxbatch-ways-define-stdparm",
+      "context": "Supplying BPXBATCH parameters through a DD."
+    },
+    {
+      "id": "uss-cobol",
+      "title": "IBM — Running COBOL programs under z/OS UNIX",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=environments-running-cobol-programs-under-zos-unix",
+      "context": "Executable and runtime requirements for Enterprise COBOL programs under UNIX."
+    }
+  ]
+}

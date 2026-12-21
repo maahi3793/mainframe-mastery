@@ -1,0 +1,586 @@
+{
+  "execution": "utilities",
+  "jobs": [
+    {
+      "id": "DB14L01",
+      "member": "DB14L01",
+      "filename": "DB14L01_UNLOAD.jcl",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Replace the account and classes with approved training values."
+        },
+        {
+          "line": 2,
+          "text": "Request source and allocation details for the evidence record."
+        },
+        {
+          "line": 3,
+          "text": "Restrict this deck to the disposable Module 14 objects."
+        },
+        {
+          "line": 4,
+          "text": "Run UNLOAD on the approved subsystem with a fresh utility ID."
+        },
+        {
+          "line": 5,
+          "text": "Use the approved exit and defaults library for this subsystem."
+        },
+        {
+          "line": 6,
+          "text": "Find DSNUTILB in the matching Db2 load library."
+        },
+        {
+          "line": 7,
+          "text": "Capture actual utility phases, object names and completion messages."
+        },
+        {
+          "line": 8,
+          "text": "Route sort diagnostics when the utility uses sort subtasks."
+        },
+        {
+          "line": 9,
+          "text": "Name a new sequential output for the logical row records."
+        },
+        {
+          "line": 10,
+          "text": "Allocate new storage and catalog on normal completion. Check the utility RC even if the file exists."
+        },
+        {
+          "line": 11,
+          "text": "Request small training space and let the utility select record attributes."
+        },
+        {
+          "line": 12,
+          "text": "Store the generated LOAD mapping beside its matching extract."
+        },
+        {
+          "line": 13,
+          "text": "Use a new catalog entry for the control records."
+        },
+        {
+          "line": 14,
+          "text": "Allow small storage for the control cards."
+        },
+        {
+          "line": 15,
+          "text": "Supply in-stream utility control statements."
+        },
+        {
+          "line": 16,
+          "text": "Disallow updates to the data while the utility reads it."
+        },
+        {
+          "line": 17,
+          "text": "Route unloaded rows and generated LOAD controls to distinct DDs."
+        },
+        {
+          "line": 18,
+          "text": "Name the single private source table explicitly."
+        },
+        {
+          "line": 19,
+          "text": "End in-stream utility controls."
+        }
+      ],
+      "title": "Export an account row stream and its reload map",
+      "purpose": "Copy the original opening fixture into the private table, then use UNLOAD to extract its rows and a mapping for reload.",
+      "expected": "Expect three opening accounts and associated control cards. Inspect the expected logical rows by key after decoding.",
+      "output_file": "expected-unload.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Ask the instructor to provision a fresh, empty, logged 4K UTS Z14BANK.ACCTTS and authorize its single table and unique index. Use Z14OWN for private SQL objects and substitute the authorized training fixture qualifier for ZTRAIN.",
+        "Run the setup companion in a manual-commit session, one statement at a time. Compare the ordered three-row baseline before executing COMMIT. Stop on any deviation.",
+        "Use fresh result data set names and replace the job settings, user qualifier, DBT1 and libraries with site values."
+      ],
+      "observations": [
+        "Expect normal RC 0, a three-row utility count and the generated map. File existence alone does not establish the extract count.",
+        "Use the generated map for record layout and the installed tool for decoding. Compare records by account key because UNLOAD does not promise query order.",
+        "Keep SYSREC and SYSPUNCH together. Review the generated LOAD target before using it against a separately approved empty table."
+      ],
+      "additional_sources": [
+        {
+          "filename": "DB14L01_SETUP.sql",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Check the schema, physical placement and ownership with the training instructor."
+            },
+            {
+              "line": 2,
+              "text": "Create a new table using the approved private schema."
+            },
+            {
+              "line": 3,
+              "text": "Preserve all five account characters and require a key."
+            },
+            {
+              "line": 4,
+              "text": "Copy the account name with variable storage."
+            },
+            {
+              "line": 5,
+              "text": "Keep two decimal places in the working balance."
+            },
+            {
+              "line": 6,
+              "text": "Put this one table in the preprovisioned private logged UTS."
+            },
+            {
+              "line": 7,
+              "text": "Create the private unique index used in the rebuild exercise."
+            },
+            {
+              "line": 8,
+              "text": "Enforce one row per account without an external referential dependency."
+            },
+            {
+              "line": 9,
+              "text": "Write only to the private table."
+            },
+            {
+              "line": 10,
+              "text": "Name the destination fields in their expected order."
+            },
+            {
+              "line": 11,
+              "text": "Read the original identifier, name and opening balance."
+            },
+            {
+              "line": 12,
+              "text": "Read the shared fixture and require exactly three inserted rows."
+            },
+            {
+              "line": 13,
+              "text": "Execute the query in the setup unit. Roll back if any of the three differs."
+            },
+            {
+              "line": 14,
+              "text": "Check each key and amount rather than only checking a total."
+            },
+            {
+              "line": 15,
+              "text": "Read the private copy in the setup unit."
+            },
+            {
+              "line": 16,
+              "text": "Produce reproducible key order for comparison."
+            },
+            {
+              "line": 17,
+              "text": "Make the verified three-row setup visible to the utility jobs."
+            }
+          ],
+          "label": "SQL setup and baseline"
+        }
+      ]
+    },
+    {
+      "id": "DB14L02",
+      "member": "DB14L02",
+      "filename": "DB14L02_RUNSTATS.jcl",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Replace the account and classes with approved training values."
+        },
+        {
+          "line": 2,
+          "text": "Request source and allocation details for the evidence record."
+        },
+        {
+          "line": 3,
+          "text": "Restrict this deck to the disposable Module 14 objects."
+        },
+        {
+          "line": 4,
+          "text": "Start a separate utility invocation for this statistics collection."
+        },
+        {
+          "line": 5,
+          "text": "Use the approved exit and defaults library for this subsystem."
+        },
+        {
+          "line": 6,
+          "text": "Find DSNUTILB in the matching Db2 load library."
+        },
+        {
+          "line": 7,
+          "text": "Capture actual utility phases, object names and completion messages."
+        },
+        {
+          "line": 8,
+          "text": "Route sort diagnostics when the utility uses sort subtasks."
+        },
+        {
+          "line": 9,
+          "text": "Supply statistics scope and update options in-stream."
+        },
+        {
+          "line": 10,
+          "text": "Choose the table space dedicated to this lesson."
+        },
+        {
+          "line": 11,
+          "text": "Collect statistics for the private table and related index."
+        },
+        {
+          "line": 12,
+          "text": "Use an unsampled UTS collection for the tiny fixture."
+        },
+        {
+          "line": 13,
+          "text": "Restrict writes, update access-path and space statistics, and produce a report."
+        },
+        {
+          "line": 14,
+          "text": "End the control statement."
+        }
+      ],
+      "title": "Refresh statistics on the private table space",
+      "purpose": "Collect unsampled table and index statistics and compare the resulting catalog row with an independent live SQL count.",
+      "expected": "Expect a successful report, CARDF of three and live data of three rows totaling 1500.00. Save actual STATSTIME separately.",
+      "output_file": "expected-runstats.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Start with the verified private snapshot from Lab 1. Check utility authority and confirm the target is your UTS.",
+        "Run both SQL verification queries before the utility. Agree on the training work window and keep other changes away from the private table.",
+        "Choose a fresh utility ID and retain the actual phase report."
+      ],
+      "observations": [
+        "Expect table and related index observations. Compare actual SQL COUNT(*) and SUM with the data baseline.",
+        "CARDF reflects a collection. Check the run scope, sampling and update options before interpreting it.",
+        "An EXPLAIN result is separate evidence. A scan can be reasonable for the three-row fixture."
+      ],
+      "additional_sources": [
+        {
+          "filename": "DB14L02_VERIFY.sql",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Save paired catalog and data evidence for the run."
+            },
+            {
+              "line": 2,
+              "text": "Read the qualified identity, cardinality estimate and collection time."
+            },
+            {
+              "line": 3,
+              "text": "Use the subsystem catalog to verify registration."
+            },
+            {
+              "line": 4,
+              "text": "Filter to the one training table."
+            },
+            {
+              "line": 5,
+              "text": "Check the physical identifiers used by the JCL control card."
+            },
+            {
+              "line": 6,
+              "text": "Count the actual rows separately from the catalog statistic."
+            },
+            {
+              "line": 7,
+              "text": "Verify the opening control total survives this metadata exercise."
+            },
+            {
+              "line": 8,
+              "text": "Read the private table and expect three rows totaling 1500.00."
+            }
+          ],
+          "label": "SQL verification before and after"
+        }
+      ]
+    },
+    {
+      "id": "DB14L03",
+      "member": "DB14L03",
+      "filename": "DB14L03_COPY.jcl",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Replace the account and classes with approved training values."
+        },
+        {
+          "line": 2,
+          "text": "Request source and allocation details for the evidence record."
+        },
+        {
+          "line": 3,
+          "text": "Restrict this deck to the disposable Module 14 objects."
+        },
+        {
+          "line": 4,
+          "text": "Run COPY with a fresh utility ID and retain that identity with the resulting archive."
+        },
+        {
+          "line": 5,
+          "text": "Use the approved exit and defaults library for this subsystem."
+        },
+        {
+          "line": 6,
+          "text": "Find DSNUTILB in the matching Db2 load library."
+        },
+        {
+          "line": 7,
+          "text": "Capture actual utility phases, object names and completion messages."
+        },
+        {
+          "line": 8,
+          "text": "Route sort diagnostics when the utility uses sort subtasks."
+        },
+        {
+          "line": 9,
+          "text": "Name the local primary image copy. Use a unique cataloged DSN for this run."
+        },
+        {
+          "line": 10,
+          "text": "Allocate new copy storage and catalog it on normal completion."
+        },
+        {
+          "line": 11,
+          "text": "Request small disk space. Leave copy record attributes to the site and utility."
+        },
+        {
+          "line": 12,
+          "text": "Supply the target and which DD receives the image."
+        },
+        {
+          "line": 13,
+          "text": "Name the entire private space and its single training table."
+        },
+        {
+          "line": 14,
+          "text": "Create a full protected image on the named DD and register it with Db2."
+        },
+        {
+          "line": 15,
+          "text": "End the control statement."
+        }
+      ],
+      "title": "Restore a private opening snapshot from a full copy",
+      "purpose": "Create a registered full image copy, commit a disposable 25.00 change, then restore the known baseline and synchronize the private index.",
+      "expected": "Expect the original balances before COPY, a committed 1025.00 on 10001 before RECOVER, and all three original balances after RECOVER and REBUILD.",
+      "output_file": "expected-recover.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Confirm exclusive use of the isolated, logged, single-table private space during this exercise. Keep shared BANK_ACCOUNT and any linked objects out of the target scope.",
+        "Run only section A of the SQL companion before the COPY deck. Require COPY RC 0, a cataloged copy data set and a matching section B recovery record.",
+        "Run section C sequentially, checking the guarded update before committing. Read back 1025.00 and end the read unit. Obtain the approved private recovery go-ahead and reconcile the exact TOCOPY DSN with the catalog.",
+        "Run the recovery companion deck and check both steps before running section D in a fresh read unit. Review actual restrictive states and site-required post-recovery actions."
+      ],
+      "observations": [
+        "The REBUILD step is conditional on successful RECOVER. If either step is bypassed or fails, preserve the messages and stop the exercise.",
+        "Final business evidence is each restored account and the 1500.00 control total. The later test update was committed and is absent after recovering to the earlier full image.",
+        "Record actual copy point, member/job identities, utility RCs and settings. The reference files supply only the reproducible evidence contract."
+      ],
+      "additional_sources": [
+        {
+          "filename": "DB14L03_RECOVER.jcl",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Replace the account and classes with approved training values."
+            },
+            {
+              "line": 2,
+              "text": "Request source and allocation details for the evidence record."
+            },
+            {
+              "line": 3,
+              "text": "Restrict this deck to the disposable Module 14 objects."
+            },
+            {
+              "line": 4,
+              "text": "Invoke RECOVER only after the approved preflight and the committed practice change."
+            },
+            {
+              "line": 5,
+              "text": "Use the approved exit and defaults library for this subsystem."
+            },
+            {
+              "line": 6,
+              "text": "Find DSNUTILB in the matching Db2 load library."
+            },
+            {
+              "line": 7,
+              "text": "Capture actual utility phases, object names and completion messages."
+            },
+            {
+              "line": 8,
+              "text": "Route sort diagnostics when the utility uses sort subtasks."
+            },
+            {
+              "line": 9,
+              "text": "Supply the recovery card reviewed against the actual copy registration."
+            },
+            {
+              "line": 10,
+              "text": "Restore only the whole disposable training table space."
+            },
+            {
+              "line": 11,
+              "text": "Select the exact named copy from the Db2 recovery catalog."
+            },
+            {
+              "line": 12,
+              "text": "End the RECOVER controls."
+            },
+            {
+              "line": 13,
+              "text": "Allow the index step only after successful data recovery."
+            },
+            {
+              "line": 14,
+              "text": "Start a separate utility invocation for the recovery target's index."
+            },
+            {
+              "line": 15,
+              "text": "Use the approved exit and defaults library for this subsystem."
+            },
+            {
+              "line": 16,
+              "text": "Find DSNUTILB in the matching Db2 load library."
+            },
+            {
+              "line": 17,
+              "text": "Capture actual utility phases, object names and completion messages."
+            },
+            {
+              "line": 18,
+              "text": "Route sort diagnostics when the utility uses sort subtasks."
+            },
+            {
+              "line": 19,
+              "text": "Provide the private rebuild scope and sort work example."
+            },
+            {
+              "line": 20,
+              "text": "Rebuild the training index from the restored base rows."
+            },
+            {
+              "line": 21,
+              "text": "Illustrate dynamic sort work. Confirm device and allocation policy on the host."
+            },
+            {
+              "line": 22,
+              "text": "End the REBUILD control statements."
+            },
+            {
+              "line": 23,
+              "text": "Close the conditional index phase."
+            }
+          ],
+          "label": "Recovery JCL after the committed change"
+        },
+        {
+          "filename": "DB14L03_VERIFY.sql",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Run this section before the COPY deck."
+            },
+            {
+              "line": 2,
+              "text": "Project the opening key and amount."
+            },
+            {
+              "line": 3,
+              "text": "Read the private COPY and RECOVER target."
+            },
+            {
+              "line": 4,
+              "text": "Fix account order for the baseline."
+            },
+            {
+              "line": 5,
+              "text": "Check the actual image before any committed change."
+            },
+            {
+              "line": 6,
+              "text": "Read the scope, full-copy marker, share level and cataloged name."
+            },
+            {
+              "line": 7,
+              "text": "Capture the actual log position and registration time."
+            },
+            {
+              "line": 8,
+              "text": "Read the Db2 recovery catalog."
+            },
+            {
+              "line": 9,
+              "text": "Require the exact database and space identified by JCL."
+            },
+            {
+              "line": 10,
+              "text": "Select a reference full copy of the whole space."
+            },
+            {
+              "line": 11,
+              "text": "Match the same unique name in both decks and require one verified copy record."
+            },
+            {
+              "line": 12,
+              "text": "Start a separate manual-commit unit on this private object."
+            },
+            {
+              "line": 13,
+              "text": "Target only the training account table."
+            },
+            {
+              "line": 14,
+              "text": "Make a small, visible practice change."
+            },
+            {
+              "line": 15,
+              "text": "Scope to one known key and require the original value."
+            },
+            {
+              "line": 16,
+              "text": "Roll back and stop if the statement fails or its affected count differs."
+            },
+            {
+              "line": 17,
+              "text": "Make the practice change durable for the image-copy exercise."
+            },
+            {
+              "line": 18,
+              "text": "Capture the changed balances before recovery."
+            },
+            {
+              "line": 19,
+              "text": "Read the same private target."
+            },
+            {
+              "line": 20,
+              "text": "Verify 1025.00 on the first account and the other two unchanged."
+            },
+            {
+              "line": 21,
+              "text": "Release the reader before recovery. Reopen only when recovery and rebuild pass."
+            },
+            {
+              "line": 22,
+              "text": "Run this section after confirming utility status and service state."
+            },
+            {
+              "line": 23,
+              "text": "Use the same business columns as in the baseline."
+            },
+            {
+              "line": 24,
+              "text": "Read the exact recovered table."
+            },
+            {
+              "line": 25,
+              "text": "Compare each restored balance in fixed key order."
+            }
+          ],
+          "label": "Gated SQL evidence and change"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Db2 Module 14 · Utilities &amp; Recovery · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · Db2</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All Db2 Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">Db2 Module 14</div>
+  <h1 class="main-title">Utilities<br>&amp; Recovery</h1>
+  <p class="subtitle">Extract the original account fixture, inspect catalog statistics, and restore a verified private image copy.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#physical-and-logical">Connect logical rows to physical utility targets</a><a href="#unload-output">Extract the logical opening snapshot</a><a href="#stats-and-reorg">Connect catalog evidence with the physical work</a><a href="#simulate-change">Separate the copy, committed test change and recovery submission</a><a href="#capstone-controls">Reconcile utility work against banking controls</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Training setup</strong>
+    <p>Use the shared banking fixture before running the labs. The expected files describe training evidence or application records.</p>
+    <a href="../Practice/bank-fixture/README.md">Banking fixture guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Choose the necessary utility and scope from the requested operational outcome.</li><li>Relate utility-step diagnostics to the exact subsystem, object, utility controls and persisted outputs.</li><li>Compare an unsampled catalog cardinality with live business rows.</li><li>Record a full image copy, recover a private table space to that exact point and verify its index and rows.</li><li>Design training checks for a small utility and recovery sequence with preserved evidence.</li></ul></section>
+<section id="physical-and-logical"><h2>Connect logical rows to physical utility targets</h2><p>The original banking course already supplies three opening accounts and a twelve-record transaction run. Account 10001 opens at 1000.00, account 20002 at 500.00 and account 30003 at 0.00. This module takes those opening balances as a stable reference and places a separate working copy in a private table space. Use the same IDs and values throughout the lesson. The fixed business fixture makes it possible to explain a change in evidence without wondering whether the starting data changed.</p><p>Read the object label at the level the operation uses. SQL SELECT or UPDATE names a qualified table, such as Z14OWN.M14_ACCOUNT. COPY and RECOVER name a database and table space, such as Z14BANK.ACCTTS. The training owner assigns an empty logged space to hold only this private table and its unique index. The size of the real scope follows the physical definition even if your SELECT only displays one customer.</p><p>Record the schema and table, database and space, planned utility and owner together before running the first deck. Review the physical mapping with the instructor if the catalog data differs. A small number of rows is a property of this exercise. The size and dependency of a host object come from its definition and actual contents.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Evidence</th><th>Example identity</th><th>Primary use</th></tr></thead><tbody><tr><td>Table</td><td>Z14OWN.M14_ACCOUNT</td><td>SQL rows and keys</td></tr><tr><td>Table space</td><td>Z14BANK.ACCTTS</td><td>Utility and recovery scope</td></tr><tr><td>Source fixture</td><td>ZTRAIN.BANK_ACCOUNT</td><td>Read-only opening reference</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=idou-supplied-jcl-procedure-dsnuproc-invoking-db2-online-utility">IBM Db2 13 for z/OS · Invoking an online utility with DSNUPROC</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-before-running">IBM Db2 13 for z/OS · Before running RECOVER</a></p></section>
+<section id="utility-roles"><h2>Choose a utility from the desired result</h2><p>Start with a result statement you could check. To deliver logical rows outside Db2, extract them with UNLOAD and retain their format. To ingest compatible external rows into a private destination, use a reviewed LOAD mapping. To change the catalog statistics used in access-path costing, run RUNSTATS with the appropriate scope. To reorganize page and index structures or materialize an eligible pending definition change, use the applicable REORG and review its consequences.</p><p>COPY creates a recovery artifact at the page-set level. RECOVER uses the registered recovery history and the selected target point to restore object data. Index synchronization and downstream data validation belong in the recovery plan. A COPY reference name says where the binary artifact went, while the matching SYSCOPY row describes why Db2 can use that copy for this object.</p><p>For each request, write down one technical result and one business invariant. A statistics report and row count provide different checks. A successful COPY and unchanged opening balances make another pair. A recovered data page, a usable index and all three exact balances together form stronger evidence than a spool status alone.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Need</th><th>Utility</th><th>Evidence</th></tr></thead><tbody><tr><td>Extract logical rows</td><td>UNLOAD</td><td>Row count, SYSREC and reload map</td></tr><tr><td>Reuse an external record stream</td><td>LOAD</td><td>Target scope, rejected rows and post-load status</td></tr><tr><td>Refresh optimizer inputs</td><td>RUNSTATS</td><td>Statistics report and matching catalog row</td></tr><tr><td>Reorganize physical layout</td><td>REORG</td><td>Phases, space status and checks</td></tr><tr><td>Prepare or restore a recovery point</td><td>COPY or RECOVER</td><td>Copy registration or restored object and data</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=utilities-unload">IBM Db2 13 for z/OS · UNLOAD utility data sets</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=load-syntax-options-control-statement">IBM Db2 13 for z/OS · LOAD control statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=runstats-tablespace-syntax-options">IBM Db2 13 for z/OS · RUNSTATS TABLESPACE syntax and options</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tablespace-syntax-options-reorg-control-statement">IBM Db2 13 for z/OS · REORG TABLESPACE control statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=copy-sample-control-statements">IBM Db2 13 for z/OS · Sample COPY control statements</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-syntax-options-control-statement">IBM Db2 13 for z/OS · RECOVER control statement</a></p></section>
+<section id="batch-invocation"><h2>Trace a utility from JCL to object evidence</h2><p>Each deck calls DSNUTILB directly and passes the training subsystem plus a unique utility identifier. Many shops use DSNUPROC or a controlled site procedure to supply equivalent values and DD statements. Replace the sample DBT1 subsystem, installed load libraries, job card and classes with values from your site. Keep the assigned utility ID in the run notes so the same attempt can be found in utility status and spool diagnostics.</p><p>SYSIN carries control statements, SYSPRINT carries utility messages, and UTPRINT is available for sort-related messages. In Lab 1, SYSREC and SYSPUNCH receive the logical extract and generated LOAD records. In Lab 3, SYSCOPY receives the image copy. The name assigned to the DD and the cataloged data set named on that DD are separate identities and both deserve a check at handoff.</p><p>Read the job and utility messages before consuming any output. Allocation can succeed even when a later phase rejects the operands. A normal step completion can catalog a file that must still be checked for its utility return code and record count. To repeat a lab use fresh output names and confirm whether a previous utility ID is still active or stopped. Follow the site process for that precise attempt.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=idou-supplied-jcl-procedure-dsnuproc-invoking-db2-online-utility">IBM Db2 13 for z/OS · Invoking an online utility with DSNUPROC</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=utilities-unload">IBM Db2 13 for z/OS · UNLOAD utility data sets</a></p></section>
+<section id="unload-output"><h2>Extract the logical opening snapshot</h2><p>Lab 1 starts with a controlled INSERT SELECT from the original account fixture to the private table. It preserves keys as CHAR(5), account names as VARCHAR(20) and balances in DECIMAL(9,2). Confirm one row for each account and retain the exact sorted pre-run result. A mistaken qualifier can give a plausible row count and still select the wrong object, so check both logical and physical identifiers.</p><p>UNLOAD points at the qualified private table and uses SHRLEVEL REFERENCE for this short extract. The supervisor for the exercise keeps concurrent writes out of the approved window. The command routes native row records and generated LOAD controls to different files. Db2 can emit byte-oriented layouts that include packed numbers or other internal field representations. Inspect output with the site tool and compare decoded fields, not raw spool text.</p><p>The control example does not prescribe data set byte layout, sort order or a specific response message. Capture the generated mapping, output DCB, copied data set identity and actual row count. Compare the sorted values by account key once decoded. Leading zeroes remain part of an account key. Use the exact pair of output data and mapping so a later loader exercise sees the same encoding and positions.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=unload-syntax-options-control-statement">IBM Db2 13 for z/OS · UNLOAD control statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=utilities-unload">IBM Db2 13 for z/OS · UNLOAD utility data sets</a></p></section>
+<section id="load-mapping"><h2>Review a generated LOAD handoff</h2><p>The generated controls describe how Db2 can read the format it unloaded. Inspect each position and data type before issuing a LOAD. A numeric field that looks abbreviated in a printed report can be packed in the data set. A variable field can carry a length prefix. A nullable field can use an indicator in the record. Keep the unload run&#x27;s data, controls and source column definition together so the person reviewing a load can reconstruct what the bytes represent.</p><p>If performing a separately approved load rehearsal, provision an empty compatible private table with equivalent data layout and approved table space. Change the generated target to that private object and map the data set through the matching INDDN. Review RESUME or REPLACE, logging, copy options, index and constraint effects and pending states before submission. The course source table and its opening rows remain the comparison reference throughout. The Lab 1 job completes at export.</p><p>After a load, verify actual input and accepted counts, rejected records, table state and the business keys and amounts. Compare the entire decoded set rather than counting a received file header. A three-row result with one duplicate account and a missing key fails the control even if the data set record count remains three.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=unload-syntax-options-control-statement">IBM Db2 13 for z/OS · UNLOAD control statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=load-syntax-options-control-statement">IBM Db2 13 for z/OS · LOAD control statement</a></p></section>
+<section id="statistics-collection"><h2>Collect statistics with a stated scope</h2><p>Lab 2 points RUNSTATS at the private opening-account table space. TABLE(ALL) and INDEX(ALL) name table and associated index collection. TABLESAMPLE SYSTEM NONE makes the collection unsampled for this supported universal table space. SHRLEVEL REFERENCE keeps the tiny exercise stable by restricting updates. UPDATE ALL asks for both access-path and space statistics updates. REPORT YES keeps the collection report in evidence.</p><p>Compare the correct catalog row before and after. Use both the SQL creator and table name and the database and table space printed in the utility listing. Capture CARDF and STATSTIME. In this controlled full collection with three unchanged rows, CARDF should correspond to three. Its data type and client formatting can yield a decimal or exponential representation. STATSTIME belongs to the actual run, so the expected file leaves it variable.</p><p>A live SELECT COUNT(*) and SUM(OPENING_BALANCE) verify the unchanged three-row population and 1500.00 opening total. Check that the results come from the same private table and that the report identifies the intended collection. A catalog record can exist from an earlier run and state an older cardinality. Include the actual utility ID and timestamp when deciding whether statistics changed.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=runstats-tablespace-syntax-options">IBM Db2 13 for z/OS · RUNSTATS TABLESPACE syntax and options</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=runstats-review-output">IBM Db2 13 for z/OS · Review of RUNSTATS output</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statistics-used-access-path-selection">IBM Db2 13 for z/OS · Statistics Db2 uses for access-path selection</a></p></section>
+<section id="stats-and-reorg"><h2>Connect catalog evidence with the physical work</h2><p>Db2 considers catalog information when selecting an access path. The index keys, table sizes and distributions matter relative to the predicates and alternative access paths. A cost-based choice on just three rows can favor a simple scan. If comparing plans, retain the original SQL, qualifier, collected statistics, program or statement context and actual EXPLAIN output from the same environment. Consider whether the tested rows represent the distribution for the real job before drawing performance conclusions.</p><p>REORG TABLESPACE is a different intervention. It can rebuild physical layout, improve fragmentation and materialize pending changes when the particular operation supports them. Check the chosen share level, space for work and copies, drain and switch behavior, allowed access and client workload. Inline statistics and inline image copies depend on chosen options. Confirm every expected artifact and restrictive state before returning the object to use.</p><p>The lesson has a naming and classification exercise for REORG. Check the site&#x27;s sort-work and image-copy requirements before turning a one-line control statement into a job. If a DBA adds a REORG after recovery to initialize real-time statistics, retain that job&#x27;s status and verify unchanged balances again.</p><div class="code-block"><div class="code-header"><span class="code-title">REORG scope example for review</span></div><pre>REORG TABLESPACE Z14BANK.ACCTTS SHRLEVEL REFERENCE</pre></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statistics-used-access-path-selection">IBM Db2 13 for z/OS · Statistics Db2 uses for access-path selection</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tablespace-syntax-options-reorg-control-statement">IBM Db2 13 for z/OS · REORG TABLESPACE control statement</a></p></section>
+<section id="copy-baseline"><h2>Capture the full reference image while the rows are known</h2><p>Start Lab 3 only with the original private snapshot. Capture the sorted balances before COPY, end the read unit and confirm no other transactional or utility work is in flight on the disposable space. COPY with FULL YES and SHRLEVEL REFERENCE takes the whole private space with changes restricted during the copy. COPYDDN(SYSCOPY) points to the cataloged local primary output named in the first deck.</p><p>After execution verify RC, SYSPRINT, the cataloged data set and one matching SYSIBM.SYSCOPY registration. Match DBNAME, TSNAME, DSNUM, ICTYPE, SHRLEVEL and DSNAME from the companion query. For this full reference copy of the entire table space, expect DSNUM zero, ICTYPE F and SHRLEVEL R. Record the returned copy point and timestamp and the actual attempt identity. The second deck must name this exact unique data set.</p><p>Copy generation occurs before the deliberate private update. The recorded recovery point represents the original 1000.00, 500.00 and 0.00 balances. Capture it in an evidence record tied to the original logical baseline. An older cataloged copy with the same table name can represent a different recoverable state and must be checked before any recovery.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=copy-sample-control-statements">IBM Db2 13 for z/OS · Sample COPY control statements</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-syscopy">IBM Db2 13 for z/OS · SYSIBM.SYSCOPY catalog table</a></p></section>
+<section id="recovery-point"><h2>Choose the recovery point and define the lost work</h2><p>RECOVER may rebuild to current state or stop at a selected historical point. Recovery to current usually involves an image copy followed by required log application. Recovery to the named full reference copy in this lesson is deliberately earlier than a known committed private change. Use the precise cataloged TOCOPY data set in the approved deck. The target is the recoverable image of the whole table space.</p><p>Identify exactly which changes would be absent at the intended target time. The sample change raises only account 10001 from 1000.00 to 1025.00. It must be committed before recovery so that the exercise proves restoration to the earlier target. The other two balances remain at 500.00 and 0.00 throughout. A run that merely changes a row in an open SQL unit and backs it out exercises transactional rollback instead.</p><p>Larger applications can share relationships across table spaces, indexes, related LOB or XML objects and external files. Define an approved consistent recovery point for the complete set and involve application and DBA owners when agreeing which committed work can be discarded or reprocessed. The confined single-table exercise has one deliberate post-copy change whose disappearance can be verified without affecting other users.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-syntax-options-control-statement">IBM Db2 13 for z/OS · RECOVER control statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-point-in-time-recovery">IBM Db2 13 for z/OS · Point-in-time recovery</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-before-running">IBM Db2 13 for z/OS · Before running RECOVER</a></p></section>
+<section id="simulate-change"><h2>Separate the copy, committed test change and recovery submission</h2><p>Use the four SQL sections as explicit time gates. Run section A before COPY to capture the private baseline. After the host reports successful COPY and the image is cataloged, run B and confirm one full reference copy for the exact database, space and unique data set. End any read unit before the next utility as instructed by the training owner. Save the result and copy identity before altering the data.</p><p>Run section C in a manual-commit SQL session. Issue the guarded update on account 10001 and require exactly one affected row. Roll back and stop if the statement fails, the count differs or a warning obscures which change ran. Commit the verified private update and compare the new 1025.00 balance while the other two amounts remain unchanged. End that SQL read unit before submitting the reviewed recovery deck.</p><p>The gate makes the follow-up comparison meaningful. If the wrong copy was used or the initial update never committed, identical final rows alone would not prove the planned exercise. Keep the before, changed and restored snapshots attributed to the same object, and preserve the job identity and collection time for every step.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-syscopy">IBM Db2 13 for z/OS · SYSIBM.SYSCOPY catalog table</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-syntax-options-control-statement">IBM Db2 13 for z/OS · RECOVER control statement</a></p></section>
+<section id="indexes-and-state"><h2>Read the recovery result with its index and object status</h2><p>After successful RECOVER, the data pages and the pre-existing index can represent different points in time. The deck starts a gated REBUILD INDEX (ALL) only when RECUP completed with normal RC zero. The single-table training scope limits ALL to the approved private table space. This stage reads the recovered base rows to align the index with the restored data. Use the installed sort policy for device and work allocation.</p><p>Examine both utility listings and the final service state. Restrictive conditions such as REBUILD-pending and RECOVER-pending require explicit disposition. Use the approved object status display or DBA report to identify any pending dependency, and establish whether additional checks or utility work are required before reopening the object. A bypassed rebuild or unresolved state is an incomplete exercise.</p><p>Point-in-time recovery can invalidate useful real-time statistics. Review the documented REORG TABLESPACE and REBUILD INDEX considerations and follow the site&#x27;s recovery checklist for a return to normal use. The lab stops at verified private baseline data after the planned recovery and index steps. Section D compares the three restored rows in a fresh read unit with the original evidence.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=index-sample-rebuild-control-statements">IBM Db2 13 for z/OS · Sample REBUILD INDEX control statements</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=data-recovering-table-space-all-its-indexes">IBM Db2 13 for z/OS · Recovering a table space and all of its indexes</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-effects-running">IBM Db2 13 for z/OS · Effects of running RECOVER</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-point-in-time-recovery">IBM Db2 13 for z/OS · Point-in-time recovery</a></p></section>
+<section id="diagnostics"><h2>Read the first meaningful utility diagnostic</h2><p>Start a problem record with the subsystem, object, timestamp, JES identity, utility ID and step. Keep the first meaningful diagnostic and the control statement that was actually read. Inspect the relevant utility phase and data set allocations. A later message about cleanup can describe a symptom of an earlier authorization failure, unavailable resource or incorrectly matched copy rather than the cause of the original failure.</p><p>Identify which useful artifacts exist after the failure. A SYSREC with no confirmed utility count or mapping belongs to an unresolved attempt. A SYSCOPY DD entry in JCL is an intention to allocate a copy. It takes an actual successful acquisition and a matching recovery registration to turn it into a documented training recovery point. Check for stopped utilities and pending objects before choosing a new utility ID or resubmitting.</p><p>For this lesson, treat every nonzero or bypassed utility stage as incomplete until the actual diagnostic and site policy are reviewed. Keep all evidence attached to the same private run. Restart, terminate and resubmit have different implications for the controlled object and output files. Bring the captured state to the training instructor instead of issuing broad commands against the subsystem.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=idou-supplied-jcl-procedure-dsnuproc-invoking-db2-online-utility">IBM Db2 13 for z/OS · Invoking an online utility with DSNUPROC</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-before-running">IBM Db2 13 for z/OS · Before running RECOVER</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-effects-running">IBM Db2 13 for z/OS · Effects of running RECOVER</a></p></section>
+<section id="capstone-controls"><h2>Reconcile utility work against banking controls</h2><p>The opening snapshot uses only the three original account rows and totals 1500.00. Later capstone processing reconciles all twelve received transactions and their four accepted and eight rejected outcomes, and should yield the known proposed total of 1673.45. These are different states. Label every extraction and image copy with the actual point in the batch so that a later restoration to a valid image still meets the intended business cut.</p><p>Check the shape and the values at each handoff. After UNLOAD verify the extract count, mapping and all three opening balances. After RUNSTATS verify a refreshed scoped catalog observation and unchanged live data. After RECOVER compare all three restored rows, confirm the deliberate change is absent and check utility and index completion. Control totals help you spot an initial mismatch quickly and detailed rows locate it.</p><p>The sample SQL explicitly protects the shared fixture. Keep that habit in subsequent labs by writing to a named private copy and binding each output to its originating action. A robust note carries the source snapshot, artifact identity, target object, attempted operation, outcome, count, money total and the chosen consistency point where relevant.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=runstats-review-output">IBM Db2 13 for z/OS · Review of RUNSTATS output</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-syntax-options-control-statement">IBM Db2 13 for z/OS · RECOVER control statement</a></p></section>
+<section id="practice-order"><h2>Plan and hand off a repeatable recovery rehearsal</h2><p>Use the Lab 1 setup and check the three-row initial state. Collect the paired UNLOAD outputs and decode the expected balances. Run the Lab 2 verification and utility in the agreed order with matching names. Keep CARDF separate from the live calculation. This sequence establishes a visible source and a stable baseline before the recovery experiment.</p><p>Record the Lab 3 COPY registration while the verified original rows are still present. Make and verify the one committed change only after that point is confirmed. Review the private table-space scope and named copy with the training owner before submitting recovery. Retain the separate RECUP and RBLD outcomes and validate the actual service state. Capture the sorted balances again after ending the utility activity.</p><p>A teammate should be able to repeat the exercise using a new private target, fresh utility IDs and new file names, and obtain the same logical values. The supplied expectations describe rows and scope. Leave the run-specific timing, identifiers, error codes and resource behavior to the real environment. If a prerequisite or observed state changes, pause at the gate and preserve the actual result.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=utilities-unload">IBM Db2 13 for z/OS · UNLOAD utility data sets</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=runstats-review-output">IBM Db2 13 for z/OS · Review of RUNSTATS output</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-syscopy">IBM Db2 13 for z/OS · SYSIBM.SYSCOPY catalog table</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=data-recovering-table-space-all-its-indexes">IBM Db2 13 for z/OS · Recovering a table space and all of its indexes</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <p>Predict the result, then trace the source and compare each row. The first two labs isolate concepts and the third brings them together.</p>
+  <p>Verify the private database, table space and data set names before submitting each utility job. Confirm the lab’s SQL prerequisites, accepted utility completion and application rows before moving on.</p>
+  <div class="download-row">
+    <a href="../Practice/module14/README.md">Module practice guide</a>
+    <a download href="../Practice/bank-fixture/setup.sql">Download shared setup SQL</a>
+  </div>
+  <article class="job-section" id="DB14L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Export an account row stream and its reload map</h3>
+  <p class="job-goal">Copy the original opening fixture into the private table, then use UNLOAD to extract its rows and a mapping for reload.</p>
+  <h4>Before you run</h4>
+  <ul><li>Ask the instructor to provision a fresh, empty, logged 4K UTS Z14BANK.ACCTTS and authorize its single table and unique index. Use Z14OWN for private SQL objects and substitute the authorized training fixture qualifier for ZTRAIN.</li><li>Run the setup companion in a manual-commit session, one statement at a time. Compare the ordered three-row baseline before executing COMMIT. Stop on any deviation.</li><li>Use fresh result data set names and replace the job settings, user qualifier, DBT1 and libraries with site values.</li></ul>
+  <div class="download-row"><a download href="../labs/module14/DB14L01_UNLOAD.jcl">Download DB14L01_UNLOAD.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB14L01_UNLOAD.jcl</span></div>
+  <pre data-source="DB14L01_UNLOAD.jcl">//D14UNLOD  JOB (ACCT),&#x27;DB2 TRAINING&#x27;,CLASS=A,MSGCLASS=X,
+//         MSGLEVEL=(1,1)
+//* TRAINING ONLY. VERIFY PRIVATE OBJECTS BEFORE SUBMISSION.
+//UNLD     EXEC PGM=DSNUTILB,PARM=&#x27;DBT1,M14U001&#x27;
+//STEPLIB  DD DSN=DBT1.SDSNEXIT,DISP=SHR
+//         DD DSN=DBT1.SDSNLOAD,DISP=SHR
+//SYSPRINT DD SYSOUT=*
+//UTPRINT  DD SYSOUT=*
+//SYSREC   DD DSN=Z14USER.M14.U001.ROWS,
+//         DISP=(NEW,CATLG,DELETE),UNIT=SYSDA,
+//         SPACE=(TRK,(2,1))
+//SYSPUNCH DD DSN=Z14USER.M14.U001.PUNCH,
+//         DISP=(NEW,CATLG,DELETE),UNIT=SYSDA,
+//         SPACE=(TRK,(2,1))
+//SYSIN    DD *
+  UNLOAD SHRLEVEL REFERENCE
+    UNLDDN(SYSREC) PUNCHDDN(SYSPUNCH)
+    FROM TABLE Z14OWN.M14_ACCOUNT
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB14L01_UNLOAD.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//D14UNLOD  JOB (ACCT),&#x27;DB2 TRAINING&#x27;,CLASS=A,MSGCLASS=X,</td><td>Replace the account and classes with approved training values.</td></tr><tr><td>2</td><td class="source-line">//         MSGLEVEL=(1,1)</td><td>Request source and allocation details for the evidence record.</td></tr><tr><td>3</td><td class="source-line">//* TRAINING ONLY. VERIFY PRIVATE OBJECTS BEFORE SUBMISSION.</td><td>Restrict this deck to the disposable Module 14 objects.</td></tr><tr><td>4</td><td class="source-line">//UNLD     EXEC PGM=DSNUTILB,PARM=&#x27;DBT1,M14U001&#x27;</td><td>Run UNLOAD on the approved subsystem with a fresh utility ID.</td></tr><tr><td>5</td><td class="source-line">//STEPLIB  DD DSN=DBT1.SDSNEXIT,DISP=SHR</td><td>Use the approved exit and defaults library for this subsystem.</td></tr><tr><td>6</td><td class="source-line">//         DD DSN=DBT1.SDSNLOAD,DISP=SHR</td><td>Find DSNUTILB in the matching Db2 load library.</td></tr><tr><td>7</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Capture actual utility phases, object names and completion messages.</td></tr><tr><td>8</td><td class="source-line">//UTPRINT  DD SYSOUT=*</td><td>Route sort diagnostics when the utility uses sort subtasks.</td></tr><tr><td>9</td><td class="source-line">//SYSREC   DD DSN=Z14USER.M14.U001.ROWS,</td><td>Name a new sequential output for the logical row records.</td></tr><tr><td>10</td><td class="source-line">//         DISP=(NEW,CATLG,DELETE),UNIT=SYSDA,</td><td>Allocate new storage and catalog on normal completion. Check the utility RC even if the file exists.</td></tr><tr><td>11</td><td class="source-line">//         SPACE=(TRK,(2,1))</td><td>Request small training space and let the utility select record attributes.</td></tr><tr><td>12</td><td class="source-line">//SYSPUNCH DD DSN=Z14USER.M14.U001.PUNCH,</td><td>Store the generated LOAD mapping beside its matching extract.</td></tr><tr><td>13</td><td class="source-line">//         DISP=(NEW,CATLG,DELETE),UNIT=SYSDA,</td><td>Use a new catalog entry for the control records.</td></tr><tr><td>14</td><td class="source-line">//         SPACE=(TRK,(2,1))</td><td>Allow small storage for the control cards.</td></tr><tr><td>15</td><td class="source-line">//SYSIN    DD *</td><td>Supply in-stream utility control statements.</td></tr><tr><td>16</td><td class="source-line">  UNLOAD SHRLEVEL REFERENCE</td><td>Disallow updates to the data while the utility reads it.</td></tr><tr><td>17</td><td class="source-line">    UNLDDN(SYSREC) PUNCHDDN(SYSPUNCH)</td><td>Route unloaded rows and generated LOAD controls to distinct DDs.</td></tr><tr><td>18</td><td class="source-line">    FROM TABLE Z14OWN.M14_ACCOUNT</td><td>Name the single private source table explicitly.</td></tr><tr><td>19</td><td class="source-line">/*</td><td>End in-stream utility controls.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>SQL setup and baseline</h4>
+  <div class="download-row"><a download href="../labs/module14/DB14L01_SETUP.sql">Download DB14L01_SETUP.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB14L01_SETUP.sql</span></div>
+  <pre data-source="DB14L01_SETUP.sql">-- Verify the approved private table space is empty before setup.
+CREATE TABLE Z14OWN.M14_ACCOUNT (
+    ACCOUNT_ID CHAR(5) NOT NULL,
+    ACCOUNT_NAME VARCHAR(20) NOT NULL,
+    OPENING_BALANCE DECIMAL(9,2) NOT NULL
+) IN Z14BANK.ACCTTS;
+CREATE UNIQUE INDEX Z14OWN.M14ACIX
+    ON Z14OWN.M14_ACCOUNT (ACCOUNT_ID);
+INSERT INTO Z14OWN.M14_ACCOUNT
+    (ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE)
+    SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE
+    FROM ZTRAIN.BANK_ACCOUNT;
+-- Run the private SELECT and compare all three rows before COMMIT.
+SELECT ACCOUNT_ID, OPENING_BALANCE AS BALANCE
+FROM Z14OWN.M14_ACCOUNT
+ORDER BY ACCOUNT_ID;
+COMMIT;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB14L01_SETUP.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Verify the approved private table space is empty before setup.</td><td>Check the schema, physical placement and ownership with the training instructor.</td></tr><tr><td>2</td><td class="source-line">CREATE TABLE Z14OWN.M14_ACCOUNT (</td><td>Create a new table using the approved private schema.</td></tr><tr><td>3</td><td class="source-line">    ACCOUNT_ID CHAR(5) NOT NULL,</td><td>Preserve all five account characters and require a key.</td></tr><tr><td>4</td><td class="source-line">    ACCOUNT_NAME VARCHAR(20) NOT NULL,</td><td>Copy the account name with variable storage.</td></tr><tr><td>5</td><td class="source-line">    OPENING_BALANCE DECIMAL(9,2) NOT NULL</td><td>Keep two decimal places in the working balance.</td></tr><tr><td>6</td><td class="source-line">) IN Z14BANK.ACCTTS;</td><td>Put this one table in the preprovisioned private logged UTS.</td></tr><tr><td>7</td><td class="source-line">CREATE UNIQUE INDEX Z14OWN.M14ACIX</td><td>Create the private unique index used in the rebuild exercise.</td></tr><tr><td>8</td><td class="source-line">    ON Z14OWN.M14_ACCOUNT (ACCOUNT_ID);</td><td>Enforce one row per account without an external referential dependency.</td></tr><tr><td>9</td><td class="source-line">INSERT INTO Z14OWN.M14_ACCOUNT</td><td>Write only to the private table.</td></tr><tr><td>10</td><td class="source-line">    (ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE)</td><td>Name the destination fields in their expected order.</td></tr><tr><td>11</td><td class="source-line">    SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE</td><td>Read the original identifier, name and opening balance.</td></tr><tr><td>12</td><td class="source-line">    FROM ZTRAIN.BANK_ACCOUNT;</td><td>Read the shared fixture and require exactly three inserted rows.</td></tr><tr><td>13</td><td class="source-line">-- Run the private SELECT and compare all three rows before COMMIT.</td><td>Execute the query in the setup unit. Roll back if any of the three differs.</td></tr><tr><td>14</td><td class="source-line">SELECT ACCOUNT_ID, OPENING_BALANCE AS BALANCE</td><td>Check each key and amount rather than only checking a total.</td></tr><tr><td>15</td><td class="source-line">FROM Z14OWN.M14_ACCOUNT</td><td>Read the private copy in the setup unit.</td></tr><tr><td>16</td><td class="source-line">ORDER BY ACCOUNT_ID;</td><td>Produce reproducible key order for comparison.</td></tr><tr><td>17</td><td class="source-line">COMMIT;</td><td>Make the verified three-row setup visible to the utility jobs.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Expect three opening accounts and associated control cards. Inspect the expected logical rows by key after decoding.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-unload.txt</span></div>
+  <pre data-expected="expected-unload.txt">SQL baseline and decoded UNLOAD rows by account key
+
+ACCOUNT_ID|BALANCE
+10001|1000.00
+20002|500.00
+30003|0.00
+
+The extract also carries the three original account names. Expect
+three rows in the utility messages and a generated LOAD mapping.
+The site determines record attributes, encoding and messages.
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module14/expected-unload.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Expect normal RC 0, a three-row utility count and the generated map. File existence alone does not establish the extract count.</li><li>Use the generated map for record layout and the installed tool for decoding. Compare records by account key because UNLOAD does not promise query order.</li><li>Keep SYSREC and SYSPUNCH together. Review the generated LOAD target before using it against a separately approved empty table.</li></ul>
+</article>
+<article class="job-section" id="DB14L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Refresh statistics on the private table space</h3>
+  <p class="job-goal">Collect unsampled table and index statistics and compare the resulting catalog row with an independent live SQL count.</p>
+  <h4>Before you run</h4>
+  <ul><li>Start with the verified private snapshot from Lab 1. Check utility authority and confirm the target is your UTS.</li><li>Run both SQL verification queries before the utility. Agree on the training work window and keep other changes away from the private table.</li><li>Choose a fresh utility ID and retain the actual phase report.</li></ul>
+  <div class="download-row"><a download href="../labs/module14/DB14L02_RUNSTATS.jcl">Download DB14L02_RUNSTATS.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB14L02_RUNSTATS.jcl</span></div>
+  <pre data-source="DB14L02_RUNSTATS.jcl">//D14STATS  JOB (ACCT),&#x27;DB2 TRAINING&#x27;,CLASS=A,MSGCLASS=X,
+//         MSGLEVEL=(1,1)
+//* TRAINING ONLY. VERIFY PRIVATE OBJECTS BEFORE SUBMISSION.
+//RSTATS   EXEC PGM=DSNUTILB,PARM=&#x27;DBT1,M14S001&#x27;
+//STEPLIB  DD DSN=DBT1.SDSNEXIT,DISP=SHR
+//         DD DSN=DBT1.SDSNLOAD,DISP=SHR
+//SYSPRINT DD SYSOUT=*
+//UTPRINT  DD SYSOUT=*
+//SYSIN    DD *
+  RUNSTATS TABLESPACE Z14BANK.ACCTTS
+    TABLE(ALL) INDEX(ALL)
+    TABLESAMPLE SYSTEM NONE
+    SHRLEVEL REFERENCE UPDATE ALL REPORT YES
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB14L02_RUNSTATS.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//D14STATS  JOB (ACCT),&#x27;DB2 TRAINING&#x27;,CLASS=A,MSGCLASS=X,</td><td>Replace the account and classes with approved training values.</td></tr><tr><td>2</td><td class="source-line">//         MSGLEVEL=(1,1)</td><td>Request source and allocation details for the evidence record.</td></tr><tr><td>3</td><td class="source-line">//* TRAINING ONLY. VERIFY PRIVATE OBJECTS BEFORE SUBMISSION.</td><td>Restrict this deck to the disposable Module 14 objects.</td></tr><tr><td>4</td><td class="source-line">//RSTATS   EXEC PGM=DSNUTILB,PARM=&#x27;DBT1,M14S001&#x27;</td><td>Start a separate utility invocation for this statistics collection.</td></tr><tr><td>5</td><td class="source-line">//STEPLIB  DD DSN=DBT1.SDSNEXIT,DISP=SHR</td><td>Use the approved exit and defaults library for this subsystem.</td></tr><tr><td>6</td><td class="source-line">//         DD DSN=DBT1.SDSNLOAD,DISP=SHR</td><td>Find DSNUTILB in the matching Db2 load library.</td></tr><tr><td>7</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Capture actual utility phases, object names and completion messages.</td></tr><tr><td>8</td><td class="source-line">//UTPRINT  DD SYSOUT=*</td><td>Route sort diagnostics when the utility uses sort subtasks.</td></tr><tr><td>9</td><td class="source-line">//SYSIN    DD *</td><td>Supply statistics scope and update options in-stream.</td></tr><tr><td>10</td><td class="source-line">  RUNSTATS TABLESPACE Z14BANK.ACCTTS</td><td>Choose the table space dedicated to this lesson.</td></tr><tr><td>11</td><td class="source-line">    TABLE(ALL) INDEX(ALL)</td><td>Collect statistics for the private table and related index.</td></tr><tr><td>12</td><td class="source-line">    TABLESAMPLE SYSTEM NONE</td><td>Use an unsampled UTS collection for the tiny fixture.</td></tr><tr><td>13</td><td class="source-line">    SHRLEVEL REFERENCE UPDATE ALL REPORT YES</td><td>Restrict writes, update access-path and space statistics, and produce a report.</td></tr><tr><td>14</td><td class="source-line">/*</td><td>End the control statement.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>SQL verification before and after</h4>
+  <div class="download-row"><a download href="../labs/module14/DB14L02_VERIFY.sql">Download DB14L02_VERIFY.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB14L02_VERIFY.sql</span></div>
+  <pre data-source="DB14L02_VERIFY.sql">-- Run before the utility, then repeat after successful completion.
+SELECT CREATOR, NAME, DBNAME, TSNAME, CARDF, STATSTIME
+FROM SYSIBM.SYSTABLES
+WHERE CREATOR = &#x27;Z14OWN&#x27; AND NAME = &#x27;M14_ACCOUNT&#x27;
+  AND DBNAME = &#x27;Z14BANK&#x27; AND TSNAME = &#x27;ACCTTS&#x27;;
+SELECT COUNT(*) AS ACTUAL_ROWS,
+       SUM(OPENING_BALANCE) AS OPENING_TOTAL
+FROM Z14OWN.M14_ACCOUNT;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB14L02_VERIFY.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Run before the utility, then repeat after successful completion.</td><td>Save paired catalog and data evidence for the run.</td></tr><tr><td>2</td><td class="source-line">SELECT CREATOR, NAME, DBNAME, TSNAME, CARDF, STATSTIME</td><td>Read the qualified identity, cardinality estimate and collection time.</td></tr><tr><td>3</td><td class="source-line">FROM SYSIBM.SYSTABLES</td><td>Use the subsystem catalog to verify registration.</td></tr><tr><td>4</td><td class="source-line">WHERE CREATOR = &#x27;Z14OWN&#x27; AND NAME = &#x27;M14_ACCOUNT&#x27;</td><td>Filter to the one training table.</td></tr><tr><td>5</td><td class="source-line">  AND DBNAME = &#x27;Z14BANK&#x27; AND TSNAME = &#x27;ACCTTS&#x27;;</td><td>Check the physical identifiers used by the JCL control card.</td></tr><tr><td>6</td><td class="source-line">SELECT COUNT(*) AS ACTUAL_ROWS,</td><td>Count the actual rows separately from the catalog statistic.</td></tr><tr><td>7</td><td class="source-line">       SUM(OPENING_BALANCE) AS OPENING_TOTAL</td><td>Verify the opening control total survives this metadata exercise.</td></tr><tr><td>8</td><td class="source-line">FROM Z14OWN.M14_ACCOUNT;</td><td>Read the private table and expect three rows totaling 1500.00.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Expect a successful report, CARDF of three and live data of three rows totaling 1500.00. Save actual STATSTIME separately.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-runstats.txt</span></div>
+  <pre data-expected="expected-runstats.txt">Live data before and after collection
+
+ACTUAL_ROWS|OPENING_TOTAL
+3|1500.00
+
+Expect CARDF 3 on the private row after unsampled collection. Capture
+actual STATSTIME, phase messages and utility RC from the host.
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module14/expected-runstats.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Expect table and related index observations. Compare actual SQL COUNT(*) and SUM with the data baseline.</li><li>CARDF reflects a collection. Check the run scope, sampling and update options before interpreting it.</li><li>An EXPLAIN result is separate evidence. A scan can be reasonable for the three-row fixture.</li></ul>
+</article>
+<article class="job-section" id="DB14L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Restore a private opening snapshot from a full copy</h3>
+  <p class="job-goal">Create a registered full image copy, commit a disposable 25.00 change, then restore the known baseline and synchronize the private index.</p>
+  <h4>Before you run</h4>
+  <ul><li>Confirm exclusive use of the isolated, logged, single-table private space during this exercise. Keep shared BANK_ACCOUNT and any linked objects out of the target scope.</li><li>Run only section A of the SQL companion before the COPY deck. Require COPY RC 0, a cataloged copy data set and a matching section B recovery record.</li><li>Run section C sequentially, checking the guarded update before committing. Read back 1025.00 and end the read unit. Obtain the approved private recovery go-ahead and reconcile the exact TOCOPY DSN with the catalog.</li><li>Run the recovery companion deck and check both steps before running section D in a fresh read unit. Review actual restrictive states and site-required post-recovery actions.</li></ul>
+  <div class="download-row"><a download href="../labs/module14/DB14L03_COPY.jcl">Download DB14L03_COPY.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB14L03_COPY.jcl</span></div>
+  <pre data-source="DB14L03_COPY.jcl">//D14COPY  JOB (ACCT),&#x27;DB2 TRAINING&#x27;,CLASS=A,MSGCLASS=X,
+//         MSGLEVEL=(1,1)
+//* TRAINING ONLY. VERIFY PRIVATE OBJECTS BEFORE SUBMISSION.
+//CPYBL    EXEC PGM=DSNUTILB,PARM=&#x27;DBT1,M14C001&#x27;
+//STEPLIB  DD DSN=DBT1.SDSNEXIT,DISP=SHR
+//         DD DSN=DBT1.SDSNLOAD,DISP=SHR
+//SYSPRINT DD SYSOUT=*
+//UTPRINT  DD SYSOUT=*
+//SYSCOPY  DD DSN=Z14USER.M14.COPY001,
+//         DISP=(NEW,CATLG,DELETE),UNIT=SYSDA,
+//         SPACE=(TRK,(5,2))
+//SYSIN    DD *
+  COPY TABLESPACE Z14BANK.ACCTTS
+    FULL YES SHRLEVEL REFERENCE COPYDDN(SYSCOPY)
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB14L03_COPY.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//D14COPY  JOB (ACCT),&#x27;DB2 TRAINING&#x27;,CLASS=A,MSGCLASS=X,</td><td>Replace the account and classes with approved training values.</td></tr><tr><td>2</td><td class="source-line">//         MSGLEVEL=(1,1)</td><td>Request source and allocation details for the evidence record.</td></tr><tr><td>3</td><td class="source-line">//* TRAINING ONLY. VERIFY PRIVATE OBJECTS BEFORE SUBMISSION.</td><td>Restrict this deck to the disposable Module 14 objects.</td></tr><tr><td>4</td><td class="source-line">//CPYBL    EXEC PGM=DSNUTILB,PARM=&#x27;DBT1,M14C001&#x27;</td><td>Run COPY with a fresh utility ID and retain that identity with the resulting archive.</td></tr><tr><td>5</td><td class="source-line">//STEPLIB  DD DSN=DBT1.SDSNEXIT,DISP=SHR</td><td>Use the approved exit and defaults library for this subsystem.</td></tr><tr><td>6</td><td class="source-line">//         DD DSN=DBT1.SDSNLOAD,DISP=SHR</td><td>Find DSNUTILB in the matching Db2 load library.</td></tr><tr><td>7</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Capture actual utility phases, object names and completion messages.</td></tr><tr><td>8</td><td class="source-line">//UTPRINT  DD SYSOUT=*</td><td>Route sort diagnostics when the utility uses sort subtasks.</td></tr><tr><td>9</td><td class="source-line">//SYSCOPY  DD DSN=Z14USER.M14.COPY001,</td><td>Name the local primary image copy. Use a unique cataloged DSN for this run.</td></tr><tr><td>10</td><td class="source-line">//         DISP=(NEW,CATLG,DELETE),UNIT=SYSDA,</td><td>Allocate new copy storage and catalog it on normal completion.</td></tr><tr><td>11</td><td class="source-line">//         SPACE=(TRK,(5,2))</td><td>Request small disk space. Leave copy record attributes to the site and utility.</td></tr><tr><td>12</td><td class="source-line">//SYSIN    DD *</td><td>Supply the target and which DD receives the image.</td></tr><tr><td>13</td><td class="source-line">  COPY TABLESPACE Z14BANK.ACCTTS</td><td>Name the entire private space and its single training table.</td></tr><tr><td>14</td><td class="source-line">    FULL YES SHRLEVEL REFERENCE COPYDDN(SYSCOPY)</td><td>Create a full protected image on the named DD and register it with Db2.</td></tr><tr><td>15</td><td class="source-line">/*</td><td>End the control statement.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Recovery JCL after the committed change</h4>
+  <div class="download-row"><a download href="../labs/module14/DB14L03_RECOVER.jcl">Download DB14L03_RECOVER.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB14L03_RECOVER.jcl</span></div>
+  <pre data-source="DB14L03_RECOVER.jcl">//D14RCV  JOB (ACCT),&#x27;DB2 TRAINING&#x27;,CLASS=A,MSGCLASS=X,
+//         MSGLEVEL=(1,1)
+//* TRAINING ONLY. VERIFY PRIVATE OBJECTS BEFORE SUBMISSION.
+//RECUP    EXEC PGM=DSNUTILB,PARM=&#x27;DBT1,M14R001&#x27;
+//STEPLIB  DD DSN=DBT1.SDSNEXIT,DISP=SHR
+//         DD DSN=DBT1.SDSNLOAD,DISP=SHR
+//SYSPRINT DD SYSOUT=*
+//UTPRINT  DD SYSOUT=*
+//SYSIN    DD *
+  RECOVER TABLESPACE Z14BANK.ACCTTS
+    TOCOPY Z14USER.M14.COPY001
+/*
+//RCVOK   IF (RECUP.RC = 0) THEN
+//RBLD     EXEC PGM=DSNUTILB,PARM=&#x27;DBT1,M14I001&#x27;
+//STEPLIB  DD DSN=DBT1.SDSNEXIT,DISP=SHR
+//         DD DSN=DBT1.SDSNLOAD,DISP=SHR
+//SYSPRINT DD SYSOUT=*
+//UTPRINT  DD SYSOUT=*
+//SYSIN    DD *
+  REBUILD INDEX (ALL) TABLESPACE Z14BANK.ACCTTS
+    SORTDEVT SYSDA SORTNUM 4
+/*
+//         ENDIF
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB14L03_RECOVER.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//D14RCV  JOB (ACCT),&#x27;DB2 TRAINING&#x27;,CLASS=A,MSGCLASS=X,</td><td>Replace the account and classes with approved training values.</td></tr><tr><td>2</td><td class="source-line">//         MSGLEVEL=(1,1)</td><td>Request source and allocation details for the evidence record.</td></tr><tr><td>3</td><td class="source-line">//* TRAINING ONLY. VERIFY PRIVATE OBJECTS BEFORE SUBMISSION.</td><td>Restrict this deck to the disposable Module 14 objects.</td></tr><tr><td>4</td><td class="source-line">//RECUP    EXEC PGM=DSNUTILB,PARM=&#x27;DBT1,M14R001&#x27;</td><td>Invoke RECOVER only after the approved preflight and the committed practice change.</td></tr><tr><td>5</td><td class="source-line">//STEPLIB  DD DSN=DBT1.SDSNEXIT,DISP=SHR</td><td>Use the approved exit and defaults library for this subsystem.</td></tr><tr><td>6</td><td class="source-line">//         DD DSN=DBT1.SDSNLOAD,DISP=SHR</td><td>Find DSNUTILB in the matching Db2 load library.</td></tr><tr><td>7</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Capture actual utility phases, object names and completion messages.</td></tr><tr><td>8</td><td class="source-line">//UTPRINT  DD SYSOUT=*</td><td>Route sort diagnostics when the utility uses sort subtasks.</td></tr><tr><td>9</td><td class="source-line">//SYSIN    DD *</td><td>Supply the recovery card reviewed against the actual copy registration.</td></tr><tr><td>10</td><td class="source-line">  RECOVER TABLESPACE Z14BANK.ACCTTS</td><td>Restore only the whole disposable training table space.</td></tr><tr><td>11</td><td class="source-line">    TOCOPY Z14USER.M14.COPY001</td><td>Select the exact named copy from the Db2 recovery catalog.</td></tr><tr><td>12</td><td class="source-line">/*</td><td>End the RECOVER controls.</td></tr><tr><td>13</td><td class="source-line">//RCVOK   IF (RECUP.RC = 0) THEN</td><td>Allow the index step only after successful data recovery.</td></tr><tr><td>14</td><td class="source-line">//RBLD     EXEC PGM=DSNUTILB,PARM=&#x27;DBT1,M14I001&#x27;</td><td>Start a separate utility invocation for the recovery target&#x27;s index.</td></tr><tr><td>15</td><td class="source-line">//STEPLIB  DD DSN=DBT1.SDSNEXIT,DISP=SHR</td><td>Use the approved exit and defaults library for this subsystem.</td></tr><tr><td>16</td><td class="source-line">//         DD DSN=DBT1.SDSNLOAD,DISP=SHR</td><td>Find DSNUTILB in the matching Db2 load library.</td></tr><tr><td>17</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Capture actual utility phases, object names and completion messages.</td></tr><tr><td>18</td><td class="source-line">//UTPRINT  DD SYSOUT=*</td><td>Route sort diagnostics when the utility uses sort subtasks.</td></tr><tr><td>19</td><td class="source-line">//SYSIN    DD *</td><td>Provide the private rebuild scope and sort work example.</td></tr><tr><td>20</td><td class="source-line">  REBUILD INDEX (ALL) TABLESPACE Z14BANK.ACCTTS</td><td>Rebuild the training index from the restored base rows.</td></tr><tr><td>21</td><td class="source-line">    SORTDEVT SYSDA SORTNUM 4</td><td>Illustrate dynamic sort work. Confirm device and allocation policy on the host.</td></tr><tr><td>22</td><td class="source-line">/*</td><td>End the REBUILD control statements.</td></tr><tr><td>23</td><td class="source-line">//         ENDIF</td><td>Close the conditional index phase.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Gated SQL evidence and change</h4>
+  <div class="download-row"><a download href="../labs/module14/DB14L03_VERIFY.sql">Download DB14L03_VERIFY.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB14L03_VERIFY.sql</span></div>
+  <pre data-source="DB14L03_VERIFY.sql">-- A. Confirm these balances before COPY and save the result.
+SELECT ACCOUNT_ID, OPENING_BALANCE AS BALANCE
+FROM Z14OWN.M14_ACCOUNT
+ORDER BY ACCOUNT_ID;
+-- B. After COPY RC 0, confirm the catalog and copy data set.
+SELECT DBNAME, TSNAME, DSNUM, ICTYPE, SHRLEVEL, DSNAME,
+       HEX(START_RBA) AS COPY_POINT, TIMESTAMP
+FROM SYSIBM.SYSCOPY
+WHERE DBNAME = &#x27;Z14BANK&#x27; AND TSNAME = &#x27;ACCTTS&#x27;
+  AND DSNUM = 0 AND ICTYPE = &#x27;F&#x27; AND SHRLEVEL = &#x27;R&#x27;
+  AND DSNAME = &#x27;Z14USER.M14.COPY001&#x27;;
+-- C. Only after B is verified, make one disposable committed change.
+UPDATE Z14OWN.M14_ACCOUNT
+SET OPENING_BALANCE = 1025.00
+WHERE ACCOUNT_ID = &#x27;10001&#x27; AND OPENING_BALANCE = 1000.00;
+-- Execute COMMIT separately only after proving one updated row.
+COMMIT;
+SELECT ACCOUNT_ID, OPENING_BALANCE AS BALANCE
+FROM Z14OWN.M14_ACCOUNT
+ORDER BY ACCOUNT_ID;
+-- End your read unit before utilities. Run D only after both RCs 0.
+-- D. After RECOVER and REBUILD, prove the original balances.
+SELECT ACCOUNT_ID, OPENING_BALANCE AS BALANCE
+FROM Z14OWN.M14_ACCOUNT
+ORDER BY ACCOUNT_ID;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB14L03_VERIFY.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- A. Confirm these balances before COPY and save the result.</td><td>Run this section before the COPY deck.</td></tr><tr><td>2</td><td class="source-line">SELECT ACCOUNT_ID, OPENING_BALANCE AS BALANCE</td><td>Project the opening key and amount.</td></tr><tr><td>3</td><td class="source-line">FROM Z14OWN.M14_ACCOUNT</td><td>Read the private COPY and RECOVER target.</td></tr><tr><td>4</td><td class="source-line">ORDER BY ACCOUNT_ID;</td><td>Fix account order for the baseline.</td></tr><tr><td>5</td><td class="source-line">-- B. After COPY RC 0, confirm the catalog and copy data set.</td><td>Check the actual image before any committed change.</td></tr><tr><td>6</td><td class="source-line">SELECT DBNAME, TSNAME, DSNUM, ICTYPE, SHRLEVEL, DSNAME,</td><td>Read the scope, full-copy marker, share level and cataloged name.</td></tr><tr><td>7</td><td class="source-line">       HEX(START_RBA) AS COPY_POINT, TIMESTAMP</td><td>Capture the actual log position and registration time.</td></tr><tr><td>8</td><td class="source-line">FROM SYSIBM.SYSCOPY</td><td>Read the Db2 recovery catalog.</td></tr><tr><td>9</td><td class="source-line">WHERE DBNAME = &#x27;Z14BANK&#x27; AND TSNAME = &#x27;ACCTTS&#x27;</td><td>Require the exact database and space identified by JCL.</td></tr><tr><td>10</td><td class="source-line">  AND DSNUM = 0 AND ICTYPE = &#x27;F&#x27; AND SHRLEVEL = &#x27;R&#x27;</td><td>Select a reference full copy of the whole space.</td></tr><tr><td>11</td><td class="source-line">  AND DSNAME = &#x27;Z14USER.M14.COPY001&#x27;;</td><td>Match the same unique name in both decks and require one verified copy record.</td></tr><tr><td>12</td><td class="source-line">-- C. Only after B is verified, make one disposable committed change.</td><td>Start a separate manual-commit unit on this private object.</td></tr><tr><td>13</td><td class="source-line">UPDATE Z14OWN.M14_ACCOUNT</td><td>Target only the training account table.</td></tr><tr><td>14</td><td class="source-line">SET OPENING_BALANCE = 1025.00</td><td>Make a small, visible practice change.</td></tr><tr><td>15</td><td class="source-line">WHERE ACCOUNT_ID = &#x27;10001&#x27; AND OPENING_BALANCE = 1000.00;</td><td>Scope to one known key and require the original value.</td></tr><tr><td>16</td><td class="source-line">-- Execute COMMIT separately only after proving one updated row.</td><td>Roll back and stop if the statement fails or its affected count differs.</td></tr><tr><td>17</td><td class="source-line">COMMIT;</td><td>Make the practice change durable for the image-copy exercise.</td></tr><tr><td>18</td><td class="source-line">SELECT ACCOUNT_ID, OPENING_BALANCE AS BALANCE</td><td>Capture the changed balances before recovery.</td></tr><tr><td>19</td><td class="source-line">FROM Z14OWN.M14_ACCOUNT</td><td>Read the same private target.</td></tr><tr><td>20</td><td class="source-line">ORDER BY ACCOUNT_ID;</td><td>Verify 1025.00 on the first account and the other two unchanged.</td></tr><tr><td>21</td><td class="source-line">-- End your read unit before utilities. Run D only after both RCs 0.</td><td>Release the reader before recovery. Reopen only when recovery and rebuild pass.</td></tr><tr><td>22</td><td class="source-line">-- D. After RECOVER and REBUILD, prove the original balances.</td><td>Run this section after confirming utility status and service state.</td></tr><tr><td>23</td><td class="source-line">SELECT ACCOUNT_ID, OPENING_BALANCE AS BALANCE</td><td>Use the same business columns as in the baseline.</td></tr><tr><td>24</td><td class="source-line">FROM Z14OWN.M14_ACCOUNT</td><td>Read the exact recovered table.</td></tr><tr><td>25</td><td class="source-line">ORDER BY ACCOUNT_ID;</td><td>Compare each restored balance in fixed key order.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Expect the original balances before COPY, a committed 1025.00 on 10001 before RECOVER, and all three original balances after RECOVER and REBUILD.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-recover.txt</span></div>
+  <pre data-expected="expected-recover.txt">Before COPY and after successful RECOVER and REBUILD
+
+ACCOUNT_ID|BALANCE
+10001|1000.00
+20002|500.00
+30003|0.00
+
+Committed practice change before RECOVER
+
+ACCOUNT_ID|BALANCE
+10001|1025.00
+20002|500.00
+30003|0.00
+
+Require an actual full reference copy registration for the matching
+private database, space and DSN. Save actual log and time values.
+Review utility RCs, restrictive states and post-recovery actions.
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module14/expected-recover.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>The REBUILD step is conditional on successful RECOVER. If either step is bypassed or fails, preserve the messages and stop the exercise.</li><li>Final business evidence is each restored account and the 1500.00 control total. The later test update was committed and is absent after recovering to the earlier full image.</li><li>Record actual copy point, member/job identities, utility RCs and settings. The reference files supply only the reproducible evidence contract.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Try each task with the banking fixture or on paper before opening its self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Identify the actual recovery scope</h3>
+  <p>Two people both say &#x27;account table&#x27;. One check points to ZTRAIN.BANK_ACCOUNT and the other to Z14OWN.M14_ACCOUNT. State the SQL source, SQL target, and database/table space to put on the Module 14 recovery request.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Use ZTRAIN.BANK_ACCOUNT only as source evidence. Confirm Z14OWN.M14_ACCOUNT is the single private table in Z14BANK.ACCTTS and bind the recovery request to that physical target. Stop if the catalog mapping or owner differs.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Read a partial UNLOAD attempt</h3>
+  <p>An extract data set was cataloged, but the last message reports that one field conversion failed. Explain what to save and what to compare before using the two output files.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Save the actual utility ID, SYSPRINT and allocation messages, supplied SYSIN and both output names. Inspect RC, processed and rejected counts, actual record format and the generated mapping. Treat the pair as unresolved until the full three-key comparison and normal completion are verified.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Tie control records to row records</h3>
+  <p>An operator pulls SYSREC from today&#x27;s Lab 1 run and SYSPUNCH from a previous test with a modified amount column. Describe the failure that can survive a three-record count.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The control positions and types can interpret today&#x27;s fields incorrectly despite three physical records. Keep data and LOAD controls paired by the actual run. Compare decoded keys, names and two-place balances with the fixture and verify the matched record format.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Prepare a separate LOAD rehearsal</h3>
+  <p>A peer asks to submit the generated SYSPUNCH controls as-is for a test. Specify the boundaries and evidence you would require before invoking a LOAD.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Review the generated INDDN and field format, point to a separately approved empty compatible table and review RESUME or REPLACE, logging, copy policy, constraint/index effects and expected counts. Retain the original unload untouched and verify target state and logical values after the rehearsal.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Explain a RUNSTATS discrepancy</h3>
+  <p>Live SQL against the private table reports three rows and 1500.00, while CARDF shows 2. Check three details in order before proposing any data correction.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Check the catalog schema/name and database/space filters. Check STATSTIME and the exact intended RUNSTATS utility result. Check sampling and UPDATE options and whether the data was different during the collection. Correct an evidence or collection mismatch before changing any rows.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Choose between statistics and REORG</h3>
+  <p>Your last EXPLAIN shows a scan on a three-row table and a separate incident reports physical disorder on a larger table. For each, describe which evidence would justify RUNSTATS or REORG.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Review current statistics, predicate shape and alternatives before treating the tiny scan as a problem. Choose a suitable RUNSTATS scope when optimizer inputs are stale or missing. For physical disorder confirm metrics, space, share level, phase availability and expected impact before an approved REORG.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Read the COPY catalog gate</h3>
+  <p>COPY seems complete, but section B finds an ICTYPE I row for the name in RECOVER. Give the expected evidence and your next action.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The lesson needs a whole-space row with DSNUM 0, ICTYPE F, SHRLEVEL R, exact database, space and unique DSN, plus actual COPY RC 0. An incremental row fails this gate. Preserve the report and review the intended full-copy attempt before making the test change.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Prove the change was durable</h3>
+  <p>At section C you select 1025.00 from the same SQL session immediately after UPDATE. Is that enough to show the fixture is ready for the recovery comparison? Give the additional checks.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Require the guarded update to affect one row, verify the COMMIT result, and read the changed value in a committed read unit. Compare the other two balances and end the reader before recovery. A provisional read cannot establish durability.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Match the exact copy</h3>
+  <p>A colleague replaces TOCOPY with a recent file from the same database whose TSNAME differs. List the checks that make you reject the substitution.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Check the exact physical space, whole-space scope, unique dataset, full reference copy marker and copy point against the recorded baseline. A copy of another space has a different recoverable object. Obtain the actual verified copy for this lab before proceeding.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Read an interrupted recovery job</h3>
+  <p>RECUP stops at a nonzero RC and RBLD is bypassed. Explain what conclusion you may draw, what evidence to retain, and what you verify before further work.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Mark the rehearsal incomplete. Save the first failure diagnostic, exact utility IDs, copy data set, job control and relevant allocation and phase reports. Determine actual table-space and index state with the training owner before planning any follow-up. A bypassed index step supplies no completion evidence.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Compare equal totals with different rows</h3>
+  <p>After a recovery, a report shows 1500.00 total and three accounts. The balance for 10001 is 1050.00, the balance for 20002 is 450.00, and the third is zero. Is the lab&#x27;s baseline satisfied?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The detailed comparison fails on the first two rows despite matching count and total. Expected amounts are 1000.00 and 500.00 for those keys. Verify table identity, recovery point and post-recovery activity before accepting the result.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Distinguish recovery from rollback</h3>
+  <p>Compare backing out the Lab 3 update before COMMIT, recovering to current after COMMIT, and restoring the full reference copy selected before COMMIT.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Rollback before commit removes pending work in the current unit. Current recovery aims to preserve committed changes by using applicable copies and logs. TOCOPY in this exercise selects the earlier image, producing the original 1000.00 value after the later change had committed.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Plan a related-object assessment</h3>
+  <p>Suppose a new version of the account design adds a dependent ledger table space and externally published files. List the decisions that must be made before applying the exercise pattern to it.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Identify the dependencies, an agreed consistent recovery point, relevant index and related object states, and which committed work and external publications require reconciliation or approved replay. The training deck was scoped to one isolated space. Have the affected owners review the new scope and return-to-service evidence.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Build the handoff worksheet</h3>
+  <p>List the minimum facts you would hand to the next operator to explain how the original opening account data passed through UNLOAD, RUNSTATS and recovery.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Include actual subsystem, qualified table, database/space, source and output identities, dates/times, utility IDs, actual return codes and phase status. Record three decoded extract rows, live count/total, catalog row/timestamp, verified copy registration and the before, committed-change and restored balances.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module14/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module14/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>The lessons use the original 1500.00 banking opening state. Keep its recovery identity separate from the processed totals in the COBOL and JCL capstone before comparing a later run, unload or restored object.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>You can connect a later LOAD mapping to the UNLOAD output that produced it.</li><li>You can compare registered catalog statistics with an exact live count.</li><li>You can connect a registered full copy to a chosen recovery point, index step and original business rows.</li><li>You can diagnose the utility phase and preserve evidence before deciding whether another attempt is safe.</li></ul><h3>Boundaries to remember</h3><ul><li>The reference outputs are logical fixture evidence. Actual data set lengths, allocation, copy timestamps, utility messages, return codes and runtime effects require the authorized training host.</li><li>The 25.00 recovery change is confined to the isolated training table. Use the full site recovery design for related objects and post-recovery return to service.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Shows Db2 invocation through DSNUTILB and the standard printed output DDs. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=idou-supplied-jcl-procedure-dsnuproc-invoking-db2-online-utility">IBM Db2 13 for z/OS · Invoking an online utility with DSNUPROC</a></li><li>Defines the scope, file mapping, selection fields and share level. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=unload-syntax-options-control-statement">IBM Db2 13 for z/OS · UNLOAD control statement</a></li><li>Explains SYSIN, SYSPRINT, unload data and generated LOAD statements. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=utilities-unload">IBM Db2 13 for z/OS · UNLOAD utility data sets</a></li><li>Describes input format, target options, state and logging choices. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=load-syntax-options-control-statement">IBM Db2 13 for z/OS · LOAD control statement</a></li><li>Describes table and index scope, unsampled collection and update options. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=runstats-tablespace-syntax-options">IBM Db2 13 for z/OS · RUNSTATS TABLESPACE syntax and options</a></li><li>Maps utility statistics to the updated catalog columns. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=runstats-review-output">IBM Db2 13 for z/OS · Review of RUNSTATS output</a></li><li>Explains the use of catalog and real-time statistics. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statistics-used-access-path-selection">IBM Db2 13 for z/OS · Statistics Db2 uses for access-path selection</a></li><li>Describes share levels, work phases and inline image-copy options. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tablespace-syntax-options-reorg-control-statement">IBM Db2 13 for z/OS · REORG TABLESPACE control statement</a></li><li>Shows full versus incremental copies and local copy DD options. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=copy-sample-control-statements">IBM Db2 13 for z/OS · Sample COPY control statements</a></li><li>Describes registered copy types, scope, share level and log identifiers. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-syscopy">IBM Db2 13 for z/OS · SYSIBM.SYSCOPY catalog table</a></li><li>Defines TOCOPY, common point choices and valid recovery scope. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-syntax-options-control-statement">IBM Db2 13 for z/OS · RECOVER control statement</a></li><li>Connects recovery-point selection, restrictive state and post-recovery activity. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-point-in-time-recovery">IBM Db2 13 for z/OS · Point-in-time recovery</a></li><li>Shows rebuilding all indexes on a table space and dynamic sort-work options. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=index-sample-rebuild-control-statements">IBM Db2 13 for z/OS · Sample REBUILD INDEX control statements</a></li><li>Explains consistent recovery and synchronizing indexes. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=data-recovering-table-space-all-its-indexes">IBM Db2 13 for z/OS · Recovering a table space and all of its indexes</a></li><li>Explains restrictive states and why real-time statistics require attention. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-effects-running">IBM Db2 13 for z/OS · Effects of running RECOVER</a></li><li>Summarizes the need to consider related objects, allocation and recovery scope. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-before-running">IBM Db2 13 for z/OS · Before running RECOVER</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-13-indexes.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 13 · Indexes &amp; Access Paths</span></a><a class="next" href="module-15-deployment.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 15 · Deployment &amp; Production Changes</span></a></nav>
+<footer><p>Mainframe Mastery · Db2 Module 14 · Utilities &amp; Recovery</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

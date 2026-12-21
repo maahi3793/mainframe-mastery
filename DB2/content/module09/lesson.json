@@ -1,0 +1,578 @@
+{
+  "module": 9,
+  "slug": "module-09-cursors.html",
+  "title": "Cursors & Batch Processing",
+  "hero_title": [
+    "Cursors &",
+    "Batch Processing"
+  ],
+  "subtitle": "Fetch ordered banking rows, handle NULL and SQL diagnostics, and reconcile the original held batch in COBOL.",
+  "objectives": [
+    "Declare, open, fetch and close a static row cursor from Enterprise COBOL.",
+    "Handle clean fetches, SQLCODE +100, warnings and errors at the point of execution.",
+    "Pair a nullable packed decimal host field with its output indicator.",
+    "Use physical source order to keep duplicates and reconcile the held batch control counts.",
+    "Explain held cursor behavior at unit boundaries and retain separate run evidence."
+  ],
+  "preparation": [
+    "Provision the original shared banking fixture with all 3 accounts and 12 source rows, plus their saved outcomes.",
+    "Use the native preparation and run route from Modules 07 and 08 and bind static names with the approved qualifier for the fixture.",
+    "Retain separate output per run and preserve fixed-format source through column 72."
+  ],
+  "sections": [
+    {
+      "id": "choose-cursor",
+      "title": "Choose a cursor for a result with many rows",
+      "source_ids": [
+        "static-select",
+        "declare"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Embedded singleton SELECT is a good fit for looking up one bank account by its unique key. It cannot deliver a list of all three accounts to one group of host variables. A cursor gives a program an ordered sequence when the SELECT includes an appropriate ORDER BY. The COBOL program asks Db2 for each next result and processes that row while its fields and diagnostics describe the same fetch. Cursor attributes and the unit of work govern how long that position remains usable."
+        },
+        {
+          "type": "p",
+          "text": "The three labs use the same tables with different outputs. Lab 1 produces one text row per account. Lab 2 shows four physical input rows selected from the held file, including repeated business IDs and a NULL amount. Lab 3 consumes the complete held population and emits one summary. All three have the same lifecycle, while their processing paragraphs do different work between successful FETCH calls."
+        },
+        {
+          "type": "p",
+          "text": "Choose the smallest result that serves the consumer. A pure count or sum can usually be computed in SQL, as you saw in Modules 03 and 06. The summary lab repeats those controls in COBOL so you can watch the application inspect status, branch on operation and protect its output from partial reads. It uses a fixed training snapshot with three accounts, twelve input rows and twelve recorded outcomes."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Lab",
+            "Input grain",
+            "Application result"
+          ],
+          "rows": [
+            [
+              "DB09L01",
+              "One row per account",
+              "Three ordered roster lines and an end count"
+            ],
+            [
+              "DB09L02",
+              "One row per original source ordinal",
+              "Four ordered rows and a null count"
+            ],
+            [
+              "DB09L03",
+              "One row per held arrival",
+              "One batch control row"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "declare-cursor",
+      "title": "Read the static cursor declaration",
+      "source_ids": [
+        "declare",
+        "static-select"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "DECLARE CURSOR names the result and ties it to the SELECT. In these sources it appears in the PROCEDURE DIVISION before the executable cursor statements. The SQL processor recognizes it as a declaration and it issues no query by itself. Its SELECT column order becomes the positional contract for FETCH INTO. The linker and package paths from Module 08 still apply because the query is embedded static SQL."
+        },
+        {
+          "type": "p",
+          "text": "The declaration states the intended result grain. BANK_ACCOUNT has a single row per ACCOUNT_ID. BANK_TXN has a single row per SOURCE_LINE. BANK_OUTCOME also keys on SOURCE_LINE so the left join used by the summary lab cannot increase the held input row count under that schema. If a maintenance change adds another source with multiple matches per key, review that join and its expected cardinality before changing any COBOL code."
+        },
+        {
+          "type": "p",
+          "text": "These programs have a normal forward row cursor and issue only read operations. Timing and visibility depend on the options and environment chosen for the package. When a program's query is meant to be formally read-only, Db2 supports FOR READ ONLY where appropriate on the SELECT. This clause describes how the cursor can be used and is distinct from the site's isolation choice and the authorization of the execution ID."
+        },
+        {
+          "type": "code",
+          "title": "Declaration excerpt from the roster",
+          "text": "EXEC SQL\n    DECLARE ACCOUNT_ROWS CURSOR FOR\n        SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE\n        FROM BANK_ACCOUNT\n        ORDER BY ACCOUNT_ID\nEND-EXEC"
+        }
+      ]
+    },
+    {
+      "id": "open-and-bind",
+      "title": "Open the result in the intended environment",
+      "source_ids": [
+        "open",
+        "static-select",
+        "sqlca"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "OPEN executes the cursor's query and establishes its initial position before the first row. Db2 can report certain errors at OPEN or defer detection until FETCH, depending on the circumstances. A clean OPEN makes it appropriate to attempt FETCH. It does not establish that the result is nonempty, and a failed OPEN is not an indication that the WHERE clause selected zero rows."
+        },
+        {
+          "type": "p",
+          "text": "Fixture SQL in the labs has no input host variables. If you adapt a cursor to filter by an account passed in a COBOL host field, assign the field before OPEN. A value changed later in WORKING-STORAGE does not retarget the active cursor. CLOSE it, set the new value and OPEN again if the application needs a separate scan. Check each operation independently for the two opens."
+        },
+        {
+          "type": "p",
+          "text": "Use the same Db2 subsystem and intended schema that you used to provision the fixture. The cursor source uses unqualified table references. The static package qualifier from Module 08 must resolve them to the intended objects. A newly downloaded COBOL file and a similar old load member can produce different evidence. Preserve the source revision, package collection and name, plan, selected subsystem and run identifiers alongside the output."
+        }
+      ]
+    },
+    {
+      "id": "one-fetch",
+      "title": "Trace one FETCH and its status",
+      "source_ids": [
+        "fetch",
+        "fetch-guide",
+        "eof",
+        "sqlcodes"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A successful forward FETCH advances the cursor and writes new values into the INTO host variables. The COBOL decision immediately following the call accepts a clean status, recognizes end of data, or records a failure. Do not move monetary fields or increment counters before classifying the SQL result. The values left in working storage at an unsuccessful FETCH are not a new record."
+        },
+        {
+          "type": "p",
+          "text": "The labs test SQLCODE 100 as end-of-data for these ordinary single-row, forward fetches. They accept a row only when SQLCODE is zero and SQLWARN0 is blank. Other status combinations are treated conservatively as failures in this learning program. Db2 warnings can permit additional policies in real applications, but the program needs an explicit rule and evidence for that choice."
+        },
+        {
+          "type": "p",
+          "text": "The table applies to the FETCH checks in these programs. Exact SQLCODE and SQLSTATE diagnostics from other cursor types, bind settings, and statements still need to be read in their context. For example, rowset fetches can have partial success semantics that differ from a one-row result and do not belong in this loop."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "FETCH status in the labs",
+            "Consume values?",
+            "Next action"
+          ],
+          "rows": [
+            [
+              "0 with SQLWARN0 blank",
+              "Yes, subject to indicator",
+              "Process the current row once"
+            ],
+            [
+              "+100",
+              "No",
+              "Latch EOF and proceed to CLOSE"
+            ],
+            [
+              "Negative SQLCODE or other warning",
+              "No",
+              "Log current SQLCA, latch failure, and close where appropriate"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fetch-host-layout",
+      "title": "Map cursor columns to COBOL fields",
+      "source_ids": [
+        "hosts",
+        "cobol-hosts",
+        "fetch"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "FETCH INTO uses position. In Lab 2, the first selected column is an INTEGER ordinal, the second is an eight-character ID and the third is a nullable decimal. The host fields correspond to those types in the same order. The source ordinal uses PIC S9(9) COMP-5, while the ID uses PIC X(8) so an original identity such as 00000008 survives the move into the report."
+        },
+        {
+          "type": "p",
+          "text": "Use a signed packed PIC S9(7)V99 COMP-3 host for DECIMAL(9,2), with seven digits to the left of the implied decimal point and two to the right. The halfword signed indicator is PIC S9(4) COMP-5. The indicator follows the one host field it describes; it consumes no separate SELECT column. The account name in Lab 1 fits a fixed character buffer sized for the maximum declared length of ACCOUNT_NAME. TRIM removes surrounding output padding."
+        },
+        {
+          "type": "p",
+          "text": "Keep arithmetic storage separate from display editing. The numeric-edited output shows a decimal point and exactly two digits. The COUNTS and SOURCE_LINE columns retain their specified leading zeroes, and text fields stay character values. A learner can use the SQL Console to check the row contents, then use the COBOL output to verify positional mapping and editing."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Source",
+            "Host declaration",
+            "What to look for"
+          ],
+          "rows": [
+            [
+              "TXN_ID CHAR(8)",
+              "PIC X(8)",
+              "Leading zeroes and repeated business IDs"
+            ],
+            [
+              "SOURCE_LINE INTEGER",
+              "PIC S9(9) COMP-5",
+              "Numerical ordinal edited to seven positions"
+            ],
+            [
+              "AMOUNT DECIMAL(9,2)",
+              "PIC S9(7)V99 COMP-3",
+              "A two-decimal money value only for a valid indicator"
+            ],
+            [
+              "Indicator for AMOUNT",
+              "PIC S9(4) COMP-5",
+              "0 for a present value, -1 for the original SQL NULL"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "zero-null",
+      "title": "Distinguish zero, NULL and stale data",
+      "source_ids": [
+        "hosts",
+        "null-code",
+        "fetch"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The staged zero amount on source line 7 is a real DECIMAL value. Its fetch returns a zero indicator and the program formats the amount as 0.00. The raw amount on source line 12 failed the COBOL parse and is SQL NULL in BANK_TXN. The indicator provides evidence of the missing value even if the numeric host buffer still holds a previous amount. Read the indicator before reading the amount."
+        },
+        {
+          "type": "p",
+          "text": "Suppressing a null row or translating it to zero would change the meaning of Lab 2. The report deliberately prints NULL and retains its source identity. It counts the null separately from the zero. If the long-term consumer needs a numeric default, specify that mapping and carry a separate missing-value indicator through the report, so reconciliation can identify which number came from the input."
+        },
+        {
+          "type": "p",
+          "text": "On a clean fetch an unexpected indicator is a separate condition. For instance, IBM documents -2 in certain conversion or arithmetic warning cases. The labs only use indicator zero to consume a numeric value and -1 as the SQL NULL case. Observe the statement diagnostics and indicator together. A missing indicator on a nullable output can produce SQLCODE -305 when a NULL is assigned."
+        },
+        {
+          "type": "code",
+          "title": "One nullable cursor output",
+          "text": "FETCH INPUT_SAMPLES\n    INTO :HV-SOURCE-LINE, :HV-TXN-ID,\n         :HV-AMOUNT :HV-AMOUNT-IND"
+        }
+      ]
+    },
+    {
+      "id": "counter-eof",
+      "title": "Make EOF and row counts agree",
+      "source_ids": [
+        "eof",
+        "sqlcodes"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Lab 1 emits an account row for each clean fetch. The roster has three rows, so the fourth FETCH normally reports +100. The EOF branch sets a flag and leaves the host variables out of processing. If the existing working storage still contains account 30003, treating the fourth iteration as a row duplicates that last account and breaks the true count."
+        },
+        {
+          "type": "p",
+          "text": "A first FETCH can also return +100 on an empty result. An empty cursor is valid SQL output. Whether an empty extract is valid evidence depends on scope. A search exercise may legitimately return no hits. The held input control for this lesson expects twelve rows, so an empty scan would require checking the schema, input load, predicates and snapshot identity before accepting the report."
+        },
+        {
+          "type": "p",
+          "text": "Count deliveries and source dispositions explicitly. In Lab 2, four clean SELECT results become four report rows even though one has an SQL NULL amount. Only three have values that can be formatted numerically. The compact END record carries both counts; the FILE output can then be compared with an independent SQL count that retains the same row-picking predicate."
+        }
+      ]
+    },
+    {
+      "id": "diagnostics-and-close",
+      "title": "Keep the original diagnostic through cleanup",
+      "source_ids": [
+        "close",
+        "sqlcodes",
+        "sqlca"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Every executable SQL operation updates the SQL communications area. The programs choose the phase label before issuing OPEN, FETCH or CLOSE. They display the stage name, SQLCODE, SQLSTATE and SQLWARN0 as soon as their fail branch is entered. A later SQL statement can replace that information. A successful cleanup must never erase a prior failure from the course run."
+        },
+        {
+          "type": "p",
+          "text": "On the successful-open path the main paragraph always attempts CLOSE after exiting the loop. Db2 documents cursor errors that can make position unpredictable or close the cursor. The original error is already emitted, so a secondary close error has its own phase label. On failed OPEN the program logs that error and skips the cursor loop and its CLOSE. This yields an observable owner of the open lifecycle."
+        },
+        {
+          "type": "p",
+          "text": "Success has multiple signals. The COBOL application returns zero after a clean loop and CLOSE and writes the terminal record. If it sees a SQL or data inconsistency it latches a flag, returns 12 and omits the success summary. The run job may use an attachment that adds or handles condition codes, so inspect the actual program result, the Db2 messages and the batch step together before accepting its output."
+        }
+      ]
+    },
+    {
+      "id": "cursor-order",
+      "title": "Select a unique order for staging evidence",
+      "source_ids": [
+        "declare",
+        "order"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The fixture reflects the original arrival order when sorted by SOURCE_LINE. It does not enter by numeric transaction ID. Original transaction 00000003 appears on source line 1, before source lines 2 and 3, and business ID 00000008 appears on source lines 8 and 9. Ordering by business ID alone leaves the two equal IDs tied and changes the report's original arrival order."
+        },
+        {
+          "type": "p",
+          "text": "Use the order belonging to the operation you are building. The account roster orders by unique ACCOUNT_ID. The transaction reviews and controls order by the source ordinal for repeatable examination. The COBOL capstone used its own processing sort to decide proposal results. This lesson reads and reviews fixed historical outcomes keyed by original source, so the report order does not reproduce or replace that business sort."
+        },
+        {
+          "type": "p",
+          "text": "An ORDER BY gives a defined sequence for the returned result; it does not promise a stable snapshot across an unrelated change or prove that an index will be used. Keep the original source rows and the staging version constant for an exact output comparison. If the report is extended to multiple imported batches, include the batch identity before source line in the comparison and ordering contract."
+        }
+      ]
+    },
+    {
+      "id": "units-of-work",
+      "title": "Understand held cursors and unit boundaries",
+      "source_ids": [
+        "hold",
+        "declare",
+        "open",
+        "isolation"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The read-only lab programs deliberately avoid explicit transaction boundaries inside the scan. They open, fetch to the appropriate stopping condition and close. In a regular Db2 unit of work, a COMMIT closes a non-held cursor. Calling FETCH after that point without the appropriate open cursor is a lifecycle error. Retain the intended unit of work when executing the tutorial on z/OS."
+        },
+        {
+          "type": "p",
+          "text": "When DECLARE CURSOR uses WITH HOLD, Db2 can preserve the cursor across a successful commit. For a forward row cursor, continue by fetching according to the post-commit position rules. This does not preserve every lock or allow an immediate positioned update of a row fetched only in the prior unit. Full rollback closes cursors under ordinary Db2 handling. Attachment-specific exceptions and close situations are documented separately."
+        },
+        {
+          "type": "p",
+          "text": "WITH HOLD is an in-session tool for commit boundaries. It provides no durable restart record if a process ends or its session is lost. When a design later combines reads and updates in groups, choose a commit interval and recovery policy together. Capture durable batch scope and resume evidence before retry. The lesson keeps the input snapshot fixed, and isolation and restart design are treated in their subsequent modules."
+        }
+      ]
+    },
+    {
+      "id": "held-join",
+      "title": "Keep every arrival while reconciling outcomes",
+      "source_ids": [
+        "declare",
+        "fetch",
+        "outer-join"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The cumulative cursor starts from BANK_TXN and left-joins BANK_OUTCOME by SOURCE_LINE. Because the original persistent outcome key is unique, matching cannot add multiple rows for one arrival. Missing outcomes remain visible. The selected COALESCE expression returns a one-character '?' marker when no outcome exists, and COBOL treats that marker as a batch data error."
+        },
+        {
+          "type": "p",
+          "text": "On the twelve-row held fixture, every source line has a captured acceptance or rejection. An inner join would have the same result today but could silently drop an input if a future staged copy lost its outcome. Including the source ordinal in the fetch lets an operator locate the original offending raw record when the program rejects a missing result."
+        },
+        {
+          "type": "p",
+          "text": "A business outcome and a SQL condition describe different facts. Status R means the earlier COBOL proposal rejected the transaction. The cursor can fetch that record normally with SQLCODE zero and can count it even when its amount is NULL. A native FETCH error means there is no reliable input for the processing paragraph. Only the second is diagnosed as a SQL error."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Case",
+            "Evidence",
+            "Program response"
+          ],
+          "rows": [
+            [
+              "Source line 5",
+              "Unknown transfer destination, outcome R",
+              "Count one rejection"
+            ],
+            [
+              "Source lines 8 and 9",
+              "Same ID, separate outcomes R",
+              "Count both physical rejects"
+            ],
+            [
+              "Source line 12",
+              "Outcome R with NULL parsed amount",
+              "Count the reject and ignore monetary buffer"
+            ],
+            [
+              "Missing outcome in a training copy",
+              "The left join returns the '?' marker",
+              "Report a data error and withhold summary"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "batch-controls",
+      "title": "Accumulate the correct money totals",
+      "source_ids": [],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The summary program counts every delivered input row and adds money only for a successfully checked accepted record. Its amount indicator must be zero, its amount positive and its operation one of D, W or T. Rejected lines can have numeric amounts or the known SQL NULL, but neither contributes to the monetary totals. This matches the intent of the original COBOL reconciliation."
+        },
+        {
+          "type": "p",
+          "text": "The two original accepted deposits are 100.00 and 123.45, giving 223.45. The original accepted withdrawal is 50.00. The original accepted transfer is 200.00, an internal movement with equal origin and destination effects across the tracked accounts. Record it as 200.00 of transfer volume and keep the external net at 173.45. Adding that net to 1500.00 reproduces the capstone's proposed total 1673.45."
+        },
+        {
+          "type": "p",
+          "text": "The summary is independent of row printing. It publishes one row only after EOF and a successful close, with 12 read, 4 accepted and 8 rejected. Compare the result with the SQL reconstruction in Modules 03 and 06 and with the COBOL held-run report. This app does not post balances. Module 06 is the prior evidence for account-level proposed results and the transfer's two distinct legs."
+        }
+      ]
+    },
+    {
+      "id": "retry-and-evidence",
+      "title": "Handle partial output and fresh runs",
+      "source_ids": [
+        "fetch-guide",
+        "sqlcodes"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A run can print some successful rows before it fails. A roster listing without its final END marker is partial evidence for this course. If you see a SQL-ERROR or DATA-ERROR line, keep it with the program name, run identity and fixture, then review the step outcome and the first failing operation. A later clean diagnostic for CLOSE is cleanup evidence. It does not turn the earlier scan into a complete run."
+        },
+        {
+          "type": "p",
+          "text": "Rerun a corrected lab from the start against the same fixed training snapshot. Keep separate report output for the new submission so an operator does not mistake concatenated partial and complete rows for a single result. Match the package, plan, executable and input identities against the first run before comparing counts. Review SQL and business diagnostics in separate fields even if they share a spool."
+        },
+        {
+          "type": "p",
+          "text": "When a later production workflow needs restart inside an input stream, decide what the durable identity is and when a result is committed before designing a resume predicate. A cursor position exists only within the live execution context. SOURCE_LINE is a stable identity within this input, while TXN_ID alone can repeat. The read-only programs avoid treating any cursor state or partial report as recovery authorization."
+        }
+      ]
+    },
+    {
+      "id": "run-review",
+      "title": "Record native build and run evidence",
+      "source_ids": [
+        "sqlca",
+        "open",
+        "fetch"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start in the authorized schema with the shared held banking fixture. Keep each downloaded fixed-format record through its active source area. Use your approved Enterprise COBOL and Db2 preparation route with SQLCA support from Modules 07 and 08. Assign each program its own source, DBRM and load member, then bind the package with the intended qualifier and make it available through the chosen plan."
+        },
+        {
+          "type": "p",
+          "text": "Record the native SQL processing, COBOL compilation, link and bind outcomes before trying to interpret any run result. Capture the actual run identifier and read the application display stream specified by your site's procedure. Compare header fields and order, data lines, count markers and final program status with the corresponding expected file."
+        },
+        {
+          "type": "p",
+          "text": "A workstation can verify the fixture's ordered result sets and replay those values through the COBOL loops. That verifies data selection and program-side flow against a controlled example. Native Db2 OPEN, FETCH, diagnostics, bind and attachment behavior require the authorized z/OS training system. Preserve those distinct evidence sources so the next analyst can tell which checks were actually performed."
+        }
+      ]
+    }
+  ],
+  "run_steps": [
+    "Build, link and bind a single source member, then record the actual executable, collection, plan, schema and Db2 location.",
+    "Run each program in a private training session and compare the DISPLAY evidence and actual run status with its practice guide.",
+    "Compare the final controls with the COBOL held-run report and the SQL reconciliation from Module 06."
+  ],
+  "notes": [
+    "The COBOL examples use single-row fetching, explicit SQLCA checks and a fixed training snapshot.",
+    "Review SQL diagnostics and batch run status separately from the output rows."
+  ],
+  "recap": [
+    "Trace a static cursor through DECLARE, OPEN, FETCH, end of data, and CLOSE.",
+    "Preserve repeated transaction IDs by reporting the original source ordinal.",
+    "Explain why a NULL indicator and SQLCODE +100 govern different decisions.",
+    "Reconcile twelve inputs, four accepted, eight rejected and a net increase of 173.45."
+  ],
+  "limitations": [
+    "The examples do not issue COMMIT during their read or verify host attachment behavior locally.",
+    "Their five-digit row-count fields and precision are scoped to the fixed training fixture.",
+    "A native run is needed to capture real Db2 messages and validate your package and plan settings."
+  ],
+  "sources": [
+    {
+      "id": "static-select",
+      "title": "IBM Db2 for z/OS · Static invocation of a SELECT statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=invoked-static-invocation-select-statement",
+      "context": "Specifies how OPEN executes a static cursor query and uses inputs."
+    },
+    {
+      "id": "declare",
+      "title": "IBM Db2 for z/OS · DECLARE CURSOR statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-declare-cursor",
+      "context": "Defines cursor name, attributes, select options and scope."
+    },
+    {
+      "id": "open",
+      "title": "IBM Db2 for z/OS · OPEN statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-open",
+      "context": "Documents cursor state and where execution errors can appear."
+    },
+    {
+      "id": "fetch",
+      "title": "IBM Db2 for z/OS · FETCH statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch",
+      "context": "Documents row fetch syntax, host targets and positioning."
+    },
+    {
+      "id": "fetch-guide",
+      "title": "IBM Db2 for z/OS · Executing SQL statements by using a row cursor",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cursor-executing-sql-statements-by-using-row",
+      "context": "Walks the row cursor execution lifecycle."
+    },
+    {
+      "id": "eof",
+      "title": "IBM Db2 for z/OS · Specifying the action at the end of the data",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=adburpc-specifying-action-that-row-cursor-is-take-when-it-reaches-end-data",
+      "context": "Describes SQLCODE +100 and SQLSTATE 02000 for end of data."
+    },
+    {
+      "id": "close",
+      "title": "IBM Db2 for z/OS · CLOSE statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-close",
+      "context": "Defines how to end an open cursor."
+    },
+    {
+      "id": "sqlcodes",
+      "title": "IBM Db2 for z/OS · Handling SQL error codes",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=programming-handling-sql-error-codes",
+      "context": "Explains SQLCODE and the warning field used in the loops."
+    },
+    {
+      "id": "sqlca",
+      "title": "IBM Db2 for z/OS · Defining SQLCA, SQLSTATE and SQLCODE in COBOL",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol",
+      "context": "Explains native preparation options and diagnostics storage."
+    },
+    {
+      "id": "hosts",
+      "title": "IBM Db2 for z/OS · Host variables",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=v-host-variables",
+      "context": "Explains indicator pairing, nulls and warning cases."
+    },
+    {
+      "id": "cobol-hosts",
+      "title": "IBM Db2 for z/OS · Declaring host and indicator variables in COBOL",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-declaring-host-variables-indicator-variables-in-cobol",
+      "context": "Covers supported host and indicator declarations for COBOL."
+    },
+    {
+      "id": "null-code",
+      "title": "IBM Db2 for z/OS · SQLCODE -305",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-305",
+      "context": "Documents NULL assigned without an output indicator."
+    },
+    {
+      "id": "hold",
+      "title": "IBM Db2 for z/OS · Held and non-held cursors",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cursors-held-non-held",
+      "context": "Describes commit cursor state, positioning and exceptions."
+    },
+    {
+      "id": "isolation",
+      "title": "IBM Db2 for z/OS · Isolation clause",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statement-isolation-clause",
+      "context": "Connects read-only result tables, isolation settings and locking."
+    },
+    {
+      "id": "outer-join",
+      "title": "IBM Db2 for z/OS · Outer joins",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=table-outer-joins",
+      "context": "Explains preserving the left input when the right match is missing."
+    },
+    {
+      "id": "order",
+      "title": "IBM Db2 for z/OS · Ordering the result rows",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=table-ordering-result-rows",
+      "context": "Explains ORDER BY and result order."
+    }
+  ],
+  "capstone_connection": "DB09L03 uses the same source-line key, accepted and rejected outcomes, and original amounts as the COBOL Module 15 held proposal and the JCL Module 17 held run. Its cursor reproduces the batch-level monetary controls, then provides a read-only comparison point for Module 06 per-account reconstruction and the later Db2 capstones."
+}

@@ -1,0 +1,399 @@
+{
+  "jobs": [
+    {
+      "id": "J11P01",
+      "filename": "J11P01_SYMBOLS.jcl",
+      "member": "J11P01",
+      "title": "Call one procedure with two symbol bindings",
+      "purpose": "Invoke one local copy procedure twice, first with its default output class and then with a caller-supplied symbol. Bind separate in-stream inputs to the same inner DD interface.",
+      "expected": "After a successful target run, FIRST/COPY SYSUT2 contains the first two lines of expected-symbols-text.txt. SECOND/COPY SYSUT2 contains its last two lines. These are distinct spool data sets even if the two calls resolve to the same class.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start J11SYM with the literal ACCT placeholder, a descriptive label, and site-dependent execution and message classes. The comma continues the JOB statement."
+        },
+        {
+          "line": 2,
+          "text": "Request expanded JCL and job messages, including the evidence used to inspect procedure expansion and allocation."
+        },
+        {
+          "line": 3,
+          "text": "Mark the site-specific class and job-card settings to verify before submission."
+        },
+        {
+          "line": 4,
+          "text": "Define the in-stream procedure PRINTIT and set its default output-class operand to an asterisk, which resolves through SYSOUT=* to the job's message class."
+        },
+        {
+          "line": 5,
+          "text": "Define the inner COPY step. It runs once for each invocation of PRINTIT."
+        },
+        {
+          "line": 6,
+          "text": "Send COPY diagnostic messages to the message class independently of the payload class."
+        },
+        {
+          "line": 7,
+          "text": "Give IEBGENER its mandatory SYSUT1 name and defer the physical data binding to the later DD named ROWS in the calling step."
+        },
+        {
+          "line": 8,
+          "text": "Send copied data to SYSOUT using the resolved OUTCLS value for this invocation."
+        },
+        {
+          "line": 9,
+          "text": "Supply an empty IEBGENER control stream for an unedited copy."
+        },
+        {
+          "line": 10,
+          "text": "End the local PRINTIT definition. The definition itself schedules no executable step."
+        },
+        {
+          "line": 11,
+          "text": "Define the caller's LABCLASS symbol for subsequent JCL. H is the sample approved-class placeholder for the second invocation."
+        },
+        {
+          "line": 12,
+          "text": "Invoke PRINTIT as FIRST. Leaving OUTCLS off this EXEC preserves the PROC default."
+        },
+        {
+          "line": 13,
+          "text": "Supply FIRST's caller-side data definition to the inner COPY step. SYSUT1 resolves to this ROWS DD."
+        },
+        {
+          "line": 14,
+          "text": "Supply the first visible text record for FIRST/COPY."
+        },
+        {
+          "line": 15,
+          "text": "Supply the second record for FIRST/COPY. This fixture does not continue into the next call."
+        },
+        {
+          "line": 16,
+          "text": "Close FIRST's in-stream input."
+        },
+        {
+          "line": 17,
+          "text": "Invoke the same template as SECOND. Resolve LABCLASS on the caller and use that value for OUTCLS just for this invocation."
+        },
+        {
+          "line": 18,
+          "text": "Bind a new ROWS input to the COPY step of SECOND. The qualification stays relative to this invoking EXEC."
+        },
+        {
+          "line": 19,
+          "text": "Supply the first visible text record for SECOND/COPY."
+        },
+        {
+          "line": 20,
+          "text": "Supply the second visible record for SECOND/COPY."
+        },
+        {
+          "line": 21,
+          "text": "Close SECOND's in-stream input."
+        },
+        {
+          "line": 22,
+          "text": "End the job with the null JCL statement."
+        }
+      ],
+      "output_file": "expected-symbols-text.txt",
+      "preparation": [
+        "Use an authorized z/OS training system. Replace ACCT and choose approved JOB class and message class settings. Set LABCLASS to an approved SYSOUT class so the SECOND/COPY text can be retrieved.",
+        "Keep each qualified COPY.ROWS DD and its data together, after the invoking EXEC and after any other changes for that call. Transfer as text without tabs or a byte-order mark."
+      ],
+      "observations": [
+        "Locate FIRST with procedure step COPY, then SECOND with procedure step COPY. Record both normal outcomes and copy the two SYSUT2 streams in call order for comparison.",
+        "Inspect the effective SYSUT2 operand under each invocation. FIRST inherits the PROC default of SYSOUT=* and SECOND gets the explicit LABCLASS value. Identical routing under the sample defaults still leaves two separately identified outputs.",
+        "Verify that the first call cannot see the second call's input and vice versa. Utility diagnostics use SYSPRINT."
+      ]
+    },
+    {
+      "id": "J11P02",
+      "filename": "J11P02_DDOVR.jcl",
+      "member": "J11P02",
+      "title": "Override selected DD parameters",
+      "purpose": "Seed a temporary file and change two existing DD parameters on a procedure invocation. Inspect which operands the caller changes and which remain inherited from the procedure.",
+      "expected": "After SEED and READIT/COPY both complete successfully, READIT/COPY SYSUT2 shows the three rows in expected-dd-override-text.txt in source order. The temporary input was created with FB80 attributes, and its reader requests deletion on receipt.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start J11OVR with the literal ACCT placeholder, a descriptive label, and site-dependent execution and message classes. The comma continues the JOB statement."
+        },
+        {
+          "line": 2,
+          "text": "Request expanded JCL and job messages, including the evidence used to inspect procedure expansion and allocation."
+        },
+        {
+          "line": 3,
+          "text": "Identify the local settings that can differ across training systems."
+        },
+        {
+          "line": 4,
+          "text": "Define SHOWIT with PRINTCLS=H as the default payload SYSOUT operand. A later DD override will replace that operand."
+        },
+        {
+          "line": 5,
+          "text": "Define COPY as the executable step within SHOWIT."
+        },
+        {
+          "line": 6,
+          "text": "Route utility messages to the job's message class."
+        },
+        {
+          "line": 7,
+          "text": "Read the temporary input using its existing name. The template's default disposition would make it available for another receipt."
+        },
+        {
+          "line": 8,
+          "text": "Use PRINTCLS for the template's output destination. The caller will replace this SYSOUT parameter."
+        },
+        {
+          "line": 9,
+          "text": "Request a plain sequential copy with no utility edits."
+        },
+        {
+          "line": 10,
+          "text": "End the procedure. The next EXEC is a job step and sits outside the definition."
+        },
+        {
+          "line": 11,
+          "text": "Start the producer that writes the actual scratch input for SHOWIT."
+        },
+        {
+          "line": 12,
+          "text": "Send SEED utility messages to the job's message class."
+        },
+        {
+          "line": 13,
+          "text": "Open the producer's in-stream fixture input."
+        },
+        {
+          "line": 14,
+          "text": "Supply the first fixture record."
+        },
+        {
+          "line": 15,
+          "text": "Supply the second fixture record. Its wording helps identify the inherited source name in the exercise."
+        },
+        {
+          "line": 16,
+          "text": "Supply the third fixture record before the data delimiter."
+        },
+        {
+          "line": 17,
+          "text": "Close SEED's in-stream input."
+        },
+        {
+          "line": 18,
+          "text": "Allocate the new temporary data set in the job and pass it to COPY."
+        },
+        {
+          "line": 19,
+          "text": "Request an approved disk unit and small primary and secondary track allocation."
+        },
+        {
+          "line": 20,
+          "text": "Complete the output attributes for the sequential FB80 data set."
+        },
+        {
+          "line": 21,
+          "text": "Run an unedited copy in SEED."
+        },
+        {
+          "line": 22,
+          "text": "Admit the dependent procedure call only after a zero return from SEED."
+        },
+        {
+          "line": 23,
+          "text": "Call SHOWIT under the job step READIT. Only this invocation is affected by the immediately following override cards."
+        },
+        {
+          "line": 24,
+          "text": "Replace the entire DISP parameter on COPY's SYSUT1. The same DD keeps the original DSN because this override changes only DISP."
+        },
+        {
+          "line": 25,
+          "text": "Replace COPY SYSUT2's SYSOUT operand with an asterisk. Code this override after COPY.SYSUT1 to match the original sequence."
+        },
+        {
+          "line": 26,
+          "text": "Close the gate around READIT and its qualified override cards."
+        },
+        {
+          "line": 27,
+          "text": "End the job with the null JCL statement."
+        }
+      ],
+      "output_file": "expected-dd-override-text.txt",
+      "preparation": [
+        "Use an authorized z/OS training system. Replace ACCT and adapt JOB fields and SYSDA to approved site values. Confirm that the effective SYSOUT class is browsable.",
+        "In READIT, keep COPY.SYSUT1 before COPY.SYSUT2, matching their order inside the COPY procedure step. Keep the scratch DSN temporary and the producer and consumer in the same submission."
+      ],
+      "observations": [
+        "Use the expanded listing to confirm that COPY.SYSUT1 retained DSN=&&M11ROWS but now requests DISP=(OLD,DELETE). Locate COPY.SYSUT2 and confirm it uses SYSOUT=*.",
+        "Inspect the outcomes and sysout for SEED and READIT/COPY. Compare three payload rows and locate disposition messages if the installation reports them."
+      ]
+    },
+    {
+      "id": "J11C01",
+      "filename": "J11C01_BANKPROC.jcl",
+      "member": "J11C01",
+      "title": "Run two procedure steps for bank evidence review",
+      "purpose": "Seed a scratch evidence manifest, invoke a two-step review procedure under an explicit producer gate, and override DDs on the two internal steps in their template order.",
+      "expected": "After DEPOSIT, REVIEW/PREVIEW and REVIEW/VERIFY complete successfully, the two independent SYSUT2 streams show the same five rows. Compare PREVIEW with lines 1–5 and VERIFY with lines 6–10 of expected-bank-proc-text.txt. The held-proposal sentence is planning text for COBOL Module 15. Only IEBGENER executes here.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start J11BANK with the literal ACCT placeholder, a descriptive label, and site-dependent execution and message classes. The comma continues the JOB statement."
+        },
+        {
+          "line": 2,
+          "text": "Request expanded JCL and job messages, including the evidence used to inspect procedure expansion and allocation."
+        },
+        {
+          "line": 3,
+          "text": "Flag the job and allocation parameters that must be adapted for the training host."
+        },
+        {
+          "line": 4,
+          "text": "Identify the source as an evidence-routing lab rather than a business application execution."
+        },
+        {
+          "line": 5,
+          "text": "Define RVIEW and its default PRINTCLS SYSOUT operand for both internal stages."
+        },
+        {
+          "line": 6,
+          "text": "Create PREVIEW, the procedure's first executable step."
+        },
+        {
+          "line": 7,
+          "text": "Assign PREVIEW its own utility diagnostics stream."
+        },
+        {
+          "line": 8,
+          "text": "Read from the earlier passed manifest and make it available to another receiving step."
+        },
+        {
+          "line": 9,
+          "text": "Use the template's shared print class in PREVIEW. The REVIEW call will override this one DD."
+        },
+        {
+          "line": 10,
+          "text": "Copy the manifest without editing its records."
+        },
+        {
+          "line": 11,
+          "text": "Create VERIFY as the second executable step in the same procedure."
+        },
+        {
+          "line": 12,
+          "text": "Assign VERIFY separate IEBGENER diagnostics."
+        },
+        {
+          "line": 13,
+          "text": "Define VERIFY's input with the same job-local data set name. This template default would pass it on again."
+        },
+        {
+          "line": 14,
+          "text": "Use the template print class for the VERIFY evidence destination."
+        },
+        {
+          "line": 15,
+          "text": "Give VERIFY an empty edit-control input so it reads back the same text."
+        },
+        {
+          "line": 16,
+          "text": "Close both procedure-step definitions before the first job step."
+        },
+        {
+          "line": 17,
+          "text": "Start the producer for this lab's evidence manifest."
+        },
+        {
+          "line": 18,
+          "text": "Route DEPOSIT's diagnostics separately from both procedure copies."
+        },
+        {
+          "line": 19,
+          "text": "Open the five manifest records as DEPOSIT's in-stream data."
+        },
+        {
+          "line": 20,
+          "text": "Identify the text as a training manifest on the first record."
+        },
+        {
+          "line": 21,
+          "text": "Refer to the three account rows and twelve transaction rows in the existing COBOL fixture."
+        },
+        {
+          "line": 22,
+          "text": "List the provenance fields a future orchestration must preserve."
+        },
+        {
+          "line": 23,
+          "text": "Document the original application's held-proposal meaning of code 4. This is text rather than a utility outcome."
+        },
+        {
+          "line": 24,
+          "text": "Name two distinct acceptance decisions before downstream publication."
+        },
+        {
+          "line": 25,
+          "text": "Terminate the in-stream manifest input."
+        },
+        {
+          "line": 26,
+          "text": "Create temporary &&M11BANK and pass it to PREVIEW."
+        },
+        {
+          "line": 27,
+          "text": "Request a permitted disk unit and small primary plus secondary space."
+        },
+        {
+          "line": 28,
+          "text": "Set sequential fixed blocked 80-byte records and an 800-byte block size."
+        },
+        {
+          "line": 29,
+          "text": "Tell DEPOSIT to copy the fixture without any editing controls."
+        },
+        {
+          "line": 30,
+          "text": "Permit the procedure invocation only after the manifest producer returns zero."
+        },
+        {
+          "line": 31,
+          "text": "Call both procedure steps under the external REVIEW name."
+        },
+        {
+          "line": 32,
+          "text": "Override PREVIEW's output class operand only. This override appears first because PREVIEW precedes VERIFY in the template."
+        },
+        {
+          "line": 33,
+          "text": "Override VERIFY's input disposition to request deletion at final use. The DSN and the other VERIFY definitions are inherited."
+        },
+        {
+          "line": 34,
+          "text": "Close the producer success gate."
+        },
+        {
+          "line": 35,
+          "text": "End the entire job."
+        }
+      ],
+      "output_file": "expected-bank-proc-text.txt",
+      "preparation": [
+        "Use an authorized z/OS training system. Replace ACCT and apply approved JOB class, message class and SYSDA settings. Confirm PRINTCLS=H is approved and browsable for VERIFY, or substitute the approved output class. Keep the local procedure definitions and temporary data in this job.",
+        "Keep REVIEW's override sequence PREVIEW then VERIFY. The first reader receives and passes temporary work; the second reader requests final deletion."
+      ],
+      "observations": [
+        "Read the expanded listing with the external REVIEW label and the internal PREVIEW and VERIFY names. Inspect the changed output operand on PREVIEW and the changed input disposition on VERIFY.",
+        "Compare PREVIEW with oracle lines 1–5 and VERIFY with oracle lines 6–10 in two separate SYSUT2 streams. Record both step outcomes and compare payload counts. The copies show evidence routing. The banking design would additionally need business-balance checks and a publication approval.",
+        "If DEPOSIT does not return zero, inspect DEPOSIT before looking for either procedure stream. An intended bypass is different from missing spool after an eligible execution."
+      ]
+    }
+  ]
+}

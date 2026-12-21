@@ -1,0 +1,86 @@
+[
+  {
+    "id": "E01",
+    "title": "Match a result shape to its query",
+    "task": "Choose singleton SELECT INTO or a cursor for three questions. Look up account 10001, list all opening accounts, and emit one row per held input in original arrival order.",
+    "self_check": "The one known account fits singleton SELECT INTO. An embedded program that consumes the roster or the raw input as a sequence needs a cursor with the appropriate projection and stable unique ordering."
+  },
+  {
+    "id": "E02",
+    "title": "Mark the lifecycle in one original run",
+    "task": "Trace DECLARE, OPEN, FETCH and CLOSE for DB09L01. List the successful account IDs, the count of FETCH calls, and the observed control at the last call.",
+    "self_check": "DECLARE defines the cursor without running it. After OPEN, FETCH returns 10001, 20002 and 30003, then +100 at the fourth call. No row is processed on the fourth call. CLOSE succeeds and END reports 00003."
+  },
+  {
+    "id": "E03",
+    "title": "Predict an immediate empty result",
+    "task": "In a training copy of Lab 1, use WHERE ACCOUNT_ID = '99999' before ORDER BY. Predict the first FETCH, the application end count and the checks needed to decide whether the empty result is expected.",
+    "self_check": "The first FETCH reaches +100 if the cursor opened normally. The program prints the header and END|00000, and closes normally. Verify the intended predicate and the qualified training table before concluding that empty output demonstrates the correct behavior."
+  },
+  {
+    "id": "E04",
+    "title": "Catch a stale-buffer EOF bug",
+    "task": "Move the roster's PROCESS-ROW before its FETCH decision in a thought experiment. State how its last output and count could change on the original fixture.",
+    "self_check": "The fourth call supplies no new row, but working storage can still contain account 30003. Premature processing can repeat the last account and produce a count of four. Consume the row and increment its count only on the clean fetch path."
+  },
+  {
+    "id": "E05",
+    "title": "Trace an input host-variable change",
+    "task": "Suppose you adapt Lab 1 to use WHERE ACCOUNT_ID = :HV-FILTER. Start with 10001, change the buffer to 30003 after OPEN and describe what should happen before the next OPEN.",
+    "self_check": "The active cursor is established with the value used at its OPEN. End and close it, set 30003, open again and check that OPEN succeeded before fetching the new account."
+  },
+  {
+    "id": "E06",
+    "title": "Read two indicators and two amounts",
+    "task": "Write the amount indicator and reporting value for original source lines 7 and 12. Explain why a 1.00 value from source line 9 cannot be reused.",
+    "self_check": "Line 7 has indicator zero and reports 0.00. Line 12 has indicator -1 and reports NULL. The indicator prevents the program from consuming any retained contents in the numeric host item."
+  },
+  {
+    "id": "E07",
+    "title": "Map SELECT fields to hosts",
+    "task": "For Lab 2, match SOURCE_LINE, TXN_ID and AMOUNT to the COBOL format and length. Predict which kind of evidence a numeric transaction ID would damage.",
+    "self_check": "The ordinal is an INTEGER in signed four-byte binary. The ID needs eight characters and leading zeroes; converting it to a number can change report identity. The sampled amount is signed packed DECIMAL(9,2) with a separate signed halfword indicator."
+  },
+  {
+    "id": "E08",
+    "title": "Preserve both instances of a duplicate",
+    "task": "List the matching result rows for TXN_ID 00000008 and explain how an ORDER BY TXN_ID alone or a DISTINCT TXN_ID report changes what you can verify.",
+    "self_check": "Source lines 8 and 9 both remain separate. Ordering by the repeated ID alone leaves their relative order unspecified. DISTINCT TXN_ID collapses their visible identities. SOURCE_LINE ordering and display show both original arrivals."
+  },
+  {
+    "id": "E09",
+    "title": "Protect the first SQL condition",
+    "task": "If FETCH fails and CLOSE returns zero, say what to record immediately, what can follow it, and what the learner should expect for the normal terminal record.",
+    "self_check": "Capture the FETCH phase and its SQLCODE, SQLSTATE and warning indicator before CLOSE. Record the CLOSE result separately. Keep the failure flag set and withhold the normal completion record even when cleanup succeeds."
+  },
+  {
+    "id": "E10",
+    "title": "Detect a missing outcome",
+    "task": "Assume a separately approved teaching copy omits the outcome for source line 5. Compare the logical behavior of Lab 3's left join with an inner join, and predict whether the program should publish counts.",
+    "self_check": "The left join preserves source line 5 and the selected outcome marker is '?', producing DATA-ERROR. An inner join could drop that input and mask broken coverage. Lab 3 stops and omits its successful summary."
+  },
+  {
+    "id": "E11",
+    "title": "Explain the five money controls",
+    "task": "Identify the D, W and T contributions from the accepted held rows. Calculate external net change and proposed aggregate balance.",
+    "self_check": "Deposits 100.00 and 123.45 sum to 223.45. Withdrawal volume is 50.00 and transfer volume is 200.00. Net external change is 173.45. Adding opening total 1500.00 gives the original proposed total 1673.45."
+  },
+  {
+    "id": "E12",
+    "title": "Compare two cursor lifetime choices",
+    "task": "Describe what happens if a change commits before EOF with the default declaration, then outline what WITH HOLD addresses if the job must take authorized commit boundaries.",
+    "self_check": "The default non-held cursor closes at COMMIT in the ordinary Db2 case. WITH HOLD can keep the cursor open over commit using Db2's post-commit position rules. It does not provide a durable restart marker or avoid other possible cursor closures."
+  },
+  {
+    "id": "E13",
+    "title": "Separate warnings from end of data",
+    "task": "On paper replace a successful FETCH with SQLCODE 0 and SQLWARN0 W. Show how each lab reacts and explain which additional evidence you would ask for.",
+    "self_check": "The strict laboratory decision treats that combination as failure and does not use the row. Capture SQLCODE, SQLSTATE and the warning flags before a new SQL call, then compare the actual SQLCA details and host types with the relevant Db2 warning."
+  },
+  {
+    "id": "E14",
+    "title": "Decide whether to use a partial batch report",
+    "task": "A run produced three of four expected detail rows, later printed SQL-ERROR and ended without an END marker. Describe the next safe verification and the input identities to preserve.",
+    "self_check": "Keep the partial output with its run ID for diagnosis and require a clean repeat for comparison. Inspect the first failing SQL operation, source version, schema, package, plan, and stable fixture IDs. Rerun with distinct output and verify four detail rows, one NULL and the END marker."
+  }
+]

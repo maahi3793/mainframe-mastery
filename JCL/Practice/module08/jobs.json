@@ -1,0 +1,162 @@
+{
+  "jobs": [
+    {
+      "id": "J08P01",
+      "filename": "J08P01_PASS.jcl",
+      "member": "J08P01",
+      "title": "Pass a temporary file by name",
+      "purpose": "Create a sequential FB80 data set, pass it under its temporary name, gate the read on the producer's return code and request cleanup after receipt.",
+      "expected": "After an accepted target run with both utility copies successful, SHOW SYSUT2 contains three visible rows in original order. Each disk payload record is 80 bytes. The supplied comparison file presents visible text without padding.",
+      "explanations": [
+        {"line":1,"text":"Start job J08PASS with the literal ACCT accounting placeholder and a label. The comma continues the JOB parameters."},
+        {"line":2,"text":"Request job-control and allocation message detail with MSGLEVEL=(1,1)."},
+        {"line":3,"text":"Identify the site-specific JOB and disk settings to check before submission."},
+        {"line":4,"text":"Invoke IEBGENER in MAKE to copy the in-stream payload to a new disk data set."},
+        {"line":5,"text":"Send MAKE's utility diagnostics to spool in the job message class."},
+        {"line":6,"text":"Start MAKE's in-stream SYSUT1, the source for its copy."},
+        {"line":7,"text":"Supply the first payload record with handoff identifier 01."},
+        {"line":8,"text":"Supply the second payload record, which identifies the intended readback."},
+        {"line":9,"text":"Supply the third payload record. Its text identifies the final fixture row."},
+        {"line":10,"text":"End the in-stream data. The delimiter is outside the copied payload."},
+        {"line":11,"text":"Allocate new temporary &&M08PASS as the output and pass it to a later step in this job."},
+        {"line":12,"text":"Continue the output DD with a site disk-unit request and one primary plus one secondary track quantity."},
+        {"line":13,"text":"Complete the output DD with physical-sequential FB80 attributes. An 800-byte full block can hold ten 80-byte records."},
+        {"line":14,"text":"Supply an empty control file for MAKE's unedited copy."},
+        {"line":15,"text":"Open GOODMAKE, the branch requiring MAKE to have returned zero before SHOW can run."},
+        {"line":16,"text":"Invoke IEBGENER again in SHOW to read the passed data set."},
+        {"line":17,"text":"Supply SHOW's own diagnostic DD and route its messages to spool."},
+        {"line":18,"text":"Receive &&M08PASS by name as an existing input and request deletion at final use. The input obtains its recorded attributes."},
+        {"line":19,"text":"Send SHOW's copied payload to spool on SYSUT2."},
+        {"line":20,"text":"Supply no editing controls for SHOW's copy."},
+        {"line":21,"text":"Close the GOODMAKE conditional branch."},
+        {"line":22,"text":"End the job with a null JCL statement."}
+      ],
+      "output_file": "expected-pass-text.txt",
+      "preparation": [
+        "Use an authorized z/OS training system. The supplied comparison is source-derived.",
+        "Set site JOB fields in place of the ACCT placeholder and confirm MSGCLASS=H and the requested SYSDA disk unit.",
+        "Transfer the member as text with correct translation and record boundaries. Keep source at most 71 columns, with neither tabs nor BOM."
+      ],
+      "observations": [
+        "Locate the producer outcome, the consumer outcome and the allocation and cleanup messages when available.",
+        "Compare SHOW SYSUT2 with the expected three visible rows. Use SYSPRINT for utility messages. The show step supplies the readback while the temporary file is still in the job."
+      ]
+    },
+    {
+      "id": "J08P02",
+      "filename": "J08P02_CONCAT.jcl",
+      "member": "J08P02",
+      "title": "Read two inputs as one ordered stream",
+      "purpose": "Create two compatible temporary FB80 files, then present them through a named and an adjacent unnamed DD under the consumer's single input name.",
+      "expected": "After an accepted target run with HEAD, BODY and SHOW successful, SHOW SYSUT2 holds both packet rows followed by the detail rows 002, 001 and 003. The five-row oracle preserves the detail rows in their supplied order.",
+      "explanations": [
+        {"line":1,"text":"Start J08CONC with the literal ACCT placeholder and a descriptive label. The comma continues the JOB statement."},
+        {"line":2,"text":"Complete the JOB statement with expanded message detail."},
+        {"line":3,"text":"Call out the site-dependent JOB fields and disk-unit setting."},
+        {"line":4,"text":"Run IEBGENER as HEAD to create the first source component."},
+        {"line":5,"text":"Send HEAD's messages to spool through its SYSPRINT DD."},
+        {"line":6,"text":"Open HEAD's in-stream data on SYSUT1."},
+        {"line":7,"text":"Supply the header's first record, which identifies the source component."},
+        {"line":8,"text":"Supply the header's second record, which carries the training run label."},
+        {"line":9,"text":"Close the in-stream data after the two header records."},
+        {"line":10,"text":"Create &&M08HEAD as a temporary output and pass it to a later receiving step."},
+        {"line":11,"text":"Request a site disk unit and small track allocation for &&M08HEAD."},
+        {"line":12,"text":"Declare PS/FB with LRECL=80 and BLKSIZE=800 for the header output."},
+        {"line":13,"text":"Let HEAD copy its input without editing controls."},
+        {"line":14,"text":"Run IEBGENER as BODY to create a second, distinct source component."},
+        {"line":15,"text":"Send BODY's utility messages to its own SYSPRINT output."},
+        {"line":16,"text":"Start BODY's in-stream SYSUT1 for three details."},
+        {"line":17,"text":"Supply the first detail record, with identifier 002."},
+        {"line":18,"text":"Supply detail 001 after detail 002 so a sort would be visible in the comparison."},
+        {"line":19,"text":"Supply detail 003 as the final row in the second component."},
+        {"line":20,"text":"End the in-stream data after the third detail record."},
+        {"line":21,"text":"Create distinct temporary &&M08BODY and pass it for later receipt."},
+        {"line":22,"text":"Provide the same disk-unit and small track request for the body output."},
+        {"line":23,"text":"Give the body the same PS/FB80 and block-size contract as the header."},
+        {"line":24,"text":"Specify an unedited copy in BODY with no control records."},
+        {"line":25,"text":"Open JOINOK, the branch requiring zero return codes from both HEAD and BODY."},
+        {"line":26,"text":"Use IEBGENER as SHOW to read the logical stream through its SYSUT1."},
+        {"line":27,"text":"Provide SHOW's diagnostic destination on SYSPRINT."},
+        {"line":28,"text":"Name the input group SYSUT1 and receive &&M08HEAD as its first component. Request deletion at its final use."},
+        {"line":29,"text":"Leave the DD name blank to attach &&M08BODY as the second component. This separate DD receives its own existing temporary file and requests deletion."},
+        {"line":30,"text":"Write the combined record stream to one SYSUT2 spool data set."},
+        {"line":31,"text":"Supply no editing controls, preserving the input order and record content."},
+        {"line":32,"text":"Close the branch that gates the consumer on both producers."},
+        {"line":33,"text":"End the job with the null statement."}
+      ],
+      "output_file": "expected-concat-text.txt",
+      "preparation": [
+        "Use an authorized z/OS training system and site-approved JOB fields and SYSDA equivalent.",
+        "Keep the unnamed second DD immediately after the named SYSUT1, including the DD operation.",
+        "Transfer text with correct host translation and record boundaries. Keep both temporary components PS, FB, LRECL=80 and BLKSIZE=800 for the base run."
+      ],
+      "observations": [
+        "Compare one logical output to the ordered five-row oracle and record which DD supplied each part.",
+        "Capture HEAD, BODY and SHOW outcomes and any available allocation or cleanup messages. If SHOW is bypassed, record the skip and the absence of that step's SYSUT2."
+      ]
+    },
+    {
+      "id": "J08C01",
+      "filename": "J08C01_BANKSTAGE.jcl",
+      "member": "J08C01",
+      "title": "Prepare, stage and review a bank handoff manifest",
+      "purpose": "Practice a three-step guarded chain using real temporary files, a DSN backward reference for each receipt and a DCB backward reference for a distinct staged output.",
+      "expected": "After an accepted target run with all three utility copies successful, REVIEW SYSUT2 displays six planning rows in their original order. The RC 4 sentence describes the COBOL Module 15 fixture's application policy. The running programs here are IEBGENER invocations.",
+      "explanations": [
+        {"line":1,"text":"Start J08BANK with the ACCT placeholder and an exercise label. The comma continues the JOB statement."},
+        {"line":2,"text":"Request job-control and allocation message detail."},
+        {"line":3,"text":"Remind the submitter to use the training site's JOB and disk-unit settings."},
+        {"line":4,"text":"Describe the payload as planning records for the later Module 17 handoff."},
+        {"line":5,"text":"Start PREP with IEBGENER to copy the source manifest to a disk work file."},
+        {"line":6,"text":"Send PREP's utility output to its own SYSPRINT spool destination."},
+        {"line":7,"text":"Open the in-stream manifest on PREP's SYSUT1."},
+        {"line":8,"text":"Write the manifest title as the first copied record."},
+        {"line":9,"text":"Document the existing banking training fixture counts as manifest text."},
+        {"line":10,"text":"Record the byte lengths expected for the intended single-byte target display input contracts."},
+        {"line":11,"text":"List evidence needed by the planned bank chain, including the distinct proposal."},
+        {"line":12,"text":"Document the banking application's code-4 held-proposal rule. This payload row is separate from the utility's actual return code."},
+        {"line":13,"text":"Document reconciliation and approval as prerequisites to planned downstream release."},
+        {"line":14,"text":"Terminate the SYSUT1 in-stream data after six records."},
+        {"line":15,"text":"Allocate temporary &&BANKCTL as PREP's new output and pass it for later receipt."},
+        {"line":16,"text":"Request the site disk unit and a small track allocation for that output."},
+        {"line":17,"text":"Set the explicit PS/FB80 attributes with 800-byte blocking that will serve as the DCB reference source."},
+        {"line":18,"text":"Supply no editing controls for PREP's sequential copy."},
+        {"line":19,"text":"Open GOODPREP so the dependent work is eligible when PREP returns zero."},
+        {"line":20,"text":"Start a fresh IEBGENER invocation in STAGE to copy the manifest to a distinct staging resource."},
+        {"line":21,"text":"Write STAGE's messages on its own SYSPRINT DD."},
+        {"line":22,"text":"Copy the data set identity from PREP.SYSUT2 to receive &&BANKCTL. STAGE requests deletion at its final use."},
+        {"line":23,"text":"Name a different new temporary output, &&BANKREV. Pass it so a later REVIEW can receive the staged manifest."},
+        {"line":24,"text":"Supply the new output's own unit and space request."},
+        {"line":25,"text":"Copy the explicitly coded DCB attributes from PREP.SYSUT2 for the new staged output. IEBGENER writes the records through this output DD."},
+        {"line":26,"text":"Use no editing controls for STAGE's copy."},
+        {"line":27,"text":"Open nested GOODCOPY so REVIEW is eligible after STAGE returns zero inside GOODPREP."},
+        {"line":28,"text":"Start REVIEW with IEBGENER to produce a visible readback of the staged copy."},
+        {"line":29,"text":"Send REVIEW's diagnostic messages to its own SYSPRINT destination."},
+        {"line":30,"text":"Receive &&BANKREV by referencing STAGE.SYSUT2 for its data set identity. Request deletion when REVIEW completes its final use."},
+        {"line":31,"text":"Write REVIEW's manifest rows to spool through SYSUT2 for inspection."},
+        {"line":32,"text":"Supply no editing controls for the manifest readback."},
+        {"line":33,"text":"Close the inner branch testing STAGE's return code."},
+        {"line":34,"text":"Close the outer branch testing PREP's return code."},
+        {"line":35,"text":"End the job with a null JCL statement."}
+      ],
+      "output_file": "expected-bankstage-text.txt",
+      "preparation": [
+        "Use an authorized z/OS training system. Replace the literal ACCT value and apply the approved JOB and disk-unit settings.",
+        "Keep PREP's DCB explicit because STAGE references those parameters. Keep the two output DSNs distinct and temporary.",
+        "Transfer the job as text and confirm its record boundaries, nested IF blocks and backward-reference spelling."
+      ],
+      "observations": [
+        "Label PREP's and STAGE's allocations separately and record the three observed outcomes and final six visible rows.",
+        "Treat the fixture counts and code-4 sentence as printed plan text. The job invokes three utility copies and supplies only the manifest records as input."
+      ]
+    }
+  ],
+  "sources": [
+    {"title":"IBM — Passing a data set","url":"https://www.ibm.com/docs/SSLTBW_3.2.0/pdf/ieab500_v3r2.pdf#page=195","context":"Receiving a temporary handoff and handling the final disposition."},
+    {"title":"IBM — Concatenating data sets","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=jcl-concatenating-data-sets","context":"DD order and record compatibility."},
+    {"title":"IBM — IEBGENER SYSUT1 DD statement","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=statements-sysut1-dd-statement","context":"The utility's specific sequential concatenation restrictions."},
+    {"title":"IBM — Data set name copied from earlier DD statement","url":"https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=215","context":"The DSNAME cross-step reference."},
+    {"title":"IBM — DCB subparameter definition","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=dp-subparameter-definition-1","context":"The DCB cross-step reference and its restrictions."},
+    {"title":"IBM — Using IF/THEN/ELSE/ENDIF","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=steps-using-ifthenelseendif-statement-construct","context":"Gating the consumer steps on producer outcomes."}
+  ]
+}

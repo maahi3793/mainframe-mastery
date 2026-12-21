@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Module 02 — Program Structure & Coding Sheet · Mainframe Mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css">
+<style>
+  /* Module 2-specific: coding sheet visualization */
+  .coding-sheet {
+    background: #0d0220;
+    border: 1px solid rgba(255, 170, 0, 0.4);
+    border-radius: 12px;
+    padding: 1.25rem;
+    margin: 1.5rem 0;
+    overflow-x: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+  }
+  .col-ruler {
+    display: flex;
+    color: #6b6b8a;
+    border-bottom: 1px dashed rgba(255,255,255,0.15);
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+    white-space: pre;
+  }
+  .sheet-row {
+    display: flex;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    white-space: pre;
+  }
+  .sheet-row:hover { background: rgba(0, 212, 255, 0.05); }
+  .col-zone {
+    padding: 2px 0;
+    flex-shrink: 0;
+  }
+  .zone-seq    { color: #7928ca; }     /* 1-6  Sequence */
+  .zone-ind    { color: #ff5f56; font-weight: 700; }   /* 7    Indicator */
+  .zone-a      { color: #ffaa00; }     /* 8-11 Area A */
+  .zone-b      { color: #00d4ff; }     /* 12-72 Area B */
+  .zone-id     { color: #6b6b8a; }     /* 73-80 Identification */
+  .zone-label {
+    display: flex;
+    color: #7fffd4;
+    font-size: 0.72rem;
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+    border-bottom: 1px solid rgba(127, 255, 212, 0.2);
+    padding-bottom: 4px;
+    white-space: pre;
+  }
+
+  /* Highlight box for character set */
+  .charset-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 0.75rem;
+    margin: 1rem 0;
+  }
+  .charset-cell {
+    background: rgba(0, 212, 255, 0.08);
+    border: 1px solid rgba(0, 212, 255, 0.25);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .charset-cell strong { color: #00d4ff; display: block; margin-bottom: 0.25rem; }
+  .charset-cell .chars {
+    color: #ffaa00;
+    word-break: break-all;
+  }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<nav class="top-nav">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">⚡ Mainframe Mastery</a>
+    <div class="nav-links">
+      <a href="../index.html">Home</a>
+      <a href="module-01-intro.html">M01</a>
+      <a href="module-02-structure.html">M02</a>
+      <a href="../index.html#roadmap">All Modules</a>
+      <a href="../interview-prep/questions.html">Interview Prep</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+
+<header class="hero">
+  <div class="badge">📐 Module 02 of 15</div>
+  <h1 class="main-title">Program Structure<br>& Coding Sheet</h1>
+  <p class="subtitle">The skeleton every COBOL program shares, and the column rules that have governed mainframe code for 65 years. Master this and you'll read any COBOL program at a glance.</p>
+</header>
+
+<!-- ============= 1. COBOL FIRST PROGRAM (revisited) ============= -->
+<section class="reveal" id="first-program">
+  <span class="section-tag">// 1. COBOL FIRST PROGRAM</span>
+  <h2>The <span class="highlight">Anatomy</span> of a Program</h2>
+
+  <p>In Module 1, you saw <code class="inline">M01P01_HELLO</code>. Now we dissect every single piece. Every COBOL program — whether a Hello World or a 50,000-line bank settlement system — follows the same skeleton:</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">📐 THE UNIVERSAL COBOL SKELETON</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- Comments use *&gt; (modern) or * in col 7 (legacy) ---</span>
+       <span class="kw">IDENTIFICATION DIVISION</span>.    <span class="com">*&gt; ← MANDATORY. Names the program.</span>
+       <span class="kw">PROGRAM-ID</span>. MYPROG.
+
+       <span class="kw">ENVIRONMENT DIVISION</span>.       <span class="com">*&gt; ← Optional. OS/file mappings.</span>
+       <span class="kw">CONFIGURATION SECTION</span>.
+       <span class="kw">INPUT-OUTPUT SECTION</span>.
+       <span class="kw">FILE-CONTROL</span>.
+      <span class="com">*&gt;     SELECT/ASSIGN file definitions go here</span>
+
+       <span class="kw">DATA DIVISION</span>.              <span class="com">*&gt; ← Optional. All data declarations.</span>
+       <span class="kw">FILE SECTION</span>.
+      <span class="com">*&gt;     FD entries describing files</span>
+       <span class="kw">WORKING-STORAGE SECTION</span>.
+      <span class="com">*&gt;     Variables, work areas, constants</span>
+       <span class="kw">LINKAGE SECTION</span>.
+      <span class="com">*&gt;     Parameters from calling programs</span>
+
+       <span class="kw">PROCEDURE DIVISION</span>.         <span class="com">*&gt; ← MANDATORY. The actual logic.</span>
+       <span class="var">0000-MAIN</span>.
+           <span class="kw">DISPLAY</span> <span class="str">"Hello"</span>
+           <span class="kw">GOBACK</span>.
+       <span class="kw">END PROGRAM</span> MYPROG.</pre>
+  </div>
+
+  <div class="callout info">
+    <strong>Interview gold:</strong> Only <em>two</em> divisions are mandatory in standard COBOL — <code class="inline">IDENTIFICATION DIVISION</code> (with at least <code class="inline">PROGRAM-ID</code>) and <code class="inline">PROCEDURE DIVISION</code>. The other two are optional. Many candidates wrongly say all four are required.
+  </div>
+
+  <h3>🧱 Structural Hierarchy (memorize cold)</h3>
+
+  <div class="card-grid">
+    <div class="card bouncy" style="--accent: #ff0080;">
+      <div class="card-icon">🏛️</div>
+      <h4>DIVISION</h4>
+      <p>Top-level block. 4 of them: Identification, Environment, Data, Procedure. Each ends with a period after the keyword.</p>
+    </div>
+    <div class="card bouncy" style="--accent: #00d4ff;">
+      <div class="card-icon">📚</div>
+      <h4>SECTION</h4>
+      <p>Named subdivision of a division. E.g., <code class="inline">CONFIGURATION SECTION</code>, <code class="inline">WORKING-STORAGE SECTION</code>.</p>
+    </div>
+    <div class="card bouncy" style="--accent: #ffaa00;">
+      <div class="card-icon">📄</div>
+      <h4>PARAGRAPH</h4>
+      <p>Named group inside a section/division. In Procedure Division, this is your "function" — what <code class="inline">PERFORM</code> targets.</p>
+    </div>
+    <div class="card bouncy" style="--accent: #7928ca;">
+      <div class="card-icon">📝</div>
+      <h4>SENTENCE / STATEMENT</h4>
+      <p>A statement is one verb-instruction. A sentence is one or more statements ending with a period.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 2. COBOL CODING SHEET / REFERENCE FORMAT ============= -->
+<section class="reveal" id="coding-sheet">
+  <span class="section-tag">// 2. CODING SHEET & REFERENCE FORMAT</span>
+  <h2>The <span class="highlight">Column Rules</span></h2>
+
+  <p>This is the single most important visual concept in COBOL — and the one most beginners (and rusty veterans) get wrong. Every line of fixed-format COBOL code is divided into <strong>5 zones</strong> based on column positions. Get a column wrong by one space, and your program won't compile.</p>
+
+  <h3>🎨 The Coding Sheet Visualized</h3>
+
+  <div class="coding-sheet">
+    <div class="zone-label">  COL: 1-----6  7  8---11  12----------------------------------------------72  73----80</div>
+    <div class="col-ruler">  COL: 123456 7 89012 3456789012345678901234567890123456789012345678901234 56789012</div>
+    <div class="sheet-row">
+      <span class="col-zone zone-seq">000100</span>
+      <span class="col-zone zone-ind"> </span>
+      <span class="col-zone zone-a"> IDEN</span>
+      <span class="col-zone zone-b">TIFICATION DIVISION.                                       </span>
+      <span class="col-zone zone-id">PAYROL01</span>
+    </div>
+    <div class="sheet-row">
+      <span class="col-zone zone-seq">000200</span>
+      <span class="col-zone zone-ind">*</span>
+      <span class="col-zone zone-b">  This is a comment line (asterisk in column 7)             </span>
+      <span class="col-zone zone-id">PAYROL01</span>
+    </div>
+    <div class="sheet-row">
+      <span class="col-zone zone-seq">000300</span>
+      <span class="col-zone zone-ind"> </span>
+      <span class="col-zone zone-a"> PROG</span>
+      <span class="col-zone zone-b">RAM-ID. PAYROLL01.                                          </span>
+      <span class="col-zone zone-id">PAYROL01</span>
+    </div>
+    <div class="sheet-row">
+      <span class="col-zone zone-seq">000400</span>
+      <span class="col-zone zone-ind"> </span>
+      <span class="col-zone zone-a"> DATA</span>
+      <span class="col-zone zone-b"> DIVISION.                                                  </span>
+      <span class="col-zone zone-id">PAYROL01</span>
+    </div>
+    <div class="sheet-row">
+      <span class="col-zone zone-seq">000500</span>
+      <span class="col-zone zone-ind"> </span>
+      <span class="col-zone zone-a"> WORK</span>
+      <span class="col-zone zone-b">ING-STORAGE SECTION.                                        </span>
+      <span class="col-zone zone-id">PAYROL01</span>
+    </div>
+    <div class="sheet-row">
+      <span class="col-zone zone-seq">000600</span>
+      <span class="col-zone zone-ind"> </span>
+      <span class="col-zone zone-a"> 01 </span>
+      <span class="col-zone zone-b"> WS-EMP-NAME    PIC X(20) VALUE "GRACE HOPPER".              </span>
+      <span class="col-zone zone-id">PAYROL01</span>
+    </div>
+    <div class="sheet-row">
+      <span class="col-zone zone-seq">000700</span>
+      <span class="col-zone zone-ind">-</span>
+      <span class="col-zone zone-b">    "CONTINUATION OF PREVIOUS LINE"                         </span>
+      <span class="col-zone zone-id">PAYROL01</span>
+    </div>
+  </div>
+
+  <h3>📏 The 5 Column Zones Explained</h3>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Columns</th><th>Zone</th><th>Purpose</th><th>What to Know</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1-6</strong></td>
+          <td><span style="color:#7928ca">Sequence Number</span></td>
+          <td>Page/line numbering</td>
+          <td>Historically used for punched cards. Today: ignored by compiler. Most shops leave it blank or use it for line numbers.</td>
+        </tr>
+        <tr>
+          <td><strong>7</strong></td>
+          <td><span style="color:#ff5f56">Indicator</span></td>
+          <td>Special markers</td>
+          <td>Single character. <code>*</code> = comment, <code>/</code> = page break, <code>-</code> = continuation, <code>D</code> = debug-only line. Blank = normal code.</td>
+        </tr>
+        <tr>
+          <td><strong>8-11</strong></td>
+          <td><span style="color:#ffaa00">Area A</span></td>
+          <td>Major structural items</td>
+          <td>Division headers, section headers, paragraph names, level numbers <code>01</code> and <code>77</code>, <code>FD</code>/<code>SD</code> entries.</td>
+        </tr>
+        <tr>
+          <td><strong>12-72</strong></td>
+          <td><span style="color:#00d4ff">Area B</span></td>
+          <td>Statements & subordinate items</td>
+          <td>All Procedure Division statements, level numbers 02-49, 66, 88, clauses, continuations.</td>
+        </tr>
+        <tr>
+          <td><strong>73-80</strong></td>
+          <td><span style="color:#6b6b8a">Identification</span></td>
+          <td>Program identifier</td>
+          <td>Historically used for sorting punched-card decks. Today: ignored. Often left blank.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>🎯 Area A vs Area B — The #1 Interview Trap</h3>
+
+  <p>Knowing what goes in Area A vs Area B is fundamental and gets asked constantly:</p>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>📍 Goes in Area A (cols 8-11)</h4>
+      <ul style="margin-top:0.5rem">
+        <li>Division headers (<code class="inline">DATA DIVISION.</code>)</li>
+        <li>Section headers (<code class="inline">WORKING-STORAGE SECTION.</code>)</li>
+        <li>Paragraph names (<code class="inline">0000-MAIN.</code>)</li>
+        <li>Level numbers <strong>01</strong> and <strong>77</strong></li>
+        <li><code class="inline">FD</code> and <code class="inline">SD</code> file descriptors</li>
+        <li>The keywords <code class="inline">DECLARATIVES</code> and <code class="inline">END DECLARATIVES</code></li>
+      </ul>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>📍 Goes in Area B (cols 12-72)</h4>
+      <ul style="margin-top:0.5rem">
+        <li>All Procedure Division statements</li>
+        <li>Level numbers <strong>02 through 49</strong></li>
+        <li>Level numbers <strong>66</strong> and <strong>88</strong></li>
+        <li><code class="inline">VALUE</code>, <code class="inline">PIC</code>, <code class="inline">USAGE</code>, and other clauses</li>
+        <li>Continuation of statements</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>📜 Free Format vs Fixed Format</h3>
+
+  <p>COBOL 2002 introduced <strong>free format</strong> — code can start anywhere, no column rules. Most modern shops still use fixed format because:</p>
+
+  <ul>
+    <li><strong>Legacy code consistency</strong> — millions of lines of fixed-format code already exist</li>
+    <li><strong>Tooling</strong> — older compilers and editors expect fixed format</li>
+    <li><strong>Standards</strong> — most enterprise shops still mandate fixed format in coding standards</li>
+  </ul>
+
+  <p>To enable free format on Enterprise COBOL: <code class="inline">SOURCE FORMAT IS FREE</code> directive. On GnuCOBOL: <code class="inline">cobc -free</code> flag.</p>
+
+  <div class="callout warn">
+    <strong>Real-world hard lesson:</strong> Even though the compiler ignores columns 73-80, NEVER put real code there in fixed format. Some compilers truncate at column 72 silently. Long string literals must be split with continuation lines (column 7 = <code class="inline">-</code>). This is why our M01C01_HISTORY program from Module 1 used shorter literals.
+  </div>
+</section>
+
+<!-- ============= 3. CHARACTER SET ============= -->
+<section class="reveal" id="character-set">
+  <span class="section-tag">// 3. COBOL CHARACTER SET</span>
+  <h2>The <span class="highlight">Allowed</span> Characters</h2>
+
+  <p>COBOL recognizes a specific set of characters. Knowing these categories helps when interviewers ask about valid identifiers, special characters in literals, or why something fails to compile.</p>
+
+  <div class="charset-grid">
+    <div class="charset-cell">
+      <strong>Letters (52)</strong>
+      <span class="chars">A-Z, a-z</span>
+    </div>
+    <div class="charset-cell">
+      <strong>Digits (10)</strong>
+      <span class="chars">0-9</span>
+    </div>
+    <div class="charset-cell">
+      <strong>Space</strong>
+      <span class="chars">(blank)</span>
+    </div>
+    <div class="charset-cell">
+      <strong>Arithmetic Operators</strong>
+      <span class="chars">+ &nbsp; - &nbsp; * &nbsp; / &nbsp; **</span>
+    </div>
+    <div class="charset-cell">
+      <strong>Relational Operators</strong>
+      <span class="chars">&gt; &nbsp; &lt; &nbsp; = &nbsp; &gt;= &nbsp; &lt;=</span>
+    </div>
+    <div class="charset-cell">
+      <strong>Punctuation</strong>
+      <span class="chars">. &nbsp; , &nbsp; ; &nbsp; : &nbsp; ( &nbsp; ) &nbsp; " &nbsp; '</span>
+    </div>
+    <div class="charset-cell">
+      <strong>Special</strong>
+      <span class="chars">$ &nbsp; # &nbsp; @ &nbsp; _ &nbsp; -</span>
+    </div>
+    <div class="charset-cell">
+      <strong>Floating Comment</strong>
+      <span class="chars">*&gt;</span>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <strong>Important nuance:</strong> Hyphen (<code class="inline">-</code>) is allowed in user-defined names (<code class="inline">WS-EMP-NAME</code>) but NOT underscore (<code class="inline">_</code>) in standard COBOL. IBM Enterprise COBOL allows <code class="inline">_</code> as an extension. Stick with hyphens for portability.
+  </div>
+</section>
+
+<!-- ============= 4. RESERVED WORDS ============= -->
+<section class="reveal" id="reserved-words">
+  <span class="section-tag">// 4. RESERVED WORDS</span>
+  <h2>The <span class="highlight">600+</span> Reserved Words</h2>
+
+  <p>COBOL has a massive reserved-word list — over 600 words have special meaning. You can't use any of them as variable or paragraph names. Categories:</p>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>🔑 Keywords</h4>
+      <p>Required syntax words. Examples: <code class="inline">IF</code>, <code class="inline">PERFORM</code>, <code class="inline">MOVE</code>, <code class="inline">DIVISION</code>, <code class="inline">SECTION</code>.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>⚙️ Optional Words</h4>
+      <p>Words that improve readability but can be omitted. Examples: <code class="inline">IS</code>, <code class="inline">THE</code>, <code class="inline">THEN</code>.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>🔣 Special Registers</h4>
+      <p>Compiler-provided variables. Examples: <code class="inline">RETURN-CODE</code>, <code class="inline">SORT-RETURN</code>, <code class="inline">TALLY</code>, <code class="inline">WHEN-COMPILED</code>.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>📛 Figurative Constants</h4>
+      <p>Built-in constant names. Covered in detail below.</p>
+    </div>
+  </div>
+
+  <h3>⚠️ Common Reserved Words That Trip People Up</h3>
+
+  <p>These look innocent but ARE reserved — junior devs accidentally use them as variable names:</p>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Reserved Word</th><th>Why It's Reserved</th><th>Bad Variable Idea</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>COUNT</code></td><td>SEARCH/STRING/INSPECT verb</td><td><code>COUNT PIC 9(5)</code> ❌</td></tr>
+        <tr><td><code>DATE</code></td><td>Special register / function</td><td><code>DATE PIC 9(8)</code> ❌</td></tr>
+        <tr><td><code>STATUS</code></td><td>FILE STATUS clause</td><td><code>STATUS PIC X</code> ❌</td></tr>
+        <tr><td><code>LENGTH</code></td><td>LENGTH OF function</td><td><code>LENGTH PIC 9(3)</code> ❌</td></tr>
+        <tr><td><code>SIZE</code></td><td>ON SIZE ERROR</td><td><code>SIZE PIC 9(5)</code> ❌</td></tr>
+        <tr><td><code>NAME</code></td><td>External-name reference</td><td><code>NAME PIC X(20)</code> ❌</td></tr>
+        <tr><td><code>VALUE</code></td><td>VALUE clause keyword</td><td><code>VALUE PIC 9(7)</code> ❌</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <strong>Senior best practice:</strong> Always prefix variable names with a section indicator: <code class="inline">WS-</code> for Working-Storage, <code class="inline">LK-</code> for Linkage, <code class="inline">FD-</code> for File. So <code class="inline">WS-COUNT</code>, <code class="inline">WS-DATE</code>, <code class="inline">WS-STATUS</code> all become legal AND self-documenting. Interviewers love this naming convention.
+  </div>
+</section>
+
+<!-- ============= 5. USER-DEFINED WORDS ============= -->
+<section class="reveal" id="user-defined-words">
+  <span class="section-tag">// 5. USER-DEFINED WORDS</span>
+  <h2>Naming <span class="highlight">Things</span></h2>
+
+  <p>User-defined words are names you create. They must follow strict rules:</p>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Rule</th><th>Detail</th><th>Examples</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Length</strong></td>
+          <td>1 to 30 characters</td>
+          <td>✅ <code>WS-EMP-ID</code> &nbsp; ❌ <code>WS-VERY-LONG-EMPLOYEE-IDENTIFIER-NAME</code> (31 chars)</td>
+        </tr>
+        <tr>
+          <td><strong>Allowed characters</strong></td>
+          <td>Letters (A-Z, a-z), digits (0-9), hyphen (-)</td>
+          <td>✅ <code>WS-COUNT-1</code> &nbsp; ❌ <code>WS_COUNT</code> (underscore)</td>
+        </tr>
+        <tr>
+          <td><strong>Cannot start with hyphen</strong></td>
+          <td>Hyphen only in middle/end</td>
+          <td>✅ <code>WS-NAME</code> &nbsp; ❌ <code>-NAME</code></td>
+        </tr>
+        <tr>
+          <td><strong>Cannot end with hyphen</strong></td>
+          <td>No trailing hyphen</td>
+          <td>✅ <code>WS-NAME</code> &nbsp; ❌ <code>WS-NAME-</code></td>
+        </tr>
+        <tr>
+          <td><strong>At least one letter</strong></td>
+          <td>Cannot be all digits</td>
+          <td>✅ <code>WS-1</code> &nbsp; ❌ <code>123</code></td>
+        </tr>
+        <tr>
+          <td><strong>Cannot be reserved word</strong></td>
+          <td>Cannot match any of the 600+ reserved words</td>
+          <td>✅ <code>WS-DATE</code> &nbsp; ❌ <code>DATE</code></td>
+        </tr>
+        <tr>
+          <td><strong>Case insensitive</strong></td>
+          <td>COBOL doesn't care about case (but uppercase is convention)</td>
+          <td><code>WS-NAME</code> = <code>ws-name</code> = <code>Ws-Name</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>🏷️ Senior Naming Conventions</h3>
+
+  <p>You'll be judged on naming. Adopt these conventions:</p>
+
+  <ul>
+    <li><strong>Prefixes by section:</strong> <code class="inline">WS-</code> (Working-Storage), <code class="inline">LK-</code> (Linkage), <code class="inline">FD-</code> or <code class="inline">FILE-</code> (File records)</li>
+    <li><strong>Numeric paragraph names:</strong> <code class="inline">0000-MAIN-PROCESS</code>, <code class="inline">1000-INITIALIZE</code>, <code class="inline">2000-PROCESS-DATA</code>. Numbers indicate execution order.</li>
+    <li><strong>Constants in caps with prefix:</strong> <code class="inline">WS-MAX-RECORDS</code>, <code class="inline">WS-CONST-PI</code></li>
+    <li><strong>Boolean/condition names:</strong> Start with <code class="inline">VALID-</code>, <code class="inline">IS-</code>, or end with <code class="inline">-FLAG</code>: <code class="inline">VALID-CUSTOMER</code>, <code class="inline">END-OF-FILE</code></li>
+  </ul>
+</section>
+
+<!-- ============= 6. STRINGS, LITERALS & CONSTANTS ============= -->
+<section class="reveal" id="literals">
+  <span class="section-tag">// 6. STRINGS, LITERALS & CONSTANTS</span>
+  <h2>Hard-Coded <span class="highlight">Values</span></h2>
+
+  <p>A <strong>literal</strong> is a constant value written directly in code. Three types in COBOL:</p>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>📝 Alphanumeric Literal</h4>
+      <p>Any string in quotes. Up to 160 characters in standard COBOL (8191 in modern compilers).</p>
+      <div style="margin-top:0.5rem; font-family:'JetBrains Mono', monospace; font-size:0.85rem; color:#ffaa00;">
+        "Hello, World!"<br>
+        'Single quotes work too'<br>
+        "It's fine"
+      </div>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>🔢 Numeric Literal</h4>
+      <p>Numbers without quotes. 1-31 digits. Sign and decimal point allowed.</p>
+      <div style="margin-top:0.5rem; font-family:'JetBrains Mono', monospace; font-size:0.85rem; color:#ffaa00;">
+        123<br>
+        -456.78<br>
+        +999<br>
+        0.00001
+      </div>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>🌐 Boolean Literal</h4>
+      <p>COBOL 2002+. <code class="inline">B'1'</code> for true, <code class="inline">B'0'</code> for false. Rare in legacy code.</p>
+      <div style="margin-top:0.5rem; font-family:'JetBrains Mono', monospace; font-size:0.85rem; color:#ffaa00;">
+        B'1'<br>
+        B'10110'
+      </div>
+    </div>
+  </div>
+
+  <h3>🔤 Special Literal Types</h3>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Type</th><th>Syntax</th><th>Example</th><th>Use</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Alphanumeric</td>
+          <td><code>"text"</code> or <code>'text'</code></td>
+          <td><code>"PAYROLL"</code></td>
+          <td>Strings, names, messages</td>
+        </tr>
+        <tr>
+          <td>Numeric</td>
+          <td>digits, optional sign, optional decimal</td>
+          <td><code>-1234.56</code></td>
+          <td>Numbers, amounts</td>
+        </tr>
+        <tr>
+          <td>Hexadecimal</td>
+          <td><code>X"hh..."</code> or <code>X'hh...'</code></td>
+          <td><code>X"FF"</code></td>
+          <td>Binary patterns, EBCDIC values</td>
+        </tr>
+        <tr>
+          <td>National (Unicode)</td>
+          <td><code>N"text"</code></td>
+          <td><code>N"日本語"</code></td>
+          <td>Unicode/UTF-16 strings</td>
+        </tr>
+        <tr>
+          <td>National Hex</td>
+          <td><code>NX"hhhh..."</code></td>
+          <td><code>NX"4E2D"</code></td>
+          <td>Specific Unicode codepoints</td>
+        </tr>
+        <tr>
+          <td>Boolean</td>
+          <td><code>B"01..."</code></td>
+          <td><code>B"1010"</code></td>
+          <td>Bit patterns (rare)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============= 7. FIGURATIVE CONSTANTS ============= -->
+<section class="reveal" id="figurative-constants">
+  <span class="section-tag">// 7. FIGURATIVE CONSTANTS</span>
+  <h2>The Magic <span class="highlight">Built-Ins</span></h2>
+
+  <p>Figurative constants are <strong>reserved words that represent specific values</strong>. They're context-aware — meaning <code class="inline">SPACES</code> fills however many bytes are needed. Memorize all of these:</p>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Constant</th><th>Plural Form</th><th>Represents</th><th>Common Use</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>ZERO</code></td>
+          <td><code>ZEROS</code> / <code>ZEROES</code></td>
+          <td>One or more zeros (numeric or '0' in alpha)</td>
+          <td>Initialize counters, blank numeric fields</td>
+        </tr>
+        <tr>
+          <td><code>SPACE</code></td>
+          <td><code>SPACES</code></td>
+          <td>One or more space characters</td>
+          <td>Blank out alphanumeric fields, padding</td>
+        </tr>
+        <tr>
+          <td><code>HIGH-VALUE</code></td>
+          <td><code>HIGH-VALUES</code></td>
+          <td>Highest collating-sequence char (X'FF' in EBCDIC)</td>
+          <td>Sort sentinel — "greater than anything"</td>
+        </tr>
+        <tr>
+          <td><code>LOW-VALUE</code></td>
+          <td><code>LOW-VALUES</code></td>
+          <td>Lowest collating-sequence char (X'00' in EBCDIC)</td>
+          <td>Sort sentinel — "less than anything"</td>
+        </tr>
+        <tr>
+          <td><code>QUOTE</code></td>
+          <td><code>QUOTES</code></td>
+          <td>One or more quotation marks (")</td>
+          <td>Embedding quotes in strings</td>
+        </tr>
+        <tr>
+          <td><code>NULL</code></td>
+          <td><code>NULLS</code></td>
+          <td>Null pointer / address (COBOL 2002+)</td>
+          <td>Pointer initialization</td>
+        </tr>
+        <tr>
+          <td><code>ALL <em>literal</em></code></td>
+          <td>—</td>
+          <td>Literal repeated to fill field</td>
+          <td>Fill a field with a pattern</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>💡 Power Examples</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">FIGURATIVE CONSTANTS IN ACTION</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl">01</span>  <span class="var">WS-NAME</span>      <span class="kw">PIC</span> X(<span class="num">20</span>) <span class="kw">VALUE</span> <span class="kw">SPACES</span>.       <span class="com">*&gt; 20 spaces</span>
+<span class="lvl">01</span>  <span class="var">WS-COUNTER</span>   <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="kw">ZEROS</span>.        <span class="com">*&gt; 00000</span>
+<span class="lvl">01</span>  <span class="var">WS-DASHES</span>    <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="kw">ALL</span> <span class="str">"-"</span>.       <span class="com">*&gt; ----------</span>
+<span class="lvl">01</span>  <span class="var">WS-STARS</span>     <span class="kw">PIC</span> X(<span class="num">8</span>)  <span class="kw">VALUE</span> <span class="kw">ALL</span> <span class="str">"*"</span>.       <span class="com">*&gt; ********</span>
+<span class="lvl">01</span>  <span class="var">WS-MAX-KEY</span>   <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="kw">HIGH-VALUES</span>. <span class="com">*&gt; X'FFFF...'</span>
+<span class="lvl">01</span>  <span class="var">WS-PATTERN</span>   <span class="kw">PIC</span> X(<span class="num">12</span>) <span class="kw">VALUE</span> <span class="kw">ALL</span> <span class="str">"AB"</span>.      <span class="com">*&gt; ABABABABABAB</span></pre>
+  </div>
+
+  <div class="callout info">
+    <strong>Interview question alert:</strong> "What's the difference between <code class="inline">ZERO</code>, <code class="inline">ZEROS</code>, and <code class="inline">ZEROES</code>?" — <strong>None</strong>. They're all the same figurative constant. Singular vs plural forms exist purely for readability. Same for <code class="inline">SPACE</code>/<code class="inline">SPACES</code>, <code class="inline">HIGH-VALUE</code>/<code class="inline">HIGH-VALUES</code>, etc.
+  </div>
+
+  <div class="callout warn">
+    <strong>HIGH-VALUES gotcha:</strong> Storing <code class="inline">HIGH-VALUES</code> in a numeric field doesn't make it "the maximum number" — it stores X'FF' bytes which are not valid numbers. Trying to use that field arithmetically causes the dreaded <strong>S0C7 abend</strong> (data exception). HIGH-VALUES belong in alphanumeric fields used for comparison/sorting.
+  </div>
+</section>
+
+<!-- ============= 8. CONNECTIVES & SEPARATORS ============= -->
+<section class="reveal" id="connectives">
+  <span class="section-tag">// 8. CONNECTIVES & SEPARATORS</span>
+  <h2>The Glue: <span class="highlight">Connectives</span> & Separators</h2>
+
+  <h3>🔗 Connectives</h3>
+
+  <p>Connectives are words that join statements/clauses. Three types:</p>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Type</th><th>Words</th><th>Example</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Qualifier connectives</strong></td>
+          <td><code>OF</code>, <code>IN</code></td>
+          <td><code class="inline">MOVE EMP-NAME OF EMP-REC TO ...</code></td>
+        </tr>
+        <tr>
+          <td><strong>Series connectives</strong></td>
+          <td><code>,</code> (comma), <code>;</code> (semicolon)</td>
+          <td><code class="inline">ADD A, B, C TO TOTAL</code></td>
+        </tr>
+        <tr>
+          <td><strong>Logical connectives</strong></td>
+          <td><code>AND</code>, <code>OR</code>, <code>NOT</code></td>
+          <td><code class="inline">IF A = 1 AND B = 2</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>✂️ Separators</h3>
+
+  <p>Separators delimit elements within sentences. They are:</p>
+
+  <ul>
+    <li><strong>Space</strong> — the most common separator</li>
+    <li><strong>Comma (,)</strong> — between operands; followed by a space</li>
+    <li><strong>Semicolon (;)</strong> — between sentences (rarely used today)</li>
+    <li><strong>Period (.)</strong> — terminates a sentence; must be followed by space or end-of-line</li>
+    <li><strong>Parentheses ( )</strong> — group expressions, indicate subscripts</li>
+    <li><strong>Quotation mark (")</strong> — delimit alphanumeric literals</li>
+  </ul>
+
+  <div class="callout info">
+    <strong>Modern style:</strong> Avoid commas as series separators. <code class="inline">ADD A B C TO TOTAL</code> is cleaner than <code class="inline">ADD A, B, C TO TOTAL</code>. Compilers treat them identically — commas are decorative.
+  </div>
+</section>
+
+<!-- ============= 9. FLOATING COMMENT INDICATOR ============= -->
+<section class="reveal" id="floating-comment">
+  <span class="section-tag">// 9. FLOATING COMMENT INDICATOR</span>
+  <h2>The Modern <span class="highlight">*&gt;</span> Comment</h2>
+
+  <p>COBOL has had comments since 1959 — but the syntax was rigid: an asterisk in column 7 turned the entire line into a comment. COBOL 2002 introduced the <strong>floating comment indicator</strong> <code class="inline">*&gt;</code>, which can appear anywhere on a line and comments out everything to the end of that line.</p>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>🪦 Legacy Comment (col 7)</h4>
+      <div class="code-block" style="margin-top:0.5rem; padding:0.75rem 1rem;">
+<pre>      <span class="com">*  This whole line is a comment</span>
+       <span class="kw">DISPLAY</span> <span class="str">"Code"</span>.</pre>
+      </div>
+      <p style="margin-top:0.5rem; font-size:0.88rem">Asterisk MUST be in column 7. Whole line is comment. Rigid.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>✨ Modern Comment (<code>*&gt;</code>)</h4>
+      <div class="code-block" style="margin-top:0.5rem; padding:0.75rem 1rem;">
+<pre>      <span class="com">*&gt; This is a full-line comment</span>
+       <span class="kw">DISPLAY</span> <span class="str">"Code"</span>. <span class="com">*&gt; inline comment!</span></pre>
+      </div>
+      <p style="margin-top:0.5rem; font-size:0.88rem">Can appear anywhere. End-of-line comments. Modern. Use this.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Bonus comment indicators</strong> (column 7, fixed format):
+    <ul style="margin-top:0.5rem">
+      <li><code>*</code> — Comment line (legacy)</li>
+      <li><code>/</code> — Page eject in source listing + comment</li>
+      <li><code>D</code> — Debug-only line (executes only when WITH DEBUGGING MODE is active)</li>
+      <li><code>-</code> — Continuation of previous line</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============= 10. PROGRAMS ============= -->
+<section class="reveal" id="programs">
+  <span class="section-tag">// 10. PROGRAMS FOR THIS MODULE</span>
+  <h2>Three Programs to <span class="highlight">Lock It In</span></h2>
+
+  <div class="program-list">
+    <div class="prog">
+      <div class="prog-name">📘 M02P01_CODING.cbl</div>
+      <div class="prog-desc">Topic Program 1 — demonstrates coding sheet rules: Area A vs B, all comment styles, continuation lines.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">📗 M02P02_LITERALS.cbl</div>
+      <div class="prog-desc">Topic Program 2 — every literal type and figurative constant in action.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">🏆 M02C01_BANNER.cbl</div>
+      <div class="prog-desc">Cumulative — Combines Module 1 (history report) + Module 2 (advanced formatting using ALL figurative constants, all comment styles, proper Area A/B usage).</div>
+    </div>
+  </div>
+
+  <!-- ============= Program 1 ============= -->
+  <h3>📘 Program 1: M02P01_CODING.cbl</h3>
+  <p>Visually demonstrates Area A, Area B, and all comment styles. Notice the strict column alignment.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">📄 M02P01_CODING.cbl</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 02 - Program Structure & Coding Sheet</span>
+      <span class="com">*&gt; Program: M02P01_CODING</span>
+      <span class="com">*&gt; Topics : Area A vs B, comment styles, continuation,</span>
+      <span class="com">*&gt;          division/section/paragraph structure</span>
+      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*  Legacy-style comment: asterisk in column 7</span>
+       <span class="kw">IDENTIFICATION DIVISION</span>.       <span class="com">*&gt; division header in Area A</span>
+       <span class="kw">PROGRAM-ID</span>.    M02P01-CODING. <span class="com">*&gt; PROGRAM-ID also in Area A</span>
+       <span class="kw">AUTHOR</span>.        SENIOR-DEV.
+
+       <span class="kw">DATA DIVISION</span>.                  <span class="com">*&gt; Area A again</span>
+       <span class="kw">WORKING-STORAGE SECTION</span>.        <span class="com">*&gt; section header in Area A</span>
+
+      <span class="com">*&gt; ---- Level 01 = Area A; Levels 02-49 = Area B ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-MESSAGE</span>     <span class="kw">PIC</span> X(<span class="num">40</span>)
+                          <span class="kw">VALUE</span> <span class="str">"Coding sheet demo - watch the columns!"</span>.
+
+       <span class="lvl">01</span>  <span class="var">WS-EMPLOYEE</span>.                <span class="com">*&gt; group item, level 01 = Area A</span>
+           <span class="lvl">05</span>  <span class="var">WS-EMP-ID</span>     <span class="kw">PIC</span> 9(<span class="num">5</span>)   <span class="kw">VALUE</span> <span class="num">10001</span>.
+           <span class="lvl">05</span>  <span class="var">WS-EMP-NAME</span>   <span class="kw">PIC</span> X(<span class="num">20</span>)  <span class="kw">VALUE</span> <span class="str">"Grace Hopper"</span>.
+
+       <span class="kw">PROCEDURE DIVISION</span>.             <span class="com">*&gt; division header - Area A</span>
+
+      <span class="com">*&gt; ---- Paragraph names start in Area A ----</span>
+       <span class="var">0000-MAIN-PROCESS</span>.
+      <span class="com">*&gt; ---- Statements start in Area B (col 12+) ----</span>
+           <span class="kw">DISPLAY</span> <span class="str">"=== M02P01 Coding Sheet Demo ==="</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-MESSAGE</span>
+           <span class="kw">PERFORM</span> <span class="num">1000</span>-PRINT-EMPLOYEE
+           <span class="kw">GOBACK</span>.
+
+       <span class="num">1000</span>-PRINT-EMPLOYEE.               <span class="com">*&gt; Area A paragraph</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Employee ID: "</span>   <span class="var">WS-EMP-ID</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Employee Name: "</span> <span class="var">WS-EMP-NAME</span>.
+
+       <span class="kw">END PROGRAM</span> M02P01-CODING.</pre>
+  </div>
+
+  <!-- ============= Program 2 ============= -->
+  <h3>📗 Program 2: M02P02_LITERALS.cbl</h3>
+  <p>Showcases every literal type and figurative constant covered in this module.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">📄 M02P02_LITERALS.cbl</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 02 - Program Structure & Coding Sheet</span>
+      <span class="com">*&gt; Program: M02P02_LITERALS</span>
+      <span class="com">*&gt; Topics : Alphanumeric/numeric literals, figurative</span>
+      <span class="com">*&gt;          constants, ALL keyword, hex literals</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>.    M02P02-LITERALS.
+
+       <span class="kw">DATA DIVISION</span>.
+       <span class="kw">WORKING-STORAGE SECTION</span>.
+
+      <span class="com">*&gt; ---- ALPHANUMERIC LITERALS ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-DOUBLE-QUOTE</span> <span class="kw">PIC</span> X(<span class="num">15</span>) <span class="kw">VALUE</span> <span class="str">"double quotes"</span>.
+       <span class="lvl">01</span>  <span class="var">WS-SINGLE-QUOTE</span> <span class="kw">PIC</span> X(<span class="num">15</span>) <span class="kw">VALUE</span> <span class="str">'single quotes'</span>.
+       <span class="lvl">01</span>  <span class="var">WS-WITH-QUOTE</span>   <span class="kw">PIC</span> X(<span class="num">15</span>) <span class="kw">VALUE</span> <span class="str">"It's neat"</span>.
+
+      <span class="com">*&gt; ---- NUMERIC LITERALS ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-POSITIVE</span>     <span class="kw">PIC</span> 9(<span class="num">5</span>)   <span class="kw">VALUE</span> <span class="num">12345</span>.
+       <span class="lvl">01</span>  <span class="var">WS-SIGNED</span>       <span class="kw">PIC</span> S9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="num">-9999</span>.
+       <span class="lvl">01</span>  <span class="var">WS-DECIMAL</span>      <span class="kw">PIC</span> 9(<span class="num">3</span>)V99 <span class="kw">VALUE</span> <span class="num">123.45</span>.
+
+      <span class="com">*&gt; ---- HEXADECIMAL LITERAL ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-HEX</span>          <span class="kw">PIC</span> X(<span class="num">2</span>)   <span class="kw">VALUE</span> X<span class="str">"4142"</span>.
+
+      <span class="com">*&gt; ---- FIGURATIVE CONSTANTS - all of them ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-FIG-ZERO</span>      <span class="kw">PIC</span> 9(<span class="num">5</span>)  <span class="kw">VALUE</span> <span class="kw">ZERO</span>.
+       <span class="lvl">01</span>  <span class="var">WS-FIG-SPACE</span>     <span class="kw">PIC</span> X(<span class="num">8</span>)  <span class="kw">VALUE</span> <span class="kw">SPACE</span>.
+       <span class="lvl">01</span>  <span class="var">WS-FIG-HIGH</span>      <span class="kw">PIC</span> X(<span class="num">3</span>)  <span class="kw">VALUE</span> <span class="kw">HIGH-VALUES</span>.
+       <span class="lvl">01</span>  <span class="var">WS-FIG-LOW</span>       <span class="kw">PIC</span> X(<span class="num">3</span>)  <span class="kw">VALUE</span> <span class="kw">LOW-VALUES</span>.
+       <span class="lvl">01</span>  <span class="var">WS-FIG-QUOTE</span>     <span class="kw">PIC</span> X(<span class="num">3</span>)  <span class="kw">VALUE</span> <span class="kw">QUOTES</span>.
+       <span class="lvl">01</span>  <span class="var">WS-FIG-ALL-DASH</span>  <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="kw">ALL</span> <span class="str">"-"</span>.
+       <span class="lvl">01</span>  <span class="var">WS-FIG-ALL-AB</span>    <span class="kw">PIC</span> X(<span class="num">10</span>) <span class="kw">VALUE</span> <span class="kw">ALL</span> <span class="str">"AB"</span>.
+
+       <span class="kw">PROCEDURE DIVISION</span>.
+       <span class="var">0000-MAIN</span>.
+           <span class="kw">DISPLAY</span> <span class="str">"=== ALPHANUMERIC LITERALS ==="</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Double: "</span> <span class="var">WS-DOUBLE-QUOTE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Single: "</span> <span class="var">WS-SINGLE-QUOTE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Apos:   "</span> <span class="var">WS-WITH-QUOTE</span>
+
+           <span class="kw">DISPLAY</span> <span class="str">"=== NUMERIC LITERALS ==="</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Positive: "</span> <span class="var">WS-POSITIVE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Signed:   "</span> <span class="var">WS-SIGNED</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Decimal:  "</span> <span class="var">WS-DECIMAL</span>
+
+           <span class="kw">DISPLAY</span> <span class="str">"=== HEX LITERAL ==="</span>
+           <span class="kw">DISPLAY</span> <span class="str">"X'4142' = "</span> <span class="var">WS-HEX</span> <span class="str">" (should be 'AB')"</span>
+
+           <span class="kw">DISPLAY</span> <span class="str">"=== FIGURATIVE CONSTANTS ==="</span>
+           <span class="kw">DISPLAY</span> <span class="str">"ZERO     : "</span> <span class="var">WS-FIG-ZERO</span>
+           <span class="kw">DISPLAY</span> <span class="str">"SPACE    : ["</span> <span class="var">WS-FIG-SPACE</span> <span class="str">"]"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"QUOTES   : "</span> <span class="var">WS-FIG-QUOTE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"ALL '-'  : "</span> <span class="var">WS-FIG-ALL-DASH</span>
+           <span class="kw">DISPLAY</span> <span class="str">"ALL 'AB' : "</span> <span class="var">WS-FIG-ALL-AB</span>
+
+           <span class="kw">GOBACK</span>.
+       <span class="kw">END PROGRAM</span> M02P02-LITERALS.</pre>
+  </div>
+
+  <!-- ============= Cumulative Program ============= -->
+  <h3>🏆 Cumulative Program: M02C01_BANNER.cbl</h3>
+  <p>Builds on M01C01_HISTORY by adding a fancy banner with figurative constants, mixed comment styles, and demonstrating advanced literal usage. Combines <strong>everything from Modules 1 + 2</strong>.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">📄 M02C01_BANNER.cbl</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; ============================================================</span>
+      <span class="com">*&gt; Module : 02 - Program Structure (CUMULATIVE)</span>
+      <span class="com">*&gt; Program: M02C01_BANNER</span>
+      <span class="com">*&gt; Purpose: COBOL history report with FANCY BANNER</span>
+      <span class="com">*&gt; Cumul. : Combines Modules 1 + 2:</span>
+      <span class="com">*&gt;          M1: Identification, group items, terminology</span>
+      <span class="com">*&gt;          M2: Figurative constants ALL/SPACES/HIGH-VALUES,</span>
+      <span class="com">*&gt;              all literal types, mixed comment styles,</span>
+      <span class="com">*&gt;              proper Area A/B alignment</span>
+      <span class="com">*&gt; ============================================================</span>
+       <span class="kw">IDENTIFICATION DIVISION</span>.
+       <span class="kw">PROGRAM-ID</span>.    M02C01-BANNER.
+       <span class="kw">AUTHOR</span>.        SENIOR-DEV.
+       <span class="kw">DATE-WRITTEN</span>.  2026-05-05.
+
+       <span class="kw">DATA DIVISION</span>.
+       <span class="kw">WORKING-STORAGE SECTION</span>.
+
+      <span class="com">*&gt; ---- BANNER LINES using ALL figurative constant ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-STAR-LINE</span>    <span class="kw">PIC</span> X(<span class="num">50</span>) <span class="kw">VALUE</span> <span class="kw">ALL</span> <span class="str">"*"</span>.
+       <span class="lvl">01</span>  <span class="var">WS-EQ-LINE</span>      <span class="kw">PIC</span> X(<span class="num">50</span>) <span class="kw">VALUE</span> <span class="kw">ALL</span> <span class="str">"="</span>.
+       <span class="lvl">01</span>  <span class="var">WS-DASH-LINE</span>    <span class="kw">PIC</span> X(<span class="num">50</span>) <span class="kw">VALUE</span> <span class="kw">ALL</span> <span class="str">"-"</span>.
+       <span class="lvl">01</span>  <span class="var">WS-BLANK-LINE</span>   <span class="kw">PIC</span> X(<span class="num">50</span>) <span class="kw">VALUE</span> <span class="kw">SPACES</span>.
+
+      <span class="com">*&gt; ---- TITLE LINES (alphanumeric literals) ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-TITLE-1</span>      <span class="kw">PIC</span> X(<span class="num">50</span>)
+           <span class="kw">VALUE</span> <span class="str">"     COBOL HISTORY - SENIOR REFRESH 2026"</span>.
+       <span class="lvl">01</span>  <span class="var">WS-TITLE-2</span>      <span class="kw">PIC</span> X(<span class="num">50</span>)
+           <span class="kw">VALUE</span> <span class="str">"     Modules 01 and 02 - Combined Demo"</span>.
+
+      <span class="com">*&gt; ---- VERSION GROUP ITEMS (M1 concept) ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-VER-V60</span>.
+           <span class="lvl">05</span>  <span class="var">VER60-NAME</span>      <span class="kw">PIC</span> X(<span class="num">14</span>) <span class="kw">VALUE</span> <span class="str">"COBOL-60      "</span>.
+           <span class="lvl">05</span>  <span class="var">VER60-YEAR</span>      <span class="kw">PIC</span> 9(<span class="num">4</span>)  <span class="kw">VALUE</span> <span class="num">1960</span>.
+           <span class="lvl">05</span>  <span class="var">VER60-NOTE</span>      <span class="kw">PIC</span> X(<span class="num">28</span>)
+                                            <span class="kw">VALUE</span> <span class="str">"First specification"</span>.
+
+       <span class="lvl">01</span>  <span class="var">WS-VER-V85</span>.
+           <span class="lvl">05</span>  <span class="var">VER85-NAME</span>      <span class="kw">PIC</span> X(<span class="num">14</span>) <span class="kw">VALUE</span> <span class="str">"COBOL-85      "</span>.
+           <span class="lvl">05</span>  <span class="var">VER85-YEAR</span>      <span class="kw">PIC</span> 9(<span class="num">4</span>)  <span class="kw">VALUE</span> <span class="num">1985</span>.
+           <span class="lvl">05</span>  <span class="var">VER85-NOTE</span>      <span class="kw">PIC</span> X(<span class="num">28</span>)
+                                            <span class="kw">VALUE</span> <span class="str">"Scope terminators"</span>.
+
+       <span class="lvl">01</span>  <span class="var">WS-VER-V26</span>.
+           <span class="lvl">05</span>  <span class="var">VER26-NAME</span>      <span class="kw">PIC</span> X(<span class="num">14</span>) <span class="kw">VALUE</span> <span class="str">"Ent.COBOL 6.4 "</span>.
+           <span class="lvl">05</span>  <span class="var">VER26-YEAR</span>      <span class="kw">PIC</span> 9(<span class="num">4</span>)  <span class="kw">VALUE</span> <span class="num">2026</span>.
+           <span class="lvl">05</span>  <span class="var">VER26-NOTE</span>      <span class="kw">PIC</span> X(<span class="num">28</span>)
+                                            <span class="kw">VALUE</span> <span class="str">"z16 ARCH(14)"</span>.
+
+      <span class="com">*&gt; ---- DEMO of HEX literal (M2 concept) ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-COBOL-HEX</span>    <span class="kw">PIC</span> X(<span class="num">5</span>) <span class="kw">VALUE</span> X<span class="str">"C3D6C2D6D3"</span>.
+
+      <span class="com">*&gt; ---- DEMO of QUOTES figurative constant ----</span>
+       <span class="lvl">01</span>  <span class="var">WS-QUOTE-DEMO</span>   <span class="kw">PIC</span> X(<span class="num">3</span>) <span class="kw">VALUE</span> <span class="kw">QUOTES</span>.
+
+       <span class="kw">PROCEDURE DIVISION</span>.
+
+       <span class="var">0000-MAIN-PROCESS</span>.
+           <span class="kw">PERFORM</span> <span class="num">1000</span>-PRINT-BANNER
+           <span class="kw">PERFORM</span> <span class="num">2000</span>-PRINT-VERSIONS
+           <span class="kw">PERFORM</span> <span class="num">3000</span>-PRINT-LITERALS-DEMO
+           <span class="kw">PERFORM</span> <span class="num">4000</span>-PRINT-FOOTER
+           <span class="kw">GOBACK</span>.
+
+      <span class="com">*&gt; --- Banner using ALL figurative constants ---</span>
+       <span class="num">1000</span>-PRINT-BANNER.
+           <span class="kw">DISPLAY</span> <span class="var">WS-STAR-LINE</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-EQ-LINE</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-TITLE-1</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-TITLE-2</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-EQ-LINE</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-STAR-LINE</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-BLANK-LINE</span>.
+
+      <span class="com">*&gt; --- Versions using group items (M1 concept) ---</span>
+       <span class="num">2000</span>-PRINT-VERSIONS.
+           <span class="kw">DISPLAY</span> <span class="str">"  KEY COBOL VERSIONS:"</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-DASH-LINE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"  "</span> <span class="var">VER60-NAME</span> <span class="var">VER60-YEAR</span> <span class="str">" "</span> <span class="var">VER60-NOTE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"  "</span> <span class="var">VER85-NAME</span> <span class="var">VER85-YEAR</span> <span class="str">" "</span> <span class="var">VER85-NOTE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"  "</span> <span class="var">VER26-NAME</span> <span class="var">VER26-YEAR</span> <span class="str">" "</span> <span class="var">VER26-NOTE</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-DASH-LINE</span>.
+
+      <span class="com">*&gt; --- Hex / Quote literals demo (M2 concepts) ---</span>
+       <span class="num">3000</span>-PRINT-LITERALS-DEMO.
+           <span class="kw">DISPLAY</span> <span class="var">WS-BLANK-LINE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"  HEX literal X'C3D6C2D6D3' (EBCDIC)= "</span> <span class="var">WS-COBOL-HEX</span>
+           <span class="kw">DISPLAY</span> <span class="str">"  QUOTES figurative constant: "</span> <span class="var">WS-QUOTE-DEMO</span>.
+
+      <span class="com">*&gt; --- Footer ---</span>
+       <span class="num">4000</span>-PRINT-FOOTER.
+           <span class="kw">DISPLAY</span> <span class="var">WS-BLANK-LINE</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-STAR-LINE</span>
+           <span class="kw">DISPLAY</span> <span class="str">"   End of Module 1 + 2 cumulative demo."</span>
+           <span class="kw">DISPLAY</span> <span class="var">WS-STAR-LINE</span>.
+
+       <span class="kw">END PROGRAM</span> M02C01-BANNER.</pre>
+  </div>
+
+  <h3>🖥️ Expected Output (Verified)</h3>
+  <p>Output will be added below after we compile and test the programs.</p>
+</section>
+
+<!-- ============= 11. INTERVIEW QUESTIONS ============= -->
+<section class="reveal" id="interview">
+  <span class="section-tag">// 11. INTERVIEW DRILL</span>
+  <h2>Module 2 <span class="highlight">Interview Questions</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q1. What goes in Area A vs Area B?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Area A (cols 8-11) = Division headers, Section headers, Paragraph names, level 01, level 77, FD/SD entries. Area B (cols 12-72) = all Procedure Division statements, levels 02-49/66/88, clauses.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q2. Difference between SPACE and SPACES?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Nothing functionally. Both are figurative constants representing one or more space characters. Singular/plural exist for readability only. Same applies to ZERO/ZEROS/ZEROES.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q3. What's a continuation line?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> A line with a hyphen (-) in column 7. Used to continue an alphanumeric literal across two lines when it doesn't fit before column 72.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>Q4. HIGH-VALUES vs LOW-VALUES?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> HIGH-VALUES = highest collating sequence char (X'FF' in EBCDIC). LOW-VALUES = lowest (X'00'). Used as sort sentinels — values guaranteed greater/lesser than any data. Putting them in numeric fields causes S0C7.</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>Q5. Three types of literals?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Alphanumeric (in quotes), Numeric (digits, optional sign/decimal, no quotes), and Boolean (B"01..."). Plus hex (X"..."), national (N"..."), and national-hex (NX"...") variants.</p>
+    </div>
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>Q6. *&gt; vs * in column 7?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Both create comments. <code class="inline">*</code> in col 7 is legacy (full-line only). <code class="inline">*&gt;</code> is COBOL 2002+ "floating comment" — can appear anywhere on a line, comments out to end of line. Use *&gt; in modern code.</p>
+    </div>
+    <div class="card" style="--accent: #ff66b3;">
+      <h4>Q7. Why use prefixes like WS- in names?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Two reasons: (1) Avoids reserved-word collisions (WS-DATE not DATE). (2) Self-documents which section a variable is from (WS=Working-Storage, LK=Linkage, FD=File). Senior-shop convention.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q8. Max length of user-defined names?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> 30 characters in standard COBOL. Must contain at least one letter, can use letters/digits/hyphens, can't start or end with hyphen, can't be a reserved word.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 12. SUMMARY ============= -->
+<section class="reveal" id="summary">
+  <span class="section-tag">// 12. MODULE SUMMARY</span>
+  <h2>What You <span class="highlight">Locked In</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>📐 Coding Sheet</h4>
+      <p>5 zones: Sequence (1-6), Indicator (7), Area A (8-11), Area B (12-72), Identification (73-80). Know what goes where.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>📝 Character Set & Reserved Words</h4>
+      <p>52 letters, 10 digits, special chars. 600+ reserved words. Use prefixes (WS-, LK-) to avoid collisions.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>🔤 Literals & Constants</h4>
+      <p>Alphanumeric, numeric, hex, boolean, national. Figurative constants: ZERO, SPACE, HIGH-VALUES, LOW-VALUES, QUOTES, NULL, ALL.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>💬 Comments & Separators</h4>
+      <p>Modern: <code class="inline">*&gt;</code> floating comment. Legacy: <code class="inline">*</code> in col 7. Connectives (OF, AND, OR, NOT). Separators (period, space, comma).</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Coming up — Module 03:</strong> The Four Divisions in depth. We'll dissect IDENTIFICATION, ENVIRONMENT (Configuration & Input-Output sections), DATA (File, Working-Storage, Linkage sections), and PROCEDURE divisions paragraph by paragraph. By the end you'll be able to scaffold any COBOL program from memory.
+  </div>
+</section>
+
+<div style="max-width:1100px; margin:0 auto; padding: 0 2rem;">
+  <div class="module-nav">
+    <a href="module-01-intro.html">
+      <span class="nav-label">← Previous</span>
+      <span class="nav-title">Module 01: Introduction</span>
+    </a>
+    <a href="module-03-divisions.html" class="next">
+      <span class="nav-label">Next →</span>
+      <span class="nav-title">Module 03: The Four Divisions</span>
+    </a>
+  </div>
+</div>
+
+<footer>
+  <p>🎯 Module 02 complete · Mainframe Mastery · Senior Track</p>
+</footer>
+
+<script src="../js/main.js"></script>
+</body>
+</html>

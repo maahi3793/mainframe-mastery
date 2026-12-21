@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Db2 Module 10 · SQLCODE Diagnostics · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · Db2</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All Db2 Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">Db2 Module 10</div>
+  <h1 class="main-title">SQLCODE<br>Diagnostics</h1>
+  <p class="subtitle">Read the statement result, preserve its evidence, and tell a missing row, a NULL and a broken singleton apart.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#statement-first">Start with the exact statement and its result</a><a href="#missing-versus-zero">Show the difference between no row and zero</a><a href="#statement-versus-business">Separate duplicate data, a unique index and a business reject</a><a href="#package-path">Trace package identity before changing SQL</a><a href="#lab-sequence">Work the three diagnostics in increasing scope</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Training setup</strong>
+    <p>Use the shared banking fixture before running the labs. The expected files describe training evidence or application records.</p>
+    <a href="../Practice/bank-fixture/README.md">Banking fixture guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Distinguish SQLCODE, SQLSTATE, SQLWARN0, the COBOL return code and JES step completion.</li><li>Capture an original diagnostic even when verification requires more SQL.</li><li>Handle +100, -305 and -811 on the unchanged banking fixture.</li><li>Use code-specific tokens and runtime identities to investigate constraints, bind errors and contention.</li><li>Decide what can be resumed using unit-of-work and application evidence.</li></ul></section>
+<section id="statement-first"><h2>Start with the exact statement and its result</h2><p>Imagine a training run whose final line says that transaction 00000008 was rejected. That sentence tells you what the banking process reported, but it does not identify which SQL statements succeeded or failed. Read the last business line together with the SQL operation and the stage that issued it. A successful SQL read can deliver a saved reject reason. A failing SQL read may prevent the same business report from being produced. Both paths can appear similar in a loosely written run summary.</p><p>Draw the evidence boundary around one statement. Include the statement label, input key, native diagnostic, output variables that are considered valid, and the action taken by the surrounding program. For a singleton SELECT, that action could be to format the returned amount, print a missing-key record, or stop processing and preserve the diagnostic. For a cursor, attach this context to OPEN, a particular FETCH, or CLOSE so the failing operation can be reconstructed.</p><p>At the end of your investigation, connect that statement record to application and job evidence. The order matters when several statements run under one job step. A later cleanup operation can finish normally while the original calculation failed. Choose one label per diagnostic origin and carry it through your job evidence and exercises.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sql-error">IBM Db2 for z/OS · SQL codes</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sqlstate-values-common-error">IBM Db2 for z/OS · SQLSTATE values</a></p></section>
+<section id="diagnostic-channels"><h2>Read code, state, warning and application severity</h2><p>SQLCODE is a signed value supplied by Db2. Zero generally means successful execution and +100 is a specific no-data condition. Check SQLWARN0 for a warning even when SQLCODE is zero. Positive codes other than +100 communicate warning conditions whose consequences depend on the statement and the detailed warning or message. Negative codes indicate unsuccessful statement execution and need interpretation in their execution context.</p><p>SQLSTATE represents a five-character condition. Keep those characters as text because 02000 has a leading zero. Its first two characters identify the class and the last three identify the subclass. The paired code and state help distinguish a missing row, a null output assignment problem and a singleton cardinality problem. SQLSTATE is useful for classifying a failure across clients. Db2 message tokens give the object, resource or package identity that helps find the cause.</p><p>COBOL RETURN-CODE and JES step completion have their own contracts. The lab sources return 0 after an expected diagnostic has been handled and 8 when the observed path conflicts with the test assignment. The sample return convention belongs to these programs. When adapting a lesson, check how the attachment and launcher convey application completion, and preserve the corresponding job step messages so the two layers can be compared.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Evidence</th><th>Example</th><th>Question</th></tr></thead><tbody><tr><td>SQLCODE and SQLSTATE</td><td>+100 / 02000</td><td>What happened to this statement?</td></tr><tr><td>SQLWARN0</td><td>W after a successful operation</td><td>What warning needs inspection before output is consumed?</td></tr><tr><td>Application RC</td><td>0 after the expected -305 lab branch</td><td>Did the program meet its own test contract?</td></tr><tr><td>Host step result</td><td>Observed JES completion with messages</td><td>What did the launcher and job step actually report?</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sql-error">IBM Db2 for z/OS · SQL codes</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sqlstate-values-common-error">IBM Db2 for z/OS · SQLSTATE values</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol">IBM Db2 for z/OS · SQLCA, SQLSTATE and SQLCODE in COBOL</a></p></section>
+<section id="snapshot"><h2>Save the first diagnostic before another SQL call</h2><p>SQLCA is work storage managed through the Db2 interface for statement execution. When a program issues follow-up SQL, the communication area reflects the new operation. Save the original code and state immediately. Keep the statement label and its request key alongside that snapshot. Preserve flags, tokens and an appropriate row count when the application needs them. After the snapshot, you can issue evidence queries, close a cursor or resolve the unit of work without mislabeling the original failure.</p><p>Lab 2 stores FIRST-CODE and FIRST-STATE before reissuing its SELECT with an indicator. It prints the previous result after the second statement has run. Lab 3 does something similar across two successful follow-up reads. That final printed diagnostic belongs to the first singleton probe even though it appears after the evidence lines. The statement tag tells the reader where to place it in the sequence.</p><p>This principle matters when a common error paragraph is shared throughout an application. If an error handler issues SQL before it copies evidence, the original code can disappear. Define which fields the caller must capture and which layer formats the final message. During testing, cause a controlled first-statement failure, let cleanup complete, and check that both outcomes can still be identified.</p><div class="code-block"><div class="code-header"><span class="code-title">Snapshot pattern in COBOL</span></div><pre>MOVE SQLCODE TO FIRST-CODE
+MOVE SQLSTATE TO FIRST-STATE</pre></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol">IBM Db2 for z/OS · SQLCA, SQLSTATE and SQLCODE in COBOL</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics">IBM Db2 for z/OS · GET DIAGNOSTICS</a></p></section>
+<section id="missing-versus-zero"><h2>Show the difference between no row and zero</h2><p>Lab 1 uses the same SELECT twice. Account 30003 is an existing account whose OPENING_BALANCE contains numeric zero. Account 99999 is absent from the unchanged training snapshot. Predict one successful read carrying an amount and one no-data result carrying the attempted key. A report that makes both outcomes appear as zero could turn a missing party into a real zero-balance account during downstream reconciliation.</p><p>The program displays the returned balance only on the clean-success branch. The next call reuses its COBOL host storage. The absence of a new value gives the program no right to assume that old bytes were cleared. An initializer can make the test reproducible, but the diagnostic controls whether the output host fields may be used. The missing-key line therefore prints the request identity and the saved diagnostic.</p><p>In Module 09 a one-row FETCH uses +100 as its end signal. Here the statement is SELECT INTO and the same numeric code describes an empty result for a single requested account. Db2 also documents no-data cases for other statements and for some rowset operations. Read the code alongside the operation and the documented context before applying an application rule or assuming that a larger batch had zero rows.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-100">IBM Db2 for z/OS · SQLCODE +100</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sqlstate-values-common-error">IBM Db2 for z/OS · SQLSTATE values</a></p></section>
+<section id="nullable-result"><h2>Use the indicator to identify a returned NULL</h2><p>The BANK_TXN row at original source line 12 exists. Its raw amount contains a nonnumeric character and the parsed AMOUNT column is SQL NULL. A nullable column can therefore produce a row and still have no numeric value for one field. Lab 2 deliberately requests that field with a numeric host variable and no indicator. The failing statement exposes -305 with SQLSTATE 22002 under the supplied conditions.</p><p>The corrected query pairs the same packed decimal item with a signed small integer indicator. The program checks a clean statement result and the indicator before reading the amount. Under this lab&#x27;s nullable decimal contract, indicator -1 signals NULL and permits a text NULL record. The numeric host item is seeded with an arbitrary value, so using its bytes when the indicator is negative would visibly invent a balance on the report.</p><p>Review nullability after changes to expressions, joins or aggregates, even if underlying base columns look safe. A nullable expression in a scalar SELECT requires an output plan. Preserve missing-value semantics through reporting and business rules. If an application needs a default, decide that meaning with the data owner, document the transformation and keep enough raw evidence to distinguish the original result from the defaulted display.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-305">IBM Db2 for z/OS · SQLCODE -305</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-declaring-host-variables-indicator-variables-in-cobol">IBM Db2 for z/OS · COBOL host and indicator declarations</a></p></section>
+<section id="singleton-cardinality"><h2>Diagnose the grain behind a singleton SELECT</h2><p>A singleton SELECT INTO provides host fields for one row. A strict primary-key lookup usually has the intended grain. A predicate can stop representing that grain after a join expands the result or when an input ID is reused. In Lab 3, TXN_ID 00000008 identifies two records with different source ordinals. A singleton SELECT with only that identifier raises -811 and SQLSTATE 21000 in the supplied case.</p><p>Start by confirming what the query selected and why two rows qualified. Run a read-only inspection that preserves the full key and row identity. Compare source lines 8 and 9, which carry operations D and W respectively. Follow the recorded disposition by joining BANK_OUTCOME on SOURCE_LINE. Do not consume the first SELECT&#x27;s output field when it fails. Explicitly initialize the evidence keys and retain the original code and state before reading either row.</p><p>A change that chooses one row can produce a quiet report and discard evidence. First determine the caller&#x27;s requirement. A single occurrence calls for a unique physical key. A business-ID inquiry can legitimately return both rows and calls for a cursor or a result contract that supports the collection. Even a deterministic ORDER BY answers only a sequencing question until the business has defined which row should be used.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-811">IBM Db2 for z/OS · SQLCODE -811</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sqlstate-values-common-error">IBM Db2 for z/OS · SQLSTATE values</a></p></section>
+<section id="statement-versus-business"><h2>Separate duplicate data, a unique index and a business reject</h2><p>The original banking staging fixture preserves both occurrences of TXN_ID 00000008 intentionally. Its physical row identity is SOURCE_LINE. Its saved outcomes both carry the rejection reason DUPLICATE TRANSACTION ID. Reading either of those outcomes is expected to return a clean statement result. The reason is a business value produced by the banking process for that particular input line.</p><p>By comparison, -811 belongs to the singleton query that tried to put a multi-row result into one output group. SQLCODE -803 belongs to a write that would violate a unique index or equivalent uniqueness rule. A later design can enforce uniqueness for a different working table by choosing its intended key. Inspect the actual target and unique index columns before deciding what a duplicate violation means in a support ticket.</p><p>Interpret the uniqueness failure with the application state. An existing row could be evidence of a prior completed attempt, an unexpected collision, or unrelated data under an incorrect key choice. Compare the immutable input identity and persisted business fields before treating any result as already processed. Keep the attempted key and the actual constraint identity with the error so subsequent reconciliation can distinguish pending work from a completed earlier entry.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Evidence</th><th>Origin in this course</th></tr></thead><tbody><tr><td>DUPLICATE TRANSACTION ID</td><td>Application rejection preserved as outcome data</td></tr><tr><td>-811 / 21000</td><td>Singleton statement qualified two input rows</td></tr><tr><td>-803 / 23505</td><td>A write violated the uniqueness condition of its actual target</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-803">IBM Db2 for z/OS · SQLCODE -803</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-811">IBM Db2 for z/OS · SQLCODE -811</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sqlstate-values-common-error">IBM Db2 for z/OS · SQLSTATE values</a></p></section>
+<section id="warning-and-count"><h2>Check warnings and counts against the statement contract</h2><p>A clean SQLCODE zero and an expected row count answer different questions. A statement can execute but affect a different number of rows than the business operation requires. Examine the code and accompanying flags before trusting any returned value. For example, a character field copied into a host item that is too short can require truncation handling. The fact that a prefix was delivered does not demonstrate that it is suitable as an account identity.</p><p>Record the affected-row count where the operation and interface make it meaningful. SQLERRD(3) can report the number of qualifying rows after a data change. GET DIAGNOSTICS can provide a statement row count and condition details under its documented rules. SQLERRD fields have operation-specific interpretations. For a contention code, the same SQLERRD element can supply a reason value. Never carry an unlabeled integer from one statement type into another.</p><p>Use a test expectation sized to the operation. A selected physical line should identify one input in this fixture. An update to a single restart marker should meet its own count contract. An operation that legitimately has nothing to do may require a separate business decision about whether to finish quietly or report an exception. Record the expected and observed values side by side while the statement evidence is still current.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sql-error">IBM Db2 for z/OS · SQL codes</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics">IBM Db2 for z/OS · GET DIAGNOSTICS</a> · <a href="https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_sqlrefbook.pdf#page=2389">IBM Db2 for z/OS · SQL communication area fields</a></p></section>
+<section id="expand-evidence"><h2>Expand the diagnostic while retaining its origin</h2><p>SQLCODE and SQLSTATE are compact enough to print in every lab record. Native investigations frequently need more detail. A Db2 message can identify a reason code, resource, package lookup, constraint or another token that distinguishes causes with the same code. Retain enough of SQLCA or the diagnostics area to obtain those details using the site&#x27;s supported interface. The readable explanation can be recovered through documented GET DIAGNOSTICS items or a formatter such as DSNTIAR where appropriate.</p><p>Treat formatting as one step in evidence collection. The copy of the initial code, state and token or warning information belongs with the attempted statement. The text generated by a later formatter should be identified as an interpretation of that evidence. For a support escalation, include job identity, step name, statement label, subsystem and a timestamp or correlation identifier that can also be found in the approved system listings.</p><p>Limit the program&#x27;s ordinary report to the data needed for the exercise. Working output can carry a request identifier without copying entire source records into the job log. Escalating from a short report to system diagnostics should follow the team&#x27;s established operations process. A complete example for learning ties the exact SQL condition to an observable source line and then describes which additional host evidence a native operator would collect.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics">IBM Db2 for z/OS · GET DIAGNOSTICS</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=dsntiar-scenario-using">IBM Db2 for z/OS · DSNTIAR worked scenario</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sqlstate-values-common-error">IBM Db2 for z/OS · SQLSTATE values</a></p></section>
+<section id="package-path"><h2>Trace package identity before changing SQL</h2><p>SQLCODE -805 can indicate that the runtime could not find the required package through the selected plan and package identities. Carry forward the actual plan, location, collection, DBRM or package name, and consistency token from the diagnostic. The reason code interprets which part of the lookup failed. Check the RUN command and plan package list against the catalog and the approved deployment inventory. A successful compile listing alone says nothing about what the job actually loaded.</p><p>SQLCODE -818 identifies a mismatch involving the application and bound DBRM consistency on the reported path. An investigation can start with the build identity that produced both outputs. For example, determine whether a newer load member was promoted while the corresponding approved bind was skipped. Follow the selected load library from the actual JCL, then check the bound artifact&#x27;s origin and intended plan. Verify that the pair came from the same SQL processing result.</p><p>Application and package deployment evidence belongs with the failing SQL statement evidence. Compare the names and tokens before escalating a data explanation, because the statement may never reach the intended table. Correcting a mismatched release is a controlled deployment action. Preserve the pre-change evidence and confirm the intended version and subsystem under the normal release procedure before any corrective bind or change to execution libraries.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-805">IBM Db2 for z/OS · SQLCODE -805</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-818">IBM Db2 for z/OS · SQLCODE -818</a></p></section>
+<section id="contention"><h2>Interpret timeout and deadlock evidence in context</h2><p>Two unsuccessful statements can both involve contention and still leave the application in different states. For -911, Db2 reports rollback of the current unit of work. Inspect the last confirmed commit or restart marker to identify which work remains durable. For -913, a deadlock or timeout has prevented the statement, and the application must check its attachment and transaction handling to determine the disposition of other work. A cursor involved in the failed FETCH may also have closed under the documented behavior.</p><p>Collect the reason code, resource type and name, application action, and observed job or subsystem timestamp. The reason can distinguish a deadlock from a timeout. The resource and time let a support team correlate the statement with the lock evidence. Module 11 will practice observing this evidence across sessions. Module 12 will use durable markers to resume from a known boundary.</p><p>A retry decision depends on the state of the complete business unit of work. Inspect whether earlier DB2 work was committed or rolled back and whether the application already emitted an external side effect. Capture what the current job actually did before initiating a retry. An isolated practice SELECT has no write to repeat, but the same code in a posting program deserves a review of the recovery contract and the idempotency guarantees.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/SSEPEK_12.0.0/pdf/db2z_12_perfbook.pdf#page=211">IBM Db2 12 for z/OS · Managing Performance</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-913">IBM Db2 for z/OS · SQLCODE -913</a></p></section>
+<section id="triage-order"><h2>Run a trace from job identity to safe verification</h2><p>Start with the job, step, selected load member and attached subsystem. Record the failing SQL statement label and request key, then copy the code, state and message evidence. A compare against the banking fixture can confirm whether the example should return one row, two rows, no row, or a row with NULL. Do troubleshooting reads under the same intended schema and access assumptions. Preserve those query results as follow-up evidence so they do not obscure the original run.</p><p>Use another route when the code belongs to a different layer. For a binding error, compare the package, plan and release evidence. For a unique-index violation, inspect the intended business and physical identities under the actual index. For contention, collect reason and resource details and the disposition of the unit of work. An operator can narrow the open question by writing what is confirmed and what requires the DBA or application owner to resolve.</p><p>Finish with a verification criterion specific enough for a second learner to use. In this module the criterion is the application&#x27;s expected record sequence and return code plus the diagnostic rule for each statement. In a native job keep the real JES and subsystem output too. An abbreviated reference file is useful because stable PIC and DISPLAY formatting can be compared even when the subsystem adds surrounding messages.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics">IBM Db2 for z/OS · GET DIAGNOSTICS</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-805">IBM Db2 for z/OS · SQLCODE -805</a> · <a href="https://www.ibm.com/docs/en/SSEPEK_12.0.0/pdf/db2z_12_perfbook.pdf#page=211">IBM Db2 12 for z/OS · Managing Performance</a></p></section>
+<section id="lab-sequence"><h2>Work the three diagnostics in increasing scope</h2><p>In Lab 1, write down the outcome for each account key before you read the explanation. The evidence is narrow. You can point to one clean balance returned from an existing row and one +100 for a requested absent row. In Lab 2, predict what happens when an existing row delivers a NULL into an output without an indicator. The repeat supplies the correct indicator while keeping the same selected row.</p><p>Lab 3 compares diagnostic scope with evidence scope. The first step selects by a business ID and requests one result. The read fails because there are two occurrences. The later SELECT requests one known original source line at a time and has enough identity to look up the correct outcome. Match each printed outcome to the original input and independently retain the cardinality condition that motivated the follow-up.</p><p>Record the COBOL RC separately when you compare outputs. Each training program returns zero when its defined sequence is observed. If the fixture, preparation or statement behavior differs, the unexpected path returns eight and prints an identifying message. The exact expected text files contain application DISPLAY records. Use actual run logs for any native package, subsystem, job or return-code evidence.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-100">IBM Db2 for z/OS · SQLCODE +100</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-305">IBM Db2 for z/OS · SQLCODE -305</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-811">IBM Db2 for z/OS · SQLCODE -811</a></p></section>
+<section id="capstone-review"><h2>Reconcile diagnosis with the original banking run</h2><p>Modules 06 and 09 reconciled four accepted and eight rejected transactions from the same twelve source rows. This lesson retrieves isolated facts from that evidence. A successful retrieval of an earlier rejection gives the support team an explanation tied to one physical input occurrence. Putting the source ordinal, operation and outcome beside the SQL diagnostic can show why a shortened business key is inadequate for tracing a repeated transaction.</p><p>Use the programming exercises to build a habit of distinct questions. Identify whether the database statement succeeded, what result grain it had, and which business decision the data represents. Then decide what job outcome the enclosing program should report. A quick investigation can lose all of that separation if it only reads the final return code or if a later SQL query overwrites the code that started the analysis.</p><p>Carry that diagnostic method forward to the locking, isolation and restart lessons. Save an execution identity that can be correlated between program evidence and job output. In a write workflow, keep the last trusted unit-of-work boundary and the key used to identify previously posted work. Recovery decisions are then attached to durable evidence while the operator can still preserve the exact failure that triggered the decision.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol">IBM Db2 for z/OS · SQLCA, SQLSTATE and SQLCODE in COBOL</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-811">IBM Db2 for z/OS · SQLCODE -811</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <p>Predict the result, then trace the source and compare each row. The first two labs isolate concepts and the third brings them together.</p>
+  <p>Use the Db2 SQL coprocessor or approved precompiler, bind the resulting DBRM, and run on the training subsystem. The package needs the qualifier for the shared banking tables. Compare the application DISPLAY records and the program outcome separately.</p>
+  <div class="download-row">
+    <a href="../Practice/module10/README.md">Module practice guide</a>
+    <a download href="../Practice/bank-fixture/setup.sql">Download shared setup SQL</a>
+    <a href="../modules/module-08-compile-bind-run.html">Build, bind and run guide</a>
+  </div>
+  <article class="job-section" id="DB10L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Classify a zero balance and an absent account</h3>
+  <p class="job-goal">Read account 30003 and missing key 99999 through the same singleton statement. Tie the code and state to the requested key before using any returned balance.</p>
+  <h4>Before you run</h4>
+  <ul><li>Verify the seed contains account 30003 with opening balance 0.00 and has no account 99999.</li><li>Build the fixed-format member with SQLCA support and bind it with the shared training schema as its qualifier.</li><li>Predict which key permits the program to use the amount after SELECT INTO.</li></ul>
+  <div class="download-row"><a download href="../labs/module10/DB10L01.cbl">Download DB10L01.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB10L01.cbl</span></div>
+  <pre data-source="DB10L01.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. DB10L01.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
+       01 HV-ACCOUNT PIC X(5).
+       01 HV-BALANCE PIC S9(7)V99 COMP-3.
+       01 SAVED-CODE PIC S9(9) COMP-5.
+       01 SAVED-STATE PIC X(5).
+       01 SAVED-WARN PIC X.
+       01 OUT-CODE PIC +9(5).
+       01 OUT-BALANCE PIC 9(7).99.
+       PROCEDURE DIVISION.
+       MAIN.
+           MOVE 0 TO RETURN-CODE
+           MOVE &#x27;30003&#x27; TO HV-ACCOUNT
+           PERFORM READ-BALANCE
+           IF RETURN-CODE = 0
+               MOVE &#x27;99999&#x27; TO HV-ACCOUNT
+               PERFORM READ-BALANCE
+           END-IF
+           GOBACK.
+       READ-BALANCE.
+           EXEC SQL
+               SELECT OPENING_BALANCE
+                 INTO :HV-BALANCE
+                 FROM BANK_ACCOUNT
+                WHERE ACCOUNT_ID = :HV-ACCOUNT
+           END-EXEC
+           MOVE SQLCODE TO SAVED-CODE
+           MOVE SQLSTATE TO SAVED-STATE
+           MOVE SQLWARN0 TO SAVED-WARN
+           MOVE SAVED-CODE TO OUT-CODE
+           EVALUATE TRUE
+               WHEN SAVED-CODE = 0 AND SAVED-STATE = &#x27;00000&#x27;
+                    AND SAVED-WARN = SPACE
+                   MOVE HV-BALANCE TO OUT-BALANCE
+                   DISPLAY &#x27;SELECT|&#x27; HV-ACCOUNT &#x27;|&#x27; OUT-CODE &#x27;|&#x27;
+                       SAVED-STATE &#x27;|&#x27; OUT-BALANCE
+               WHEN SAVED-CODE = 100 AND SAVED-STATE = &#x27;02000&#x27;
+                   DISPLAY &#x27;SELECT|&#x27; HV-ACCOUNT &#x27;|&#x27; OUT-CODE &#x27;|&#x27;
+                       SAVED-STATE &#x27;|NO-ROW&#x27;
+               WHEN OTHER
+                   DISPLAY &#x27;UNEXPECTED|&#x27; HV-ACCOUNT &#x27;|&#x27; OUT-CODE &#x27;|&#x27;
+                       SAVED-STATE &#x27;|&#x27; SAVED-WARN
+                   MOVE 8 TO RETURN-CODE
+           END-EVALUATE.
+       END PROGRAM DB10L01.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB10L01.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Introduce the COBOL program identity.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. DB10L01.</td><td>Give the source a stable program name for build and bind evidence.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Begin data declarations.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Reserve storage shared by the main flow and lookup paragraph.</td></tr><tr><td>5</td><td class="source-line">           EXEC SQL INCLUDE SQLCA END-EXEC.</td><td>Ask the SQL processor for the communication area used by this lab.</td></tr><tr><td>6</td><td class="source-line">       01 HV-ACCOUNT PIC X(5).</td><td>Pass a five-character account key without converting it to a number.</td></tr><tr><td>7</td><td class="source-line">       01 HV-BALANCE PIC S9(7)V99 COMP-3.</td><td>Receive the fixture&#x27;s signed DECIMAL(9,2) opening balance.</td></tr><tr><td>8</td><td class="source-line">       01 SAVED-CODE PIC S9(9) COMP-5.</td><td>Keep an independent native-binary copy of the current SQLCODE.</td></tr><tr><td>9</td><td class="source-line">       01 SAVED-STATE PIC X(5).</td><td>Keep the state as a five-character field so leading zeros survive.</td></tr><tr><td>10</td><td class="source-line">       01 SAVED-WARN PIC X.</td><td>Capture the overall SQL warning indicator even when SQLCODE equals zero.</td></tr><tr><td>11</td><td class="source-line">       01 OUT-CODE PIC +9(5).</td><td>Edit the five-digit diagnostic for the application report with an explicit sign.</td></tr><tr><td>12</td><td class="source-line">       01 OUT-BALANCE PIC 9(7).99.</td><td>Format the nonnegative sample balance with a decimal point and two cents digits.</td></tr><tr><td>13</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Start executable COBOL.</td></tr><tr><td>14</td><td class="source-line">       MAIN.</td><td>Mark the entry paragraph.</td></tr><tr><td>15</td><td class="source-line">           MOVE 0 TO RETURN-CODE</td><td>Start with the application&#x27;s expected successful completion value.</td></tr><tr><td>16</td><td class="source-line">           MOVE &#x27;30003&#x27; TO HV-ACCOUNT</td><td>Choose the original account with an opening balance of zero.</td></tr><tr><td>17</td><td class="source-line">           PERFORM READ-BALANCE</td><td>Read and classify the first singleton result.</td></tr><tr><td>18</td><td class="source-line">           IF RETURN-CODE = 0</td><td>Avoid the next demonstration if the first read was unexpected.</td></tr><tr><td>19</td><td class="source-line">               MOVE &#x27;99999&#x27; TO HV-ACCOUNT</td><td>Choose a key absent from the supplied fixture.</td></tr><tr><td>20</td><td class="source-line">               PERFORM READ-BALANCE</td><td>Run the same SQL with a different input key.</td></tr><tr><td>21</td><td class="source-line">           END-IF</td><td>Finish the return-code gate.</td></tr><tr><td>22</td><td class="source-line">           GOBACK.</td><td>Return the resulting application code to the caller.</td></tr><tr><td>23</td><td class="source-line">       READ-BALANCE.</td><td>Use one statement and diagnostic decision for both keys.</td></tr><tr><td>24</td><td class="source-line">           EXEC SQL</td><td>Start an embedded singleton query.</td></tr><tr><td>25</td><td class="source-line">               SELECT OPENING_BALANCE</td><td>Request the stored opening amount from the account.</td></tr><tr><td>26</td><td class="source-line">                 INTO :HV-BALANCE</td><td>Name the packed decimal output item.</td></tr><tr><td>27</td><td class="source-line">                 FROM BANK_ACCOUNT</td><td>Resolve the original account fixture through the bound package qualifier.</td></tr><tr><td>28</td><td class="source-line">                WHERE ACCOUNT_ID = :HV-ACCOUNT</td><td>Use the unique character account key to choose at most one row.</td></tr><tr><td>29</td><td class="source-line">           END-EXEC</td><td>Complete the statement before inspecting its result.</td></tr><tr><td>30</td><td class="source-line">           MOVE SQLCODE TO SAVED-CODE</td><td>Copy the statement&#x27;s numeric diagnostic before any other SQL.</td></tr><tr><td>31</td><td class="source-line">           MOVE SQLSTATE TO SAVED-STATE</td><td>Copy the corresponding five-character condition state.</td></tr><tr><td>32</td><td class="source-line">           MOVE SQLWARN0 TO SAVED-WARN</td><td>Copy the warning flag for clean-success classification.</td></tr><tr><td>33</td><td class="source-line">           MOVE SAVED-CODE TO OUT-CODE</td><td>Prepare the signed code for the report.</td></tr><tr><td>34</td><td class="source-line">           EVALUATE TRUE</td><td>Choose a diagnostic branch using both the saved statement status and warning evidence.</td></tr><tr><td>35</td><td class="source-line">               WHEN SAVED-CODE = 0 AND SAVED-STATE = &#x27;00000&#x27;</td><td>Require the clean success code and state before using the balance.</td></tr><tr><td>36</td><td class="source-line">                    AND SAVED-WARN = SPACE</td><td>Exclude a successful execution with a warning pending inspection.</td></tr><tr><td>37</td><td class="source-line">                   MOVE HV-BALANCE TO OUT-BALANCE</td><td>Format the returned amount only on this branch.</td></tr><tr><td>38</td><td class="source-line">                   DISPLAY &#x27;SELECT|&#x27; HV-ACCOUNT &#x27;|&#x27; OUT-CODE &#x27;|&#x27;</td><td>Start the account record with its request identity and SQLCODE.</td></tr><tr><td>39</td><td class="source-line">                       SAVED-STATE &#x27;|&#x27; OUT-BALANCE</td><td>Finish the record with the state and the actual amount.</td></tr><tr><td>40</td><td class="source-line">               WHEN SAVED-CODE = 100 AND SAVED-STATE = &#x27;02000&#x27;</td><td>Recognize the missing-row case for this singleton read.</td></tr><tr><td>41</td><td class="source-line">                   DISPLAY &#x27;SELECT|&#x27; HV-ACCOUNT &#x27;|&#x27; OUT-CODE &#x27;|&#x27;</td><td>Report the attempted key and the no-data code.</td></tr><tr><td>42</td><td class="source-line">                       SAVED-STATE &#x27;|NO-ROW&#x27;</td><td>Leave the output balance unused because this statement delivered no row.</td></tr><tr><td>43</td><td class="source-line">               WHEN OTHER</td><td>Treat an unplanned status or warning as a lab failure.</td></tr><tr><td>44</td><td class="source-line">                   DISPLAY &#x27;UNEXPECTED|&#x27; HV-ACCOUNT &#x27;|&#x27; OUT-CODE &#x27;|&#x27;</td><td>Identify the failing lookup in a separate diagnostic record.</td></tr><tr><td>45</td><td class="source-line">                       SAVED-STATE &#x27;|&#x27; SAVED-WARN</td><td>Preserve the state and overall warning flag for follow-up.</td></tr><tr><td>46</td><td class="source-line">                   MOVE 8 TO RETURN-CODE</td><td>Return the lab&#x27;s failure severity rather than reusing SQLCODE.</td></tr><tr><td>47</td><td class="source-line">           END-EVALUATE.</td><td>Close the lookup classification and its paragraph.</td></tr><tr><td>48</td><td class="source-line">       END PROGRAM DB10L01.</td><td>End the named source unit.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The first record shows the actual zero balance for account 30003. The second shows +100 and SQLSTATE 02000 with NO-ROW. Both are expected, so the application returns 0.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-no-data.txt</span></div>
+  <pre data-expected="expected-no-data.txt">SELECT|30003|+00000|00000|0000000.00
+SELECT|99999|+00100|02000|NO-ROW
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module10/expected-no-data.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>The saved SQLCODE, SQLSTATE and SQLWARN0 describe READ-BALANCE only. Another SQL statement would populate the communication area again.</li><li>The no-row output includes the requested key and excludes the balance buffer, which can still contain a prior value.</li><li>Compare the application return code and the two business output records independently of JES and Db2 messages.</li></ul>
+</article>
+<article class="job-section" id="DB10L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Recover a nullable result with an indicator</h3>
+  <p class="job-goal">Deliberately read line 12 without an indicator, save its diagnostic, then repeat with an indicator. Show that a delivered row with a NULL amount differs from a missing row.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use the unchanged fixture. Source line 12 must exist and AMOUNT must be SQL NULL.</li><li>Build and bind this source according to Module 08. The SELECT without an indicator is deliberately left in the lab.</li><li>Predict whether a numeric zero, a NULL, or no row should be recorded by the corrected statement.</li></ul>
+  <div class="download-row"><a download href="../labs/module10/DB10L02.cbl">Download DB10L02.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB10L02.cbl</span></div>
+  <pre data-source="DB10L02.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. DB10L02.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
+       01 HV-LINE PIC S9(9) COMP-5.
+       01 HV-AMOUNT PIC S9(7)V99 COMP-3.
+       01 HV-IND PIC S9(4) COMP-5.
+       01 FIRST-CODE PIC S9(9) COMP-5.
+       01 FIRST-STATE PIC X(5).
+       01 OUT-FIRST PIC +9(5).
+       01 OUT-SECOND PIC +9(5).
+       01 OUT-LINE PIC 99.
+       PROCEDURE DIVISION.
+       MAIN.
+           MOVE 0 TO RETURN-CODE
+           MOVE 12 TO HV-LINE OUT-LINE
+           MOVE 91.25 TO HV-AMOUNT
+           EXEC SQL
+               SELECT AMOUNT
+                 INTO :HV-AMOUNT
+                 FROM BANK_TXN
+                WHERE SOURCE_LINE = :HV-LINE
+           END-EXEC
+           MOVE SQLCODE TO FIRST-CODE
+           MOVE SQLSTATE TO FIRST-STATE
+           MOVE FIRST-CODE TO OUT-FIRST
+           IF FIRST-CODE NOT = -305 OR FIRST-STATE NOT = &#x27;22002&#x27;
+               DISPLAY &#x27;UNEXPECTED|WITHOUT-IND|&#x27; OUT-FIRST &#x27;|&#x27;
+                   FIRST-STATE
+               MOVE 8 TO RETURN-CODE
+               GOBACK
+           END-IF
+           MOVE 0 TO HV-IND
+           EXEC SQL
+               SELECT AMOUNT
+                 INTO :HV-AMOUNT :HV-IND
+                 FROM BANK_TXN
+                WHERE SOURCE_LINE = :HV-LINE
+           END-EXEC
+           MOVE SQLCODE TO OUT-SECOND
+           DISPLAY &#x27;WITHOUT-IND|&#x27; OUT-LINE &#x27;|&#x27; OUT-FIRST &#x27;|&#x27;
+               FIRST-STATE
+           IF SQLCODE = 0 AND SQLSTATE = &#x27;00000&#x27;
+              AND SQLWARN0 = SPACE AND HV-IND = -1
+               DISPLAY &#x27;WITH-IND|&#x27; OUT-LINE &#x27;|&#x27; OUT-SECOND &#x27;|&#x27;
+                   SQLSTATE &#x27;|-1|NULL&#x27;
+           ELSE
+               DISPLAY &#x27;UNEXPECTED|WITH-IND|&#x27; OUT-SECOND &#x27;|&#x27;
+                   SQLSTATE &#x27;|&#x27; SQLWARN0 &#x27;|&#x27; HV-IND
+               MOVE 8 TO RETURN-CODE
+           END-IF
+           GOBACK.
+       END PROGRAM DB10L02.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB10L02.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Start the program identity.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. DB10L02.</td><td>Name the deliberate missing-indicator case for its build and bind.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Begin the declarations.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Use persistent storage for the first diagnostic and the corrected result.</td></tr><tr><td>5</td><td class="source-line">           EXEC SQL INCLUDE SQLCA END-EXEC.</td><td>Include Db2&#x27;s SQL communication area.</td></tr><tr><td>6</td><td class="source-line">       01 HV-LINE PIC S9(9) COMP-5.</td><td>Pass the original integer source ordinal to both queries.</td></tr><tr><td>7</td><td class="source-line">       01 HV-AMOUNT PIC S9(7)V99 COMP-3.</td><td>Allocate signed decimal storage for a present amount.</td></tr><tr><td>8</td><td class="source-line">       01 HV-IND PIC S9(4) COMP-5.</td><td>Allocate the signed small integer indicator for the corrected query.</td></tr><tr><td>9</td><td class="source-line">       01 FIRST-CODE PIC S9(9) COMP-5.</td><td>Keep the first statement&#x27;s SQLCODE outside SQLCA.</td></tr><tr><td>10</td><td class="source-line">       01 FIRST-STATE PIC X(5).</td><td>Keep the first statement&#x27;s SQLSTATE across the second query.</td></tr><tr><td>11</td><td class="source-line">       01 OUT-FIRST PIC +9(5).</td><td>Format the first SQLCODE with an explicit sign.</td></tr><tr><td>12</td><td class="source-line">       01 OUT-SECOND PIC +9(5).</td><td>Format the current SQLCODE separately.</td></tr><tr><td>13</td><td class="source-line">       01 OUT-LINE PIC 99.</td><td>Edit the selected input ordinal as two display digits.</td></tr><tr><td>14</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Begin the executable program.</td></tr><tr><td>15</td><td class="source-line">       MAIN.</td><td>Start the comparison at the entry paragraph.</td></tr><tr><td>16</td><td class="source-line">           MOVE 0 TO RETURN-CODE</td><td>Set the normal application outcome until a check fails.</td></tr><tr><td>17</td><td class="source-line">           MOVE 12 TO HV-LINE OUT-LINE</td><td>Use original source line 12 in the SQL key and the report.</td></tr><tr><td>18</td><td class="source-line">           MOVE 91.25 TO HV-AMOUNT</td><td>Seed the numeric buffer with an arbitrary value that must never be reported as the missing amount.</td></tr><tr><td>19</td><td class="source-line">           EXEC SQL</td><td>Start the deliberate failing read.</td></tr><tr><td>20</td><td class="source-line">               SELECT AMOUNT</td><td>Request the nullable amount field.</td></tr><tr><td>21</td><td class="source-line">                 INTO :HV-AMOUNT</td><td>Intentionally omit the output indicator for the demonstration.</td></tr><tr><td>22</td><td class="source-line">                 FROM BANK_TXN</td><td>Read the banking staging table.</td></tr><tr><td>23</td><td class="source-line">                WHERE SOURCE_LINE = :HV-LINE</td><td>Select the one original malformed record by physical identity.</td></tr><tr><td>24</td><td class="source-line">           END-EXEC</td><td>Allow the application to inspect the diagnostic from this statement.</td></tr><tr><td>25</td><td class="source-line">           MOVE SQLCODE TO FIRST-CODE</td><td>Copy the first code before the second SELECT can overwrite SQLCA.</td></tr><tr><td>26</td><td class="source-line">           MOVE SQLSTATE TO FIRST-STATE</td><td>Copy the state from the same statement.</td></tr><tr><td>27</td><td class="source-line">           MOVE FIRST-CODE TO OUT-FIRST</td><td>Edit the first code for either its expected or unexpected output.</td></tr><tr><td>28</td><td class="source-line">           IF FIRST-CODE NOT = -305 OR FIRST-STATE NOT = &#x27;22002&#x27;</td><td>Require the expected missing-indicator diagnostic before continuing.</td></tr><tr><td>29</td><td class="source-line">               DISPLAY &#x27;UNEXPECTED|WITHOUT-IND|&#x27; OUT-FIRST &#x27;|&#x27;</td><td>Label an unexpected result with the affected query variant.</td></tr><tr><td>30</td><td class="source-line">                   FIRST-STATE</td><td>Finish the diagnostic with the retained state.</td></tr><tr><td>31</td><td class="source-line">               MOVE 8 TO RETURN-CODE</td><td>Map the unexpected path to the lab failure code.</td></tr><tr><td>32</td><td class="source-line">               GOBACK</td><td>Stop before running the corrected statement.</td></tr><tr><td>33</td><td class="source-line">           END-IF</td><td>End the first statement check.</td></tr><tr><td>34</td><td class="source-line">           MOVE 0 TO HV-IND</td><td>Initialize the indicator before its assignment by Db2.</td></tr><tr><td>35</td><td class="source-line">           EXEC SQL</td><td>Start the corrected read for the same record.</td></tr><tr><td>36</td><td class="source-line">               SELECT AMOUNT</td><td>Keep the selected expression unchanged.</td></tr><tr><td>37</td><td class="source-line">                 INTO :HV-AMOUNT :HV-IND</td><td>Associate an output indicator with the nullable host item.</td></tr><tr><td>38</td><td class="source-line">                 FROM BANK_TXN</td><td>Read the identical staging table.</td></tr><tr><td>39</td><td class="source-line">                WHERE SOURCE_LINE = :HV-LINE</td><td>Read the same physical ordinal instead of substituting a known good row.</td></tr><tr><td>40</td><td class="source-line">           END-EXEC</td><td>Complete the corrected SELECT and update the communication area.</td></tr><tr><td>41</td><td class="source-line">           MOVE SQLCODE TO OUT-SECOND</td><td>Format the current statement&#x27;s numeric result after the second run.</td></tr><tr><td>42</td><td class="source-line">           DISPLAY &#x27;WITHOUT-IND|&#x27; OUT-LINE &#x27;|&#x27; OUT-FIRST &#x27;|&#x27;</td><td>Print the first statement using the diagnostic copied before the second.</td></tr><tr><td>43</td><td class="source-line">               FIRST-STATE</td><td>Show that the previous SQLSTATE survived the new SQL execution.</td></tr><tr><td>44</td><td class="source-line">           IF SQLCODE = 0 AND SQLSTATE = &#x27;00000&#x27;</td><td>Require the clean success code and state for the corrected query.</td></tr><tr><td>45</td><td class="source-line">              AND SQLWARN0 = SPACE AND HV-IND = -1</td><td>Require an unwarned result and the NULL indicator before reporting NULL.</td></tr><tr><td>46</td><td class="source-line">               DISPLAY &#x27;WITH-IND|&#x27; OUT-LINE &#x27;|&#x27; OUT-SECOND &#x27;|&#x27;</td><td>Print the successful statement&#x27;s source ordinal and saved display code.</td></tr><tr><td>47</td><td class="source-line">                   SQLSTATE &#x27;|-1|NULL&#x27;</td><td>Record the checked indicator and semantic value without reading the amount buffer.</td></tr><tr><td>48</td><td class="source-line">           ELSE</td><td>Handle any result outside the known fixture demonstration.</td></tr><tr><td>49</td><td class="source-line">               DISPLAY &#x27;UNEXPECTED|WITH-IND|&#x27; OUT-SECOND &#x27;|&#x27;</td><td>Name the corrected statement in its unexpected diagnostic record.</td></tr><tr><td>50</td><td class="source-line">                   SQLSTATE &#x27;|&#x27; SQLWARN0 &#x27;|&#x27; HV-IND</td><td>Print the current state, warning flag and observed indicator.</td></tr><tr><td>51</td><td class="source-line">               MOVE 8 TO RETURN-CODE</td><td>Map the unexpected diagnostic to the application severity.</td></tr><tr><td>52</td><td class="source-line">           END-IF</td><td>Close the corrected-result decision.</td></tr><tr><td>53</td><td class="source-line">           GOBACK.</td><td>Return 0 for the handled test case or 8 for a discrepancy.</td></tr><tr><td>54</td><td class="source-line">       END PROGRAM DB10L02.</td><td>End the source unit for this compile member.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The two records show -305 with SQLSTATE 22002 and a successful corrected read with indicator -1. The corrected NULL is reported without reading stale amount bytes. The deliberate diagnostic is handled and the application returns 0.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-null-diagnostic.txt</span></div>
+  <pre data-expected="expected-null-diagnostic.txt">WITHOUT-IND|12|-00305|22002
+WITH-IND|12|+00000|00000|-1|NULL
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module10/expected-null-diagnostic.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>The first SELECT is valid to prepare, but its nullable result cannot be moved into the sole numeric output host variable.</li><li>The second SELECT replaces SQLCA, so the application uses the previously copied code and state for its first output line.</li><li>An indicator of -1 makes the amount unavailable for numeric use. The program prints NULL while retaining a clean SQL statement result.</li></ul>
+</article>
+<article class="job-section" id="DB10L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Diagnose singleton cardinality and retain both records</h3>
+  <p class="job-goal">Probe transaction ID 00000008 as a singleton to expose the cardinality diagnostic, then read both physical records using source ordinals and attach their held-run outcomes.</p>
+  <h4>Before you run</h4>
+  <ul><li>Keep both original BANK_TXN rows for transaction ID 00000008. Preserve their separate BANK_OUTCOME rows as supplied.</li><li>Build a fresh private member, DBRM, package and run plan using the process in Module 08.</li><li>Write down the singleton key, physical key and expected COBOL output separately before running.</li></ul>
+  <div class="download-row"><a download href="../labs/module10/DB10L03.cbl">Download DB10L03.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB10L03.cbl</span></div>
+  <pre data-source="DB10L03.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. DB10L03.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
+       01 HV-TXN-ID PIC X(8).
+       01 HV-LINE PIC S9(9) COMP-5.
+       01 HV-OP PIC X.
+       01 HV-STATUS PIC X.
+       01 HV-REASON PIC X(80).
+       01 HV-REASON-IND PIC S9(4) COMP-5.
+       01 PROBE-CODE PIC S9(9) COMP-5.
+       01 PROBE-STATE PIC X(5).
+       01 OUT-PROBE-CODE PIC +9(5).
+       01 OUT-CODE PIC +9(5).
+       01 OUT-LINE PIC 99.
+       PROCEDURE DIVISION.
+       MAIN.
+           MOVE 0 TO RETURN-CODE
+           MOVE &#x27;00000008&#x27; TO HV-TXN-ID
+           EXEC SQL
+               SELECT SOURCE_LINE
+                 INTO :HV-LINE
+                 FROM BANK_TXN
+                WHERE TXN_ID = :HV-TXN-ID
+           END-EXEC
+           MOVE SQLCODE TO PROBE-CODE
+           MOVE SQLSTATE TO PROBE-STATE
+           MOVE PROBE-CODE TO OUT-PROBE-CODE
+           IF PROBE-CODE NOT = -811 OR PROBE-STATE NOT = &#x27;21000&#x27;
+               DISPLAY &#x27;UNEXPECTED|SINGLETON|&#x27; HV-TXN-ID &#x27;|&#x27;
+                   OUT-PROBE-CODE &#x27;|&#x27; PROBE-STATE
+               MOVE 8 TO RETURN-CODE
+               GOBACK
+           END-IF
+           MOVE 8 TO HV-LINE
+           PERFORM READ-EVIDENCE
+           IF RETURN-CODE = 0
+               MOVE 9 TO HV-LINE
+               PERFORM READ-EVIDENCE
+           END-IF
+           DISPLAY &#x27;SINGLETON|&#x27; HV-TXN-ID &#x27;|&#x27; OUT-PROBE-CODE
+               &#x27;|&#x27; PROBE-STATE
+           GOBACK.
+       READ-EVIDENCE.
+           EXEC SQL
+               SELECT T.OPERATION, O.STATUS, O.REASON
+                 INTO :HV-OP, :HV-STATUS, :HV-REASON :HV-REASON-IND
+                 FROM BANK_TXN AS T
+                 JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE
+                WHERE T.TXN_ID = :HV-TXN-ID
+                  AND T.SOURCE_LINE = :HV-LINE
+           END-EXEC
+           MOVE HV-LINE TO OUT-LINE
+           IF SQLCODE = 0 AND SQLSTATE = &#x27;00000&#x27;
+              AND SQLWARN0 = SPACE AND HV-REASON-IND = 0
+              AND HV-STATUS = &#x27;R&#x27;
+               DISPLAY &#x27;MATCH|&#x27; OUT-LINE &#x27;|&#x27; HV-OP &#x27;|&#x27; HV-STATUS
+                   &#x27;|&#x27; FUNCTION TRIM(HV-REASON TRAILING)
+           ELSE
+               MOVE SQLCODE TO OUT-CODE
+               DISPLAY &#x27;UNEXPECTED|EVIDENCE|&#x27; OUT-LINE &#x27;|&#x27;
+                   OUT-CODE &#x27;|&#x27; SQLSTATE &#x27;|&#x27; SQLWARN0
+               MOVE 8 TO RETURN-CODE
+           END-IF.
+       END PROGRAM DB10L03.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB10L03.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Start the COBOL source identity.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. DB10L03.</td><td>Name the program that diagnoses duplicate lookup cardinality.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Begin the data declarations.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Keep native SQL fields and preserved evidence across statements.</td></tr><tr><td>5</td><td class="source-line">           EXEC SQL INCLUDE SQLCA END-EXEC.</td><td>Include the communication area used for runtime diagnostics.</td></tr><tr><td>6</td><td class="source-line">       01 HV-TXN-ID PIC X(8).</td><td>Keep the eight-character business identifier and its leading zeros.</td></tr><tr><td>7</td><td class="source-line">       01 HV-LINE PIC S9(9) COMP-5.</td><td>Use the original source ordinal as the unique physical key.</td></tr><tr><td>8</td><td class="source-line">       01 HV-OP PIC X.</td><td>Allocate one character for the operation supplied by the input file.</td></tr><tr><td>9</td><td class="source-line">       01 HV-STATUS PIC X.</td><td>Allocate one character for the held-run disposition.</td></tr><tr><td>10</td><td class="source-line">       01 HV-REASON PIC X(80).</td><td>Receive the outcome reason up to its declared training length.</td></tr><tr><td>11</td><td class="source-line">       01 HV-REASON-IND PIC S9(4) COMP-5.</td><td>Distinguish missing reasons from populated reasons.</td></tr><tr><td>12</td><td class="source-line">       01 PROBE-CODE PIC S9(9) COMP-5.</td><td>Save the original singleton SQLCODE in binary form.</td></tr><tr><td>13</td><td class="source-line">       01 PROBE-STATE PIC X(5).</td><td>Preserve the original SQLSTATE through the evidence lookups.</td></tr><tr><td>14</td><td class="source-line">       01 OUT-PROBE-CODE PIC +9(5).</td><td>Format the retained diagnostic for the final record.</td></tr><tr><td>15</td><td class="source-line">       01 OUT-CODE PIC +9(5).</td><td>Keep a separate display field for a later query&#x27;s unexpected code.</td></tr><tr><td>16</td><td class="source-line">       01 OUT-LINE PIC 99.</td><td>Report each held physical input ordinal in two digits.</td></tr><tr><td>17</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Start the executable diagnostic sequence.</td></tr><tr><td>18</td><td class="source-line">       MAIN.</td><td>Begin the main program.</td></tr><tr><td>19</td><td class="source-line">           MOVE 0 TO RETURN-CODE</td><td>Use RC 0 when the diagnostic and both evidence records are expected.</td></tr><tr><td>20</td><td class="source-line">           MOVE &#x27;00000008&#x27; TO HV-TXN-ID</td><td>Choose the original repeated transaction ID.</td></tr><tr><td>21</td><td class="source-line">           EXEC SQL</td><td>Attempt the intentionally invalid singleton lookup.</td></tr><tr><td>22</td><td class="source-line">               SELECT SOURCE_LINE</td><td>Request one source ordinal even though the predicate may qualify more than one.</td></tr><tr><td>23</td><td class="source-line">                 INTO :HV-LINE</td><td>Specify a scalar output host field, with no cursor or rowset.</td></tr><tr><td>24</td><td class="source-line">                 FROM BANK_TXN</td><td>Read the original input accession and its business identifiers.</td></tr><tr><td>25</td><td class="source-line">                WHERE TXN_ID = :HV-TXN-ID</td><td>Use a nonunique key intentionally to reproduce -811.</td></tr><tr><td>26</td><td class="source-line">           END-EXEC</td><td>Return SQL control to COBOL.</td></tr><tr><td>27</td><td class="source-line">           MOVE SQLCODE TO PROBE-CODE</td><td>Snapshot the first SQLCODE before any follow-up SQL.</td></tr><tr><td>28</td><td class="source-line">           MOVE SQLSTATE TO PROBE-STATE</td><td>Snapshot the paired state from the same execution.</td></tr><tr><td>29</td><td class="source-line">           MOVE PROBE-CODE TO OUT-PROBE-CODE</td><td>Edit the original code while preserving its numeric copy.</td></tr><tr><td>30</td><td class="source-line">           IF PROBE-CODE NOT = -811 OR PROBE-STATE NOT = &#x27;21000&#x27;</td><td>Require the expected singleton cardinality condition in this fixture.</td></tr><tr><td>31</td><td class="source-line">               DISPLAY &#x27;UNEXPECTED|SINGLETON|&#x27; HV-TXN-ID &#x27;|&#x27;</td><td>Report a different singleton outcome with the exact business key.</td></tr><tr><td>32</td><td class="source-line">                   OUT-PROBE-CODE &#x27;|&#x27; PROBE-STATE</td><td>Attach the preserved SQLCODE and SQLSTATE.</td></tr><tr><td>33</td><td class="source-line">               MOVE 8 TO RETURN-CODE</td><td>Set the failure severity if the teaching assumption is broken.</td></tr><tr><td>34</td><td class="source-line">               GOBACK</td><td>Stop because the fixture or statement is different from the intended case.</td></tr><tr><td>35</td><td class="source-line">           END-IF</td><td>Close the original-diagnostic check.</td></tr><tr><td>36</td><td class="source-line">           MOVE 8 TO HV-LINE</td><td>Assign the first known source ordinal rather than using output from the failed statement.</td></tr><tr><td>37</td><td class="source-line">           PERFORM READ-EVIDENCE</td><td>Read its input operation and held-run outcome.</td></tr><tr><td>38</td><td class="source-line">           IF RETURN-CODE = 0</td><td>Look up the second original record only if the first evidence read was valid.</td></tr><tr><td>39</td><td class="source-line">               MOVE 9 TO HV-LINE</td><td>Set the other physical identity for the same business ID.</td></tr><tr><td>40</td><td class="source-line">               PERFORM READ-EVIDENCE</td><td>Read the distinct second occurrence.</td></tr><tr><td>41</td><td class="source-line">           END-IF</td><td>Close the evidence gate.</td></tr><tr><td>42</td><td class="source-line">           DISPLAY &#x27;SINGLETON|&#x27; HV-TXN-ID &#x27;|&#x27; OUT-PROBE-CODE</td><td>Report the original diagnostic after the follow-up SQL changed SQLCA.</td></tr><tr><td>43</td><td class="source-line">               &#x27;|&#x27; PROBE-STATE</td><td>Finish with the preserved original SQLSTATE.</td></tr><tr><td>44</td><td class="source-line">           GOBACK.</td><td>Return the program&#x27;s overall result.</td></tr><tr><td>45</td><td class="source-line">       READ-EVIDENCE.</td><td>Start the paragraph that reads one known source occurrence.</td></tr><tr><td>46</td><td class="source-line">           EXEC SQL</td><td>Start a new embedded SQL statement for the requested source line.</td></tr><tr><td>47</td><td class="source-line">               SELECT T.OPERATION, O.STATUS, O.REASON</td><td>Request both the incoming operation and its saved COBOL disposition.</td></tr><tr><td>48</td><td class="source-line">                 INTO :HV-OP, :HV-STATUS, :HV-REASON :HV-REASON-IND</td><td>Match host items to selected items in position order and attach the reason indicator.</td></tr><tr><td>49</td><td class="source-line">                 FROM BANK_TXN AS T</td><td>Name the input table as the source of row identity and operation.</td></tr><tr><td>50</td><td class="source-line">                 JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE</td><td>Join the original outcome by the physical key instead of the repeated business key.</td></tr><tr><td>51</td><td class="source-line">                WHERE T.TXN_ID = :HV-TXN-ID</td><td>Confirm the expected business ID for the physical record being inspected.</td></tr><tr><td>52</td><td class="source-line">                  AND T.SOURCE_LINE = :HV-LINE</td><td>Require the unique physical key for a singleton result.</td></tr><tr><td>53</td><td class="source-line">           END-EXEC</td><td>Finish the evidence lookup and refresh the SQL communication area.</td></tr><tr><td>54</td><td class="source-line">           MOVE HV-LINE TO OUT-LINE</td><td>Edit the ordinal taken from the input host item.</td></tr><tr><td>55</td><td class="source-line">           IF SQLCODE = 0 AND SQLSTATE = &#x27;00000&#x27;</td><td>Use the result only after a clean statement code and state.</td></tr><tr><td>56</td><td class="source-line">              AND SQLWARN0 = SPACE AND HV-REASON-IND = 0</td><td>Require that the expected nonnull reason was transferred without a warning.</td></tr><tr><td>57</td><td class="source-line">              AND HV-STATUS = &#x27;R&#x27;</td><td>Check the recorded disposition against the known fixture.</td></tr><tr><td>58</td><td class="source-line">               DISPLAY &#x27;MATCH|&#x27; OUT-LINE &#x27;|&#x27; HV-OP &#x27;|&#x27; HV-STATUS</td><td>Emit the physical identity, input operation and original business status.</td></tr><tr><td>59</td><td class="source-line">                   &#x27;|&#x27; FUNCTION TRIM(HV-REASON TRAILING)</td><td>Print the checked reason without host-field right padding.</td></tr><tr><td>60</td><td class="source-line">           ELSE</td><td>Do not consume output host fields from a failed or unexpected evidence read.</td></tr><tr><td>61</td><td class="source-line">               MOVE SQLCODE TO OUT-CODE</td><td>Format this statement&#x27;s SQLCODE without replacing the saved singleton code.</td></tr><tr><td>62</td><td class="source-line">               DISPLAY &#x27;UNEXPECTED|EVIDENCE|&#x27; OUT-LINE &#x27;|&#x27;</td><td>Record the ordinal being investigated.</td></tr><tr><td>63</td><td class="source-line">                   OUT-CODE &#x27;|&#x27; SQLSTATE &#x27;|&#x27; SQLWARN0</td><td>Attach the current statement diagnostics.</td></tr><tr><td>64</td><td class="source-line">               MOVE 8 TO RETURN-CODE</td><td>Signal a discrepancy to the caller.</td></tr><tr><td>65</td><td class="source-line">           END-IF.</td><td>Close the evidence paragraph.</td></tr><tr><td>66</td><td class="source-line">       END PROGRAM DB10L03.</td><td>Close the named COBOL program.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Three records show source lines 08 and 09 with operations D and W and the duplicate rejection reason, then the original -811 and 21000 diagnostic. The handled demonstration returns 0.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-duplicate-diagnostic.txt</span></div>
+  <pre data-expected="expected-duplicate-diagnostic.txt">MATCH|08|D|R|DUPLICATE TRANSACTION ID
+MATCH|09|W|R|DUPLICATE TRANSACTION ID
+SINGLETON|00000008|-00811|21000
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module10/expected-duplicate-diagnostic.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>The first SELECT requests a singleton but qualifies both positions. Treat its output host data as unusable even if a value was physically copied out.</li><li>Checking the two source lines reconciles the duplicate without arbitrarily selecting one row or altering the held input.</li><li>After the diagnostic lookups finish, compare the original saved SQLCODE and state with the separately produced business rejection records.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Try each task with the banking fixture or on paper before opening its self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Classify the two account lookups</h3>
+  <p>Write the expected statement code, state and display value for account 30003 and the absent key 99999. Explain what the program can read from the balance field after each statement.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>30003 returns code 0 and state 00000, with an expected zero balance. The missing key returns +100 and 02000. Report NO-ROW using its requested key and leave the previous balance out of that record.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Check the final job against the statement outcome</h3>
+  <p>DB10L02 has output containing -305 while the native application finishes with return code 0. Decide what evidence confirms the exercise succeeded.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Check both application records, the first code and state, the second code and state, indicator -1 and the application return code. The first condition was deliberately provoked and handled. Retain the actual step and attachment messages as separate evidence.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Catch stale data after a missing lookup</h3>
+  <p>Mentally change Lab 1 to read account 10001 before 99999. A maintainer prints HV-BALANCE after both statements without inspecting SQLCODE. Explain the misleading output and propose a guard.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>A previously returned 1000.00 can remain in host storage during the missing lookup. It would look as if key 99999 had that amount. Only consume HV-BALANCE on the clean return branch and identify the missing account by its request key.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Predict a row with a NULL amount</h3>
+  <p>Trace source line 12 in Lab 2. Record what the source row contains, what happens without an indicator, and the expected corrected result.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The row exists and the parsed amount is NULL because the raw amount contains a nonnumeric character. The unpaired output receives -305 and 22002. With the paired indicator, the statement can succeed and return indicator -1 while the program emits NULL.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Compare a stored zero with a NULL</h3>
+  <p>Probe line 7 using the corrected SELECT from Lab 2 in a private read-only copy. Compare its results to line 12 and explain when the numeric host field can be printed.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Line 7 has a numeric amount of 0.00 and its successful fetch has indicator 0. Line 12 has a successful result with indicator -1 and should display NULL. Read the numeric item only for a valid present value.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Preserve diagnostics across two statements</h3>
+  <p>A proposed edit to Lab 2 removes FIRST-CODE and FIRST-STATE and prints SQLCODE and SQLSTATE for both lines after the corrected SELECT. Predict what evidence disappears and how to preserve it.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Both lines could report the second result, which is code 0 and state 00000 in the fixture. Copy the -305 and 22002 from the failing SELECT before issuing the corrected one. Keep the first statement tag with the saved values.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Explain duplicate rows in staging</h3>
+  <p>Identify why Lab 3 produces -811. Write the two observable source identities, operation codes and original outcome for transaction ID 00000008.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The singleton predicate uses a repeated transaction ID. Source line 8 is D and line 9 is W, with R and DUPLICATE TRANSACTION ID in both corresponding held outcomes. SELECT INTO for that repeated key fails with -811 and 21000.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Choose a query that fits the caller</h3>
+  <p>One consumer wants a known physical occurrence of transaction ID 00000008 and another needs every occurrence. Specify the query grain for both and why a row limit is an inadequate generic fix.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Use SOURCE_LINE for the expected occurrence and check the business ID for corroboration. Use an ordered cursor or a multirow result for the investigation list. An arbitrary row limit hides other evidence and leaves the intended grain unresolved.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Trace a unique-index error separately</h3>
+  <p>A private posting table rejects a retry with -803 and 23505. The batch input had a DUPLICATE TRANSACTION ID status in another run. Identify evidence you need before assuming the posting already happened.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Record the failed statement, attempted key and target constraint or index. Verify the existing row and its originating input and commit identity under the actual unique key. The prior business rejection and this diagnostic belong to separate operations.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Investigate a successful return with a warning</h3>
+  <p>A lookup returns SQLCODE 0, SQLWARN0 is W, and the displayed key appears shortened. Explain what you would capture and inspect before letting the report use it.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Retain the warning fields and matching statement and host-field identities. Check the specific warning and declared source and host lengths, and confirm whether truncation occurred. Decide from the field contract whether the output is usable.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Collect evidence for -805</h3>
+  <p>After a release, a program returns -805 and an operator has only the table name from the SQL. List the runtime fields that would help diagnose the package lookup.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Collect the actual subsystem or location, plan, collection, package or DBRM name, consistency token and message reason code. Match them against the job execution route and plan package list before considering a controlled deployment correction.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Trace an inconsistent build pair</h3>
+  <p>A job produces -818 after the load library switched to a new version. Describe how to distinguish a wrong loaded member from a stale bound artifact.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Record the actual load library and member and trace the SQL processing build that produced it. Compare corresponding DBRM and bound-package identities and consistency information with the load build. Use the approved matched release to correct the discrepancy.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Compare two contention outcomes</h3>
+  <p>A batch posting report shows -911 in one run and -913 in another. List which evidence must be collected before retrying either attempt.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Record the statement, SQLSTATE, reason code, resource identity, time, attachment and transaction handling. Verify the last durable commit and restart marker after -911. For -913, establish the disposition of the rest of the unit and close or resolve it as required before restarting. Account for side effects outside Db2 in both cases.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Write a complete diagnostic handoff</h3>
+  <p>Prepare a short incident note for Lab 3 that another learner could use to repeat the verification. Include the original condition, fixture identity, follow-up records and application result.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Include the job and step or lab identity, actual subsystem and plan when available, statement label and attempted ID, and -811 with 21000. Include source lines 8 and 9 and both saved reasons. Preserve that the expected program returns 0 after the deliberate condition is handled.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module10/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module10/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>The three programs use the exact curated rows from the COBOL Module 15 held-bank proposal and JCL Module 17 replay. They retrieve original identity, amount and rejection evidence and distinguish each business record from the SQL condition that retrieved it.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Classify a clean row, no data, a NULL delivery error and a cardinality violation.</li><li>Save statement diagnostics before issuing verification or cleanup SQL.</li><li>Record the distinction between database and application outcomes in a run handoff.</li><li>Identify what package, resource, unique-key or unit-of-work evidence to request for the deeper cases.</li></ul><h3>Boundaries to remember</h3><ul><li>The replay verifies query results and COBOL branches for the supplied fixture. Native diagnostics, attachment behavior and bind evidence require Db2 for z/OS.</li><li>The sample RC mapping applies to the lab programs. An application can assign different business severities in its own run contract.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Defines SQLCODE categories and how SQLWARN0 qualifies successful execution. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sql-error">IBM Db2 for z/OS · SQL codes</a></li><li>Documents SQLSTATE classes and condition examples. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sqlstate-values-common-error">IBM Db2 for z/OS · SQLSTATE values</a></li><li>Describes the SQL communication area and the COBOL preparation options. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol">IBM Db2 for z/OS · SQLCA, SQLSTATE and SQLCODE in COBOL</a></li><li>Describes how condition and row details are represented in SQLCA. <a href="https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_sqlrefbook.pdf#page=2389">IBM Db2 for z/OS · SQL communication area fields</a></li><li>Describes statement, row count and condition information available to an application. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics">IBM Db2 for z/OS · GET DIAGNOSTICS</a></li><li>Provides a sample of formatting SQLCA information for an embedded application. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=dsntiar-scenario-using">IBM Db2 for z/OS · DSNTIAR worked scenario</a></li><li>Distinguishes documented no-data situations and SQLSTATE 02000. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-100">IBM Db2 for z/OS · SQLCODE +100</a></li><li>Explains a NULL retrieval into an output host variable that has no indicator. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-305">IBM Db2 for z/OS · SQLCODE -305</a></li><li>Explains data representations and native host declarations. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-declaring-host-variables-indicator-variables-in-cobol">IBM Db2 for z/OS · COBOL host and indicator declarations</a></li><li>Defines excessive result cardinality for embedded singleton or scalar queries. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-811">IBM Db2 for z/OS · SQLCODE -811</a></li><li>Explains why a write can violate a uniqueness condition. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-803">IBM Db2 for z/OS · SQLCODE -803</a></li><li>Documents reason codes and identities in a package lookup failure. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-805">IBM Db2 for z/OS · SQLCODE -805</a></li><li>Explains a consistency mismatch between application and bound DBRM artifacts. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-818">IBM Db2 for z/OS · SQLCODE -818</a></li><li>Illustrates how -911 and -913 affect units of work under documented attachment scenarios. <a href="https://www.ibm.com/docs/en/SSEPEK_12.0.0/pdf/db2z_12_perfbook.pdf#page=211">IBM Db2 12 for z/OS · Managing Performance</a></li><li>Documents contention reason codes and relevant transaction and cursor behavior. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-913">IBM Db2 for z/OS · SQLCODE -913</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-09-cursors.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 09 · Cursors &amp; Batch Processing</span></a><a class="next" href="module-11-locking.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 11 · Locking, Isolation &amp; Deadlocks</span></a></nav>
+<footer><p>Mainframe Mastery · Db2 Module 10 · SQLCODE Diagnostics</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

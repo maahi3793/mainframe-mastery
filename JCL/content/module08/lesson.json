@@ -1,0 +1,211 @@
+{
+  "module": 8,
+  "slug": "module-08-passing-data.html",
+  "title": "Passing Data Between Steps",
+  "hero_title": ["Passing Data", "Between Steps"],
+  "subtitle": "Connect producers to consumers, preserve the record contract, and decide when a handoff is ready to use.",
+  "objectives": [
+    "Trace a temporary sequential data set from allocation and writing through receipt and cleanup.",
+    "Build an ordered input concatenation and check the consumer's record and block requirements.",
+    "Use DSN and DCB backward references for identity and explicitly coded attributes.",
+    "Gate dependent work on producer results and determine which inputs a restart would need to recreate.",
+    "Document the temporary and preserved evidence paths in the planned Module 17 banking flow."
+  ],
+  "sections": [
+    {
+      "id": "draw-the-handoff",
+      "title": "Draw the handoff before coding the DDs",
+      "blocks": [
+        {"type":"p","text":"A batch chain has a producer, a resource and a consumer. A producer opens a data set for output, writes logical records and completes. A later program opens the same resource through its own input DD. The connection starts with the writing program's output DD and ends with the reading program's input DD. Label both ends when reading a job, even when several steps run the same utility. In IEBGENER, SYSUT2 labels the output and SYSUT1 labels the input of each invocation."},
+        {"type":"p","text":"For each handoff, record the data set identity, the producer and consumer step names, the input record contract, the gate that permits the read, and the required retention after the read. The arrows between steps represent data dependencies. Two adjacent EXEC statements could be independent, while a consumer three steps later could depend on the first step. Use the identity and lifetime of the actual resource to draw the arrows."},
+        {"type":"table","headers":["Question","Answer in J08P01"],"rows":[["What creates the records?","MAKE copies three in-stream records to disk."],["What carries the records?","Temporary sequential &&M08PASS, with fixed 80-byte records."],["What consumes them?","SHOW receives &&M08PASS on its SYSUT1 and sends the text to spool."],["When is the read eligible?","The IF checks MAKE's return code for zero."],["What remains for inspection?","SHOW's output and available JES and utility messages under site spool policy."]]}
+      ],
+      "source_ids": ["gener", "passing"]
+    },
+    {
+      "id": "temporary-identity",
+      "title": "Name temporary work within a job",
+      "blocks": [
+        {"type":"p","text":"The double ampersand in DSN=&&M08PASS identifies a named temporary data set. z/OS generates the underlying qualified data set name. Follow the temporary identifier in source and use the fuller system name when tying an allocation message to a step. Choose distinct identifiers within one job for distinct work files. A later job can use the same temporary identifier in its own source and get a separate work resource."},
+        {"type":"p","text":"For a conventional temporary DASD name, use one through eight characters after the ampersands and start with a letter or a national character allowed by JCL ($, # or @). The labs use uppercase letters and digits for portability. A single ampersand can introduce a JCL symbol, so keep both ampersands in these jobs. A generated temporary data set name may also arise when an allocation DD omits DSN. A stable source label makes a multi-step handoff easier to review."},
+        {"type":"p","text":"Temporary DASD work can be deleted earlier and is removed by job end. KEEP or CATLG on a temporary data set is treated as PASS in the ordinary DASD case. Use an eligible permanent name and an explicit retention decision if the next job or a later investigation needs the records. A truncated display, a spool heading or a guessed generated name is a poor way to identify a resource for reuse."}
+      ],
+      "source_ids": ["temporary", "temporary-name"]
+    },
+    {
+      "id": "pass-and-receive",
+      "title": "Pass and receive the same data set",
+      "blocks": [
+        {"type":"p","text":"The producer requests DISP=(NEW,PASS). NEW requests allocation and PASS makes the resource available for receipt by a later step in the same job. For this handoff, leave UNIT and VOLUME off the receiving DD so it can use the passed allocation information. The reader requests an existing resource with OLD. In the lab OLD also requests exclusive use. IEBGENER's choice of SYSUT1 and its input OPEN determine that this is a read."},
+        {"type":"code","title":"Producer and receiving step excerpt from J08P01","text":"//SYSUT2   DD DSN=&&M08PASS,DISP=(NEW,PASS),\n//             UNIT=SYSDA,SPACE=(TRK,(1,1)),\n//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800)\n\n//SYSUT1   DD DSN=&&M08PASS,DISP=(OLD,DELETE)"},
+        {"type":"p","text":"The temporary disk data set comes from MAKE's copy of in-stream SYSUT1. Its SYSUT2 declares physical sequential organization, fixed blocking and an 80-byte logical record. SHOW reads the attributes of the existing resource. Its SYSUT1 points to the temporary disk data set even though the DD name is the same as MAKE's in-stream input DD. Identify every DD by both step name and DD name when following job output."},
+        {"type":"p","text":"A successful SHOW should present three visible records on SYSUT2. The text fixture displays those rows without trailing blanks. Look for MAKE's completed step and SHOW's diagnostics in addition to comparing visible output. Together these observations distinguish a complete handoff from a job that merely allocated temporary disk space."}
+      ],
+      "source_ids": ["passing", "unit-volume", "gener-input"]
+    },
+    {
+      "id": "receiving-and-final-use",
+      "title": "Plan each receipt and the final disposition",
+      "blocks": [
+        {"type":"p","text":"When the system receives passed allocation information, it consumes that pass. Suppose PREVIEW must read the temporary output before the final SHOW. PREVIEW can request DISP=(OLD,PASS) for the received input. That makes the resource available for SHOW. If PREVIEW were the final reader, DISP=(OLD,DELETE) would request an earlier cleanup at that step. Code PASS at each intermediate use, and assign a deliberate final disposition at the final use."},
+        {"type":"table","headers":["Lifecycle point","Temporary example","Owner decision"],"rows":[["Create and pass","DISP=(NEW,PASS)","Allocate scratch and allow receipt by a later step."],["Read and pass again","DISP=(OLD,PASS)","Keep the same scratch available for another receipt."],["Read and finish","DISP=(OLD,DELETE)","Request cleanup at the last use."],["Reader skipped","Work remains unreceived","Look for job-end cleanup if the data set was allocated and passed."]]},
+        {"type":"p","text":"Unreceived temporary data can arise if an IF skips the only consumer. The job's temporary data set cleanup handles the ordinary DASD work at job end. If a common resource supports several readers, ensure the final reader is really the last one on each possible path and that an earlier reader re-passes it. Find each conditional branch before assigning final disposition. Reusing a temporary label for different allocations introduces identity ambiguity while defeating the benefit of documenting the pass chain."}
+      ],
+      "source_ids": ["passing", "temporary", "temporary-disp"]
+    },
+    {
+      "id": "cataloged-handoffs",
+      "title": "Choose a cataloged handoff when the records must survive",
+      "blocks": [
+        {"type":"p","text":"A consumer in another job needs an input that survives job completion and can be found when it runs. A cataloged permanent sequential data set is one way to provide that input. Allocate a new version under an authorized name, establish its format, and use an agreed cataloging and retention policy. The next job locates that version by cataloged DSN and can request DISP=SHR for a read where the site's sharing policy permits it."},
+        {"type":"p","text":"A pattern such as DISP=(NEW,CATLG,DELETE) on eligible permanent output requests cataloging at normal termination and deletion at abnormal termination. A normal nonzero return code still falls under normal disposition processing unless an applicable ABDISPCC override directs otherwise. A producer can create a cataloged file whose contents are incomplete or unacceptable. Mark the version eligible for downstream work only after the producer and data checks required by the application. Record that decision with the exact input version and its producer run ID."},
+        {"type":"p","text":"IBM documents a case where passing a cataloged file with an abnormal deletion disposition leaves an unreceived pass after a later failure and results in deletion. Keep cataloged handoffs catalog-based and make retention explicit. Use temporary work when every consumer belongs to this job and the records can be regenerated. The distinction matters when choosing a sensible restart boundary and when someone needs to examine the original output after a job ends."}
+      ],
+      "source_ids": ["catalog", "normal-disp", "unreceived"]
+    },
+    {
+      "id": "concatenation-order",
+      "title": "Concatenate inputs in their intended order",
+      "blocks": [
+        {"type":"p","text":"Sequential concatenation presents several input data sets as one logical stream in a job step. Name the first DD with the program's expected input name. Put the next DD immediately below it and leave its name field blank. Repeat for further components. The unnamed record includes the DD operation and its own parameters. A continuation of a long parameter list instead omits the operation and extends the preceding statement. This difference is visible even when indentation looks similar."},
+        {"type":"code","title":"Two physical DD statements form one IEBGENER input","text":"//SYSUT1   DD DSN=&&M08HEAD,DISP=(OLD,DELETE)\n//         DD DSN=&&M08BODY,DISP=(OLD,DELETE)"},
+        {"type":"p","text":"The first data set supplies all of its records first. As sequential input advances, the access method continues with the next component and then signals end-of-input for the entire logical stream. The consumer opens SYSUT1. It needs neither an extra input DD name nor an application loop to switch between these two names. Allocating the two components in a different order in earlier steps has no effect on the order defined by the concatenation."},
+        {"type":"p","text":"JCL gives each component its own allocation attributes and disposition. The ordering adds no separator record, preserves the sequence within each component, and leaves duplicate records in the stream. This sequential concatenation applies to input for the duration of the step. To persist the combined records, the program has to write them through a single output resource."}
+      ],
+      "source_ids": ["concatenating", "concatenated"]
+    },
+    {
+      "id": "concatenation-contract",
+      "title": "Check the program's OPEN and blocking rules",
+      "blocks": [
+        {"type":"p","text":"The program has one data control block for the concatenated input. OPEN establishes its record handling from program and allocation information, with the first component generally supplying key attributes. For like sequential concatenation, confirm that all components have the same record format and logical record length. Programs that explicitly support unlike concatenation can handle additional differences. IEBGENER accepts concatenated input with like format and length, and allows differences in block size or device type subject to the access-method rules."},
+        {"type":"p","text":"Even when different block sizes are permitted, buffer management and device rules can affect which block size must appear first or be specified for the first DD. IBM documents BSAM rules for IEBGENER with DASD inputs and QSAM rules when concatenating DASD and tapes. For this exercise both pieces are PS, FB, LRECL=80 and BLKSIZE=800 on disk, so either input order maintains the same compatible physical contract. At most ten records fit into one full 800-byte block. A smaller block in a tiny file is consistent with the FB layout."},
+        {"type":"p","text":"If a component were FB120 or VB84, successful allocation of its DSN would leave a record contract problem for this IEBGENER copy. Use a separate, deliberate program step to normalize mixed inputs into a common layout. Check records for the intended field positions and encoding before concatenating two like-looking files used by an application."}
+      ],
+      "source_ids": ["concatenating", "concatenated", "gener-input", "block-order", "dcb-open"]
+    },
+    {
+      "id": "read-the-joined-packet",
+      "title": "Observe both sources in one copy",
+      "blocks": [
+        {"type":"p","text":"J08P02 creates two independent temporary data sets. HEAD writes two packet records to &&M08HEAD. BODY writes three detail records to &&M08BODY. JOINOK checks the return codes of both producers before SHOW reads that pair. SHOW's SYSUT1 and its adjacent unnamed DD each receive their own temporary allocation. The resulting SYSUT2 contains two packet records followed by the details in the exact sequence 002, 001, 003."},
+        {"type":"p","text":"The out-of-numerical-order detail rows make reordering visible. The use of IEBGENER with SYSIN DD DUMMY requests an unedited copy. Compare the record count of five and the exact visible order in the spool with the expected text. If you see the two packet records alone, investigate whether the second component is missing, connected to a different DD, empty, or unreadable. A diagnosis requires the DD list and the actual completion and utility messages as well."},
+        {"type":"p","text":"To test the ordering in a separate copy of the member, put &&M08BODY on the named DD and &&M08HEAD on the following unnamed DD. Predict the new output before submitting. The records from &&M08BODY will lead, preserving their 002, 001, 003 order. The header will follow them, which may violate a record-role requirement in a later application. In the supplied member the packet rows come first by design."}
+      ],
+      "source_ids": ["concatenating", "gener", "gener-input"]
+    },
+    {
+      "id": "dsn-referback",
+      "title": "Refer back to a DD for data set identity",
+      "blocks": [
+        {"type":"p","text":"A DSN backward reference identifies an earlier DD in the same job. DSN=*.PREP.SYSUT2 copies the data set name from PREP's output DD and retains its temporary identity. IBM also defines how it carries PDS or PDSE status. An earlier DD in the same step has the short form *.ddname. A reference through a procedure step can be qualified with the job step, procedure step and DD name. The cross-step form here uses exactly the step name and DD name."},
+        {"type":"code","title":"STAGE receives the data set named by PREP","text":"//SYSUT1   DD DSN=*.PREP.SYSUT2,DISP=(OLD,DELETE)"},
+        {"type":"p","text":"The receiver supplies its own DISP. Space and disk allocation belong to PREP's output, and the input obtains the existing record attributes when it opens the work data set. If PREP's temporary label changes and the reference still points to the DD that produces the intended work, STAGE follows the new name. If the step label or output DD name changes, update the reference and check every guarded consumer."},
+        {"type":"p","text":"The reference expresses identity in the JCL. The earlier step still has to execute and produce the file, and the file has to survive to the consuming step. Investigate the producer's status when a syntactically valid backward reference cannot be allocated by a consumer. A forward reference to a DD that appears later cannot substitute for the order used in this job."}
+      ],
+      "source_ids": ["dsn-ref", "passing", "dcb-open"]
+    },
+    {
+      "id": "dcb-referback",
+      "title": "Refer back to a DD for record attributes",
+      "blocks": [
+        {"type":"p","text":"DCB=*.PREP.SYSUT2 copies the DCB values coded on PREP's DD. In J08C01, STAGE picks a distinct DSN, &&BANKREV, with new space and its own disposition. Its output DCB reuses the explicit PS, FB, 80 and 800 choices from PREP. IEBGENER performs the operation that moves the records from STAGE.SYSUT1 into that new output. REVIEW uses DSN=*.STAGE.SYSUT2 to receive the staged file itself and then writes the visible manifest to spool."},
+        {"type":"code","title":"STAGE uses separate statements to select its input and construct its output","text":"//SYSUT1   DD DSN=*.PREP.SYSUT2,DISP=(OLD,DELETE)\n//SYSUT2   DD DSN=&&BANKREV,DISP=(NEW,PASS),\n//             UNIT=SYSDA,SPACE=(TRK,(1,1)),\n//             DCB=*.PREP.SYSUT2"},
+        {"type":"p","text":"For this DCB syntax the source DD must supply explicit DCB subparameters. IBM excludes a source DCB that merely names a cataloged data set or refers to another DD, and excludes DD * and DD DATA as targets of this reference. REVIEW therefore obtains its existing input's recorded attributes from the open of &&BANKREV. A DCB reference to STAGE's output would chain through its DCB reference and violate the restriction."},
+        {"type":"p","text":"When investigating a bad handoff, find which keyword holds the backward reference. DSN directs which resource is received. DCB controls which coded attributes are taken as the template. Check both of those decisions and how the program uses the resulting DD."}
+      ],
+      "source_ids": ["dsn-ref", "dcb-ref", "dcb-open", "gener"]
+    },
+    {
+      "id": "gate-the-consumer",
+      "title": "Gate the consumer on the producer's outcome",
+      "blocks": [
+        {"type":"p","text":"A step that returns a nonzero code can still terminate normally. PASS can therefore make incomplete or unusable records available. A producer could allocate the output, write a few records and return a warning or error code. During execution, an abend can also leave passed work available to a step explicitly allowed to run after the failure. IBM's temporary-data-set disposition rules ignore the third subparameter and process PASS in its documented abend example. Use an execution gate and handle partial output as a real possibility."},
+        {"type":"p","text":"The lab gates compare the named preceding utility step's return code with zero. J08P02 requires both HEAD and BODY to qualify because both are inputs. J08C01 nests the STAGE check inside the PREP check so REVIEW depends on both writes. In all three labs the leaf consumer is an inspection step. The code check controls entry, and the expected-text comparison checks the copied records. Separate the two checks when describing what the run established."},
+        {"type":"p","text":"A catalog or allocation message indicates only a resource event. For a downstream release consider application results, complete record counts, layout checks and reconciled totals. A normal nonzero return code and an abend require different operational investigation. Module 10 covers return-code expressions, abend indicators, bypass behavior and the conditions that prevent further execution."}
+      ],
+      "source_ids": ["temporary-disp", "passing", "if-construct", "if-keywords"]
+    },
+    {
+      "id": "follow-dependencies-on-restart",
+      "title": "Trace required files before choosing where to restart",
+      "blocks": [
+        {"type":"p","text":"Imagine REVIEW needs to be repeated after J08C01 has ended. REVIEW depends on &&BANKREV, which STAGE creates. STAGE depends on &&BANKCTL, which PREP creates. Both temporary data sets are gone by job end. For this practice job, resubmit the full chain so PREP and STAGE recreate the work. A new submission that starts at REVIEW has neither the data set nor the executed producer outcome that its gate requires."},
+        {"type":"p","text":"For a durable version, ask which step produced it, where it was retained, how its identity can be recovered, and what previous check established completeness. Review the required program version and the side effects of repeating the chosen steps. In a cataloged design a later job can pick up an intentionally preserved version once its identity and eligibility have been established. A generic name pointing to a newer input can quietly change the run after an incident."},
+        {"type":"p","text":"Draw the path upstream until every required input either exists in the intended version or will be regenerated in the new run. Inspect earlier step references in IF conditions and allocation parameters as well as data references. Document how output names are isolated during replay and where to resume after independent validation. Module 16 covers restart mechanics, cleanup after failure, and planning reruns around side effects."}
+      ],
+      "source_ids": ["temporary", "restart", "if-keywords"]
+    },
+    {
+      "id": "capture-staged-evidence",
+      "title": "Collect the evidence while the job can expose it",
+      "blocks": [
+        {"type":"p","text":"Prepare a site-approved job card and disk unit, keep each job's storage temporary, and transfer the source as text with valid record boundaries. Read the decoded job listing or submitted member to confirm the unnamed DD and both kinds of backward reference survive transfer. After submission, locate the specific JES job ID. Record which producers ran, their return codes or other outcomes, and whether each guarded consumer executed."},
+        {"type":"p","text":"Use utility SYSPRINT for diagnostics, JES messages for allocation and step information, and the final SYSUT2 for visible records. Pair each observation with its step and DD. For J08P02 save the five output rows in reading order. For J08C01 note the identities of PREP's and STAGE's separate temporary work, which produced the final six rows, and what cleanup was reported. If allocation and cleanup messages are suppressed, record which evidence the site's settings made available."},
+        {"type":"p","text":"Expected text files are visible-row oracles. They omit trailing blanks and carry no job identifiers, utility messages or measured return codes. After running on a training system, capture what was actually observed. Review full lengths or recorded attributes separately if needed. A local source check can establish that the dependencies, length declarations and expected rows agree in the materials. JES allocation, program OPEN, disposition and routing are target observations."}
+      ],
+      "source_ids": ["gener", "passing", "dcb-open"]
+    },
+    {
+      "id": "banking-workflow",
+      "title": "Carry the banking handoff into Module 17",
+      "blocks": [
+        {"type":"p","text":"J08C01 writes, stages and reads back a six-record planning manifest using IEBGENER. It exercises the transfer boundaries a later bank job will need. COBOL Module 15 owns the banking rules. Its account input is 34 characters with a five-digit ID, twenty-character name and nine balance digits. Its transaction input is 28 characters with eight ID digits, one operation character, two five-digit account fields and nine amount digits. Module 17's planned target program needs matching FD, assignment, encoding, transport and length-validation choices for ACCTIN and TXNIN."},
+        {"type":"p","text":"Preserve the exact original input population and its identity. The program supplies global transaction-ID order with source line as the tie order, and rejects every row of a duplicate-ID group. Keep the isolated proposed master, report, rejects and audit available for reconciliation. The three-account, twelve-transaction fixture has four accepted and eight rejected records, and returns 4. That outcome holds the proposal for review. Code 0 can make a proposal eligible for additional checks and an independent release decision."},
+        {"type":"p","text":"The planned flow records producer results, checks read equals accepted plus rejected, and reconciles opening balances plus deposits minus withdrawals to the proposed closing total. Transfers do not change the grand total. Decide which retained version supports investigation and replay, and which single-job work can be regenerated. J08C01 copies descriptions of those responsibilities. Its input contains only manifest text and its program invocations are sequential copies."}
+      ],
+      "source_ids": ["gener", "catalog"]
+    }
+  ],
+  "preparation": [
+    "Use an authorized z/OS training environment. These jobs have been reviewed as source and require target execution for host evidence.",
+    "Replace the ACCT accounting placeholder, confirm site JOB fields and MSGCLASS=H, and confirm an accepted disk UNIT in place of SYSDA where required.",
+    "Transfer text with the site's approved code-page translation and record boundaries. Keep source at most 71 columns and use neither tabs nor BOM.",
+    "Keep writes and deletes confined to these && work names. Review each output's attributes and each consumer's gate before submission."
+  ],
+  "run_steps": [
+    "Submit J08P01_PASS.jcl. Inspect MAKE and SHOW, and compare SHOW SYSUT2 with the three expected rows.",
+    "Submit J08P02_CONCAT.jcl. Inspect HEAD, BODY and SHOW, compare its five rows in order, and explain which DD controls that order.",
+    "Submit J08C01_BANKSTAGE.jcl. Trace PREP, STAGE and REVIEW and compare the six manifest rows in REVIEW SYSUT2.",
+    "Capture the job ID, actual step results, relevant diagnostics and SYSUT2 observations. Record any skipped step or site alteration and its effect on the comparison."
+  ],
+  "notes": [
+    "The expected text is written from the source payload. Treat host spool records and observed step outcomes as separate evidence.",
+    "For a supported run, compare visible records after accounting for display of trailing blanks. Use record attributes or byte-level observation to establish the actual FB layout.",
+    "The labs consume all normal-path temporary inputs within the submitting job. A later ISPF browse does not serve as their readback method."
+  ],
+  "recap": [
+    "Use a job-local temporary DSN and PASS to carry ordinary scratch work to its next receipt.",
+    "Use a new, authorized permanent version and explicit retention when a later job needs the records.",
+    "Keep a concatenation's DDs adjacent and name only the first. Check the actual input contract and preserve the intended order.",
+    "Choose DSN backward references for data set identity and DCB backward references for explicitly coded attributes.",
+    "Review producer status, validate output content and re-create missing dependencies before a rerun."
+  ],
+  "limitations": [
+    "The examples cover ordinary non-VSAM sequential disk work with IEBGENER. Partitioned concatenation, tape and unlike concatenation have additional rules.",
+    "JES rules, SMS allocation, utility substitution and spool retention depend on the training site. No target run is supplied.",
+    "J08C01 copies a training manifest. A separate target build and application adapter are required for the planned banking execution in Module 17."
+  ],
+  "sources": [
+    {"id":"temporary","title":"IBM — Temporary data sets","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=set-temporary-data-sets","context":"Generated names, same-job reuse, and job-end deletion."},
+    {"id":"temporary-name","title":"IBM — Data set name for temporary data set","url":"https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=213","context":"Temporary name syntax and the system-generated qualified name."},
+    {"id":"passing","title":"IBM — Passing a data set","url":"https://www.ibm.com/docs/SSLTBW_3.2.0/pdf/ieab500_v3r2.pdf#page=195","context":"Passing and receiving resources, final disposition, and passed work after an abend."},
+    {"id":"temporary-disp","title":"IBM — MVS JCL Reference, temporary data set disposition","url":"https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=206","context":"Disposition processing examples for temporary data, including ignored third subparameter."},
+    {"id":"unit-volume","title":"IBM — Relationship of UNIT and VOLUME parameters","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=ibdva-relationship-unit-volume-parameters-non-sms-managed-data-sets","context":"Receiving passed data sets without new unit and volume requests."},
+    {"id":"normal-disp","title":"IBM — Normal termination disposition subparameter","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=definition-normal-termination-disposition-subparameter","context":"The DD normal disposition values including PASS and CATLG."},
+    {"id":"catalog","title":"IBM — Types of data sets","url":"https://www.ibm.com/docs/en/zos-basic-skills?topic=set-types-data-sets","context":"Temporary and permanent resources and catalog-based lookup."},
+    {"id":"unreceived","title":"IBM — Disposition processing of unreceived passed data sets","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=set-disposition-processing-unreceived-passed-data-sets","context":"The implications of passing cataloged output and then skipping its consumer."},
+    {"id":"concatenating","title":"IBM — Concatenating data sets","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=jcl-concatenating-data-sets","context":"Adjacent unnamed input DDs, ordering and like or unlike concatenation."},
+    {"id":"concatenated","title":"IBM — Concatenated data sets","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=sets-concatenated-data","context":"The common DCB and access-method considerations for differing characteristics."},
+    {"id":"block-order","title":"IBM — Block sizes for concatenated data sets","url":"https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=138","context":"When block size affects placement or the first DD's coded BLKSIZE value."},
+    {"id":"gener","title":"IBM — IEBGENER utility","url":"https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set","context":"Sequential copying and the utility's input and output DD roles."},
+    {"id":"gener-input","title":"IBM — IEBGENER SYSUT1 DD statement","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=statements-sysut1-dd-statement","context":"IEBGENER concatenation restrictions, device/access-method rules and input attributes."},
+    {"id":"dcb-open","title":"IBM — Completing the data control block","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-completing-data-control-block","context":"The OPEN process and where the program obtains effective attributes."},
+    {"id":"dsn-ref","title":"IBM — Data set name copied from earlier DD statement","url":"https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=215","context":"DSNAME reference forms and preservation of temporary and partitioned identity."},
+    {"id":"dcb-ref","title":"IBM — DCB subparameter definition","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=dp-subparameter-definition-1","context":"Requirements for explicit source DCB subparameters and restrictions on chained references."},
+    {"id":"if-construct","title":"IBM — Using IF/THEN/ELSE/ENDIF","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=steps-using-ifthenelseendif-statement-construct","context":"Conditional step execution based on prior steps."},
+    {"id":"if-keywords","title":"IBM — Relational-expression keywords","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=field-relational-expression-keywords","context":"Qualified RC expressions and system conditions that prevent clause execution."},
+    {"id":"restart","title":"IBM — Considerations for restarted jobs","url":"https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=415","context":"References and passed-data requirements at a deferred restart boundary."}
+  ],
+  "capstone_connection": "J08C01 demonstrates temporary handoffs and guarded readback through three utility steps using planning records. COBOL Module 15 supplies the account and transaction rules and its deliberate code-4 held-proposal sample. The Module 17 plan binds a suitable target build to the exact originals, stages proposal outputs, preserves reconciliation evidence and controls release."
+}

@@ -1,0 +1,149 @@
+{
+  "jobs": [
+    {
+      "id": "DB03L01",
+      "filename": "DB03L01_LOOKUPS.sql",
+      "title": "Trace each transaction to both account roles",
+      "purpose": "Preserve each source line while retrieving origin and destination display names. Distinguish an absent destination, an account lookup miss and a successful lookup before checking validation outcomes.",
+      "expected": "12 rows in physical source order. Line 5 retains destination 99999 and reports UNMATCHED. Line 6 matches both roles to Grace Hopper. Lines 8 and 9 share transaction ID 00000008. Line 12 displays the original amount 00000010X and a NULL parsed amount.",
+      "output_file": "expected-lookups.txt",
+      "decimal_columns": ["AMOUNT"],
+      "preparation": [
+        "Load the shared banking fixture and resolve its unqualified table names to your training schema.",
+        "Identify source lines 5, 6, 8, 9 and 12 in BANK_TXN before you run the join. Use SOURCE_LINE for comparisons."
+      ],
+      "observations": [
+        "The three lookup labels reflect destination presence and account identity. A MATCHED lookup can belong to a rejected row.",
+        "Use the NULL token for SQL null in the reference output. Preserve the zeros in the transaction ID and raw amount columns.",
+        "One master row per account makes the left joins safe for this source-line result. A duplicate master key would change the expected result grain."
+      ],
+      "explanations": [
+        {"line": 1, "text": "Select the physical source-line key, business ID and operation without changing their values."},
+        {"line": 2, "text": "Show the source origin code beside its name from the first account-master role."},
+        {"line": 3, "text": "Show the source destination code beside its name from the second account-master role. Both can display SQL null."},
+        {"line": 4, "text": "Retain both the raw nine-character amount and the parsed decimal so a parsing defect has visible evidence."},
+        {"line": 5, "text": "Start a searched CASE to classify the destination lookup for each result row."},
+        {"line": 6, "text": "Label the absent destination using the source field, where the fixture represents original 00000 as SQL null."},
+        {"line": 7, "text": "For a supplied destination, test the joined master key for null to detect a lookup miss."},
+        {"line": 8, "text": "Classify the remaining row as a successful destination account match."},
+        {"line": 9, "text": "Name the lookup classification so it has a stable output header."},
+        {"line": 10, "text": "Anchor the result to staged transaction rows under correlation name T."},
+        {"line": 11, "text": "Introduce BANK_ACCOUNT in the origin role without discarding the preserved input when the lookup misses."},
+        {"line": 12, "text": "Match the unique master key to the transaction origin account code."},
+        {"line": 13, "text": "Introduce the same master a second time, independently in the destination role."},
+        {"line": 14, "text": "Match the destination key. An absent or unknown destination yields null-extended D columns."},
+        {"line": 15, "text": "Return the rows by their physical input sequence and terminate the query."}
+      ]
+    },
+    {
+      "id": "DB03L02",
+      "filename": "DB03L02_ACCOUNT_DEPOSITS.sql",
+      "title": "Count and total accepted deposits by account",
+      "purpose": "Keep all three master accounts while grouping accepted origin deposits. Compare the count of joined rows with the count of actual deposit matches and examine the empty sum.",
+      "expected": "3 account rows. The deposit counts for 10001, 20002 and 30003 are 1, 0 and 1. Account 20002 has JOIN_ROWS 1, DEPOSIT_SUM NULL and DEPOSIT_TOTAL 0.00. The combined displayed deposit total is 223.45.",
+      "output_file": "expected-account-deposits.txt",
+      "decimal_columns": ["DEPOSIT_SUM", "DEPOSIT_TOTAL"],
+      "preparation": [
+        "Load the shared fixture. Confirm BANK_ACCOUNT has an account for each of 10001, 20002 and 30003, and BANK_OUTCOME resolves source lines individually.",
+        "Predict the qualifying deposit source lines before writing down any totals."
+      ],
+      "observations": [
+        "Only source lines 2 and 11 enter the derived deposit set. Account 20002's accepted activity is a withdrawal from the account and a transfer into it.",
+        "The left join emits one null-extended row for account 20002. COUNT(*) sees this row, while COUNT(D.SOURCE_LINE) sees zero deposits.",
+        "DEPOSIT_SUM and DEPOSIT_TOTAL come from the same measure. The displayed zero is the reporting convention chosen for an empty sum."
+      ],
+      "explanations": [
+        {"line": 1, "text": "Return the account ID and its display name at account grain."},
+        {"line": 2, "text": "Count the post-join rows. A manufactured left-join row still contributes one."},
+        {"line": 3, "text": "Count nonnull deposit source keys, which represent actual matching source lines."},
+        {"line": 4, "text": "Sum the matched deposit amounts and keep SQL null for an account with no numeric inputs."},
+        {"line": 5, "text": "Expose the same sum with a reporting default of 0.00 when the aggregate is null."},
+        {"line": 6, "text": "Use the master accounts as the preserved side so each appears in the report."},
+        {"line": 7, "text": "Start a nested table expression to isolate qualifying deposit rows before the outer join."},
+        {"line": 8, "text": "Keep only the identity, matching account and amount needed by the outer report."},
+        {"line": 9, "text": "Read staged transaction facts for the deposit candidates."},
+        {"line": 10, "text": "Require an outcome match inside the nested expression."},
+        {"line": 11, "text": "Join each candidate to its result using the unique physical source line."},
+        {"line": 12, "text": "Keep matches with accepted status before the account-preserving outer join."},
+        {"line": 13, "text": "Limit the derived facts to the deposit operation."},
+        {"line": 14, "text": "Close the nested table expression and name its result D."},
+        {"line": 15, "text": "Attach accepted deposits to the account from which the deposit was recorded."},
+        {"line": 16, "text": "Place input rows into groups by account ID and name so each report row summarizes one account."},
+        {"line": 17, "text": "Sort by the unique account ID and terminate the query."}
+      ]
+    },
+    {
+      "id": "DB03L03",
+      "filename": "DB03L03_RECONCILE.sql",
+      "title": "Reconcile the reference batch",
+      "purpose": "Reduce the raw batch and reference outcomes to one control row. Verify source-line coverage, accepted-only amounts and the combined dollar change across accounts.",
+      "expected": "1 control row with 12 inputs, 12 matched outcomes, 4 accepted and 8 rejected. Deposits total 223.45, withdrawals 50.00 and transfers 200.00. Net change is 173.45 and coverage reads COUNTS_MATCH.",
+      "output_file": "expected-reconcile.txt",
+      "decimal_columns": ["DEPOSIT_TOTAL", "WITHDRAWAL_TOTAL", "TRANSFER_TOTAL", "NET_CHANGE"],
+      "preparation": [
+        "Load the unchanged training batch and its reference outcomes, and keep the original COBOL Module 15 expected banking report available for comparison.",
+        "Confirm BANK_OUTCOME is unique on SOURCE_LINE. Matching on repeated TXN_ID values would compromise per-line coverage and accepted totals."
+      ],
+      "observations": [
+        "Read INPUT_ROWS, OUTCOME_ROWS and both classified counts together. A missing outcome can increase the gap between the first two columns while leaving the raw source line visible.",
+        "The amount totals include accepted rows only. A transfer changes two individual balances and contributes zero to the change across the whole account portfolio.",
+        "COUNTS_MATCH establishes coverage for the staged input under the unique-key contract. The fixture still contains eight rejected lines and its original proposal is held."
+      ],
+      "explanations": [
+        {"line": 1, "text": "Define the common table expression that will hold the single aggregate row for this statement."},
+        {"line": 2, "text": "Count all records after the source-line join. The unique outcome key makes this the input row count."},
+        {"line": 3, "text": "Count outcome keys that actually matched, excluding the null produced for any missing result."},
+        {"line": 4, "text": "Produce a nonnull count argument only for an accepted outcome."},
+        {"line": 5, "text": "Produce a nonnull count argument only for a rejected outcome."},
+        {"line": 6, "text": "Begin selecting amounts from accepted deposit rows only."},
+        {"line": 7, "text": "Sum the selected deposit amounts and present 0.00 if the aggregate has no nonnull inputs."},
+        {"line": 8, "text": "Begin selecting amounts from accepted withdrawal rows only."},
+        {"line": 9, "text": "Sum those withdrawals as positive dollar amounts for subtraction in the outer query."},
+        {"line": 10, "text": "Begin selecting amounts from accepted transfer rows only."},
+        {"line": 11, "text": "Show the summed transfer volume as its own control measure."},
+        {"line": 12, "text": "Start reconciliation from each staged transaction under alias T."},
+        {"line": 13, "text": "Preserve all transactions, including any without a reference outcome."},
+        {"line": 14, "text": "Attach the outcome to the exact input line by its physical identity."},
+        {"line": 15, "text": "Finish BATCH_TOTALS. With no GROUP BY, the aggregates produce one row for the input set."},
+        {"line": 16, "text": "Return the input, outcome and classified counts for direct comparison."},
+        {"line": 17, "text": "Show accepted deposit, withdrawal and transfer totals separately."},
+        {"line": 18, "text": "Compute the portfolio change from deposits minus withdrawals. Internal transfers cancel across the portfolio."},
+        {"line": 19, "text": "Start a searched CASE to label the count comparison."},
+        {"line": 20, "text": "Treat an empty input set as a separate control outcome."},
+        {"line": 21, "text": "Require each staged input row to have a matched outcome."},
+        {"line": 22, "text": "Require the accepted and rejected counts to account for the same input population."},
+        {"line": 23, "text": "Report matching counts only when both conditions succeeded for a nonempty input."},
+        {"line": 24, "text": "Send any other nonempty result to outcome investigation."},
+        {"line": 25, "text": "Give the coverage label a stable result-column name."},
+        {"line": 26, "text": "Use the common table expression as the input for the final arithmetic and coverage label."},
+        {"line": 27, "text": "Declare the final ordering and terminate the statement. There is only one control row in this lab."}
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "outer-join",
+      "title": "IBM Db2 13 for z/OS — Outer joins",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=table-outer-joins",
+      "context": "Expected unmatched-row and null-extension behavior."
+    },
+    {
+      "id": "count-function",
+      "title": "IBM Db2 13 for z/OS — COUNT aggregate function",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count",
+      "context": "Row count, nonnull values and distinct values."
+    },
+    {
+      "id": "sum-function",
+      "title": "IBM Db2 13 for z/OS — SUM aggregate function",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-sum",
+      "context": "Numeric totals, null input and empty sets."
+    },
+    {
+      "id": "cte",
+      "title": "IBM Db2 13 for z/OS — Common table expressions",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=expression-common-table-expressions",
+      "context": "Naming the intermediate one-row batch result."
+    }
+  ]
+}

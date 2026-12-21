@@ -1,0 +1,766 @@
+{
+  "execution": "embedded-cobol",
+  "jobs": [
+    {
+      "id": "DB10L01",
+      "member": "DB10L01",
+      "filename": "DB10L01.cbl",
+      "title": "Classify a zero balance and an absent account",
+      "purpose": "Read account 30003 and missing key 99999 through the same singleton statement. Tie the code and state to the requested key before using any returned balance.",
+      "output_file": "expected-no-data.txt",
+      "expected": "The first record shows the actual zero balance for account 30003. The second shows +100 and SQLSTATE 02000 with NO-ROW. Both are expected, so the application returns 0.",
+      "host_inputs": {
+        "HV-ACCOUNT": [
+          "30003",
+          "99999"
+        ]
+      },
+      "expected_return_code": 0,
+      "decimal_columns": [],
+      "preparation": [
+        "Verify the seed contains account 30003 with opening balance 0.00 and has no account 99999.",
+        "Build the fixed-format member with SQLCA support and bind it with the shared training schema as its qualifier.",
+        "Predict which key permits the program to use the amount after SELECT INTO."
+      ],
+      "observations": [
+        "The saved SQLCODE, SQLSTATE and SQLWARN0 describe READ-BALANCE only. Another SQL statement would populate the communication area again.",
+        "The no-row output includes the requested key and excludes the balance buffer, which can still contain a prior value.",
+        "Compare the application return code and the two business output records independently of JES and Db2 messages."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Introduce the COBOL program identity."
+        },
+        {
+          "line": 2,
+          "text": "Give the source a stable program name for build and bind evidence."
+        },
+        {
+          "line": 3,
+          "text": "Begin data declarations."
+        },
+        {
+          "line": 4,
+          "text": "Reserve storage shared by the main flow and lookup paragraph."
+        },
+        {
+          "line": 5,
+          "text": "Ask the SQL processor for the communication area used by this lab."
+        },
+        {
+          "line": 6,
+          "text": "Pass a five-character account key without converting it to a number."
+        },
+        {
+          "line": 7,
+          "text": "Receive the fixture's signed DECIMAL(9,2) opening balance."
+        },
+        {
+          "line": 8,
+          "text": "Keep an independent native-binary copy of the current SQLCODE."
+        },
+        {
+          "line": 9,
+          "text": "Keep the state as a five-character field so leading zeros survive."
+        },
+        {
+          "line": 10,
+          "text": "Capture the overall SQL warning indicator even when SQLCODE equals zero."
+        },
+        {
+          "line": 11,
+          "text": "Edit the five-digit diagnostic for the application report with an explicit sign."
+        },
+        {
+          "line": 12,
+          "text": "Format the nonnegative sample balance with a decimal point and two cents digits."
+        },
+        {
+          "line": 13,
+          "text": "Start executable COBOL."
+        },
+        {
+          "line": 14,
+          "text": "Mark the entry paragraph."
+        },
+        {
+          "line": 15,
+          "text": "Start with the application's expected successful completion value."
+        },
+        {
+          "line": 16,
+          "text": "Choose the original account with an opening balance of zero."
+        },
+        {
+          "line": 17,
+          "text": "Read and classify the first singleton result."
+        },
+        {
+          "line": 18,
+          "text": "Avoid the next demonstration if the first read was unexpected."
+        },
+        {
+          "line": 19,
+          "text": "Choose a key absent from the supplied fixture."
+        },
+        {
+          "line": 20,
+          "text": "Run the same SQL with a different input key."
+        },
+        {
+          "line": 21,
+          "text": "Finish the return-code gate."
+        },
+        {
+          "line": 22,
+          "text": "Return the resulting application code to the caller."
+        },
+        {
+          "line": 23,
+          "text": "Use one statement and diagnostic decision for both keys."
+        },
+        {
+          "line": 24,
+          "text": "Start an embedded singleton query."
+        },
+        {
+          "line": 25,
+          "text": "Request the stored opening amount from the account."
+        },
+        {
+          "line": 26,
+          "text": "Name the packed decimal output item."
+        },
+        {
+          "line": 27,
+          "text": "Resolve the original account fixture through the bound package qualifier."
+        },
+        {
+          "line": 28,
+          "text": "Use the unique character account key to choose at most one row."
+        },
+        {
+          "line": 29,
+          "text": "Complete the statement before inspecting its result."
+        },
+        {
+          "line": 30,
+          "text": "Copy the statement's numeric diagnostic before any other SQL."
+        },
+        {
+          "line": 31,
+          "text": "Copy the corresponding five-character condition state."
+        },
+        {
+          "line": 32,
+          "text": "Copy the warning flag for clean-success classification."
+        },
+        {
+          "line": 33,
+          "text": "Prepare the signed code for the report."
+        },
+        {
+          "line": 34,
+          "text": "Choose a diagnostic branch using both the saved statement status and warning evidence."
+        },
+        {
+          "line": 35,
+          "text": "Require the clean success code and state before using the balance."
+        },
+        {
+          "line": 36,
+          "text": "Exclude a successful execution with a warning pending inspection."
+        },
+        {
+          "line": 37,
+          "text": "Format the returned amount only on this branch."
+        },
+        {
+          "line": 38,
+          "text": "Start the account record with its request identity and SQLCODE."
+        },
+        {
+          "line": 39,
+          "text": "Finish the record with the state and the actual amount."
+        },
+        {
+          "line": 40,
+          "text": "Recognize the missing-row case for this singleton read."
+        },
+        {
+          "line": 41,
+          "text": "Report the attempted key and the no-data code."
+        },
+        {
+          "line": 42,
+          "text": "Leave the output balance unused because this statement delivered no row."
+        },
+        {
+          "line": 43,
+          "text": "Treat an unplanned status or warning as a lab failure."
+        },
+        {
+          "line": 44,
+          "text": "Identify the failing lookup in a separate diagnostic record."
+        },
+        {
+          "line": 45,
+          "text": "Preserve the state and overall warning flag for follow-up."
+        },
+        {
+          "line": 46,
+          "text": "Return the lab's failure severity rather than reusing SQLCODE."
+        },
+        {
+          "line": 47,
+          "text": "Close the lookup classification and its paragraph."
+        },
+        {
+          "line": 48,
+          "text": "End the named source unit."
+        }
+      ]
+    },
+    {
+      "id": "DB10L02",
+      "member": "DB10L02",
+      "filename": "DB10L02.cbl",
+      "title": "Recover a nullable result with an indicator",
+      "purpose": "Deliberately read line 12 without an indicator, save its diagnostic, then repeat with an indicator. Show that a delivered row with a NULL amount differs from a missing row.",
+      "output_file": "expected-null-diagnostic.txt",
+      "expected": "The two records show -305 with SQLSTATE 22002 and a successful corrected read with indicator -1. The corrected NULL is reported without reading stale amount bytes. The deliberate diagnostic is handled and the application returns 0.",
+      "host_inputs": {
+        "HV-LINE": [
+          12
+        ]
+      },
+      "expected_return_code": 0,
+      "decimal_columns": [],
+      "preparation": [
+        "Use the unchanged fixture. Source line 12 must exist and AMOUNT must be SQL NULL.",
+        "Build and bind this source according to Module 08. The SELECT without an indicator is deliberately left in the lab.",
+        "Predict whether a numeric zero, a NULL, or no row should be recorded by the corrected statement."
+      ],
+      "observations": [
+        "The first SELECT is valid to prepare, but its nullable result cannot be moved into the sole numeric output host variable.",
+        "The second SELECT replaces SQLCA, so the application uses the previously copied code and state for its first output line.",
+        "An indicator of -1 makes the amount unavailable for numeric use. The program prints NULL while retaining a clean SQL statement result."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the program identity."
+        },
+        {
+          "line": 2,
+          "text": "Name the deliberate missing-indicator case for its build and bind."
+        },
+        {
+          "line": 3,
+          "text": "Begin the declarations."
+        },
+        {
+          "line": 4,
+          "text": "Use persistent storage for the first diagnostic and the corrected result."
+        },
+        {
+          "line": 5,
+          "text": "Include Db2's SQL communication area."
+        },
+        {
+          "line": 6,
+          "text": "Pass the original integer source ordinal to both queries."
+        },
+        {
+          "line": 7,
+          "text": "Allocate signed decimal storage for a present amount."
+        },
+        {
+          "line": 8,
+          "text": "Allocate the signed small integer indicator for the corrected query."
+        },
+        {
+          "line": 9,
+          "text": "Keep the first statement's SQLCODE outside SQLCA."
+        },
+        {
+          "line": 10,
+          "text": "Keep the first statement's SQLSTATE across the second query."
+        },
+        {
+          "line": 11,
+          "text": "Format the first SQLCODE with an explicit sign."
+        },
+        {
+          "line": 12,
+          "text": "Format the current SQLCODE separately."
+        },
+        {
+          "line": 13,
+          "text": "Edit the selected input ordinal as two display digits."
+        },
+        {
+          "line": 14,
+          "text": "Begin the executable program."
+        },
+        {
+          "line": 15,
+          "text": "Start the comparison at the entry paragraph."
+        },
+        {
+          "line": 16,
+          "text": "Set the normal application outcome until a check fails."
+        },
+        {
+          "line": 17,
+          "text": "Use original source line 12 in the SQL key and the report."
+        },
+        {
+          "line": 18,
+          "text": "Seed the numeric buffer with an arbitrary value that must never be reported as the missing amount."
+        },
+        {
+          "line": 19,
+          "text": "Start the deliberate failing read."
+        },
+        {
+          "line": 20,
+          "text": "Request the nullable amount field."
+        },
+        {
+          "line": 21,
+          "text": "Intentionally omit the output indicator for the demonstration."
+        },
+        {
+          "line": 22,
+          "text": "Read the banking staging table."
+        },
+        {
+          "line": 23,
+          "text": "Select the one original malformed record by physical identity."
+        },
+        {
+          "line": 24,
+          "text": "Allow the application to inspect the diagnostic from this statement."
+        },
+        {
+          "line": 25,
+          "text": "Copy the first code before the second SELECT can overwrite SQLCA."
+        },
+        {
+          "line": 26,
+          "text": "Copy the state from the same statement."
+        },
+        {
+          "line": 27,
+          "text": "Edit the first code for either its expected or unexpected output."
+        },
+        {
+          "line": 28,
+          "text": "Require the expected missing-indicator diagnostic before continuing."
+        },
+        {
+          "line": 29,
+          "text": "Label an unexpected result with the affected query variant."
+        },
+        {
+          "line": 30,
+          "text": "Finish the diagnostic with the retained state."
+        },
+        {
+          "line": 31,
+          "text": "Map the unexpected path to the lab failure code."
+        },
+        {
+          "line": 32,
+          "text": "Stop before running the corrected statement."
+        },
+        {
+          "line": 33,
+          "text": "End the first statement check."
+        },
+        {
+          "line": 34,
+          "text": "Initialize the indicator before its assignment by Db2."
+        },
+        {
+          "line": 35,
+          "text": "Start the corrected read for the same record."
+        },
+        {
+          "line": 36,
+          "text": "Keep the selected expression unchanged."
+        },
+        {
+          "line": 37,
+          "text": "Associate an output indicator with the nullable host item."
+        },
+        {
+          "line": 38,
+          "text": "Read the identical staging table."
+        },
+        {
+          "line": 39,
+          "text": "Read the same physical ordinal instead of substituting a known good row."
+        },
+        {
+          "line": 40,
+          "text": "Complete the corrected SELECT and update the communication area."
+        },
+        {
+          "line": 41,
+          "text": "Format the current statement's numeric result after the second run."
+        },
+        {
+          "line": 42,
+          "text": "Print the first statement using the diagnostic copied before the second."
+        },
+        {
+          "line": 43,
+          "text": "Show that the previous SQLSTATE survived the new SQL execution."
+        },
+        {
+          "line": 44,
+          "text": "Require the clean success code and state for the corrected query."
+        },
+        {
+          "line": 45,
+          "text": "Require an unwarned result and the NULL indicator before reporting NULL."
+        },
+        {
+          "line": 46,
+          "text": "Print the successful statement's source ordinal and saved display code."
+        },
+        {
+          "line": 47,
+          "text": "Record the checked indicator and semantic value without reading the amount buffer."
+        },
+        {
+          "line": 48,
+          "text": "Handle any result outside the known fixture demonstration."
+        },
+        {
+          "line": 49,
+          "text": "Name the corrected statement in its unexpected diagnostic record."
+        },
+        {
+          "line": 50,
+          "text": "Print the current state, warning flag and observed indicator."
+        },
+        {
+          "line": 51,
+          "text": "Map the unexpected diagnostic to the application severity."
+        },
+        {
+          "line": 52,
+          "text": "Close the corrected-result decision."
+        },
+        {
+          "line": 53,
+          "text": "Return 0 for the handled test case or 8 for a discrepancy."
+        },
+        {
+          "line": 54,
+          "text": "End the source unit for this compile member."
+        }
+      ]
+    },
+    {
+      "id": "DB10L03",
+      "member": "DB10L03",
+      "filename": "DB10L03.cbl",
+      "title": "Diagnose singleton cardinality and retain both records",
+      "purpose": "Probe transaction ID 00000008 as a singleton to expose the cardinality diagnostic, then read both physical records using source ordinals and attach their held-run outcomes.",
+      "output_file": "expected-duplicate-diagnostic.txt",
+      "expected": "Three records show source lines 08 and 09 with operations D and W and the duplicate rejection reason, then the original -811 and 21000 diagnostic. The handled demonstration returns 0.",
+      "host_inputs": {
+        "HV-TXN-ID": [
+          "00000008"
+        ],
+        "HV-LINE": [
+          8,
+          9
+        ]
+      },
+      "expected_return_code": 0,
+      "decimal_columns": [],
+      "preparation": [
+        "Keep both original BANK_TXN rows for transaction ID 00000008. Preserve their separate BANK_OUTCOME rows as supplied.",
+        "Build a fresh private member, DBRM, package and run plan using the process in Module 08.",
+        "Write down the singleton key, physical key and expected COBOL output separately before running."
+      ],
+      "observations": [
+        "The first SELECT requests a singleton but qualifies both positions. Treat its output host data as unusable even if a value was physically copied out.",
+        "Checking the two source lines reconciles the duplicate without arbitrarily selecting one row or altering the held input.",
+        "After the diagnostic lookups finish, compare the original saved SQLCODE and state with the separately produced business rejection records."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the COBOL source identity."
+        },
+        {
+          "line": 2,
+          "text": "Name the program that diagnoses duplicate lookup cardinality."
+        },
+        {
+          "line": 3,
+          "text": "Begin the data declarations."
+        },
+        {
+          "line": 4,
+          "text": "Keep native SQL fields and preserved evidence across statements."
+        },
+        {
+          "line": 5,
+          "text": "Include the communication area used for runtime diagnostics."
+        },
+        {
+          "line": 6,
+          "text": "Keep the eight-character business identifier and its leading zeros."
+        },
+        {
+          "line": 7,
+          "text": "Use the original source ordinal as the unique physical key."
+        },
+        {
+          "line": 8,
+          "text": "Allocate one character for the operation supplied by the input file."
+        },
+        {
+          "line": 9,
+          "text": "Allocate one character for the held-run disposition."
+        },
+        {
+          "line": 10,
+          "text": "Receive the outcome reason up to its declared training length."
+        },
+        {
+          "line": 11,
+          "text": "Distinguish missing reasons from populated reasons."
+        },
+        {
+          "line": 12,
+          "text": "Save the original singleton SQLCODE in binary form."
+        },
+        {
+          "line": 13,
+          "text": "Preserve the original SQLSTATE through the evidence lookups."
+        },
+        {
+          "line": 14,
+          "text": "Format the retained diagnostic for the final record."
+        },
+        {
+          "line": 15,
+          "text": "Keep a separate display field for a later query's unexpected code."
+        },
+        {
+          "line": 16,
+          "text": "Report each held physical input ordinal in two digits."
+        },
+        {
+          "line": 17,
+          "text": "Start the executable diagnostic sequence."
+        },
+        {
+          "line": 18,
+          "text": "Begin the main program."
+        },
+        {
+          "line": 19,
+          "text": "Use RC 0 when the diagnostic and both evidence records are expected."
+        },
+        {
+          "line": 20,
+          "text": "Choose the original repeated transaction ID."
+        },
+        {
+          "line": 21,
+          "text": "Attempt the intentionally invalid singleton lookup."
+        },
+        {
+          "line": 22,
+          "text": "Request one source ordinal even though the predicate may qualify more than one."
+        },
+        {
+          "line": 23,
+          "text": "Specify a scalar output host field, with no cursor or rowset."
+        },
+        {
+          "line": 24,
+          "text": "Read the original input accession and its business identifiers."
+        },
+        {
+          "line": 25,
+          "text": "Use a nonunique key intentionally to reproduce -811."
+        },
+        {
+          "line": 26,
+          "text": "Return SQL control to COBOL."
+        },
+        {
+          "line": 27,
+          "text": "Snapshot the first SQLCODE before any follow-up SQL."
+        },
+        {
+          "line": 28,
+          "text": "Snapshot the paired state from the same execution."
+        },
+        {
+          "line": 29,
+          "text": "Edit the original code while preserving its numeric copy."
+        },
+        {
+          "line": 30,
+          "text": "Require the expected singleton cardinality condition in this fixture."
+        },
+        {
+          "line": 31,
+          "text": "Report a different singleton outcome with the exact business key."
+        },
+        {
+          "line": 32,
+          "text": "Attach the preserved SQLCODE and SQLSTATE."
+        },
+        {
+          "line": 33,
+          "text": "Set the failure severity if the teaching assumption is broken."
+        },
+        {
+          "line": 34,
+          "text": "Stop because the fixture or statement is different from the intended case."
+        },
+        {
+          "line": 35,
+          "text": "Close the original-diagnostic check."
+        },
+        {
+          "line": 36,
+          "text": "Assign the first known source ordinal rather than using output from the failed statement."
+        },
+        {
+          "line": 37,
+          "text": "Read its input operation and held-run outcome."
+        },
+        {
+          "line": 38,
+          "text": "Look up the second original record only if the first evidence read was valid."
+        },
+        {
+          "line": 39,
+          "text": "Set the other physical identity for the same business ID."
+        },
+        {
+          "line": 40,
+          "text": "Read the distinct second occurrence."
+        },
+        {
+          "line": 41,
+          "text": "Close the evidence gate."
+        },
+        {
+          "line": 42,
+          "text": "Report the original diagnostic after the follow-up SQL changed SQLCA."
+        },
+        {
+          "line": 43,
+          "text": "Finish with the preserved original SQLSTATE."
+        },
+        {
+          "line": 44,
+          "text": "Return the program's overall result."
+        },
+        {
+          "line": 45,
+          "text": "Start the paragraph that reads one known source occurrence."
+        },
+        {
+          "line": 46,
+          "text": "Start a new embedded SQL statement for the requested source line."
+        },
+        {
+          "line": 47,
+          "text": "Request both the incoming operation and its saved COBOL disposition."
+        },
+        {
+          "line": 48,
+          "text": "Match host items to selected items in position order and attach the reason indicator."
+        },
+        {
+          "line": 49,
+          "text": "Name the input table as the source of row identity and operation."
+        },
+        {
+          "line": 50,
+          "text": "Join the original outcome by the physical key instead of the repeated business key."
+        },
+        {
+          "line": 51,
+          "text": "Confirm the expected business ID for the physical record being inspected."
+        },
+        {
+          "line": 52,
+          "text": "Require the unique physical key for a singleton result."
+        },
+        {
+          "line": 53,
+          "text": "Finish the evidence lookup and refresh the SQL communication area."
+        },
+        {
+          "line": 54,
+          "text": "Edit the ordinal taken from the input host item."
+        },
+        {
+          "line": 55,
+          "text": "Use the result only after a clean statement code and state."
+        },
+        {
+          "line": 56,
+          "text": "Require that the expected nonnull reason was transferred without a warning."
+        },
+        {
+          "line": 57,
+          "text": "Check the recorded disposition against the known fixture."
+        },
+        {
+          "line": 58,
+          "text": "Emit the physical identity, input operation and original business status."
+        },
+        {
+          "line": 59,
+          "text": "Print the checked reason without host-field right padding."
+        },
+        {
+          "line": 60,
+          "text": "Do not consume output host fields from a failed or unexpected evidence read."
+        },
+        {
+          "line": 61,
+          "text": "Format this statement's SQLCODE without replacing the saved singleton code."
+        },
+        {
+          "line": 62,
+          "text": "Record the ordinal being investigated."
+        },
+        {
+          "line": 63,
+          "text": "Attach the current statement diagnostics."
+        },
+        {
+          "line": 64,
+          "text": "Signal a discrepancy to the caller."
+        },
+        {
+          "line": 65,
+          "text": "Close the evidence paragraph."
+        },
+        {
+          "line": 66,
+          "text": "Close the named COBOL program."
+        }
+      ]
+    }
+  ]
+}

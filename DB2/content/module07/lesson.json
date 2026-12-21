@@ -1,0 +1,460 @@
+{
+  "module": 7,
+  "slug": "module-07-embedded-sql.html",
+  "title": "Embedded SQL in COBOL",
+  "hero_title": [
+    "Embedded SQL",
+    "in COBOL"
+  ],
+  "subtitle": "Use COBOL host fields, SQLCA and null indicators to read and reconcile the same banking fixture.",
+  "objectives": [
+    "Bind the meaning of COBOL host inputs and outputs to their Db2 result types.",
+    "Trace SQLCODE and indicator paths through SELECT INTO.",
+    "Preserve banking IDs and exact decimal amounts at the host boundary.",
+    "Reconcile the held-run control counts and application disposition.",
+    "Collect the source, build, package and runtime evidence for a static Db2 program."
+  ],
+  "preparation": [
+    "Load the shared banking fixture in an authorized training schema and confirm the original counts of 3 accounts and 12 transactions.",
+    "Upload the three fixed-format sources as DB07L01, DB07L02 and DB07L03. Preserve columns through 72. Follow the supplied Module 08 build guidance and use a site-approved Db2 compiler/precompiler or coprocessor configuration with STDSQL(NO).",
+    "Ensure the runtime plan resolves the package for the installed program and that the package qualifier points to the training fixture."
+  ],
+  "sections": [
+    {
+      "id": "embedded-flow",
+      "title": "Follow one statement across the program boundary",
+      "source_ids": [
+        "hostlanguage",
+        "select"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "When a SQL script returns rows to a client, the client chooses how to display the values. Embedded static SQL adds a contract with the calling program. The COBOL data division defines each field, the SQL block names fields that supply inputs or receive outputs, and subsequent COBOL statements decide what to do with the result. SQL and COBOL each contribute different parts of the program. Start by reading the SELECT list and its INTO list before reading the DISPLAY."
+        },
+        {
+          "type": "p",
+          "text": "DB07L01 uses the existing `BANK_ACCOUNT` fixture. Its paragraph reads a single known key, then runs the same SQL after the caller changes the host account ID. On the first call the SQL returns two values aligned with two output fields. On the second call Db2 reports no qualifying row for `99999`. The main paragraph and its reusable read paragraph hold separate responsibilities, so changing the input key requires no duplicated SQL."
+        },
+        {
+          "type": "p",
+          "text": "The database produces status immediately when the statement runs. The COBOL branch then establishes whether the host targets can be consumed and whether the result meets the application contract. Write down the actual key, projected columns, their output hosts and their connection to the next COBOL statement. That description also gives a useful handoff when someone must diagnose a statement from compiler and run evidence."
+        },
+        {
+          "type": "flow",
+          "nodes": [
+            {
+              "title": "COBOL input",
+              "text": "Populate the account key or physical source line in the host item."
+            },
+            {
+              "title": "Db2 statement",
+              "text": "Resolve the fixture object, evaluate the predicate, and report assigned values and SQL status."
+            },
+            {
+              "title": "COBOL handling",
+              "text": "Branch on status, inspect the indicator where applicable, then format valid values."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "static-execution",
+      "title": "Locate static SQL in the build and runtime chain",
+      "source_ids": [
+        "sqlca",
+        "qualifier"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "`EXEC SQL` and `END-EXEC` delimit SQL in COBOL source. During a Db2-aware build, the Db2 precompiler or integrated coprocessor processes the SQL and produces a database request module, commonly called a DBRM. The corresponding COBOL object is link-edited to a runnable member. Binding the DBRM produces a Db2 package, and the application runs under an appropriate plan and attachment. Module 08 works through the physical artifacts, step results and run context."
+        },
+        {
+          "type": "p",
+          "text": "Track the module name, source revision, DBRM member, collection, program member and plan as separate identities. The examples use the member IDs `DB07L01`, `DB07L02` and `DB07L03`. Code `INCLUDE SQLCA` and build through your site's Db2 tooling with `STDSQL(NO)` for these labs. An ordinary COBOL build without Db2 processing cannot expand those source statements or prepare their package."
+        },
+        {
+          "type": "p",
+          "text": "The SQL statements use unqualified fixture tables, so check the static package `QUALIFIER` at bind time. Setting `CURRENT SCHEMA` in the SQL client used to create the fixture controls relevant dynamic name resolution for that session. The compiled program has a different qualification contract. Before investigating the data, confirm the runtime connection selects the same training subsystem and the package identifies the actual fixture schema. The report should record these values along with the submitted source."
+        }
+      ]
+    },
+    {
+      "id": "host-contract",
+      "title": "Match character and numeric fields deliberately",
+      "source_ids": [
+        "host",
+        "hostlanguage"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Read the source and target types in both directions. `BANK_ACCOUNT.ACCOUNT_ID` is a five-character account identifier. `BANK_TXN.TXN_ID` holds eight characters, and `00000008` retains all of its leading zeroes. Converting either ID to a numeric value changes how the identifier is represented and can affect matching or a downstream fixed-record output. Store them with `PIC X(5)` or `PIC X(8)` when they serve as keys or references."
+        },
+        {
+          "type": "p",
+          "text": "Banking amounts in the fixture are `DECIMAL(9,2)`. The precision includes the two fractional digits, leaving seven integer positions. COBOL `PIC S9(7)V99 COMP-3` expresses that scale in signed packed decimal. The implied `V` occupies no separate storage byte, and a numeric-edited work area can supply an actual decimal point when the valid result is displayed. In this fixture DB07L01 and DB07L02 display known nonnegative source amounts in seven integer positions. Adapt the display picture separately if a broader contract includes negative amounts."
+        },
+        {
+          "type": "p",
+          "text": "`SOURCE_LINE` is SQL INTEGER and the labs use `PIC S9(9) COMP-5` for that native binary interface. A null indicator is the separate two-byte signed field `PIC S9(4) COMP-5`. In DB07L02 the private `OUT-LINE` item uses two decimal digits for the staged positions 7 and 12. Keep that display decision distinct from the four-byte binary host item, which has wider capacity."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Fixture value",
+            "COBOL host item",
+            "Role"
+          ],
+          "rows": [
+            [
+              "`ACCOUNT_ID`",
+              "`PIC X(5)`",
+              "Input identifier"
+            ],
+            [
+              "`OPENING_BALANCE` or `AMOUNT`",
+              "`PIC S9(7)V99 COMP-3`",
+              "Exact decimal output"
+            ],
+            [
+              "`SOURCE_LINE`",
+              "`PIC S9(9) COMP-5`",
+              "Integer input"
+            ],
+            [
+              "`AMOUNT` indicator",
+              "`PIC S9(4) COMP-5`",
+              "Output null status"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "into-contract",
+      "title": "Read the SELECT list and the INTO list together",
+      "source_ids": [
+        "select",
+        "host"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "In a COBOL statement, refer to `HV-ACCOUNT-ID` by its COBOL name. In embedded SQL put a colon before the same field so the SQL processor recognizes a host reference. In the first lab `WHERE ACCOUNT_ID = :HV-ACCOUNT-ID` reads the current value. In `INTO :HV-ACCOUNT-NAME, :HV-OPENING-BAL`, Db2 writes the found values in projection order. If you change the projection, check the corresponding target order and type in the same patch."
+        },
+        {
+          "type": "p",
+          "text": "Db2 can assign the VARCHAR(20) account name to the fixed `PIC X(20)` receiving item. The storage can be blank padded, so the program trims trailing blanks for the output while preserving the space inside `Grace Hopper`. Keep the host wide enough for a legal name. When reviewing a layout change, compare the declared database size with the compiled host layout and keep any character truncation warning in the run evidence."
+        },
+        {
+          "type": "p",
+          "text": "SQL chooses values based on the predicate, and COBOL editing decides their external representation. The expected line `ACCOUNT|10001|Grace Hopper|0001000.00` combines the five-character key, the trimmed name and a balance with leading digits reserved by the output picture. A SQL client can display `1000.00` for the same packed-destination value. The difference in display is intentional and can be validated without changing the stored amount or identifier."
+        }
+      ]
+    },
+    {
+      "id": "singleton",
+      "title": "Plan for zero, one or several eligible rows",
+      "source_ids": [
+        "select"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use a singleton SELECT INTO when the query and schema give a meaningful at-most-one-row result. The master account table is keyed by `ACCOUNT_ID`, so DB07L01 has one success and one expected missing-key case. A matching row lets the statement assign the output targets. An empty result returns SQLCODE `+100` and SQLSTATE `02000`, leaving the target host values unassigned by that statement."
+        },
+        {
+          "type": "p",
+          "text": "Where a predicate can qualify several rows, Db2 SQLCODE `-811` identifies the singleton cardinality problem. It is especially easy to hit on the staging table because `TXN_ID` repeats. The source line `8` and source line `9` are distinct physical rows for ID `00000008`. A diagnostic that records only the repeated ID cannot explain which row was actually intended. Choose the unique source line when the question concerns exactly one original input."
+        },
+        {
+          "type": "p",
+          "text": "When the business request genuinely needs all matching rows, specify an ordered cursor and process the rows in a FETCH loop, as in Module 09. A site might also accept a deliberate one-row business selection under explicit ordering and a documented rule. Simply adding a row limit to a mistaken key predicate hides the ambiguity. Preserve both occurrences in a review so the learner can trace which identity and outcome belong to each original transaction."
+        }
+      ]
+    },
+    {
+      "id": "sqlca",
+      "title": "Read SQLCA while it still refers to the intended statement",
+      "source_ids": [
+        "sqlca",
+        "sqlcafields"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "`EXEC SQL INCLUDE SQLCA END-EXEC` appears in working storage. With the course processing mode it supplies the SQL communication area, including `SQLCODE`, `SQLSTATE` and warning fields. The SQLCA describes the most recent SQL statement in this context. Checking it immediately keeps the status tied to the statement that populated the host variables. A later query or cursor close can replace that evidence."
+        },
+        {
+          "type": "p",
+          "text": "DB07L01 uses EVALUATE on SQLCODE to recognize both expected outcomes. Zero selects the formatted row path and `+100` selects the missing-key path. The remaining codes produce a diagnostic with an application failure code. In broader applications, SQLWARN flags can accompany a SQLCODE of zero. A read may need to check `SQLWARN1` for a character assignment warning, particularly when data or host field definitions changed. Follow the supported SQLCA layout and the installed behavior when extending these samples."
+        },
+        {
+          "type": "p",
+          "text": "Record an SQLCODE together with the statement label and the key or source position. If the same paragraph ran twice, record which attempt produced the code. The application owns `RETURN-CODE` and the surrounding LE, TSO and JES tooling records its own completion evidence. A display line, SQLCODE and job status can each accurately describe the same run at a different layer."
+        }
+      ]
+    },
+    {
+      "id": "null-contract",
+      "title": "Read the indicator before touching a nullable target",
+      "source_ids": [
+        "host",
+        "select"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A Db2 row may exist while a particular column carries SQL NULL. The course fixture makes that situation concrete. `BANK_TXN.AMOUNT` is zero on source line 7 and null on source line 12, where the last character of the raw amount is not a digit. The raw record stays in staging for investigation. The reviewed SELECT reads the parsed amount and supplies an indicator alongside its target."
+        },
+        {
+          "type": "p",
+          "text": "In `INTO :HV-AMOUNT :HV-AMOUNT-IND`, the adjacent second host reference conveys the indicator for the amount. There is no projection separator between the host and its indicator. The statement can succeed with a null, and the indicator conveys the applicable null status. DB07L02 checks SQLCODE first and then handles indicator `-1` as the ordinary null case and indicator `0` as an assigned numeric value."
+        },
+        {
+          "type": "p",
+          "text": "The program loads a sentinel into amount before each request. That makes it possible to reason precisely about why an output target can be stale or deliberately initialized when its indicator says the SQL result is null. Returning a null to a host field without an indicator produces SQLCODE `-305` for this case. When an indicator has another value, investigate the documented condition instead of treating it as the expected amount."
+        }
+      ]
+    },
+    {
+      "id": "reading-both-amount-paths",
+      "title": "Trace both source positions through the indicator lab",
+      "source_ids": [
+        "sqlca",
+        "select"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start DB07L02 on paper by writing two work rows for source positions 7 and 12. Put the requested source line, returned code, indicator state and emitted text in distinct columns. For line 7 Db2 assigns parsed zero to the amount. `MOVE HV-AMOUNT TO OUT-AMOUNT` formats that known value and prints `AMOUNT|07|0000000.00`. Leaving the leading digits in the output makes numeric zero easy to recognize and compare byte for byte."
+        },
+        {
+          "type": "p",
+          "text": "The second request gets a valid SQL result row with a null amount. `AMOUNT|12|NULL` is printed without moving any packed amount bytes into the formatting field. SQL status and the null indicator have different jobs in the decision. On the training data even a request for an existing row can produce either indicator path. An unexpected missing input row would yield `+100` in this module and DB07L02 would report failure before inspecting its indicator."
+        },
+        {
+          "type": "p",
+          "text": "If you need to investigate a run difference, compare the original `RAW_AMOUNT`, the SQL `AMOUNT` and the COBOL indicator. Displaying a packed-decimal sentinel in a diagnostic does not establish what data Db2 supplied. The fixture retains the nonnumeric original and saved reject reason as distinct reference evidence."
+        }
+      ]
+    },
+    {
+      "id": "row-grain",
+      "title": "Keep staged input and recorded outcomes at the same grain",
+      "source_ids": [
+        "count"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "`BANK_TXN` keeps all twelve original rows. `SOURCE_LINE` identifies each physical position, and `BANK_OUTCOME.SOURCE_LINE` identifies the outcome for that same position. `TXN_ID` is a business identifier supplied by the input, so it can repeat. A join on transaction ID would need extra rules to pair each input with a specific occurrence. DB07L03 uses the shared positional key and confirms that each left row has an outcome."
+        },
+        {
+          "type": "p",
+          "text": "Choose the join based on what the receiving program must prove. A left join keeps input rows whose outcome disappeared from a private investigation copy. `COUNT(*)` still counts the input, and `COUNT(O.SOURCE_LINE)` drops unmatched rows because the right-side expression is null. This preserves the distinction between a smaller outcome population and a smaller input population. `COUNT(CASE WHEN O.STATUS = 'A' THEN 1 END)` then counts just the rows with recorded acceptance. The complementary `R` expression counts recorded rejections."
+        },
+        {
+          "type": "p",
+          "text": "The lab expects `12`, `12`, `4` and `8` respectively. With a missing outcome for physical line 9 in a separate hypothetical copy, the controls would become `12`, `11`, `4` and `7`. Tracking both input and coverage lets the application describe an inconsistency before it makes a normal hold or candidate decision."
+        }
+      ]
+    },
+    {
+      "id": "aggregate-hosts",
+      "title": "Return one aggregate row and classify the result in COBOL",
+      "source_ids": [
+        "count",
+        "select"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A SELECT with those four ungrouped aggregates returns one row for the entire input population. Four binary output hosts receive the values once. It remains a singleton assignment even though its expressions read multiple staged rows. An empty input still produces one aggregate row with zero counts, so `+100` is an unsuitable test for that condition. The explicit `HV-INPUT-COUNT = 0` comparison handles it."
+        },
+        {
+          "type": "p",
+          "text": "On the original held run, the first line is `CONTROL|12|12|4|8`. The program then tests whether input is nonempty, whether all outcomes matched and whether their two status counts cover the population. With complete coverage and eight recorded rejects it prints `HOLD` and returns 4. If any nonempty population has incomplete coverage, it prints `CHECK OUTCOMES` and returns 8. A reconciled nonempty run with zero rejects can print `CANDIDATE`."
+        },
+        {
+          "type": "p",
+          "text": "These are application results. The SELECT can have SQLCODE 0 while the application decides to hold. Keep the printed disposition and the stored inputs together with its status evidence. The held proposal never moves funds in this lesson. The original records, the audit and the separate rejection evidence are the inputs for checking an expected path."
+        }
+      ]
+    },
+    {
+      "id": "generated-layout",
+      "title": "Keep schema changes visible in the host layout",
+      "source_ids": [
+        "dclgen",
+        "dclinc",
+        "host"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "DCLGEN, the Db2 declarations generator, can produce SQL table declarations and COBOL layout information using the catalog. It can help when a real application uses several columns and an existing copy member describes the table. Bring generated members into the appropriate SQL build path and review the result for name, storage, encoding, indicator and compiler-option requirements. Regenerate against the schema and definition that the package will actually use."
+        },
+        {
+          "type": "p",
+          "text": "The programs in these labs use a small set of deliberately named explicit host fields so you can trace type and assignment without opening another module. A larger package may need generated layouts, separate SQL include members and handwritten display or transport records. Keep database interfaces apart from presentation layout and original fixed-width banking fields. The audit identifiers are still character data even when stored values happen to contain only digits."
+        },
+        {
+          "type": "p",
+          "text": "When a column changes, compare the previous and current lengths, scale and nullability. For example, expanding a name can introduce a warning path even if the SQL still binds. Making `AMOUNT` nullable introduces a null-indicator contract for corresponding consumers. Retain your layout revision and Db2 bind evidence with the program listing so the values observed at runtime can be traced to the copy used in the build."
+        }
+      ]
+    },
+    {
+      "id": "fixed-source",
+      "title": "Prepare fixed-format source and retain the evidence",
+      "source_ids": [
+        "sqlca",
+        "qualifier"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Upload the downloadable `.cbl` files as fixed-format source members under a private training high-level qualifier. Preserve the active source through column 72 and use the site's expected EBCDIC transfer and record format. The character positions differ from the logical display data. Source left margins must be preserved, while application output should be compared using the code's deliberate display layout."
+        },
+        {
+          "type": "p",
+          "text": "Inspect the source, compiler listing, bound package identity and returned records in sequence. Start with DB07L01 because it checks the full run path with one table and identifiable output. DB07L02 then adds a single storage and status distinction. DB07L03 exercises a wider projection and the relationship between SQL success and application disposition. Use the Module 08 build and run procedure, and retain the site settings and the actual collection and plan used for each program."
+        },
+        {
+          "type": "p",
+          "text": "Keep application records separate from compile listings, binder messages, Db2 status and LE output. Compare expected application lines according to their delimiters, spacing and order. Program `DB07L03` expects application return code 4 for the original held run, so a deliberate hold and an unexpected host error have separate evidence. Local fixture replay can validate data handling. Submission, package binding and observed host status require the z/OS training environment."
+        }
+      ]
+    },
+    {
+      "id": "diagnose",
+      "title": "Diagnose the layer where a run diverged",
+      "source_ids": [
+        "qualifier",
+        "sqlcafields"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "If the first known account lookup unexpectedly returns `+100`, identify the static qualifier and runtime subsystem, then check the exact key in that schema using an authorized query. The same unqualified name can refer to distinct training copies. If the program instead reports an unexpected negative SQLCODE, preserve the full statement evidence and inspect SQLSTATE and the message before moving any affected host field."
+        },
+        {
+          "type": "p",
+          "text": "For null discrepancies, start with the two physical source positions and check both host declarations. On line 12 `AMOUNT` should be null because the raw field's last character is nonnumeric. A result that prints zero on that path can come from inappropriate formatting or use of stale host bytes. Get the statement and indicator state first. For a wrong decimal scale, check the exact Db2 definition, the packed COBOL `V` position and the numeric-edited display picture independently."
+        },
+        {
+          "type": "p",
+          "text": "When the control report shows incomplete coverage, count input and saved outcome separately and use a line-level left-join exception view to locate missing evidence. Source lines 8 and 9 each need their own outcome. A successful build alone cannot establish that the right fixture went into the run. Record the revision, subsystem, package, physical input and actual diagnostic so a repeat can answer the same question."
+        }
+      ]
+    },
+    {
+      "id": "advance-to-cursors",
+      "title": "Choose the application read pattern by result size",
+      "source_ids": [
+        "select",
+        "cursor"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The first program retrieves one master row per request. The second uses an integer source position to retrieve one nullable result value. The third combines an entire population into one aggregate row before transferring it to COBOL. All three can use SELECT INTO because they have a meaningful singleton result. That decision depends on the SQL projected cardinality and the application question."
+        },
+        {
+          "type": "p",
+          "text": "A row-by-row exception listing has a different contract. If the question asks for every reject or every occurrence of `00000008`, the application needs to keep multiple rows distinct. Module 09 declares a cursor with an explicit ordering, opens it with current inputs, fetches while examining SQLCODE, and closes it. It retains the same relationships between physical keys, indicators, display fields and statement evidence introduced here."
+        },
+        {
+          "type": "p",
+          "text": "Conclude this module by tracing the exact controls on paper and recording the expected branch for each lab before running it. For a confirmed host run, add the actual result, program return status, package identity and date to the evidence worksheet. The COBOL output can then be compared with the Module 06 SQL reconciliation and the JCL held-run status using the same original twelve input rows. This continuity is the reason for keeping the original data unchanged between tracks."
+        }
+      ]
+    }
+  ],
+  "run_steps": [
+    "Run DB07L01 first and retain its two application records, code paths and application return code.",
+    "Run DB07L02 against the same fixture. Verify null and zero from physical source positions 12 and 7.",
+    "Run DB07L03 and compare the four coverage numbers, HOLD, and application return code 4 alongside the independent SQL evidence."
+  ],
+  "notes": [
+    "Successful row assignment, intentional no row, null indicator and application outcome are four separate observations.",
+    "The labs use read-only embedded SQL against the shared held run. Use independent private copies when exercising changed population hypotheses."
+  ],
+  "recap": [
+    "Read a COBOL host declaration beside its Db2 column or aggregate type.",
+    "Explain how SELECT INTO distinguishes one result row, no rows and excess rows.",
+    "Use the indicator and SQLCODE together to interpret a nullable output.",
+    "Carry source-line identity and independently compare input, matched outcomes and status counts."
+  ],
+  "limitations": [
+    "The samples use the STDSQL(NO) SQLCA form. The site controls the actual precompiler, compiler, bind and attachment setup.",
+    "The application output contract uses simple fixed-format numeric display for nonnegative fixture amounts. Capture the original records and full SQL diagnostics for an actual host run."
+  ],
+  "sources": [
+    {
+      "id": "host",
+      "title": "IBM Db2 for z/OS · Host variables in COBOL",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cobol-host-variables-in",
+      "context": "COBOL-compatible character, exact decimal and native binary host definitions."
+    },
+    {
+      "id": "hostlanguage",
+      "title": "IBM Db2 for z/OS · Host variables",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=variables-host",
+      "context": "Input, output and indicator roles across the embedded SQL interface."
+    },
+    {
+      "id": "select",
+      "title": "IBM Db2 for z/OS · SELECT INTO",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select-into",
+      "context": "Singleton result cardinality, assignment targets and null handling."
+    },
+    {
+      "id": "sqlca",
+      "title": "IBM Db2 for z/OS · Defining SQLCA, SQLSTATE and SQLCODE in COBOL",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=catiss-defining-sql-communications-area-sqlstate-sqlcode-in-cobol",
+      "context": "COBOL communication and the STDSQL option."
+    },
+    {
+      "id": "sqlcafields",
+      "title": "IBM Db2 for z/OS · Included SQLCA",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=sqlca-included",
+      "context": "The fields Db2 makes available through INCLUDE SQLCA."
+    },
+    {
+      "id": "qualifier",
+      "title": "IBM Db2 for z/OS · Unqualified object name resolution",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-unqualified-object-name-resolution",
+      "context": "Static package qualification compared with interactive dynamic names."
+    },
+    {
+      "id": "dclgen",
+      "title": "IBM Db2 for z/OS · Generating DCLGEN declarations",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=definitions-generating-table-view-declarations-by-using-dclgen",
+      "context": "Generate a table declaration and matching COBOL host structure from the catalog."
+    },
+    {
+      "id": "dclinc",
+      "title": "IBM Db2 for z/OS · Including DCLGEN declarations",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=definitions-including-declarations-from-dclgen-in-your-program",
+      "context": "How a current generated member enters the embedded SQL source."
+    },
+    {
+      "id": "count",
+      "title": "IBM Db2 for z/OS · COUNT aggregate",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count",
+      "context": "Differences between counting rows and non-null values."
+    },
+    {
+      "id": "cursor",
+      "title": "IBM Db2 for z/OS · FETCH",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch",
+      "context": "Output data areas and the next-row lifecycle taught in Module 09."
+    }
+  ],
+  "capstone_connection": "COBOL Module 15 supplies the fixed input and held proposal. JCL Module 17 retains the corresponding mixed and clean runs. Here the COBOL application reads the shared SQL tables, reports both zero and null explicitly and reaches the same HOLD decision for the four accepted and eight rejected physical rows."
+}

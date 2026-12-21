@@ -1,0 +1,109 @@
+{
+  "jobs": [
+    {
+      "id": "D02L01",
+      "filename": "D02L01_BALANCE_RANGE.sql",
+      "title": "Check both ends of an opening-balance range",
+      "purpose": "Select the accounts that meet an inclusive review range, retain the source balances, and model a fixed-decimal adjustment and range label in derived columns.",
+      "expected": "Account 20002 at 500.00 with LOW_ENDPOINT appears first, followed by 10001 at 1000.00 with HIGH_ENDPOINT. The corresponding hypothetical review balances are 525.00 and 1025.00.",
+      "output_file": "expected-balance-range.txt",
+      "decimal_columns": ["OPENING_BALANCE", "REVIEW_BALANCE"],
+      "preparation": [
+        "Use the shared banking fixture in your training schema. Run the Module 01 account baseline if you need to confirm the three opening balances.",
+        "Predict which accounts are exactly on the bounds before submitting the statement. Treat 25.00 as a hypothetical training adjustment."
+      ],
+      "observations": [
+        "Both range endpoints appear. The account with an opening balance of zero falls below the filter.",
+        "REVIEW_BALANCE adds 25.00 at projection time. Opening-balance tests and the range labels read OPENING_BALANCE.",
+        "Compare the selected column metadata as well as the values. REVIEW_BALANCE declares a DECIMAL(10,2) result explicitly."
+      ],
+      "explanations": [
+        {"line": 1, "text": "Start the SELECT list with the account's five-character identifier."},
+        {"line": 2, "text": "Return the account holder name as a readable reference alongside the key."},
+        {"line": 3, "text": "Keep the original numeric balance visible for reconciliation."},
+        {"line": 4, "text": "Add an exact decimal constant. CAST gives the illustrative result ten total digits and two fractional digits, and AS supplies the output name."},
+        {"line": 5, "text": "Begin a searched CASE that assigns one range-position label to each retained row."},
+        {"line": 6, "text": "Identify a balance equal to the inclusive lower bound."},
+        {"line": 7, "text": "Identify a balance equal to the inclusive upper bound."},
+        {"line": 8, "text": "Label any qualifying balance between the endpoints. The supplied fixture has no strictly interior row for this range."},
+        {"line": 9, "text": "Complete the CASE and label the derived column RANGE_POSITION."},
+        {"line": 10, "text": "Read BANK_ACCOUNT, which has one row per opening account."},
+        {"line": 11, "text": "Keep rows at or above 500.00 and at or below 1000.00."},
+        {"line": 12, "text": "Sort by increasing numeric balance, then by unique account ID if amounts tie. End the statement with the lab terminator."}
+      ]
+    },
+    {
+      "id": "D02L02",
+      "filename": "D02L02_AMOUNT_CHECK.sql",
+      "title": "Distinguish a recorded zero from an unparsed amount",
+      "purpose": "Review the two different amount exceptions. Compare the raw characters, nullable decimal and diagnostic label with an illustrative display default.",
+      "expected": "Two rows. Source line 7 contains the recorded zero 0.00 and source line 12 has SQL NULL. Both display 0.00 in DISPLAY_AMOUNT, and the raw field and AMOUNT_CHECK preserve their distinct meanings.",
+      "output_file": "expected-amount-check.txt",
+      "decimal_columns": ["AMOUNT", "DISPLAY_AMOUNT"],
+      "preparation": [
+        "Use the shared BANK_TXN fixture. Review the RAW_AMOUNT and AMOUNT declarations and identify why AMOUNT allows NULL.",
+        "Prepare to record the NULL token separately from blanks and numeric zero when comparing client output."
+      ],
+      "observations": [
+        "The source field for line 12 ends in X. Keep raw evidence beside the nullable value when reporting parse failures.",
+        "The two display values coincide. AMOUNT_CHECK distinguishes the source states, so retain it when demonstrating the difference.",
+        "Compare on SOURCE_LINE, the unique original-row key. The fixture's transaction IDs are preserved as character values."
+      ],
+      "explanations": [
+        {"line": 1, "text": "Return the unique input line number used to trace the fixture record."},
+        {"line": 2, "text": "Return the business transaction identifier with its leading zeros."},
+        {"line": 3, "text": "Display the original nine amount characters for comparison with the interpreted value."},
+        {"line": 4, "text": "Expose the nullable numeric amount. The two rows here will show a stored zero and SQL NULL respectively."},
+        {"line": 5, "text": "Start the CASE expression that describes the amount exception."},
+        {"line": 6, "text": "Classify a missing parsed value using the NULL predicate."},
+        {"line": 7, "text": "Label each other retained row ZERO. The WHERE clause guarantees that the remaining row has a known amount of zero."},
+        {"line": 8, "text": "Name the diagnostic column AMOUNT_CHECK."},
+        {"line": 9, "text": "Display the first non-null amount. The typed fallback produces a numeric 0.00 when the original amount is NULL."},
+        {"line": 10, "text": "Read the captured transaction input, one record per SOURCE_LINE."},
+        {"line": 11, "text": "Select known zero and SQL NULL explicitly. For an unparsed amount the first test is UNKNOWN and the second is TRUE."},
+        {"line": 12, "text": "Order the two exceptions by their original input line and terminate the SELECT."}
+      ]
+    },
+    {
+      "id": "D02L03",
+      "filename": "D02L03_REVIEW_QUEUE.sql",
+      "title": "Produce a stable transaction-review queue",
+      "purpose": "Filter identifiers with a pattern, group two alternative amount conditions, identify known operation codes, and sort ties and NULLs explicitly.",
+      "expected": "Eleven rows. Source line 1 leads at 200.00, lines 8 and 9 appear in input order within their tied amount and ID, line 10 is UNKNOWN_CODE, and line 12 with its NULL amount is last.",
+      "output_file": "expected-review-queue.txt",
+      "decimal_columns": ["AMOUNT"],
+      "preparation": [
+        "Read the initial transaction order and locate lines 8 and 9 for transaction 00000008. Both belong to the fixture.",
+        "Read the queue rule as a pattern requirement plus one of two amount states. Identify which line contains zero and which is unparsed."
+      ],
+      "observations": [
+        "A dashed destination display comes from a null TO_ACCOUNT. The 99999 value on line 5 remains visible for separate account validation.",
+        "All qualifying numeric amounts appear before the unparsed record. Duplicate transaction IDs remain separate rows.",
+        "The operation label recognizes D, W and T. Actual capstone outcomes come from BANK_OUTCOME."
+      ],
+      "explanations": [
+        {"line": 1, "text": "Select the source identifier used for traceability and the final tie-break."},
+        {"line": 2, "text": "Select the original character transaction identifier, including leading zeros."},
+        {"line": 3, "text": "Show the operation as captured in the input so its derived category can be checked."},
+        {"line": 4, "text": "Display the stored destination where present. For a null destination return five dashes as the display label."},
+        {"line": 5, "text": "Keep the nullable amount in the result so the last record's parse state remains visible."},
+        {"line": 6, "text": "Begin a searched CASE for operation-code recognition."},
+        {"line": 7, "text": "Test membership in the three-code set and label a recognized code."},
+        {"line": 8, "text": "Label other operation codes UNKNOWN_CODE. The fixture contains X on line 10."},
+        {"line": 9, "text": "Close the CASE and give its output a descriptive name."},
+        {"line": 10, "text": "Read the banking transaction table while preserving one selected row per matching input record."},
+        {"line": 11, "text": "Match six literal zeros followed by two single-character wildcards. This prefix check covers all twelve fixture IDs."},
+        {"line": 12, "text": "Require either a positive amount or an unparsed amount. Parentheses make the ID pattern mandatory for both cases."},
+        {"line": 13, "text": "Create two ordered sort buckets. Amounts with values receive 0 and records with NULL receive 1."},
+        {"line": 14, "text": "Sort known amounts from largest to smallest within their bucket."},
+        {"line": 15, "text": "For records with the same sort bucket and amount, use the character transaction ID in ascending order."},
+        {"line": 16, "text": "Resolve any remaining tie by unique source line. This places source line 8 before 9 for transaction 00000008."}
+      ]
+    }
+  ],
+  "sources": [
+    {"id": "select", "title": "IBM Db2 13 for z/OS — SELECT clause", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=subselect-select-clause", "context": "Projection, output names and result data types."},
+    {"id": "conditions", "title": "IBM Db2 13 for z/OS — Search conditions", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-search-conditions", "context": "Truth values and combining predicates."},
+    {"id": "order", "title": "IBM Db2 13 for z/OS — ORDER BY clause", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=subselect-order-by-clause", "context": "Ordering rows with multiple sort keys, including NULL."}
+  ]
+}

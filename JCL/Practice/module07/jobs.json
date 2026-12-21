@@ -1,0 +1,386 @@
+{
+  "jobs": [
+    {
+      "id": "J07P01",
+      "filename": "J07P01_TRACKS.jcl",
+      "member": "J07P01",
+      "title": "Write and read track-allocated scratch data",
+      "purpose": "Use a small primary and secondary track request, request RLSE, and verify three FB80 records in a separate copy step.",
+      "expected": "After a successful host run, READTRK SYSUT2 contains the three visible records in expected-tracks-text.txt. Use any available allocation or release message to assess capacity separately.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the job with a literal ACCT accounting placeholder and an exercise label. Use your approved message class and leave the ending comma for the continuation."
+        },
+        {
+          "line": 2,
+          "text": "Continue the JOB statement in column 16 and request JCL listing and allocation message detail."
+        },
+        {
+          "line": 3,
+          "text": "Identify the site-specific job and storage values to confirm before submission."
+        },
+        {
+          "line": 4,
+          "text": "Document the job-only lifetime of the work data set."
+        },
+        {
+          "line": 5,
+          "text": "Run the IEBGENER producer as MAKETRK."
+        },
+        {
+          "line": 6,
+          "text": "Send producer utility diagnostics to the job spool."
+        },
+        {
+          "line": 7,
+          "text": "Begin the in-stream input for the producer."
+        },
+        {
+          "line": 8,
+          "text": "Supply the first text record describing the track request."
+        },
+        {
+          "line": 9,
+          "text": "Supply the second text record stating the count of copied FB80 records."
+        },
+        {
+          "line": 10,
+          "text": "Supply the third text record describing the RLSE request."
+        },
+        {
+          "line": 11,
+          "text": "End the producer's in-stream input after three records."
+        },
+        {
+          "line": 12,
+          "text": "Allocate new temporary output &&M07TRK and pass it to a later step on normal completion."
+        },
+        {
+          "line": 13,
+          "text": "Request an approved disk group, two primary tracks and a one-track secondary. Add the close-time partial-release request."
+        },
+        {
+          "line": 14,
+          "text": "Define sequential FB80 and request system determination for the block size."
+        },
+        {
+          "line": 15,
+          "text": "Supply no editing controls for this copy."
+        },
+        {
+          "line": 16,
+          "text": "Check the named producer's RC. Execute the enclosed readback only when it returned zero."
+        },
+        {
+          "line": 17,
+          "text": "Start a second IEBGENER invocation for readback of the preceding temporary output."
+        },
+        {
+          "line": 18,
+          "text": "Send the reader's own utility messages to spool."
+        },
+        {
+          "line": 19,
+          "text": "Open the passed temporary data set &&M07TRK as this step's input. Use its recorded attributes and request deletion at step end."
+        },
+        {
+          "line": 20,
+          "text": "Route the copied records to SYSUT2 spool for the payload comparison."
+        },
+        {
+          "line": 21,
+          "text": "Supply no editing controls for this readback."
+        },
+        {
+          "line": 22,
+          "text": "Close the IF block after the reader and its DD statements."
+        },
+        {
+          "line": 23,
+          "text": "Terminate the job with a null statement."
+        }
+      ],
+      "output_file": "expected-tracks-text.txt",
+      "preparation": [
+        "Use a z/OS training system where you can submit jobs and allocate small temporary DASD data sets.",
+        "Replace ACCT and set the site-approved job name, accounting fields and message class. Confirm SYSDA is an approved disk group or use the approved alternative.",
+        "Confirm SMS is active and the selected data class permits the coded request for J07P02. Confirm local storage policy permits a temporary PDS for J07C01.",
+        "Transfer the JCL as text with host translation and record boundaries. Preserve leading spaces, use no tabs or BOM and keep source within column 71."
+      ],
+      "observations": [
+        "Inspect the real job listing and the producer and reader step results. Compare READTRK SYSUT2 with the supplied visible text.",
+        "Report any actual allocation or release message separately from payload readback. The three records alone cannot establish the retained track count."
+      ]
+    },
+    {
+      "id": "J07P02",
+      "filename": "J07P02_AVGREC.jcl",
+      "member": "J07P02",
+      "title": "Use AVGREC to size temporary FB80 work",
+      "purpose": "Ask for capacity in thousands of average 80-byte records with SMS active, then verify the three records actually produced.",
+      "expected": "After a successful run, READAVG SYSUT2 contains three visible records. With SMS active and the DD space request in effect, primary and secondary each represent an estimate of 1,024 80-byte records.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the job with a literal ACCT accounting placeholder and an exercise label. Use your approved message class and leave the ending comma for the continuation."
+        },
+        {
+          "line": 2,
+          "text": "Continue the JOB statement in column 16 and request JCL listing and allocation message detail."
+        },
+        {
+          "line": 3,
+          "text": "Identify the site-specific job and storage values to confirm before submission."
+        },
+        {
+          "line": 4,
+          "text": "State the SMS prerequisite for AVGREC interpretation. Check the effective storage settings on the training system."
+        },
+        {
+          "line": 5,
+          "text": "Run the IEBGENER producer as MAKEAVG."
+        },
+        {
+          "line": 6,
+          "text": "Send producer utility diagnostics to the job spool."
+        },
+        {
+          "line": 7,
+          "text": "Begin the in-stream text to copy into the scratch data set."
+        },
+        {
+          "line": 8,
+          "text": "Supply the first text record stating the average length used for allocation."
+        },
+        {
+          "line": 9,
+          "text": "Supply the second text record explaining the scale factor for each estimate."
+        },
+        {
+          "line": 10,
+          "text": "Supply the third text record specifying the actual readback count."
+        },
+        {
+          "line": 11,
+          "text": "Close the in-stream input after the three data records."
+        },
+        {
+          "line": 12,
+          "text": "Allocate new temporary sequential work &&M07AVG and pass it after normal completion."
+        },
+        {
+          "line": 13,
+          "text": "Request the approved disk group. The average record length is 80 and each quantity is multiplied by 1,024 when AVGREC applies."
+        },
+        {
+          "line": 14,
+          "text": "Supply the FB80 writer contract and request system-determined blocking."
+        },
+        {
+          "line": 15,
+          "text": "Use the unedited copy operation by supplying no SYSIN control records."
+        },
+        {
+          "line": 16,
+          "text": "Check the named producer's RC. Execute the enclosed readback only when it returned zero."
+        },
+        {
+          "line": 17,
+          "text": "Start a second IEBGENER invocation for readback of the preceding temporary output."
+        },
+        {
+          "line": 18,
+          "text": "Send the reader's own utility messages to spool."
+        },
+        {
+          "line": 19,
+          "text": "Open the passed temporary data set &&M07AVG as this step's input. Use its recorded attributes and request deletion at step end."
+        },
+        {
+          "line": 20,
+          "text": "Route the copied records to SYSUT2 spool for the payload comparison."
+        },
+        {
+          "line": 21,
+          "text": "Supply no editing controls for this readback."
+        },
+        {
+          "line": 22,
+          "text": "Close the IF block after the reader and its DD statements."
+        },
+        {
+          "line": 23,
+          "text": "Terminate the job with a null statement."
+        }
+      ],
+      "output_file": "expected-avgrec-text.txt",
+      "preparation": [
+        "Use a z/OS training system where you can submit jobs and allocate small temporary DASD data sets.",
+        "Replace ACCT and set the site-approved job name, accounting fields and message class. Confirm SYSDA is an approved disk group or use the approved alternative.",
+        "Confirm SMS is active and the selected data class permits the coded request for J07P02. Confirm local storage policy permits a temporary PDS for J07C01.",
+        "Transfer the JCL as text with host translation and record boundaries. Preserve leading spaces, use no tabs or BOM and keep source within column 71."
+      ],
+      "observations": [
+        "Verify SMS is active and distinguish the coded estimate from effective allocation and observed record count.",
+        "Inspect MAKEAVG and READAVG results and compare READAVG SYSUT2 against expected-avgrec-text.txt."
+      ]
+    },
+    {
+      "id": "J07C01",
+      "filename": "J07C01_DIRECTORY.jcl",
+      "member": "J07C01",
+      "title": "Size a scratch PDS and verify its PLAN member",
+      "purpose": "Use an average-block space request with one directory block, write a single PLAN member with IEBGENER controls, and verify its staging notes in a second step.",
+      "expected": "After a successful host run, READPLAN SYSUT2 contains the four PLAN documentation records in expected-directory-text.txt. The source requests one 256-byte PDS directory block in addition to the member-area estimate.",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the job with a literal ACCT accounting placeholder and an exercise label. Use your approved message class and leave the ending comma for the continuation."
+        },
+        {
+          "line": 2,
+          "text": "Continue the JOB statement in column 16 and request JCL listing and allocation message detail."
+        },
+        {
+          "line": 3,
+          "text": "Identify the site-specific job and storage values to confirm before submission."
+        },
+        {
+          "line": 4,
+          "text": "Identify the contents of PLAN as documentation for a later job design."
+        },
+        {
+          "line": 5,
+          "text": "Run IEBGENER as MAKELIB to create the library and populate one member."
+        },
+        {
+          "line": 6,
+          "text": "Route library creation diagnostics to spool."
+        },
+        {
+          "line": 7,
+          "text": "Begin the input data records for PLAN."
+        },
+        {
+          "line": 8,
+          "text": "Supply the heading stored as the first PLAN record."
+        },
+        {
+          "line": 9,
+          "text": "Record the planned account and transaction payload widths."
+        },
+        {
+          "line": 10,
+          "text": "State the measurements required before sizing the actual staging allocations."
+        },
+        {
+          "line": 11,
+          "text": "Record the proposed readback gate before publication of downstream output."
+        },
+        {
+          "line": 12,
+          "text": "End in-stream member data after four records."
+        },
+        {
+          "line": 13,
+          "text": "Allocate whole temporary library &&M07LIB and pass it on normal completion."
+        },
+        {
+          "line": 14,
+          "text": "Request PDS on the approved disk group. Use nominal 800-byte blocks with 60 primary, 20 secondary and one directory block."
+        },
+        {
+          "line": 15,
+          "text": "Establish a partitioned FB80 library with a maximum block size of 800 bytes, which fits ten complete records."
+        },
+        {
+          "line": 16,
+          "text": "Begin the in-stream copy utility control statements. These are separate from the PLAN data records."
+        },
+        {
+          "line": 17,
+          "text": "Declare a maximum of one member name in this control stream."
+        },
+        {
+          "line": 18,
+          "text": "Select member PLAN for the input; its member data continues to the end of SYSUT1."
+        },
+        {
+          "line": 19,
+          "text": "End the utility control stream."
+        },
+        {
+          "line": 20,
+          "text": "Check the named producer's RC. Execute the enclosed readback only when it returned zero."
+        },
+        {
+          "line": 21,
+          "text": "Run IEBGENER as READPLAN to consume the completed PLAN member."
+        },
+        {
+          "line": 22,
+          "text": "Direct readback diagnostics to their own spool DD."
+        },
+        {
+          "line": 23,
+          "text": "Read PLAN within the passed library. The disposition applies to the entire temporary library and requests its deletion at step end."
+        },
+        {
+          "line": 24,
+          "text": "Route the four copied documentation records to SYSUT2 spool."
+        },
+        {
+          "line": 25,
+          "text": "Use the unedited sequential-copy operation for this member read."
+        },
+        {
+          "line": 26,
+          "text": "Close the IF block after the reader and its DD statements."
+        },
+        {
+          "line": 27,
+          "text": "Terminate the job with a null statement."
+        }
+      ],
+      "output_file": "expected-directory-text.txt",
+      "preparation": [
+        "Use a z/OS training system where you can submit jobs and allocate small temporary DASD data sets.",
+        "Replace ACCT and set the site-approved job name, accounting fields and message class. Confirm SYSDA is an approved disk group or use the approved alternative.",
+        "Confirm SMS is active and the selected data class permits the coded request for J07P02. Confirm local storage policy permits a temporary PDS for J07C01.",
+        "Transfer the JCL as text with host translation and record boundaries. Preserve leading spaces, use no tabs or BOM and keep source within column 71."
+      ],
+      "observations": [
+        "Check the effective library type and utility messages before interpreting the directory request. Compare READPLAN SYSUT2 with the four supplied PLAN records.",
+        "Treat PLAN as a design record for the later capstone. This utility job reads and writes documentation."
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "IBM: System assignment of space",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=definition-system-assignment-space",
+      "context": "Track and block units, primary and secondary quantities, directory space and RLSE."
+    },
+    {
+      "title": "IBM: AVGREC parameter",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=152",
+      "context": "SMS requirement and the record-count multipliers."
+    },
+    {
+      "title": "IBM: IEBGENER creation of a partitioned data set",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=ie-example-2-create-partitioned-data-set-from-sequential-input",
+      "context": "Creation of a named member using separate data and utility control streams."
+    },
+    {
+      "title": "IBM: Temporary data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=set-temporary-data-sets",
+      "context": "Temporary DSN syntax, job scope and allocation behavior."
+    },
+    {
+      "title": "IBM: Relational-expression keywords",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=field-relational-expression-keywords",
+      "context": "Step-qualified RC expression for the reader gate."
+    }
+  ]
+}

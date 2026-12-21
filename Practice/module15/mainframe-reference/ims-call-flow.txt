@@ -1,0 +1,32 @@
+IMS DL/I call-flow reference — not an executable program
+
+Prerequisites
+  A scheduled PSB, the correct PCB mask/copybook, DBD/segment layouts,
+  a compatible I/O area, and SSAs matching the database definition.
+  Their definitions come from the actual IMS application environment.
+
+Conceptual qualified retrieval
+  1. Build a qualified SSA for the required segment/key.
+  2. Issue CBLTDLI GU with the database PCB, I/O area and SSA.
+  3. Inspect the PCB status before interpreting the returned segment.
+     Spaces: successful retrieval.
+     GE: requested segment not found, when applicable to that call.
+     Other statuses: classify against the call-specific IMS reference.
+
+Conceptual forward scan
+  1. Establish the required database position and selection context.
+  2. Issue GN, inspect status, then consume only a successful I/O area.
+  3. GB is an end-of-database condition for appropriate GN processing.
+     GE, GA, GK and other statuses depend on selection/hierarchy/call.
+     They must not all be treated as a universal EOF flag.
+  4. GU does not itself automatically advance like GN/GNP.
+
+Updates and restart
+  Use the appropriate hold/update call protocol and the actual PCB.
+  Choose checkpoint/restart and rollback behavior for the attachment.
+  CICS/IMS/Db2 coordination depends on resource and attachment setup.
+  A flat-file copy is not an IMS checkpoint or a recoverable database UOW.
+
+References
+  https://www.ibm.com/docs/en/ims/15.6.0?topic=codes-database-calls-dli-status
+  https://www.ibm.com/docs/SSEPH2_15.6.0/pdf/IMS_15.6_Application_Programming_APIs.pdf

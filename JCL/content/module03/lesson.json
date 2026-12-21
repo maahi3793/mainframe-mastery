@@ -1,0 +1,229 @@
+{
+  "module": 3,
+  "slug": "module-03-job-exec.html",
+  "title": "JOB & EXEC Statements",
+  "hero_title": ["JOB & EXEC", "Statements"],
+  "subtitle": "Give a batch job an identity, select each step's program, and read the scope of its routing, time and storage controls.",
+  "objectives": [
+    "Read JOB identity, accounting and programmer metadata separately from keyword controls.",
+    "Distinguish execution class, message output class, message detail and completion notification.",
+    "Explain why TYPRUN=SCAN is a limited syntax check rather than proof of execution.",
+    "Calculate numeric JOB and EXEC CPU-time interactions and interpret REGION precedence.",
+    "Select an executable or procedure with EXEC and keep step names separate from program names.",
+    "Distinguish PARM, program input DDs and private executable-library search scope.",
+    "Read all records of three complete jobs and verify the expected copied-text boundaries."
+  ],
+  "sections": [
+    {
+      "id": "job-step-contract",
+      "title": "1. Read a job as an operating request",
+      "blocks": [
+        {"type":"p","text":"A JOB statement introduces a submitted job; an EXEC statement begins a step within it. Read those two levels before examining individual options. The job tells the system which work unit it is handling and supplies shared controls. Each step identifies a program or a procedure invocation. A DD then connects a step to its required input, output or other resources. A familiar executable name does not explain a complete job without those bindings."},
+        {"type":"flow","nodes":[{"title":"Identify","text":"Read the JOB name, positional metadata and site-specific controls."},{"title":"Select","text":"Read each step name and its EXEC selector in order."},{"title":"Bind","text":"Associate following DDs with the current step and its program contract."},{"title":"Observe","text":"Check actual completion, diagnostics and intended output separately."}]},
+        {"type":"p","text":"The three supplied jobs keep the application behavior small so that scope remains visible. Each runs a DD-free IEFBR14 step and an IEBGENER copy step. They introduce no persistent input or output data sets. Their copied prose is deliberately supplied through in-stream input: the words do not become system measurements merely because a utility prints them. Use the complete members in the practice package, not an isolated statement fragment, for submission preparation."}
+      ],
+      "source_ids": ["job-overview", "iefbr14"]
+    },
+    {
+      "id": "job-identity",
+      "title": "2. Separate identity from positional metadata",
+      "blocks": [
+        {"type":"code","title":"JOB pattern used by J03P01","text":"//J03JOB   JOB ACCT,'JOB CONTROLS',CLASS=A,MSGCLASS=X,\n//             MSGLEVEL=(1,1),NOTIFY=&SYSUID,TIME=2"},
+        {"type":"p","text":"J03JOB is the job name. ACCT occupies the accounting-information position, and 'JOB CONTROLS' occupies the programmer-name position. Accounting can be a more complex value than this placeholder; its local format must come from your installation. Programmer identification is descriptive metadata and may follow a local convention. Neither field chooses the executable, supplies a password, nor proves that an application has been authorized."},
+        {"type":"p","text":"The accounting position comes first and the programmer-name position second, before keyword parameters. When a later positional value is retained but an earlier optional position is omitted, the separating comma preserves that position. That syntax observation does not remove a site's accounting requirement. Prefer the approved training job card over guessing a valid account value. Preserve the locally required positional fields when adapting a downloaded member."},
+        {"type":"callout","level":"info","title":"Two records, one JOB statement","text":"The comma after MSGCLASS=X leaves the parameter list open. The second physical record continues the same statement; MSGLEVEL starts in column 16. The downloadable jobs retain ordinary comma-boundary continuation and stay within column 71."}
+      ],
+      "source_ids": ["job-fields", "continuation"]
+    },
+    {
+      "id": "class-routing",
+      "title": "3. CLASS and MSGCLASS answer different questions",
+      "blocks": [
+        {"type":"table","headers":["Control","Question answered","Preparation needed"],"rows":[["CLASS","Which execution grouping should receive this job?","Use the site's approved training class and its operating rules."],["MSGCLASS","Which output class receives the job log?","Choose the site's appropriate review or retained-output class."],["SYSOUT=* on these DDs","Which class receives this spool data set?","It uses the job's message class in these simple examples."]]},
+        {"type":"p","text":"CLASS affects how JES groups work for execution. A class may be associated with operating limits and resource policies, so a letter is meaningful only in the installation that defines it. MSGCLASS assigns an output class to the job log. Output handling may involve retention, routing or printing according to local definitions. The same letter in these two namespaces does not establish the same policy."},
+        {"type":"p","text":"The supplied A and X are explicit site examples, not universal defaults. Do not infer that A is always a short-job class or that X always retains output. Before comparing two practice runs, record the local values actually used and preserve the same input payload. That makes a change in routing distinguishable from a change in copied data. A job waiting for execution and output awaiting review are different operational observations."}
+      ],
+      "source_ids": ["job-class", "message-class"]
+    },
+    {
+      "id": "message-detail",
+      "title": "4. Use MSGLEVEL to request useful evidence",
+      "blocks": [
+        {"type":"p","text":"MSGLEVEL has two ordered subparameters: statement-listing detail and processing-message detail. MSGLEVEL=(1,1) is useful while learning because it requests the submitted and invoked-procedure controls together with detailed processing evidence. It does not add application tracing, repair an error or decide what an application's report contains."},
+        {"type":"table","headers":["Position","Value","Meaning for ordinary batch review"],"rows":[["Statements","0","Minimal JOB-oriented listing rather than the full job stream."],["Statements","1","Submitted controls and invoked procedure statements, with substitution evidence."],["Statements","2","Submitted controls, without cataloged-procedure expansion."],["Messages","0","Suppress routine allocation/termination detail, with error-related exceptions."],["Messages","1","Include allocation/termination and other processing messages."]]},
+        {"type":"p","text":"In these procedure-free jobs, comparing statement values 1 and 2 may produce little visible difference. That is a consequence of the workload, not evidence that the settings are equivalent. Keep the two positions labelled when explaining a change. Increasing message detail also does not merge SYSPRINT with SYSUT2: one carries utility diagnostics, the other carries copied records. Compare the expected fixture only with the copied data stream, excluding spool viewer headings, print controls and diagnostic messages."}
+      ],
+      "source_ids": ["listing", "jobclass-defaults"]
+    },
+    {
+      "id": "notify",
+      "title": "5. Treat NOTIFY as a prompt to inspect the job",
+      "blocks": [
+        {"type":"p","text":"NOTIFY requests a completion message to a user. The examples use NOTIFY=&SYSUID for the ordinary submitted-batch learning context, allowing the submitting identity to be substituted. Follow local guidance if the submission path, identity or destination differs. The word notification describes a delivery request; it does not establish a correctness test for the application."},
+        {"type":"list","items":["Find the actual submitted job by its name and assigned job identifier in the site's viewing tool.","Inspect each intended step's completion and the relevant utility diagnostics.","Open the intended copied-output DD and compare its records with the expected fixture.","Retain the evidence needed to explain a failure or an unexpected difference."]},
+        {"type":"p","text":"For J03P01, a completion notice should lead you to IDENTITY and BRIEF, then to BRIEF's SYSPRINT and SYSUT2. A copied heading saying that the job is successful would still be only supplied text; this package intentionally avoids that misleading convention. Likewise, a missing notification does not by itself show that the copy failed. Establish the job's actual state in the normal output facility before drawing a conclusion or submitting another copy."}
+      ],
+      "source_ids": ["notify"]
+    },
+    {
+      "id": "typrun",
+      "title": "6. Distinguish SCAN, HOLD and execution",
+      "blocks": [
+        {"type":"p","text":"TYPRUN requests special job processing. TYPRUN=SCAN asks for syntax scanning without executing the steps or allocating devices. It can expose several spelling, character, parenthesis and positional errors. Its converter-level checking is incomplete: a clean scan is not proof that later interpretation, allocation, authorization, program loading or application processing will succeed."},
+        {"type":"table","headers":["Prepared submission","Expected operational meaning","Evidence it cannot supply"],"rows":[["TYPRUN=SCAN","Limited syntax scan; no utility step executes.","A utility return code, copied payload or successful data access."],["TYPRUN=HOLD","Hold work for later authorized release under local procedures.","Proof that a waiting job has already executed."],["Execution copy without SCAN/HOLD","Eligible for ordinary processing, subject to local controls.","A guarantee of execution time or correct application results."]]},
+        {"type":"p","text":"Use a clearly identified practice copy for an optional scan, then prepare the separate execution copy deliberately. If SCAN remains on J03P01, no BRIEF copy result should be expected. HOLD has a different purpose: coordinate release through the installation's approved process. Do not confuse a held job with a message class that retains output. These examples target ordinary batch jobs; special scheduling environments have additional rules and are outside this lesson's submission procedure."}
+      ],
+      "source_ids": ["scan", "hold"]
+    },
+    {
+      "id": "cpu-time",
+      "title": "7. Read TIME as a CPU budget",
+      "blocks": [
+        {"type":"p","text":"For the ordinary numeric limits used here, TIME describes processor use, not elapsed clock duration or a promised start time. TIME=2 denotes two CPU minutes; TIME=(,20) denotes twenty CPU seconds. Time in an execution queue and waiting for I/O are not simply added as consumed CPU seconds. A job may have a small CPU total while its elapsed duration is much longer."},
+        {"type":"p","text":"When a numeric JOB budget is present, each step is constrained by the smaller of its own limit or default and the job's remaining CPU allowance. With JOB TIME=2, a first step consuming forty seconds leaves eighty seconds. A following EXEC TIME=1 is still limited to sixty seconds. With only thirty job seconds left, that same step cannot acquire sixty merely by stating TIME=1."},
+        {"type":"callout","level":"warn","title":"Do not generalize every TIME value","text":"TIME=1440 and TIME=NOLIMIT request unlimited processor time and also affect continuous-wait limits; at JOB level they nullify EXEC TIME limits and defaults. MAXIMUM requests the documented maximum rather than infinity. EXEC TIME=0 carries remaining time from the preceding step. These special forms need their separate reference rules, not the ordinary numeric-budget calculation above."},
+        {"type":"p","text":"A timing failure needs program and workload investigation. Installation defaults, maximums and an IEFUTL exit can affect enforcement. An ordinary numeric JOB TIME cannot increase a step above its default; an EXEC TIME request can change the step allowance, still subject to the remaining JOB budget and site controls. Record actual CPU evidence before choosing a justified change."}
+      ],
+      "source_ids": ["cpu-controls", "time-exit", "time-322"]
+    },
+    {
+      "id": "region",
+      "title": "8. Read REGION as a storage request with precedence",
+      "blocks": [
+        {"type":"p","text":"REGION specifies required central or virtual storage according to the addressing environment; these ordinary examples concern virtual storage. It is not a disk-space request, a record length or an elapsed-time limit. Values such as 4M and 8M describe storage quantities, but the text on the card does not by itself prove the effective usable storage a program receives."},
+        {"type":"table","headers":["Where REGION appears","Scope rule","Supplied example"],"rows":[["JOB only","Applies to all steps.","BANKRUN requests 8M at JOB level."],["EXEC only","Applies to that step when JOB REGION is absent.","EXEC practice requests 4M then 8M."],["Both JOB and EXEC","JOB REGION takes precedence over EXEC REGION.","BANKRUN's 4M and 16M step values do not replace JOB 8M."],["Neither","Installation step default applies.","Confirm the local default rather than inventing one."]]},
+        {"type":"p","text":"Site exits such as IEFUSI and IEALIMIT can affect address-space limits. REGION=0M is not a portable promise of unlimited physical memory; storage above the 2 GB bar also involves MEMLIMIT. Avoid using a large value simply to bypass investigation. In J03C01 the conflicting requests are intentional reading material. If a site's utility requires different values, adapt the examples while preserving the precedence comparison and document the approved requests."}
+      ],
+      "source_ids": ["region-precedence", "region-step", "region-policy", "memory-above-bar"]
+    },
+    {
+      "id": "exec-selectors",
+      "title": "9. Choose one EXEC selector",
+      "blocks": [
+        {"type":"table","headers":["Illustrative EXEC","What it selects","Availability requirement"],"rows":[["EXEC PGM=IEBGENER","An executable program.","The executable must be found and usable."],["EXEC PROC=SITEPROC","A JCL procedure explicitly.","SITEPROC must be supplied or found as a procedure."],["EXEC SITEPROC","A procedure using the name-only form.","It is not an abbreviation for PGM=SITEPROC."]]},
+        {"type":"p","text":"IBM classifies the initial PGM, PROC or procedure-name choice as a positional EXEC selector even when its spelling includes an equals sign. Code one selection form and place following keyword controls after it. The identifier EXEC begins the invocation; TIME, REGION and PARM qualify its processing according to their own rules. The character sequence in a name alone cannot establish whether it denotes an executable or a procedure."},
+        {"type":"p","text":"SITEPROC is an illustrative name, not a procedure delivered in this package. The three complete jobs deliberately use only actual built-in programs. A procedure can expand into multiple steps and has its own definition and override rules; Module 11 develops that topic fully. Module 15 handles compilation and link-editing. Reading EXEC now prepares you to understand those later chains without claiming that a PGM reference creates or compiles a missing program."}
+      ],
+      "source_ids": ["exec-selectors", "running-batch"]
+    },
+    {
+      "id": "step-scope",
+      "title": "10. Give steps stable names and trace their DDs",
+      "blocks": [
+        {"type":"p","text":"A step name identifies a particular invocation in the job. The same executable can appear in several steps with different names and resource bindings. Use clear, unique names so that an operator can match an EXEC statement, its DDs and its completion evidence. The ordinary name form used here is one through eight characters, beginning with a letter or $, # or @; later characters may also be digits. Local naming conventions can be stricter."},
+        {"type":"code","title":"Two invocation identities in J03P02","text":"//EMPTY    EXEC PGM=IEFBR14,TIME=(,5),REGION=4M\n//COPYNOTE EXEC PGM=IEBGENER,TIME=(,20),REGION=8M\n//SYSPRINT DD SYSOUT=*"},
+        {"type":"p","text":"EMPTY and COPYNOTE are the step identities; IEFBR14 and IEBGENER are selected programs. The SYSPRINT DD belongs to COPYNOTE because its EXEC is the current step boundary. EMPTY has no DDs. Renaming EMPTY to CHECK would not make IEFBR14 validate a file. Likewise, naming a copy step POST would not implement posting. Keep the name informative about actual behavior, and read the selected program contract before assigning meaning to the label. Later conditional and restart lessons depend on this careful separation of invocation identity from application semantics."}
+      ],
+      "source_ids": ["names", "running-batch"]
+    },
+    {
+      "id": "parm-contract",
+      "title": "11. PARM carries a program-defined value",
+      "blocks": [
+        {"type":"p","text":"PARM passes information to the selected program; the program must contain the logic to retrieve and interpret it. JCL does not define a universal meaning for words such as SAFE, POST or PREVIEW. A quoted PARM value can include commas and blanks, while the ordinary PARM interface has a documented 100-character limit. Different runtime or extended interfaces need their own documented conventions."},
+        {"type":"code","title":"Illustrative contract only — not a supplied job","text":"//RUNAPP   EXEC PGM=APPNAME,PARM='MODE=PREVIEW'"},
+        {"type":"p","text":"This fragment would be meaningful only if an implemented, accessible APPNAME accepted exactly that parameter syntax and defined PREVIEW behavior. No APPNAME executable is delivered here, so do not submit the fragment as a complete example. Before using a real application option, establish its accepted grammar, default, failure response and relationship to its outputs. A familiar English option name is not a substitute for that contract."},
+        {"type":"callout","level":"warn","title":"The supplied utilities do not implement a banking mode","text":"Adding PARM='POST,SAFE' to IEFBR14 or to this simple IEBGENER copy would not create banking validation, safe posting or a preview guarantee. The runnable jobs therefore avoid a fabricated banking PARM demonstration."}
+      ],
+      "source_ids": ["exec-parm", "parm-syntax"]
+    },
+    {
+      "id": "parm-sysin",
+      "title": "12. Keep parameters, control records and payload separate",
+      "blocks": [
+        {"type":"p","text":"PARM is an EXEC interface. SYSIN is a conventional DD name whose meaning comes from the selected program. A utility may read control statements through SYSIN, while an application may define a different input DD or not use SYSIN at all. Naming a DD SYSIN does not force the system to validate its records as a universal control language."},
+        {"type":"table","headers":["IEBGENER interface in these jobs","Role","What it does not imply"],"rows":[["SYSUT1 DD *","Supplies the literal text to copy.","No account or transaction fixture is opened."],["SYSUT2 DD SYSOUT=*","Receives copied text on spool.","No proposed account master is produced."],["SYSPRINT DD SYSOUT=*","Receives utility diagnostics.","It is not the copied payload fixture."],["SYSIN DD DUMMY","Supplies no transformation controls for the simple copy.","The utility has not validated a bank-control deck."]]},
+        {"type":"p","text":"The record boundaries matter as much as the English wording. Data begins after the SYSUT1 declaration and ends at the slash-asterisk delimiter. Every intervening record is supplied input. If you add a sentence claiming that balances reconcile, IEBGENER can copy it without calculating anything. The expected files therefore document only exact copied contents. Establish a separate test when the future application actually parses banking records and calculates a result."}
+      ],
+      "source_ids": ["iebgener", "copy-sample"]
+    },
+    {
+      "id": "program-search",
+      "title": "13. Know where an executable is found",
+      "blocks": [
+        {"type":"p","text":"EXEC PGM names an executable; it does not carry a file-system path or compile source. For an ordinary batch explanation, first identify any private executable library, then the system facilities. STEPLIB supplies a private library for one step. JOBLIB supplies a job-level private library before the first EXEC. If a step has STEPLIB, JOBLIB is ignored for that step; do not describe JOBLIB as the next private fallback in that case."},
+        {"type":"flow","nodes":[{"title":"Private step choice","text":"Use STEPLIB for this step when supplied."},{"title":"Otherwise private job choice","text":"Use JOBLIB when present and no STEPLIB applies."},{"title":"System search","text":"LPA/ELPA and system executable libraries in the active link list follow under the documented search rules."}]},
+        {"type":"p","text":"LNKLST is the configured system link-list facility, not a DD name to add casually to these jobs. JCLLIB serves a different lookup: it identifies private JCL procedure and INCLUDE libraries rather than executable load libraries. Choosing the wrong type of library cannot be repaired by changing a step label. The built-in utilities in this module normally use the installed system search and need no invented private library. Before adding a real private program later, establish its target load-library identity, authorization and build compatibility; a local GnuCOBOL executable is not a z/OS load module."}
+      ],
+      "source_ids": ["program-search", "procedure-search", "jcl-statements"]
+    },
+    {
+      "id": "practice-and-bank-bridge",
+      "title": "14. Compare the three complete operating requests",
+      "blocks": [
+        {"type":"table","headers":["Complete job","Learning goal","Expected copied payload"],"rows":[["J03P01_JOB","JOB identity, routing and evidence controls.","Four records in expected-job-text.txt."],["J03P02_EXEC","Individual step CPU and REGION requests without JOB REGION.","Five records in expected-exec-text.txt."],["J03C01_BANKRUN","Combined controls and JOB REGION precedence.","Seven records in expected-bankrun-text.txt."]]},
+        {"type":"p","text":"Each job has a full JOB card, two EXEC statements, the copy utility's four DDs, an in-stream delimiter and a final null statement. The practice guide explains every physical record, including continuations, comments and copied text. Predictions in the expected fixtures are not captured z/OS output. After a target execution, retain the actual job and step evidence and compare the intended SYSUT2 records rather than manufacturing an illustrative log."},
+        {"type":"p","text":"The cumulative brief connects to the existing Module 15 banking application and the Module 17 design plan in ../capstone-bridge.md. Its three-account, twelve-transaction sample intentionally produces business rejections and code 4; that is a held proposal, not automatic ledger release. This module prints that description only. Module 17 must deliberately adapt the target build, DD and runtime contracts, preserve input identity, capture outputs and evaluate the proposal. Neither a zero IEFBR14 result nor a successfully copied sentence can replace those checks."}
+      ],
+      "source_ids": ["iefbr14", "iebgener"]
+    }
+  ],
+  "sources": [
+    {"id":"job-overview","title":"IBM: copying a sequential data set — JOB, EXEC and DD roles","url":"https://www.ibm.com/docs/en/zos-basic-skills?topic=sample-reusable-jcl-copying-sequential-data-set","context":"The job and step structure used to read each complete operating request."},
+    {"id":"job-fields","title":"IBM: JOB parameter field","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=d-parameter-field-7","context":"Accounting and programmer-name positions precede keywords; installations may require them."},
+    {"id":"continuation","title":"IBM: preparing reusable JCL samples","url":"https://www.ibm.com/docs/en/zos-basic-skills?topic=collection-preparing-use-jcl-samples-in-this","context":"Ordinary continuation and installation-specific preparation of training jobs."},
+    {"id":"job-class","title":"IBM: performance control by job class assignment","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=pjpc-performance-control-by-job-class-assignment-non-appc","context":"CLASS groups execution work according to installation definitions."},
+    {"id":"message-class","title":"IBM: MSGCLASS parameter","url":"https://www.ibm.com/docs/en/zos/2.5.0?topic=statement-msgclass-parameter","context":"The job-log output class and the relation to SYSOUT=* in the supplied simple DDs."},
+    {"id":"listing","title":"IBM: job control statements on the output listing","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=reference-job-control-statements-output-listing","context":"MSGLEVEL=(1,1) requests detailed job-control and processing evidence."},
+    {"id":"jobclass-defaults","title":"IBM: JOBCLASS parameter descriptions","url":"https://www.ibm.com/docs/en/zos/2.5.0?topic=class-parameter-description-jobclassclassstctsu","context":"MSGLEVEL values, step TIME defaults and class-level scan behavior."},
+    {"id":"notify","title":"IBM: reusable JCL collection — completion notification example","url":"https://www.ibm.com/docs/zosbasics/com.ibm.zos.zjcl/zjcl_book.pdf#page=56","context":"NOTIFY=&SYSUID requests completion information for the submitting identity in the ordinary sample context."},
+    {"id":"scan","title":"IBM: scanning JCL for errors","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=testing-scanning-jcl-errors-non-appc","context":"SCAN does not execute steps or allocate devices and has incomplete syntax coverage."},
+    {"id":"hold","title":"IBM: job input control by holding job entrance","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=ejjic-job-input-control-by-holding-job-entrance-non-appc","context":"Holding work for later release is distinct from scanning and from output retention."},
+    {"id":"cpu-controls","title":"IBM: JOB TIME processing rules","url":"https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=485","context":"Ordinary numeric JOB budgets and per-step CPU allowances interact; special values have separate semantics."},
+    {"id":"time-exit","title":"IBM: IEFUTL time-limit exit","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=exits-iefutl-time-limit-exit","context":"Installation timing intervention and the smaller of remaining job time and step allowance."},
+    {"id":"time-322","title":"IBM: system completion code 322","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=codes-322","context":"Investigate program errors and installation maximums when a timing limit is exceeded."},
+    {"id":"region-precedence","title":"IBM: EXEC positional and frequently used parameters","url":"https://www.ibm.com/docs/en/zos-basic-skills?topic=do-jcl-exec-statements-positional-frequently-used-parameters","context":"JOB REGION takes precedence over EXEC REGION; step parameters have defined scope."},
+    {"id":"region-step","title":"IBM: REGION parameter","url":"https://www.ibm.com/docs/en/zos/2.5.0?topic=statement-region-parameter","context":"Storage requirements and the effect of IEFUSI and IEALIMIT."},
+    {"id":"region-policy","title":"IBM: why control region size or region limit","url":"https://www.ibm.com/docs/en/zos/2.5.0?topic=size-why-control-region-region-limit","context":"Region limits and defaults are installation resource controls, not a portable unlimited-memory promise."},
+    {"id":"memory-above-bar","title":"IBM: limiting storage use above the bar","url":"https://www.ibm.com/support/pages/limiting-storage-use-above-bar-zarchitecture","context":"MEMLIMIT and installation exits govern above-bar storage; REGION=0M is not a promise of physical memory."},
+    {"id":"exec-selectors","title":"IBM: EXEC parameter field","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=d-parameter-field-3","context":"PGM, PROC or procedure name is the initial positional selector; following keywords have their own rules."},
+    {"id":"running-batch","title":"IBM: running an application under batch","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=batch-running-application-under","context":"EXEC begins a step and selects an executable or procedure."},
+    {"id":"names","title":"IBM: reusable sequential-copy sample naming rules","url":"https://www.ibm.com/docs/en/zos-basic-skills?topic=sample-reusable-jcl-copying-sequential-data-set","context":"Ordinary one-to-eight-character job and step names; unique labels identify steps."},
+    {"id":"exec-parm","title":"IBM: EXEC common parameters — PARM contract","url":"https://www.ibm.com/docs/en/zos-basic-skills?topic=do-jcl-exec-statements-positional-frequently-used-parameters","context":"A selected program must retrieve and interpret PARM; the lesson does not invent a banking utility contract."},
+    {"id":"parm-syntax","title":"IBM: EXEC PARM syntax","url":"https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=379","context":"Ordinary PARM length, commas and quoted values; illustrative APPNAME is not a supplied executable."},
+    {"id":"iebgener","title":"IBM: IEBGENER utility","url":"https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set","context":"Copied input/output, diagnostics and optional transformation controls are distinct interfaces."},
+    {"id":"copy-sample","title":"IBM: copying a data set to tape — SYSIN DUMMY","url":"https://www.ibm.com/docs/en/zos-basic-skills?topic=sample-reusable-jcl-copying-data-set-tape","context":"Dummy SYSIN controls are appropriate for a simple copy, not a claim of application validation."},
+    {"id":"iefbr14","title":"IBM: DBB tutorial using IEFBR14","url":"https://www.ibm.com/docs/en/adffz/dbb/1.1.x?topic=scripts-tutorial-using-dbb-api","context":"The selected utility returns zero; its invocation does not validate banking data."},
+    {"id":"program-search","title":"IBM: program library definition and search order","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=batch-program-library-definition-search-order","context":"STEPLIB scope, JOBLIB exclusion for that step, LPA/ELPA and link-list system libraries."},
+    {"id":"procedure-search","title":"IBM: how z/OS finds the program or procedure","url":"https://www.ibm.com/docs/en/zos-basic-skills?topic=jswdesd-jcl-exec-statements-how-zos-finds-program-procedure","context":"Executable lookup through JOBLIB/STEPLIB differs from procedure lookup through JCLLIB."},
+    {"id":"jcl-statements","title":"IBM: JCL statement purposes","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=statements-jcl","context":"JCLLIB identifies lookup libraries for procedures and INCLUDE groups rather than executable load modules."}
+  ],
+  "preparation": [
+    "Review Module 02 statement fields, ordinary continuation, comments and in-stream data boundaries.",
+    "Obtain the approved JOB card, accounting information, job-name convention, execution class and retained-output class for your training environment.",
+    "Review the example TIME and REGION values with local requirements; these requests are teaching choices rather than universal utility requirements.",
+    "Save each supplied JCL file as a separate fixed-record member without tabs or a UTF-8 BOM, preserving physical columns and uppercase control syntax.",
+    "Identify the output facility used to inspect job/step completion, SYSPRINT and SYSUT2. No account or transaction data sets are needed."
+  ],
+  "run_steps": [
+    "Read the complete selected job and its line explanations before changing the approved site-specific fields.",
+    "If locally appropriate, submit a clearly identified TYPRUN=SCAN practice copy and inspect its limited syntax-check evidence; do not expect utility output from that scan.",
+    "Prepare and submit the intended execution copy without SCAN or HOLD unless the local exercise explicitly calls for a hold and authorized release.",
+    "Inspect actual job and individual step completion, then the copy utility diagnostics. Do not infer an application result from a notification or a printed sentence.",
+    "Compare only the copied SYSUT2 data records with the matching expected text file, allowing for viewer decoration or display padding outside the logical text.",
+    "Retain actual target evidence and record any site adaptations. This package contains expectations and static checks, not a mainframe execution transcript."
+  ],
+  "notes": [
+    "All three jobs use existing built-in utilities: a DD-free IEFBR14 invocation and a simple IEBGENER copy with dummy SYSIN controls.",
+    "Every physical record is explained in jobs.json, including all comments, continuations, input records, delimiters and null statements.",
+    "Procedure definitions and overrides are developed in Module 11; target compile and link-edit chains are developed in Module 15.",
+    "Keep interview preparation together in final Module 18. This module uses practical exercises and self-checks."
+  ],
+  "recap": [
+    "JOB identifies the work unit; its accounting and programmer metadata are not executable selectors.",
+    "CLASS concerns execution grouping, MSGCLASS output routing, MSGLEVEL listing detail and NOTIFY completion messaging.",
+    "SCAN does not execute programs and a clean scan does not prove successful allocation or application behavior.",
+    "Ordinary numeric TIME budgets concern CPU use; step allowance is constrained by remaining numeric JOB time.",
+    "JOB REGION takes precedence over EXEC REGION, with effective storage subject to installation controls.",
+    "EXEC chooses a program or procedure; step names identify invocations and do not implement business behavior.",
+    "PARM and input DD meanings come from the selected program; executable libraries and JCL procedure libraries serve different lookups."
+  ],
+  "capstone_connection": "J03C01_BANKRUN prints a description of the planned Module 17 orchestration of an adapted COBOL Module 15 banking application. It preserves the existing three-account, twelve-transaction sample and its intentional code-4 held-proposal meaning. The authoritative local design is Practice/capstone-bridge.md. This job does not read, validate, post or reconcile that fixture.",
+  "limitations": [
+    "The examples are prepared teaching JCL and have not been executed on z/OS in this workspace. Expected fixtures are predictions of copied records, not fabricated system logs.",
+    "JOB card values, resource defaults, exits, classes, naming conventions, authorization and output handling depend on the installation.",
+    "The ordinary numeric TIME discussion does not replace the separate rules for special TIME values or special scheduling environments.",
+    "No banking executable, PROC, private load library, allocation/deletion workflow or target compiler chain is implemented by these utility jobs.",
+    "The future banking target needs explicit runtime, DD, record-format and parameter contracts; a local executable cannot be assumed to satisfy them."
+  ]
+}

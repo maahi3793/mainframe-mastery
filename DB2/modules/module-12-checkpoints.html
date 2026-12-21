@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Db2 Module 12 · Checkpoints, Restart &amp; Rerun Safety · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · Db2</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All Db2 Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">Db2 Module 12</div>
+  <h1 class="main-title">Checkpoints, Restart<br>&amp; Rerun Safety</h1>
+  <p class="subtitle">Resume the held banking input from its last durable source line and reconcile a repeated run.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#recovery-contract">Define what recovery must prove</a><a href="#marker-position">Use the last contiguous handled position</a><a href="#rollback-probe">Interrupt line two and inspect what survived</a><a href="#idempotency">Use one durable receipt for each occurrence</a><a href="#ambiguous-commit">Resolve a lost commit response before retrying</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Training setup</strong>
+    <p>Use the shared banking fixture before running any SQL in the lab. The supplied tables show the expected logical results.</p>
+    <a href="../Practice/bank-fixture/README.md">Banking fixture guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Record journal effects and application progress in one unit of work.</li><li>Use stable batch and source identities to decide whether to resume or replay.</li><li>Verify a full rollback from its surviving state before restarting the missing unit.</li><li>Use a unique receipt key and a guarded replay to protect a single-worker batch.</li><li>Reconcile account-level proposals and original outcomes after a repeated submission.</li></ul></section>
+<section id="recovery-contract"><h2>Define what recovery must prove</h2><p>A Db2 batch can do part of its work before a client, program or system interruption. The recovery question is which work became durable and which input can be handled next. A return code, last log line and last row displayed are useful evidence at different layers. For the training stream, the durable record consists of application progress and the corresponding receipt or journal entries in Db2. An operator should be able to identify both with a consistent read.</p><p>Use the original held input from the COBOL banking and JCL capstones. The master has three opening-balance rows. There are twelve physical transaction records, and the reference outcome for each is indexed by source line. All labs read those fixtures and carry out writes solely on private M12 training tables. The journal represents exercise evidence and the closing balances in Lab 3 are calculated proposals. The held run still has eight business rejects.</p><p>Choose the scenario by the uncertainty you want to resolve. Lab 1 commits one accepted transfer entry together with its progress row. Lab 2 interrupts the next work unit at the exact point where both changes exist but remain uncommitted, then records the state after rollback. Lab 3 finishes the entire accepted and rejected input, repeats the guarded writes, and sums each accepted effect once. Each resulting table captures a separate proof of the intended behavior.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Lab</th><th>Recovery claim</th><th>Evidence after commit</th></tr></thead><tbody><tr><td>DB12L01</td><td>First unit reached a single commit boundary</td><td>Transfer journal at source 1 and marker 1</td></tr><tr><td>DB12L02</td><td>Interrupted second unit was backed out and retried</td><td>Probe 1/0, then source 2 with marker 2</td></tr><tr><td>DB12L03</td><td>Repeated work did not change the completed book of receipts</td><td>12 receipts, 4 accepted, 8 rejected and the three proposed balances</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recovery-unit-work">IBM Db2 13 for z/OS · Unit of work</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit">IBM Db2 13 for z/OS · COMMIT statement</a></p></section>
+<section id="identity"><h2>Bind the batch identity to the original input</h2><p>A restart key refers to an immutable version of the input and one occurrence within it. The examples use HELD001 for the original twelve held transactions and SOURCE_LINE for their original arrival positions. The chapter treats the identifier as an agreed training value. A production run registry can associate a batch ID with a retained dataset generation or other versioned source, the accepted processing configuration and the outcome snapshot that was verified for that run.</p><p>The original source proves why this key has two parts. Lines 8 and 9 both contain business transaction ID 00000008. Those are still distinct arrivals and both have registered rejected outcomes. Line 12 contains a malformed amount, with a raw field ending in X and a parsed NULL. Keeping the physical position and original text makes those inputs verifiable even when the business identifier or parsed value is unsuitable as an occurrence key.</p><p>Reuse HELD001 only for the exact held file and reference evidence. The clean four-row fixture has a distinct identity, even though its accepted proposal equals the held result. A reorder, replacement, correction or different classification snapshot changes the input contract. For a conflicting repeat, stop and compare the original retained batch with the new file. Do not silently turn a changed input at the same line into a successfully handled duplicate.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-keys">IBM Db2 13 for z/OS · Db2 keys</a></p></section>
+<section id="unit-boundary"><h2>Commit progress with the effects it describes</h2><p>Db2 begins and ends units of work according to the application environment. In these single-session SQL labs, the statements following a successful boundary belong to the next unit. Set the training client to manual commit so the journal insert and marker update can share one transaction. The setup commit creates a known starting state. From there, the work writes are pending until the lab reaches its explicit commit.</p><p>Within one work unit, record the input receipt or journal effect, verify the result and then advance the marker. Check that the marker still references the expected predecessor and that the matching receipt exists. A single commit makes both updates durable. A full rollback restores the previously committed marker and removes any journal entry added in that interrupted unit. This pattern works when all of the effects being promised are in the same recoverable transaction.</p><p>Separate commits between those two writes open failure windows. A completed journal with an older mark can make the next run attempt it again. A newer mark with a missing effect can cause the restart to skip work that should have happened. Inspect the same recovery unit around each database change, including any tool configuration that commits automatically between statements. Record the commitment outcome as a separate item from each affected-row check.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recovery-unit-work">IBM Db2 13 for z/OS · Unit of work</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit">IBM Db2 13 for z/OS · COMMIT statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback">IBM Db2 13 for z/OS · ROLLBACK statement</a></p></section>
+<section id="marker-position"><h2>Use the last contiguous handled position</h2><p>A highest observed source number cannot by itself show complete coverage. If 11 is present while line 10 is missing, a marker of 11 can hide the gap. In Lab 1 the transition is from 0 to 1 and requires a receipt for exactly source line 1. In Lab 3 there are twelve distinct integer source positions, their minimum is 1, and their maximum is 12. Together those checks establish the contiguous range for this fixed fixture.</p><p>Handled means that the application durably recorded the required business outcome. A rejected source cannot generate a financial effect, but it still needs an accurate receipt so that the source range is accounted for. Lab 3 writes the accepted or rejected disposition from the held reference and uses only accepted records to compute proposals. This distinction lets an operator separate proof that a file was fully handled from proof that it qualifies for publication.</p><p>The cursor or reader on restart should use a stable order and fetch strictly after the committed end of the handled range. These labs follow arrival positions 1 through 12 from the staged input. The original COBOL audit is in transaction-ID processing order. Those are different traversal policies. This chapter uses the known accepted outcomes from the original program and reconciles their balance effects, while attaching its progress marker to the input-stage order.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-keys">IBM Db2 13 for z/OS · Db2 keys</a></p></section>
+<section id="diagnostics-gates"><h2>Read the statement result before the next action</h2><p>Keep the allowed keys, expected affected count, actual count, SQL diagnostics and commit or rollback result in the run worksheet. In a native application, obtain the appropriate count for the just-executed data-change statement, for example with GET DIAGNOSTICS ROW_COUNT where supported. A count describes the target statement and excludes additional work by triggers or referential actions. The labs have no such auxiliary effects, so the direct affected counts form a clear gate.</p><p>A marker update guarded by LAST_LINE can qualify zero rows. For the first transition that is a mismatch: it might indicate that a previous worker or prior run already advanced the marker, that the wrong batch was selected, or that the journal receipt was absent. Preserve the statement status and observed counts and roll back the pending unit before investigating. A later commit should follow fresh proof that all intended changes occurred together.</p><p>Lab 3 explicitly expects zero inserts and zero marker updates during its controlled replay. If the client reports a no-data condition when no row qualified, check its semantics for that statement and record the diagnostic with the affected count. A zero-row result becomes useful only against the current context: same source identity, committed complete receipt set and preflight matching the raw input. SQL errors and conflicting identity evidence stop the run.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics">IBM Db2 13 for z/OS · GET DIAGNOSTICS</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-100">IBM Db2 13 for z/OS · SQLCODE +100</a></p></section>
+<section id="atomic-lab"><h2>Walk the first atomic transaction</h2><p>Load the fixed held fixture and use a fresh namespace with the M12_A targets absent. Run the setup statements individually in one connection. The first marker row is HELD001 with position 0 and the transfer journal is empty. The setup commit matters because a failure during the next unit should leave the initialized state intact. The source SELECT uses marker plus one to identify position 1 and checks the accepted transfer disposition.</p><p>The source row is transaction 00000003 with operation T and amount 200.00. The first write adds the journal row for that exact occurrence. The second write expects marker 0 and a matching row in the journal, including the row just written by the same connection. Predicates with the batch ID and prior progress bound the work. The two write counts for the work unit must each be one before issuing COMMIT.</p><p>After committing, read the marker and journal together. Their positions should agree at 1, while the original transaction ID and amount establish which source record actually got recorded. In a diagnosis, a shared high-water value and correct row count still need key and payload checks. A journal row for the wrong transfer could satisfy a coarse count but fail this source-level comparison. Retain both the counts and the final ordered row.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit">IBM Db2 13 for z/OS · COMMIT statement</a></p></section>
+<section id="rollback-probe"><h2>Interrupt line two and inspect what survived</h2><p>Lab 2 provisions separate M12_B tables. The first commit records original source line 1 and its corresponding marker. The next attempt inserts line 2, transaction 00000001, a deposit of 100.00, and updates the marker to 2 in the same transaction. Verify one affected row for each provisional statement. At the stated gate execute the full ROLLBACK to model the loss of that unit during failure.</p><p>Start the recovery attempt by observing persisted state. The probe records marker 1 and counts zero journal rows for source line 2. Its insert happens after the full rollback and before the new journal insert. If line 2 had been committed or the marker had advanced, the probe would capture different evidence, so the guarded re-insert would produce a different count. Read that check before treating an attempted recovery as successful.</p><p>The replay selects the next source position from the durable marker, checks acceptance and reuses the existing input identity. It commits the new journal entry and marker together, along with the probe collected at the start of this new unit. Compare the final row to 1/0 before retry and 2 as the final marker. The result helps separate a valid current row from a duplicate that had survived the interrupted attempt.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Phase</th><th>Marker</th><th>Line 2 receipts</th><th>Boundary</th></tr></thead><tbody><tr><td>Already handled</td><td>1</td><td>0</td><td>Committed</td></tr><tr><td>Interruption point</td><td>2</td><td>1</td><td>Pending in the same session</td></tr><tr><td>After rollback</td><td>1</td><td>0</td><td>Last earlier committed state</td></tr><tr><td>After retry</td><td>2</td><td>1</td><td>Committed</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback">IBM Db2 13 for z/OS · ROLLBACK statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recovery-unit-work">IBM Db2 13 for z/OS · Unit of work</a></p></section>
+<section id="restart-entry"><h2>Find the application restart point</h2><p>A JES deferred step restart can control the JCL entry point on resubmission. A z/OS system checkpoint facility can use its own checkpoint ID where that facility was used. These labs define an application checkpoint stored in Db2. Its value comes from the application journal, so a JOB RESTART option alone does not choose a source line or establish that previous application changes are safe to repeat.</p><p>Before a restart, identify the JCL step, Db2 subsystem, program and package versions, expected dataset and batch ID. If the selected step depends on a temporary dataset or previous step that no longer exists in this job, its inputs must be recovered by the site-defined route. Then reconnect and read the application checkpoint from the same private relations used by the failed run. Use that evidence to determine the next query boundary.</p><p>A held cursor can remain open across a commit under the documented behavior for its environment. A process restart requires a new connection or execution context, fresh cursor state and the durable key stored by the application. Reopen a new ordered query with a predicate beyond that key. A full rollback also closes Db2 cursors. The original fetched position is a session detail and does not supply durable progress on its own.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=parameters-restart-parameter">IBM z/OS 3.2 · RESTART parameter</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cursors-held-non-held">IBM Db2 13 for z/OS · Held and non-held cursors</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback">IBM Db2 13 for z/OS · ROLLBACK statement</a></p></section>
+<section id="replay-preflight"><h2>Compare content behind a repeated key</h2><p>A guarded insert can skip an occurrence that is already present. The key answers whether a row with that identity exists. Verify that the supplied input represents the same work before treating such a match as an ordinary replay. For Lab 3, compare the retained original dataset and recorded outcomes, then inspect raw text and disposition on the persisted keys. With the correct fixture, there are no mismatches in this comparison.</p><p>Use this read-only comparison as a preflight between the first completed commit and the deliberate replay. A missing original transaction or outcome, a different raw record, or a changed disposition requires investigation. Also check the actual source population, coverage and file identity, since this direction starts from existing journal rows and does not enumerate every extra input row. For restart-safe operations keep the original inputs available for both directions of comparison.</p><p>If a later delivery deliberately corrects the held batch, give the correction a defined operational identity and review whether the earlier run journal is still applicable. Do not bypass the anti-match filter or change the stored source text just to make the report agree. A harmless retry and a separate corrective batch have different reconciliation requirements even if their business account identifiers happen to match.</p><div class="code-block"><div class="code-header"><span class="code-title">Preflight before replay · expect no rows with the verified fixture</span></div><pre>SELECT J.SOURCE_LINE, J.RAW_RECORD, T.RAW_RECORD AS INPUT_RAW,
+       J.OUTCOME_CODE, O.STATUS
+FROM M12_C_JOURNAL AS J
+LEFT JOIN BANK_TXN AS T ON T.SOURCE_LINE = J.SOURCE_LINE
+LEFT JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = J.SOURCE_LINE
+WHERE J.BATCH_ID = &#x27;HELD001&#x27;
+  AND (T.SOURCE_LINE IS NULL OR O.SOURCE_LINE IS NULL
+       OR J.RAW_RECORD &lt;&gt; T.RAW_RECORD OR J.OUTCOME_CODE &lt;&gt; O.STATUS)
+ORDER BY J.SOURCE_LINE;</pre></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=predicates-exists-predicate">IBM Db2 13 for z/OS · EXISTS predicate</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-keys">IBM Db2 13 for z/OS · Db2 keys</a></p></section>
+<section id="idempotency"><h2>Use one durable receipt for each occurrence</h2><p>A repeat of the same verified held input should reach the same durable journal and proposed balances. The first pass copies twelve records, including the eight held rejects. Its successful mark update is conditional on the completed key range. The replay repeats the same insert and marker update without provisioning fresh tables. The guarded writes reach zero affected rows because every key already exists and the marker has already advanced to 12.</p><p>The table primary key enforces uniqueness for batch and source position. Separate receipt identities protect the two occurrences of business transaction ID 00000008. The NOT EXISTS filter gives a straightforward no-change path to the single worker. It checks the currently visible journal. A second concurrent worker may race with that observation or encounter waits, timeouts or a uniqueness error. Treat a duplicate diagnostic as a fact to inspect against the actual key and payload.</p><p>The lesson assumes one owner for each input identity. A production multi-worker design needs a defined claim rule or other coordination, transaction-level invariants and tested handling for conflicts. Work claimed by two processes requires a safe retry strategy and proof that effects cannot appear twice in another table or system. The key can backstop journal uniqueness, while the surrounding transaction or output protocol must protect every effect it represents.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=predicates-exists-predicate">IBM Db2 13 for z/OS · EXISTS predicate</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-keys">IBM Db2 13 for z/OS · Db2 keys</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-803">IBM Db2 13 for z/OS · SQLCODE -803</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recovery-unit-work">IBM Db2 13 for z/OS · Unit of work</a></p></section>
+<section id="reconcile-results"><h2>Reconcile counts and signed money legs</h2><p>The cumulative result starts with three original opening balances totaling 1500.00. The journal counts 12 inputs, with the four accepted occurrences at lines 1, 2, 3 and 11 and the other eight accounted for as rejects. All accepted deposits add 223.45, the accepted withdrawal subtracts 50.00, and an accepted transfer of 200.00 moves money from account 10001 to account 20002.</p><p>A transfer produces two signed legs, with a debit from the origin and a credit at the destination. The query uses UNION ALL so each intended leg reaches the account grouping, then joins the aggregate back to the original master. The three proposed balances are 900.00, 650.00 and 123.45. Their total is 1673.45. The portfolio change is 173.45, as the transfer is internal and cancels across the portfolio.</p><p>Compare the outcome counts, source identities, net total and each account proposal. A total may look correct while money is attributed to the wrong account. An unchanged proposal after retry is meaningful when the receipt key remains unique and the debit and credit are still paired. The same accepted rows produce the same proposal in the JCL clean path. The held path retains all eight rejected records and its hold disposition.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=predicates-exists-predicate">IBM Db2 13 for z/OS · EXISTS predicate</a></p></section>
+<section id="external-effects"><h2>Account for side effects outside the Db2 unit</h2><p>The private checkpoint and journal change together because they belong to one Db2 unit of work. A spool record, ordinary file copy or external API call has its own lifecycle. A failure can occur after an external effect and before the database records that it happened, or after the database commit and before an external report is written. Identify which resources share an actual coordinated unit before promising recovery behavior across them.</p><p>A course exercise can journal the work and regenerate an ordered proposal from committed data, using its stable identity for publication. In a production flow the publishing process also needs a reliable plan for retries, receipts and reconciling what the receiver accepted. If a file is simply appended anew on every retry, its duplicate records are possible even if the Db2 journal has no duplicate keys. Compare external publication evidence to the durable journal.</p><p>The JCL banking capstone produces auditable spool records and distinct clean and held dispositions. Its outputs are useful comparison evidence. For these labs record the exact subsystem and batch identifier along with the SQL and result file. Decide which application data is authoritative for charting progress and which external output is a derived report. This keeps the checkpoint meaningful when other job steps are resubmitted.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recovery-unit-work">IBM Db2 13 for z/OS · Unit of work</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit">IBM Db2 13 for z/OS · COMMIT statement</a></p></section>
+<section id="ambiguous-commit"><h2>Resolve a lost commit response before retrying</h2><p>A client can lose its connection or receive an ambiguous response around a commit. Its last visible message may reflect a request rather than the durable outcome. Reconnect to the approved target and confirm the intended subsystem, schema and batch identity. Use a committed read of both the marker and the exact journal keys. The two positions together show whether the prior unit is visible, still pending resolution or inconsistent with the application contract.</p><p>For the line-2 rehearsal, a committed marker of 2 with the correct line-2 journal entry indicates the prior unit reached its intended durable state. A marker of 1 and no line-2 journal row allow a fresh attempt after confirming the source. A marker at 2 with no line-2 effect, or an unexpected payload at line 2, requires investigation before the restart proceeds. Preserve the observed evidence and follow the operational path for unresolved resource state.</p><p>Save the previous run identifier, submission version, timing of the commit request and last diagnostics. On the new connection record the observed marker, exact source identity and complete evidence rows. That separates failed communication from actual backout. The workbook positions these observations alongside the normal rollback and rerun checks so the learner can decide the next permitted action without relying on a guessed client outcome.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recovery-unit-work">IBM Db2 13 for z/OS · Unit of work</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit">IBM Db2 13 for z/OS · COMMIT statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback">IBM Db2 13 for z/OS · ROLLBACK statement</a></p></section>
+<section id="evidence-matrix"><h2>Exercise the recovery gates and keep a run record</h2><p>Treat the private training scripts as a sequence of individual statements, with manual checkpoints after the affected-count checks. Record a separate run worksheet for each scenario. Start with the ordinary path before exercising failure variants. For Lab 2 the deliberate full rollback is a controlled interruption; follow the next observation query path only after verifying the client has successfully ended the pending unit.</p><p>Choose short, observable failure points. Try imagining a failure before the journal statement, after the journal but before the marker update, and after both writes but before commit. All three points should leave the earlier durable state after a successful full rollback. Then reason through a lost response after a successful commit and verify which state provides permission to move the work cursor forward. Keep fault selection and actual database evidence in the same worksheet.</p><p>Reconcile the final state with an ordered source comparison, the durable marker and application totals. Use labels that identify whether a number is an observed prior marker, an affected count, a committed receipt count or a proposed balance. For the published examples, the local reference verifies SQL flow and final result rows. On Db2 for z/OS, retain the actual diagnostics and confirm the transaction boundaries and expected results on the training subsystem.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Failure point</th><th>What to check before restart</th></tr></thead><tbody><tr><td>During pending line 2 unit</td><td>Last earlier marker is 1 and line 2 has no durable receipt after rollback.</td></tr><tr><td>After confirmed line 2 commit</td><td>Marker 2 and exact receipt are durable. Start reading beyond 2.</td></tr><tr><td>During repeated held submission</td><td>Input identity matches, 12 receipts already cover the full input, both write counts are zero.</td></tr><tr><td>Changed payload for an existing key</td><td>Stop and compare original input version, raw text and outcome.</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics">IBM Db2 13 for z/OS · GET DIAGNOSTICS</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback">IBM Db2 13 for z/OS · ROLLBACK statement</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <p>Predict the result, then trace the source and compare each row. The first two labs isolate concepts and the third brings them together.</p>
+  <p>Run in a single manual-commit session using fresh private M12_ tables. Follow the lab’s affected-row checks before issuing COMMIT or ROLLBACK, then compare the last SELECT.</p>
+  <div class="download-row">
+    <a href="../Practice/module12/README.md">Module practice guide</a>
+    <a download href="../Practice/bank-fixture/setup.sql">Download shared setup SQL</a>
+  </div>
+  <article class="job-section" id="DB12L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Commit an accepted journal entry and its checkpoint together</h3>
+  <p class="job-goal">Start the held fixture at zero, verify the first accepted transfer, and make its private journal row and progress marker durable in one unit.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use a fresh authorized schema with the read-only BANK fixture, private M12_A tables, and one manual-commit connection.</li><li>Bind HELD001 to the original held 12-row input. Preview line 1 and verify T and accepted status before starting.</li><li>Run one statement at a time. Execute the next statement only after checking the result or affected count.</li></ul>
+  <div class="download-row"><a download href="../labs/module12/DB12L01_CHECKPOINT.sql">Download DB12L01_CHECKPOINT.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB12L01_CHECKPOINT.sql</span></div>
+  <pre data-source="DB12L01_CHECKPOINT.sql">-- Use a fresh private schema and execute one statement at a time.
+CREATE TABLE M12_A_MARK (
+    BATCH_ID CHAR(7) NOT NULL PRIMARY KEY,
+    LAST_LINE INTEGER NOT NULL
+);
+CREATE TABLE M12_A_JOURNAL (
+    BATCH_ID CHAR(7) NOT NULL,
+    SOURCE_LINE INTEGER NOT NULL,
+    TXN_ID CHAR(8) NOT NULL,
+    OPERATION CHAR(1) NOT NULL,
+    AMOUNT DECIMAL(9,2) NOT NULL,
+    PRIMARY KEY (BATCH_ID, SOURCE_LINE)
+);
+INSERT INTO M12_A_MARK (BATCH_ID, LAST_LINE) VALUES (&#x27;HELD001&#x27;, 0);
+-- Verify one initialized mark and commit the starting state.
+COMMIT;
+INSERT INTO M12_A_JOURNAL
+    (BATCH_ID, SOURCE_LINE, TXN_ID, OPERATION, AMOUNT)
+SELECT M.BATCH_ID, T.SOURCE_LINE, T.TXN_ID, T.OPERATION, T.AMOUNT
+FROM M12_A_MARK AS M
+JOIN BANK_TXN AS T ON T.SOURCE_LINE = M.LAST_LINE + 1
+JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE
+WHERE M.BATCH_ID = &#x27;HELD001&#x27; AND M.LAST_LINE = 0
+  AND O.STATUS = &#x27;A&#x27; AND T.OPERATION = &#x27;T&#x27;;
+-- Expect one inserted journal row. On error or mismatch, ROLLBACK.
+UPDATE M12_A_MARK
+SET LAST_LINE = 1
+WHERE BATCH_ID = &#x27;HELD001&#x27; AND LAST_LINE = 0
+  AND EXISTS (
+      SELECT 1 FROM M12_A_JOURNAL AS J
+      WHERE J.BATCH_ID = &#x27;HELD001&#x27; AND J.SOURCE_LINE = 1
+  );
+-- Expect one updated mark. Commit the effect and mark together.
+COMMIT;
+SELECT M.BATCH_ID, J.SOURCE_LINE, J.TXN_ID, J.OPERATION, J.AMOUNT,
+       M.LAST_LINE
+FROM M12_A_MARK AS M
+JOIN M12_A_JOURNAL AS J ON J.BATCH_ID = M.BATCH_ID
+WHERE M.BATCH_ID = &#x27;HELD001&#x27;
+ORDER BY J.SOURCE_LINE;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB12L01_CHECKPOINT.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Use a fresh private schema and execute one statement at a time.</td><td>Require dedicated training targets and expose each manual gate.</td></tr><tr><td>2</td><td class="source-line">CREATE TABLE M12_A_MARK (</td><td>Define the checkpoint table for Lab 1.</td></tr><tr><td>3</td><td class="source-line">    BATCH_ID CHAR(7) NOT NULL PRIMARY KEY,</td><td>Use one unique marker row per immutable batch identity.</td></tr><tr><td>4</td><td class="source-line">    LAST_LINE INTEGER NOT NULL</td><td>Store the highest durable source line the training application may skip.</td></tr><tr><td>5</td><td class="source-line">);</td><td>Complete the checkpoint definition.</td></tr><tr><td>6</td><td class="source-line">CREATE TABLE M12_A_JOURNAL (</td><td>Define a separate table for durable transfer evidence.</td></tr><tr><td>7</td><td class="source-line">    BATCH_ID CHAR(7) NOT NULL,</td><td>Save the batch identity in every journal record.</td></tr><tr><td>8</td><td class="source-line">    SOURCE_LINE INTEGER NOT NULL,</td><td>Save the input position within that batch.</td></tr><tr><td>9</td><td class="source-line">    TXN_ID CHAR(8) NOT NULL,</td><td>Retain the original eight-character transaction identifier.</td></tr><tr><td>10</td><td class="source-line">    OPERATION CHAR(1) NOT NULL,</td><td>Record the original operation code.</td></tr><tr><td>11</td><td class="source-line">    AMOUNT DECIMAL(9,2) NOT NULL,</td><td>Use a required two-decimal amount for this accepted transfer.</td></tr><tr><td>12</td><td class="source-line">    PRIMARY KEY (BATCH_ID, SOURCE_LINE)</td><td>Enforce one journal row per batch and source line.</td></tr><tr><td>13</td><td class="source-line">);</td><td>Complete the journal definition.</td></tr><tr><td>14</td><td class="source-line">INSERT INTO M12_A_MARK (BATCH_ID, LAST_LINE) VALUES (&#x27;HELD001&#x27;, 0);</td><td>Start the held fixture at durable line zero.</td></tr><tr><td>15</td><td class="source-line">-- Verify one initialized mark and commit the starting state.</td><td>Confirm the initialization affected one row.</td></tr><tr><td>16</td><td class="source-line">COMMIT;</td><td>Make the initial checkpoint and schema durable before processing.</td></tr><tr><td>17</td><td class="source-line">INSERT INTO M12_A_JOURNAL</td><td>Begin the unit by writing the accepted transfer to the private journal.</td></tr><tr><td>18</td><td class="source-line">    (BATCH_ID, SOURCE_LINE, TXN_ID, OPERATION, AMOUNT)</td><td>List the columns in the order of the following SELECT.</td></tr><tr><td>19</td><td class="source-line">SELECT M.BATCH_ID, T.SOURCE_LINE, T.TXN_ID, T.OPERATION, T.AMOUNT</td><td>Copy the current batch identity and exact source facts into the journal.</td></tr><tr><td>20</td><td class="source-line">FROM M12_A_MARK AS M</td><td>Read the current progress row.</td></tr><tr><td>21</td><td class="source-line">JOIN BANK_TXN AS T ON T.SOURCE_LINE = M.LAST_LINE + 1</td><td>Choose only the single source position immediately after the last marker.</td></tr><tr><td>22</td><td class="source-line">JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE</td><td>Require the original outcome for that same position.</td></tr><tr><td>23</td><td class="source-line">WHERE M.BATCH_ID = &#x27;HELD001&#x27; AND M.LAST_LINE = 0</td><td>Limit the rehearsal to the expected batch and initial checkpoint.</td></tr><tr><td>24</td><td class="source-line">  AND O.STATUS = &#x27;A&#x27; AND T.OPERATION = &#x27;T&#x27;;</td><td>Accept only the source transfer with a recorded accepted outcome.</td></tr><tr><td>25</td><td class="source-line">-- Expect one inserted journal row. On error or mismatch, ROLLBACK.</td><td>Require one insert, with a full rollback if it failed or was not unique.</td></tr><tr><td>26</td><td class="source-line">UPDATE M12_A_MARK</td><td>Target the checkpoint in the same still-pending unit.</td></tr><tr><td>27</td><td class="source-line">SET LAST_LINE = 1</td><td>Set the durable target to source line one.</td></tr><tr><td>28</td><td class="source-line">WHERE BATCH_ID = &#x27;HELD001&#x27; AND LAST_LINE = 0</td><td>Require the original checkpoint so stale progress cannot advance it.</td></tr><tr><td>29</td><td class="source-line">  AND EXISTS (</td><td>Require matching journal evidence before changing the marker.</td></tr><tr><td>30</td><td class="source-line">      SELECT 1 FROM M12_A_JOURNAL AS J</td><td>Test only for presence of the journal row.</td></tr><tr><td>31</td><td class="source-line">      WHERE J.BATCH_ID = &#x27;HELD001&#x27; AND J.SOURCE_LINE = 1</td><td>Match exact batch and source identities, including this unit&#x27;s pending row.</td></tr><tr><td>32</td><td class="source-line">  );</td><td>Finish the existence test and marker update.</td></tr><tr><td>33</td><td class="source-line">-- Expect one updated mark. Commit the effect and mark together.</td><td>Check that the advance affected one row before committing.</td></tr><tr><td>34</td><td class="source-line">COMMIT;</td><td>Make the transfer evidence and the new checkpoint durable together.</td></tr><tr><td>35</td><td class="source-line">SELECT M.BATCH_ID, J.SOURCE_LINE, J.TXN_ID, J.OPERATION, J.AMOUNT,</td><td>Return the original source identity and journaled transfer details.</td></tr><tr><td>36</td><td class="source-line">       M.LAST_LINE</td><td>Expose the recorded durable input position beside the journal position.</td></tr><tr><td>37</td><td class="source-line">FROM M12_A_MARK AS M</td><td>Read the checkpoint evidence.</td></tr><tr><td>38</td><td class="source-line">JOIN M12_A_JOURNAL AS J ON J.BATCH_ID = M.BATCH_ID</td><td>Join the transfer records to their own batch marker.</td></tr><tr><td>39</td><td class="source-line">WHERE M.BATCH_ID = &#x27;HELD001&#x27;</td><td>Constrain the proof to the held source identity.</td></tr><tr><td>40</td><td class="source-line">ORDER BY J.SOURCE_LINE;</td><td>Order the verification by immutable source line.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Expect one durable journal row for source line 1 and transaction 00000003. The transfer amount is 200.00 and the checkpoint is 1.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-checkpoint.txt</span></div>
+  <pre data-expected="expected-checkpoint.txt">BATCH_ID|SOURCE_LINE|TXN_ID|OPERATION|AMOUNT|LAST_LINE
+HELD001|1|00000003|T|200.00|1
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module12/expected-checkpoint.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Initialization inserts one mark. After the first COMMIT the journal is empty and LAST_LINE is 0.</li><li>The transition expects exactly one journal insert and one mark update. If either statement fails or its count differs, immediately roll back the pending unit and stop.</li><li>After the second COMMIT compare both input and checkpoint positions. Record the actual commit result and verify the durable evidence through a committed read if needed.</li></ul>
+</article>
+<article class="job-section" id="DB12L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Roll back an interrupted unit and resume after its durable predecessor</h3>
+  <p class="job-goal">Hold the first accepted line in a prior commit, interrupt the next accepted deposit after both changes, inspect what survived, and repeat the missing unit.</p>
+  <h4>Before you run</h4>
+  <ul><li>Open a fresh private training schema with the fixture and no M12_B targets. Use one authorized connection with autocommit disabled.</li><li>Preview both accepted source lines. Position 1 is 00000003 and position 2 is 00000001. This rehearsal follows original arrival position.</li><li>Execute each statement separately. Inspect the baseline, pending write counts, deliberate rollback and retry gates in order. Stop and roll back on unexpected results.</li></ul>
+  <div class="download-row"><a download href="../labs/module12/DB12L02_RESTART.sql">Download DB12L02_RESTART.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB12L02_RESTART.sql</span></div>
+  <pre data-source="DB12L02_RESTART.sql">-- Use a fresh private schema with manual commit enabled.
+CREATE TABLE M12_B_MARK (
+    BATCH_ID CHAR(7) NOT NULL PRIMARY KEY,
+    LAST_LINE INTEGER NOT NULL
+);
+CREATE TABLE M12_B_JOURNAL (
+    BATCH_ID CHAR(7) NOT NULL,
+    SOURCE_LINE INTEGER NOT NULL,
+    TXN_ID CHAR(8) NOT NULL,
+    AMOUNT DECIMAL(9,2) NOT NULL,
+    PRIMARY KEY (BATCH_ID, SOURCE_LINE)
+);
+CREATE TABLE M12_B_PROBE (
+    BATCH_ID CHAR(7) NOT NULL PRIMARY KEY,
+    MARK_BEFORE_RETRY INTEGER NOT NULL,
+    LINE2_BEFORE_RETRY INTEGER NOT NULL
+);
+INSERT INTO M12_B_JOURNAL (BATCH_ID, SOURCE_LINE, TXN_ID, AMOUNT)
+SELECT &#x27;HELD001&#x27;, T.SOURCE_LINE, T.TXN_ID, T.AMOUNT
+FROM BANK_TXN AS T
+JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE
+WHERE T.SOURCE_LINE = 1 AND O.STATUS = &#x27;A&#x27;;
+INSERT INTO M12_B_MARK (BATCH_ID, LAST_LINE)
+SELECT BATCH_ID, SOURCE_LINE FROM M12_B_JOURNAL
+WHERE BATCH_ID = &#x27;HELD001&#x27; AND SOURCE_LINE = 1;
+-- Verify one journal row and one mark row before the baseline commit.
+COMMIT;
+INSERT INTO M12_B_JOURNAL (BATCH_ID, SOURCE_LINE, TXN_ID, AMOUNT)
+SELECT M.BATCH_ID, T.SOURCE_LINE, T.TXN_ID, T.AMOUNT
+FROM M12_B_MARK AS M
+JOIN BANK_TXN AS T ON T.SOURCE_LINE = M.LAST_LINE + 1
+JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE
+WHERE M.BATCH_ID = &#x27;HELD001&#x27; AND M.LAST_LINE = 1 AND O.STATUS = &#x27;A&#x27;;
+UPDATE M12_B_MARK
+SET LAST_LINE = 2
+WHERE BATCH_ID = &#x27;HELD001&#x27; AND LAST_LINE = 1
+  AND EXISTS (
+      SELECT 1 FROM M12_B_JOURNAL AS J
+      WHERE J.BATCH_ID = &#x27;HELD001&#x27; AND J.SOURCE_LINE = 2
+  );
+-- Expect one provisional insert and update. Simulate failure here.
+ROLLBACK;
+INSERT INTO M12_B_PROBE(BATCH_ID, MARK_BEFORE_RETRY, LINE2_BEFORE_RETRY)
+SELECT M.BATCH_ID, M.LAST_LINE, (
+    SELECT COUNT(*) FROM M12_B_JOURNAL AS J
+    WHERE J.BATCH_ID = M.BATCH_ID AND J.SOURCE_LINE = 2
+)
+FROM M12_B_MARK AS M
+WHERE M.BATCH_ID = &#x27;HELD001&#x27;;
+INSERT INTO M12_B_JOURNAL (BATCH_ID, SOURCE_LINE, TXN_ID, AMOUNT)
+SELECT M.BATCH_ID, T.SOURCE_LINE, T.TXN_ID, T.AMOUNT
+FROM M12_B_MARK AS M
+JOIN M12_B_PROBE AS P ON P.BATCH_ID = M.BATCH_ID
+JOIN BANK_TXN AS T ON T.SOURCE_LINE = M.LAST_LINE + 1
+JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE
+WHERE M.BATCH_ID = &#x27;HELD001&#x27; AND M.LAST_LINE = 1 AND O.STATUS = &#x27;A&#x27;
+  AND P.MARK_BEFORE_RETRY = 1 AND P.LINE2_BEFORE_RETRY = 0;
+UPDATE M12_B_MARK
+SET LAST_LINE = 2
+WHERE BATCH_ID = &#x27;HELD001&#x27; AND LAST_LINE = 1
+  AND EXISTS (
+      SELECT 1 FROM M12_B_JOURNAL AS J
+      WHERE J.BATCH_ID = &#x27;HELD001&#x27; AND J.SOURCE_LINE = 2
+  );
+-- Expect one probe, one resumed insert and one mark update.
+-- On unexpected evidence, stop and ROLLBACK instead of committing.
+COMMIT;
+SELECT M.BATCH_ID, P.MARK_BEFORE_RETRY, P.LINE2_BEFORE_RETRY,
+       M.LAST_LINE AS FINAL_MARK, J.SOURCE_LINE AS RESUMED_LINE,
+       J.TXN_ID, J.AMOUNT
+FROM M12_B_MARK AS M
+JOIN M12_B_PROBE AS P ON P.BATCH_ID = M.BATCH_ID
+JOIN M12_B_JOURNAL AS J ON J.BATCH_ID = M.BATCH_ID
+WHERE M.BATCH_ID = &#x27;HELD001&#x27; AND J.SOURCE_LINE = 2
+ORDER BY M.BATCH_ID;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB12L02_RESTART.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Use a fresh private schema with manual commit enabled.</td><td>Select a new training namespace and keep autocommit disabled.</td></tr><tr><td>2</td><td class="source-line">CREATE TABLE M12_B_MARK (</td><td>Define the restart marker table.</td></tr><tr><td>3</td><td class="source-line">    BATCH_ID CHAR(7) NOT NULL PRIMARY KEY,</td><td>Give the training batch a unique marker row.</td></tr><tr><td>4</td><td class="source-line">    LAST_LINE INTEGER NOT NULL</td><td>Store its last durably handled input position.</td></tr><tr><td>5</td><td class="source-line">);</td><td>Finish defining the marker table.</td></tr><tr><td>6</td><td class="source-line">CREATE TABLE M12_B_JOURNAL (</td><td>Define the restart practice journal.</td></tr><tr><td>7</td><td class="source-line">    BATCH_ID CHAR(7) NOT NULL,</td><td>Store the batch identity beside each applied line.</td></tr><tr><td>8</td><td class="source-line">    SOURCE_LINE INTEGER NOT NULL,</td><td>Keep physical input sequence as part of the key.</td></tr><tr><td>9</td><td class="source-line">    TXN_ID CHAR(8) NOT NULL,</td><td>Keep the original transaction identifier as evidence.</td></tr><tr><td>10</td><td class="source-line">    AMOUNT DECIMAL(9,2) NOT NULL,</td><td>Require the baseline and retried amounts to have two decimal places.</td></tr><tr><td>11</td><td class="source-line">    PRIMARY KEY (BATCH_ID, SOURCE_LINE)</td><td>Reject a second durable row for one input identity.</td></tr><tr><td>12</td><td class="source-line">);</td><td>Finish defining the journal.</td></tr><tr><td>13</td><td class="source-line">CREATE TABLE M12_B_PROBE (</td><td>Define the probe that will record what is observable after rollback.</td></tr><tr><td>14</td><td class="source-line">    BATCH_ID CHAR(7) NOT NULL PRIMARY KEY,</td><td>Keep one such observation for this batch.</td></tr><tr><td>15</td><td class="source-line">    MARK_BEFORE_RETRY INTEGER NOT NULL,</td><td>Store the marker observed before any retry writes.</td></tr><tr><td>16</td><td class="source-line">    LINE2_BEFORE_RETRY INTEGER NOT NULL</td><td>Store the count of source-line-two journal rows before retry.</td></tr><tr><td>17</td><td class="source-line">);</td><td>Finish defining the probe.</td></tr><tr><td>18</td><td class="source-line">INSERT INTO M12_B_JOURNAL (BATCH_ID, SOURCE_LINE, TXN_ID, AMOUNT)</td><td>Begin initialization by copying the already handled first entry.</td></tr><tr><td>19</td><td class="source-line">SELECT &#x27;HELD001&#x27;, T.SOURCE_LINE, T.TXN_ID, T.AMOUNT</td><td>Pair its immutable input position and original data with the lab batch.</td></tr><tr><td>20</td><td class="source-line">FROM BANK_TXN AS T</td><td>Read the original transaction snapshot.</td></tr><tr><td>21</td><td class="source-line">JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE</td><td>Match the original disposition by source line.</td></tr><tr><td>22</td><td class="source-line">WHERE T.SOURCE_LINE = 1 AND O.STATUS = &#x27;A&#x27;;</td><td>Select only the first accepted record to seed a prior commit.</td></tr><tr><td>23</td><td class="source-line">INSERT INTO M12_B_MARK (BATCH_ID, LAST_LINE)</td><td>Create the initial durable checkpoint from its actual journal row.</td></tr><tr><td>24</td><td class="source-line">SELECT BATCH_ID, SOURCE_LINE FROM M12_B_JOURNAL</td><td>Use the same batch and source values for the marker.</td></tr><tr><td>25</td><td class="source-line">WHERE BATCH_ID = &#x27;HELD001&#x27; AND SOURCE_LINE = 1;</td><td>Match the accepted baseline entry for the exact lab batch.</td></tr><tr><td>26</td><td class="source-line">-- Verify one journal row and one mark row before the baseline commit.</td><td>Verify that initialization inserted a single row in each table.</td></tr><tr><td>27</td><td class="source-line">COMMIT;</td><td>Commit the already processed source line and its marker.</td></tr><tr><td>28</td><td class="source-line">INSERT INTO M12_B_JOURNAL (BATCH_ID, SOURCE_LINE, TXN_ID, AMOUNT)</td><td>Begin the provisional attempt to journal the next source row.</td></tr><tr><td>29</td><td class="source-line">SELECT M.BATCH_ID, T.SOURCE_LINE, T.TXN_ID, T.AMOUNT</td><td>Carry the same input identity and amount across the operation.</td></tr><tr><td>30</td><td class="source-line">FROM M12_B_MARK AS M</td><td>Start from the batch checkpoint.</td></tr><tr><td>31</td><td class="source-line">JOIN BANK_TXN AS T ON T.SOURCE_LINE = M.LAST_LINE + 1</td><td>Pick the next physical line beyond the durable baseline.</td></tr><tr><td>32</td><td class="source-line">JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE</td><td>Read that line&#x27;s corresponding disposition.</td></tr><tr><td>33</td><td class="source-line">WHERE M.BATCH_ID = &#x27;HELD001&#x27; AND M.LAST_LINE = 1 AND O.STATUS = &#x27;A&#x27;;</td><td>Guard the controlled attempt by the exact batch, old marker and acceptance.</td></tr><tr><td>34</td><td class="source-line">UPDATE M12_B_MARK</td><td>Begin to advance the progress marker in the same pending unit.</td></tr><tr><td>35</td><td class="source-line">SET LAST_LINE = 2</td><td>Set the provisional marker to source line two.</td></tr><tr><td>36</td><td class="source-line">WHERE BATCH_ID = &#x27;HELD001&#x27; AND LAST_LINE = 1</td><td>Require that progress still stands at the committed baseline.</td></tr><tr><td>37</td><td class="source-line">  AND EXISTS (</td><td>Test for the uncommitted journal evidence before writing the marker.</td></tr><tr><td>38</td><td class="source-line">      SELECT 1 FROM M12_B_JOURNAL AS J</td><td>Only the presence of the new journal record is required.</td></tr><tr><td>39</td><td class="source-line">      WHERE J.BATCH_ID = &#x27;HELD001&#x27; AND J.SOURCE_LINE = 2</td><td>Look for line two in this same batch.</td></tr><tr><td>40</td><td class="source-line">  );</td><td>Finish the advancement guard.</td></tr><tr><td>41</td><td class="source-line">-- Expect one provisional insert and update. Simulate failure here.</td><td>Validate the provisional counts and stop at the rehearsed failure boundary.</td></tr><tr><td>42</td><td class="source-line">ROLLBACK;</td><td>Back out both provisional changes while retaining the earlier commit.</td></tr><tr><td>43</td><td class="source-line">INSERT INTO M12_B_PROBE(BATCH_ID, MARK_BEFORE_RETRY, LINE2_BEFORE_RETRY)</td><td>Capture the first evidence in the new unit before retrying the work.</td></tr><tr><td>44</td><td class="source-line">SELECT M.BATCH_ID, M.LAST_LINE, (</td><td>Read the batch, visible marker and current line-two journal count.</td></tr><tr><td>45</td><td class="source-line">    SELECT COUNT(*) FROM M12_B_JOURNAL AS J</td><td>Count the matching journal rows after full rollback.</td></tr><tr><td>46</td><td class="source-line">    WHERE J.BATCH_ID = M.BATCH_ID AND J.SOURCE_LINE = 2</td><td>Limit this count to the exact batch and expected aborted source line.</td></tr><tr><td>47</td><td class="source-line">)</td><td>Close the scalar count expression.</td></tr><tr><td>48</td><td class="source-line">FROM M12_B_MARK AS M</td><td>Read the surviving durable checkpoint as the base of the probe.</td></tr><tr><td>49</td><td class="source-line">WHERE M.BATCH_ID = &#x27;HELD001&#x27;;</td><td>Record evidence only for this training batch.</td></tr><tr><td>50</td><td class="source-line">INSERT INTO M12_B_JOURNAL (BATCH_ID, SOURCE_LINE, TXN_ID, AMOUNT)</td><td>Begin the resumed write of the first unhandled original record.</td></tr><tr><td>51</td><td class="source-line">SELECT M.BATCH_ID, T.SOURCE_LINE, T.TXN_ID, T.AMOUNT</td><td>Use the same identity and payload selected before the failure.</td></tr><tr><td>52</td><td class="source-line">FROM M12_B_MARK AS M</td><td>Consult the restored batch checkpoint.</td></tr><tr><td>53</td><td class="source-line">JOIN M12_B_PROBE AS P ON P.BATCH_ID = M.BATCH_ID</td><td>Require probe data for the same batch.</td></tr><tr><td>54</td><td class="source-line">JOIN BANK_TXN AS T ON T.SOURCE_LINE = M.LAST_LINE + 1</td><td>Resume from the next source line beyond the surviving checkpoint.</td></tr><tr><td>55</td><td class="source-line">JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE</td><td>Attach the original outcome for that line.</td></tr><tr><td>56</td><td class="source-line">WHERE M.BATCH_ID = &#x27;HELD001&#x27; AND M.LAST_LINE = 1 AND O.STATUS = &#x27;A&#x27;</td><td>Require the baseline checkpoint and expected accepted disposition.</td></tr><tr><td>57</td><td class="source-line">  AND P.MARK_BEFORE_RETRY = 1 AND P.LINE2_BEFORE_RETRY = 0;</td><td>Require proof that the previous interrupted work left no durable line two.</td></tr><tr><td>58</td><td class="source-line">UPDATE M12_B_MARK</td><td>Update the marker in the same unit as the successful resumed entry.</td></tr><tr><td>59</td><td class="source-line">SET LAST_LINE = 2</td><td>Record progress through source line two.</td></tr><tr><td>60</td><td class="source-line">WHERE BATCH_ID = &#x27;HELD001&#x27; AND LAST_LINE = 1</td><td>Require the original durable marker as the transition&#x27;s starting state.</td></tr><tr><td>61</td><td class="source-line">  AND EXISTS (</td><td>Check that the expected entry exists before changing progress.</td></tr><tr><td>62</td><td class="source-line">      SELECT 1 FROM M12_B_JOURNAL AS J</td><td>Use a simple presence query for the gate.</td></tr><tr><td>63</td><td class="source-line">      WHERE J.BATCH_ID = &#x27;HELD001&#x27; AND J.SOURCE_LINE = 2</td><td>Match the exact resumed source identity.</td></tr><tr><td>64</td><td class="source-line">  );</td><td>Finish the marker gate.</td></tr><tr><td>65</td><td class="source-line">-- Expect one probe, one resumed insert and one mark update.</td><td>Use the client diagnostics to verify the expected affected counts.</td></tr><tr><td>66</td><td class="source-line">-- On unexpected evidence, stop and ROLLBACK instead of committing.</td><td>Back out the new unit if its outcomes differ from the contract.</td></tr><tr><td>67</td><td class="source-line">COMMIT;</td><td>Commit the retry observation, resumed entry and marker together.</td></tr><tr><td>68</td><td class="source-line">SELECT M.BATCH_ID, P.MARK_BEFORE_RETRY, P.LINE2_BEFORE_RETRY,</td><td>Show what was observed before any retry processing.</td></tr><tr><td>69</td><td class="source-line">       M.LAST_LINE AS FINAL_MARK, J.SOURCE_LINE AS RESUMED_LINE,</td><td>Compare the final marker with the specific line that was resumed.</td></tr><tr><td>70</td><td class="source-line">       J.TXN_ID, J.AMOUNT</td><td>Display the original transaction identifier and amount.</td></tr><tr><td>71</td><td class="source-line">FROM M12_B_MARK AS M</td><td>Use the final marker as the evidence anchor.</td></tr><tr><td>72</td><td class="source-line">JOIN M12_B_PROBE AS P ON P.BATCH_ID = M.BATCH_ID</td><td>Bring in the snapshot of the post-rollback state.</td></tr><tr><td>73</td><td class="source-line">JOIN M12_B_JOURNAL AS J ON J.BATCH_ID = M.BATCH_ID</td><td>Bring in the durable journal keyed to the same batch.</td></tr><tr><td>74</td><td class="source-line">WHERE M.BATCH_ID = &#x27;HELD001&#x27; AND J.SOURCE_LINE = 2</td><td>Show only the resumed work item for this rehearsal.</td></tr><tr><td>75</td><td class="source-line">ORDER BY M.BATCH_ID;</td><td>Give the single proof row a deterministic ordering.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The final row records a checkpoint of 1 and zero line-two receipts before retry, then a final marker of 2 with one new journal row for source 2 and amount 100.00.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-restart.txt</span></div>
+  <pre data-expected="expected-restart.txt">BATCH_ID|MARK_BEFORE_RETRY|LINE2_BEFORE_RETRY|FINAL_MARK|RESUMED_LINE|TXN_ID|AMOUNT
+HELD001|1|0|2|2|00000001|100.00
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module12/expected-restart.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Before simulating the failure, expect exactly one journal INSERT and one marker UPDATE after the baseline commit. Roll back the whole pending unit at the indicated point.</li><li>The probe inspects the restored durable state. If the restored marker differs from 1 or line 2 is present already, the retry must not proceed as the successful training path.</li><li>Before the final COMMIT expect one probe row, one resumed journal insert and one marker update. Finish by comparing the post-rollback observation with the committed marker and original input fields.</li></ul>
+</article>
+<article class="job-section" id="DB12L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Replay the same held batch and reconcile one set of effects</h3>
+  <p class="job-goal">Use one receipt per physical source record, commit the completed marker, repeat the two guarded writes with the same identity, and calculate the proposal from unique accepted receipts.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use one authorized, manual-commit connection and fresh private M12_C targets. The replay has exactly one worker in this demonstration.</li><li>Verify HELD001 against the original held records, their ordering, and the outcome snapshot. These examples assume both inputs stay stable throughout.</li><li>Preview the join by SOURCE_LINE. Check the twelve original positions, accepted lines 1, 2, 3, and 11, eight rejects, and both records carrying ID 00000008.</li><li>Run the statements individually and check all write counts before crossing the next commit boundary.</li></ul>
+  <div class="download-row"><a download href="../labs/module12/DB12L03_RERUN.sql">Download DB12L03_RERUN.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB12L03_RERUN.sql</span></div>
+  <pre data-source="DB12L03_RERUN.sql">-- Bind HELD001 to the verified held fixture in a private schema.
+CREATE TABLE M12_C_BATCH (
+    BATCH_ID CHAR(7) NOT NULL PRIMARY KEY,
+    LAST_LINE INTEGER NOT NULL
+);
+CREATE TABLE M12_C_JOURNAL (
+    BATCH_ID CHAR(7) NOT NULL,
+    SOURCE_LINE INTEGER NOT NULL,
+    TXN_ID CHAR(8) NOT NULL,
+    OPERATION CHAR(1) NOT NULL,
+    FROM_ACCOUNT CHAR(5) NOT NULL,
+    TO_ACCOUNT CHAR(5),
+    AMOUNT DECIMAL(9,2),
+    OUTCOME_CODE CHAR(1) NOT NULL,
+    RAW_RECORD CHAR(28) NOT NULL,
+    PRIMARY KEY (BATCH_ID, SOURCE_LINE)
+);
+INSERT INTO M12_C_BATCH (BATCH_ID, LAST_LINE) VALUES (&#x27;HELD001&#x27;, 0);
+-- Verify one starting mark. No journal row has been written yet.
+COMMIT;
+INSERT INTO M12_C_JOURNAL
+    (BATCH_ID, SOURCE_LINE, TXN_ID, OPERATION,
+     FROM_ACCOUNT, TO_ACCOUNT, AMOUNT, OUTCOME_CODE, RAW_RECORD)
+SELECT &#x27;HELD001&#x27;, T.SOURCE_LINE, T.TXN_ID, T.OPERATION,
+       T.FROM_ACCOUNT, T.TO_ACCOUNT, T.AMOUNT, O.STATUS, T.RAW_RECORD
+FROM BANK_TXN AS T
+JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE
+WHERE O.STATUS IN (&#x27;A&#x27;, &#x27;R&#x27;)
+  AND NOT EXISTS (
+      SELECT 1 FROM M12_C_JOURNAL AS J
+      WHERE J.BATCH_ID = &#x27;HELD001&#x27; AND J.SOURCE_LINE = T.SOURCE_LINE
+  );
+UPDATE M12_C_BATCH
+SET LAST_LINE = 12
+WHERE BATCH_ID = &#x27;HELD001&#x27; AND LAST_LINE = 0
+  AND EXISTS (
+      SELECT COUNT(*) FROM M12_C_JOURNAL AS J
+      WHERE J.BATCH_ID = &#x27;HELD001&#x27;
+      GROUP BY J.BATCH_ID
+      HAVING COUNT(*) = 12 AND MIN(SOURCE_LINE) = 1
+         AND MAX(SOURCE_LINE) = 12
+  );
+-- Expect 12 inserts and one mark update. Otherwise stop and ROLLBACK.
+COMMIT;
+-- Verify the same input identity and replay these two writes once.
+INSERT INTO M12_C_JOURNAL
+    (BATCH_ID, SOURCE_LINE, TXN_ID, OPERATION,
+     FROM_ACCOUNT, TO_ACCOUNT, AMOUNT, OUTCOME_CODE, RAW_RECORD)
+SELECT &#x27;HELD001&#x27;, T.SOURCE_LINE, T.TXN_ID, T.OPERATION,
+       T.FROM_ACCOUNT, T.TO_ACCOUNT, T.AMOUNT, O.STATUS, T.RAW_RECORD
+FROM BANK_TXN AS T
+JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE
+WHERE O.STATUS IN (&#x27;A&#x27;, &#x27;R&#x27;)
+  AND NOT EXISTS (
+      SELECT 1 FROM M12_C_JOURNAL AS J
+      WHERE J.BATCH_ID = &#x27;HELD001&#x27; AND J.SOURCE_LINE = T.SOURCE_LINE
+  );
+UPDATE M12_C_BATCH
+SET LAST_LINE = 12
+WHERE BATCH_ID = &#x27;HELD001&#x27; AND LAST_LINE = 0
+  AND EXISTS (
+      SELECT COUNT(*) FROM M12_C_JOURNAL AS J
+      WHERE J.BATCH_ID = &#x27;HELD001&#x27;
+      GROUP BY J.BATCH_ID
+      HAVING COUNT(*) = 12 AND MIN(SOURCE_LINE) = 1
+         AND MAX(SOURCE_LINE) = 12
+  );
+-- Expect zero inserts and zero mark updates. Stop on any other result.
+COMMIT;
+WITH BATCH_TOTALS AS (
+    SELECT COUNT(*) AS INPUT_ROWS,
+           COUNT(CASE WHEN OUTCOME_CODE = &#x27;A&#x27; THEN 1 END)
+               AS ACCEPTED_ROWS,
+           COUNT(CASE WHEN OUTCOME_CODE = &#x27;R&#x27; THEN 1 END)
+               AS REJECTED_ROWS
+    FROM M12_C_JOURNAL
+    WHERE BATCH_ID = &#x27;HELD001&#x27;
+), LEGS (ACCOUNT_ID, DELTA) AS (
+    SELECT FROM_ACCOUNT,
+           CASE WHEN OPERATION = &#x27;D&#x27; THEN AMOUNT ELSE -AMOUNT END
+    FROM M12_C_JOURNAL
+    WHERE BATCH_ID = &#x27;HELD001&#x27; AND OUTCOME_CODE = &#x27;A&#x27;
+      AND OPERATION IN (&#x27;D&#x27;, &#x27;W&#x27;, &#x27;T&#x27;)
+    UNION ALL
+    SELECT TO_ACCOUNT, AMOUNT
+    FROM M12_C_JOURNAL
+    WHERE BATCH_ID = &#x27;HELD001&#x27; AND OUTCOME_CODE = &#x27;A&#x27;
+      AND OPERATION = &#x27;T&#x27;
+), BY_ACCOUNT AS (
+    SELECT ACCOUNT_ID, SUM(DELTA) AS CHANGE_AMOUNT
+    FROM LEGS
+    GROUP BY ACCOUNT_ID
+)
+SELECT M.BATCH_ID, M.LAST_LINE, C.INPUT_ROWS, C.ACCEPTED_ROWS,
+       C.REJECTED_ROWS, A.ACCOUNT_ID, A.OPENING_BALANCE,
+       A.OPENING_BALANCE + COALESCE(N.CHANGE_AMOUNT, 0.00)
+           AS PROPOSED_BALANCE
+FROM BANK_ACCOUNT AS A
+LEFT JOIN BY_ACCOUNT AS N ON N.ACCOUNT_ID = A.ACCOUNT_ID
+CROSS JOIN M12_C_BATCH AS M
+CROSS JOIN BATCH_TOTALS AS C
+WHERE M.BATCH_ID = &#x27;HELD001&#x27;
+ORDER BY A.ACCOUNT_ID;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB12L03_RERUN.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Bind HELD001 to the verified held fixture in a private schema.</td><td>Tie the teaching batch identity to the verified original twelve input rows.</td></tr><tr><td>2</td><td class="source-line">CREATE TABLE M12_C_BATCH (</td><td>Define the batch checkpoint table.</td></tr><tr><td>3</td><td class="source-line">    BATCH_ID CHAR(7) NOT NULL PRIMARY KEY,</td><td>Allow one progress marker per input batch.</td></tr><tr><td>4</td><td class="source-line">    LAST_LINE INTEGER NOT NULL</td><td>Store the highest contiguous handled source position.</td></tr><tr><td>5</td><td class="source-line">);</td><td>Finish defining the checkpoint table.</td></tr><tr><td>6</td><td class="source-line">CREATE TABLE M12_C_JOURNAL (</td><td>Define the receipt journal for every input occurrence, including rejections.</td></tr><tr><td>7</td><td class="source-line">    BATCH_ID CHAR(7) NOT NULL,</td><td>Save the externally chosen immutable batch identity.</td></tr><tr><td>8</td><td class="source-line">    SOURCE_LINE INTEGER NOT NULL,</td><td>Preserve the original one-based physical source position.</td></tr><tr><td>9</td><td class="source-line">    TXN_ID CHAR(8) NOT NULL,</td><td>Store the original transaction identifier without imposing uniqueness on it.</td></tr><tr><td>10</td><td class="source-line">    OPERATION CHAR(1) NOT NULL,</td><td>Preserve the operation even for rejected source rows.</td></tr><tr><td>11</td><td class="source-line">    FROM_ACCOUNT CHAR(5) NOT NULL,</td><td>Keep the original source account identifier.</td></tr><tr><td>12</td><td class="source-line">    TO_ACCOUNT CHAR(5),</td><td>Keep the submitted destination, including NULL for rows with no destination.</td></tr><tr><td>13</td><td class="source-line">    AMOUNT DECIMAL(9,2),</td><td>Keep the parsed amount nullable so the bad original value remains visible.</td></tr><tr><td>14</td><td class="source-line">    OUTCOME_CODE CHAR(1) NOT NULL,</td><td>Record the COBOL A or R classification beside the receipt.</td></tr><tr><td>15</td><td class="source-line">    RAW_RECORD CHAR(28) NOT NULL,</td><td>Retain the exact transaction record for source identity reconciliation.</td></tr><tr><td>16</td><td class="source-line">    PRIMARY KEY (BATCH_ID, SOURCE_LINE)</td><td>Enforce one receipt for each batch and physical source position.</td></tr><tr><td>17</td><td class="source-line">);</td><td>Finish defining the journal table.</td></tr><tr><td>18</td><td class="source-line">INSERT INTO M12_C_BATCH (BATCH_ID, LAST_LINE) VALUES (&#x27;HELD001&#x27;, 0);</td><td>Initialize the marker at zero for a new held batch.</td></tr><tr><td>19</td><td class="source-line">-- Verify one starting mark. No journal row has been written yet.</td><td>Check the single marker insert before making the empty state durable.</td></tr><tr><td>20</td><td class="source-line">COMMIT;</td><td>Commit the setup as a separate unit.</td></tr><tr><td>21</td><td class="source-line">INSERT INTO M12_C_JOURNAL</td><td>Begin the receipt insert for the held source snapshot.</td></tr><tr><td>22</td><td class="source-line">    (BATCH_ID, SOURCE_LINE, TXN_ID, OPERATION,</td><td>Name the batch, source and transaction identity columns.</td></tr><tr><td>23</td><td class="source-line">     FROM_ACCOUNT, TO_ACCOUNT, AMOUNT, OUTCOME_CODE, RAW_RECORD)</td><td>Name the remaining input and outcome columns written into the receipt.</td></tr><tr><td>24</td><td class="source-line">SELECT &#x27;HELD001&#x27;, T.SOURCE_LINE, T.TXN_ID, T.OPERATION,</td><td>Attach the batch identity to the exact original source-line facts.</td></tr><tr><td>25</td><td class="source-line">       T.FROM_ACCOUNT, T.TO_ACCOUNT, T.AMOUNT, O.STATUS, T.RAW_RECORD</td><td>Keep both original account references, parsed amount, disposition and raw text.</td></tr><tr><td>26</td><td class="source-line">FROM BANK_TXN AS T</td><td>Read from the shared transaction fixture without changing it.</td></tr><tr><td>27</td><td class="source-line">JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE</td><td>Join the existing outcome at its original source position.</td></tr><tr><td>28</td><td class="source-line">WHERE O.STATUS IN (&#x27;A&#x27;, &#x27;R&#x27;)</td><td>Use only recognized accepted and rejected outcomes.</td></tr><tr><td>29</td><td class="source-line">  AND NOT EXISTS (</td><td>Skip a candidate if this same batch and position already have a receipt.</td></tr><tr><td>30</td><td class="source-line">      SELECT 1 FROM M12_C_JOURNAL AS J</td><td>Check whether an existing journal entry matches the proposed key.</td></tr><tr><td>31</td><td class="source-line">      WHERE J.BATCH_ID = &#x27;HELD001&#x27; AND J.SOURCE_LINE = T.SOURCE_LINE</td><td>Use both identity fields so a matching transaction ID alone cannot hide a row.</td></tr><tr><td>32</td><td class="source-line">  );</td><td>Finish the anti-match predicate before the next statement.</td></tr><tr><td>33</td><td class="source-line">UPDATE M12_C_BATCH</td><td>Prepare to record advancement through the completed held input.</td></tr><tr><td>34</td><td class="source-line">SET LAST_LINE = 12</td><td>Set the expected terminal source-line position.</td></tr><tr><td>35</td><td class="source-line">WHERE BATCH_ID = &#x27;HELD001&#x27; AND LAST_LINE = 0</td><td>Allow the transition only from the untouched marker for this batch.</td></tr><tr><td>36</td><td class="source-line">  AND EXISTS (</td><td>Require complete contiguous input coverage before advancing the checkpoint.</td></tr><tr><td>37</td><td class="source-line">      SELECT COUNT(*) FROM M12_C_JOURNAL AS J</td><td>Aggregate the received population for the existence test.</td></tr><tr><td>38</td><td class="source-line">      WHERE J.BATCH_ID = &#x27;HELD001&#x27;</td><td>Count only receipts for the held source identity.</td></tr><tr><td>39</td><td class="source-line">      GROUP BY J.BATCH_ID</td><td>Group the existing receipts by batch before testing full source coverage.</td></tr><tr><td>40</td><td class="source-line">      HAVING COUNT(*) = 12 AND MIN(SOURCE_LINE) = 1</td><td>Require twelve distinct positions with the first at one.</td></tr><tr><td>41</td><td class="source-line">         AND MAX(SOURCE_LINE) = 12</td><td>Check that the last observed position is twelve as well.</td></tr><tr><td>42</td><td class="source-line">  );</td><td>Finish the advancement guard.</td></tr><tr><td>43</td><td class="source-line">-- Expect 12 inserts and one mark update. Otherwise stop and ROLLBACK.</td><td>Gate the first commit on twelve inserted receipts and one marker update.</td></tr><tr><td>44</td><td class="source-line">COMMIT;</td><td>Commit the complete receipt journal and checkpoint together.</td></tr><tr><td>45</td><td class="source-line">-- Verify the same input identity and replay these two writes once.</td><td>Check the input version again and rehearse repeating the same work.</td></tr><tr><td>46</td><td class="source-line">INSERT INTO M12_C_JOURNAL</td><td>Begin the receipt insert for the held source snapshot.</td></tr><tr><td>47</td><td class="source-line">    (BATCH_ID, SOURCE_LINE, TXN_ID, OPERATION,</td><td>Name the batch, source and transaction identity columns.</td></tr><tr><td>48</td><td class="source-line">     FROM_ACCOUNT, TO_ACCOUNT, AMOUNT, OUTCOME_CODE, RAW_RECORD)</td><td>Name the remaining input and outcome columns written into the receipt.</td></tr><tr><td>49</td><td class="source-line">SELECT &#x27;HELD001&#x27;, T.SOURCE_LINE, T.TXN_ID, T.OPERATION,</td><td>Attach the batch identity to the exact original source-line facts.</td></tr><tr><td>50</td><td class="source-line">       T.FROM_ACCOUNT, T.TO_ACCOUNT, T.AMOUNT, O.STATUS, T.RAW_RECORD</td><td>Keep both original account references, parsed amount, disposition and raw text.</td></tr><tr><td>51</td><td class="source-line">FROM BANK_TXN AS T</td><td>Read from the shared transaction fixture without changing it.</td></tr><tr><td>52</td><td class="source-line">JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE</td><td>Join the existing outcome at its original source position.</td></tr><tr><td>53</td><td class="source-line">WHERE O.STATUS IN (&#x27;A&#x27;, &#x27;R&#x27;)</td><td>Use only recognized accepted and rejected outcomes.</td></tr><tr><td>54</td><td class="source-line">  AND NOT EXISTS (</td><td>Skip a candidate if this same batch and position already have a receipt.</td></tr><tr><td>55</td><td class="source-line">      SELECT 1 FROM M12_C_JOURNAL AS J</td><td>Check whether an existing journal entry matches the proposed key.</td></tr><tr><td>56</td><td class="source-line">      WHERE J.BATCH_ID = &#x27;HELD001&#x27; AND J.SOURCE_LINE = T.SOURCE_LINE</td><td>Use both identity fields so a matching transaction ID alone cannot hide a row.</td></tr><tr><td>57</td><td class="source-line">  );</td><td>Finish the anti-match predicate before the next statement.</td></tr><tr><td>58</td><td class="source-line">UPDATE M12_C_BATCH</td><td>Prepare to record advancement through the completed held input.</td></tr><tr><td>59</td><td class="source-line">SET LAST_LINE = 12</td><td>Set the expected terminal source-line position.</td></tr><tr><td>60</td><td class="source-line">WHERE BATCH_ID = &#x27;HELD001&#x27; AND LAST_LINE = 0</td><td>Allow the transition only from the untouched marker for this batch.</td></tr><tr><td>61</td><td class="source-line">  AND EXISTS (</td><td>Require complete contiguous input coverage before advancing the checkpoint.</td></tr><tr><td>62</td><td class="source-line">      SELECT COUNT(*) FROM M12_C_JOURNAL AS J</td><td>Aggregate the received population for the existence test.</td></tr><tr><td>63</td><td class="source-line">      WHERE J.BATCH_ID = &#x27;HELD001&#x27;</td><td>Count only receipts for the held source identity.</td></tr><tr><td>64</td><td class="source-line">      GROUP BY J.BATCH_ID</td><td>Group the existing receipts by batch before testing full source coverage.</td></tr><tr><td>65</td><td class="source-line">      HAVING COUNT(*) = 12 AND MIN(SOURCE_LINE) = 1</td><td>Require twelve distinct positions with the first at one.</td></tr><tr><td>66</td><td class="source-line">         AND MAX(SOURCE_LINE) = 12</td><td>Check that the last observed position is twelve as well.</td></tr><tr><td>67</td><td class="source-line">  );</td><td>Finish the advancement guard.</td></tr><tr><td>68</td><td class="source-line">-- Expect zero inserts and zero mark updates. Stop on any other result.</td><td>Record zero inserted receipts and zero checkpoint updates on replay.</td></tr><tr><td>69</td><td class="source-line">COMMIT;</td><td>End the verified no-change replay unit.</td></tr><tr><td>70</td><td class="source-line">WITH BATCH_TOTALS AS (</td><td>Define a reusable outcome-count result for the finished batch.</td></tr><tr><td>71</td><td class="source-line">    SELECT COUNT(*) AS INPUT_ROWS,</td><td>Count the combined accepted and rejected receipt population.</td></tr><tr><td>72</td><td class="source-line">           COUNT(CASE WHEN OUTCOME_CODE = &#x27;A&#x27; THEN 1 END)</td><td>Count only rows whose original outcome is accepted.</td></tr><tr><td>73</td><td class="source-line">               AS ACCEPTED_ROWS,</td><td>Name the accepted control total.</td></tr><tr><td>74</td><td class="source-line">           COUNT(CASE WHEN OUTCOME_CODE = &#x27;R&#x27; THEN 1 END)</td><td>Count only rows whose original outcome is rejected.</td></tr><tr><td>75</td><td class="source-line">               AS REJECTED_ROWS</td><td>Name the rejected control total.</td></tr><tr><td>76</td><td class="source-line">    FROM M12_C_JOURNAL</td><td>Read those dispositions from the durable receipt journal.</td></tr><tr><td>77</td><td class="source-line">    WHERE BATCH_ID = &#x27;HELD001&#x27;</td><td>Restrict the count to this exact input identity.</td></tr><tr><td>78</td><td class="source-line">), LEGS (ACCOUNT_ID, DELTA) AS (</td><td>Define the separate set of accepted signed balance legs.</td></tr><tr><td>79</td><td class="source-line">    SELECT FROM_ACCOUNT,</td><td>Place each original from-account on its outgoing or deposit leg.</td></tr><tr><td>80</td><td class="source-line">           CASE WHEN OPERATION = &#x27;D&#x27; THEN AMOUNT ELSE -AMOUNT END</td><td>Add deposits and subtract withdrawals or transfers at the source account.</td></tr><tr><td>81</td><td class="source-line">    FROM M12_C_JOURNAL</td><td>Read the source facts from the committed receipt journal.</td></tr><tr><td>82</td><td class="source-line">    WHERE BATCH_ID = &#x27;HELD001&#x27; AND OUTCOME_CODE = &#x27;A&#x27;</td><td>Select only the held batch&#x27;s accepted entries for money effects.</td></tr><tr><td>83</td><td class="source-line">      AND OPERATION IN (&#x27;D&#x27;, &#x27;W&#x27;, &#x27;T&#x27;)</td><td>Limit source legs to the three recognized banking operations.</td></tr><tr><td>84</td><td class="source-line">    UNION ALL</td><td>Combine the source side with destination credits while retaining all legs.</td></tr><tr><td>85</td><td class="source-line">    SELECT TO_ACCOUNT, AMOUNT</td><td>Generate a separate credit at each accepted transfer destination.</td></tr><tr><td>86</td><td class="source-line">    FROM M12_C_JOURNAL</td><td>Use exactly the same receipt journal as the source side.</td></tr><tr><td>87</td><td class="source-line">    WHERE BATCH_ID = &#x27;HELD001&#x27; AND OUTCOME_CODE = &#x27;A&#x27;</td><td>Restrict the destination side to accepted entries from the held batch.</td></tr><tr><td>88</td><td class="source-line">      AND OPERATION = &#x27;T&#x27;</td><td>Use only transfers for destination credits.</td></tr><tr><td>89</td><td class="source-line">), BY_ACCOUNT AS (</td><td>Start the grouping that reduces the legs to one change per account.</td></tr><tr><td>90</td><td class="source-line">    SELECT ACCOUNT_ID, SUM(DELTA) AS CHANGE_AMOUNT</td><td>Sum the signed legs by account.</td></tr><tr><td>91</td><td class="source-line">    FROM LEGS</td><td>Read the legs, including both sides of every accepted transfer.</td></tr><tr><td>92</td><td class="source-line">    GROUP BY ACCOUNT_ID</td><td>Get exactly one net change for each affected account.</td></tr><tr><td>93</td><td class="source-line">)</td><td>Finish the grouping result.</td></tr><tr><td>94</td><td class="source-line">SELECT M.BATCH_ID, M.LAST_LINE, C.INPUT_ROWS, C.ACCEPTED_ROWS,</td><td>Report the durable batch marker and receipt controls.</td></tr><tr><td>95</td><td class="source-line">       C.REJECTED_ROWS, A.ACCOUNT_ID, A.OPENING_BALANCE,</td><td>List account identity and its unchanged original opening balance.</td></tr><tr><td>96</td><td class="source-line">       A.OPENING_BALANCE + COALESCE(N.CHANGE_AMOUNT, 0.00)</td><td>Add the single calculated change per account, using zero if there is none.</td></tr><tr><td>97</td><td class="source-line">           AS PROPOSED_BALANCE</td><td>Label this calculated value as a proposed balance.</td></tr><tr><td>98</td><td class="source-line">FROM BANK_ACCOUNT AS A</td><td>Start with all three original master accounts.</td></tr><tr><td>99</td><td class="source-line">LEFT JOIN BY_ACCOUNT AS N ON N.ACCOUNT_ID = A.ACCOUNT_ID</td><td>Preserve every master account even if there is no journaled money effect.</td></tr><tr><td>100</td><td class="source-line">CROSS JOIN M12_C_BATCH AS M</td><td>Include the durable checkpoint identity with each account result.</td></tr><tr><td>101</td><td class="source-line">CROSS JOIN BATCH_TOTALS AS C</td><td>Include the one-row control totals without joining all receipts to all legs.</td></tr><tr><td>102</td><td class="source-line">WHERE M.BATCH_ID = &#x27;HELD001&#x27;</td><td>Select the one marker for the verified held input.</td></tr><tr><td>103</td><td class="source-line">ORDER BY A.ACCOUNT_ID;</td><td>Sort the proposed account values by the original account identifier.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The final report shows checkpoint 12, twelve receipts, four accepted, and eight rejected. The proposed balances are 900.00, 650.00, and 123.45, totaling 1673.45 after the no-change replay.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-rerun.txt</span></div>
+  <pre data-expected="expected-rerun.txt">BATCH_ID|LAST_LINE|INPUT_ROWS|ACCEPTED_ROWS|REJECTED_ROWS|ACCOUNT_ID|OPENING_BALANCE|PROPOSED_BALANCE
+HELD001|12|12|4|8|10001|1000.00|900.00
+HELD001|12|12|4|8|20002|500.00|650.00
+HELD001|12|12|4|8|30003|0.00|123.45
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module12/expected-rerun.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>The first work unit inserts twelve receipts and advances one marker. Coverage confirms the full contiguous interval 1–12. Roll back and stop if the diagnostics or the controls disagree.</li><li>The deliberate replay at the same batch identity expects zero journal inserts and zero marker updates. Any difference requires rollback and investigation.</li><li>The code calculates accepted balance legs from the immutable journal and original opening master. Rejected receipts still count toward completed input coverage. Compare the final proposal with the COBOL held evidence before inferring any monetary result.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Try each task with the banking fixture or on paper before opening its self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Define an immutable input identity</h3>
+  <p>List the identities you would record before assigning HELD001. Explain whether the JCL clean file can reuse it because the proposals match.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Record the exact held file generation or training fixture version, its twelve positions, the outcome snapshot, and the batch registration. Give the clean file its own identity because the input population differs, even though its four accepted effects produce the same final proposal.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Keep duplicate business IDs distinct</h3>
+  <p>Query the original transaction fixture for ID 00000008 in source order and identify the durable keys Lab 3 records.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>There are two rows, at original positions 8 and 9. The applicable keys are (HELD001, 8) and (HELD001, 9). Both carry a rejected outcome. Deduplicating only by TXN_ID would lose one delivered row and break input reconciliation.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Trace the first successful work unit</h3>
+  <p>Walk Lab 1 after its setup COMMIT. State the write counts, expected source fields and final durable marker.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The marker begins at 0. The next input is line 1, transaction 00000003, accepted transfer T for 200.00. The journal INSERT and marker UPDATE each affect one row. The resulting evidence joins the held journal and marker at position 1 after the commit.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Stop on an unexpected affected count</h3>
+  <p>The journal write in Lab 1 affects one row, but the guarded marker update affects zero. State the next action and three facts to gather.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Capture the Db2 statement diagnostics and actual affected count, roll back the pending unit, and inspect the current batch and marker, the exact journal key and payload, and your target schema and subsystem. The expected one-row transition failed its gate. The one affected insert alone cannot justify a commit.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Predict the failure windows of separate commits</h3>
+  <p>Sketch what can go wrong if journal evidence is committed before progress, then sketch what can go wrong if progress is committed first.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>If the journal write is durable while the marker stays behind, the next reader can try to process the handled row again. If the marker leads the journal, restart can skip work that was never made durable. One commit for the work and marker avoids both gaps within this Db2 unit.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Reconstruct state after full rollback</h3>
+  <p>Walk Lab 2 just after its full rollback. Name the marker, journal population and contents of the upcoming probe.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The earlier committed marker stays 1, and the journal contains only source line 1. The provisional journal row for line 2 and its marker update are both backed out. The inserted probe records HELD001, marker 1 and zero line-two rows before the retry.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Write the correct resume predicate</h3>
+  <p>For a report ordered by arrival position, propose the restart condition when durable progress is 1. Explain why using greater-than-or-equal is risky.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Use SOURCE_LINE &gt; 1 with ORDER BY SOURCE_LINE to resume an ordered stream, or an exact next-position predicate for the known contiguous one-row example. Using &gt;= selects already handled source line 1 again. Preserve the same batch identity and stage order across attempts.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Separate JCL step restart from data progress</h3>
+  <p>A job failed after committing line 1. The operator plans to restart at its COBOL step with the same plan. Identify two further checks before handling records.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Confirm that the restarted step has the approved original input and any required recreated job-local datasets. Reconnect to the intended subsystem and read that batch&#x27;s durable marker and matching journal row. A JCL step entry point needs application evidence to prove which source item comes next.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Detect changed payload at an existing key</h3>
+  <p>Suppose a revised held file moves the two original duplicate-ID records or modifies the raw amount on one previously received line. Explain what to look for using the lesson&#x27;s comparison query.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Matching batch and line alone would skip the changed receipt. Compare RAW_RECORD, original disposition and coverage against the retained snapshot. A same-position difference remains visible even if TXN_ID matches. Stop to reconcile identity and preserve the original version before authorizing any distinct corrective work.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Show why a replay is a no-change transaction</h3>
+  <p>Record the expected first pass and replay counts for the two guarded writes in Lab 3. List the conditions that make zero expected on replay.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The first unit inserts 12 receipts and updates one marker. The repeat inserts zero and updates zero. The committed marker is 12, all 12 distinct physical keys remain durable, their raw content and outcomes match the same verified input, and one worker owns the execution. A duplicate diagnostic or input conflict must be investigated.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Prove progress includes rejected rows</h3>
+  <p>If an implementer marks the full batch handled as soon as four accepted rows are written, explain which evidence is missing and how the supplied lab catches it.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The eight rejected occurrences still require durable dispositions. Lab 3 needs 12 receipts whose unique source positions span 1 to 12 before progress can reach 12. Four accepted receipts cannot pass that coverage check. The final report also requires 12 = 4 + 8 and keeps the original held result.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Reconcile the effect of the accepted transfer</h3>
+  <p>Calculate all three proposed balances and the closing total. Identify what would be wrong if both transfer legs were debits.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>For 10001 use 1000.00 minus 200.00 plus 100.00 = 900.00. For 20002 use 500.00 plus 200.00 minus 50.00 = 650.00. For 30003 use 0.00 plus 123.45 = 123.45. Total is 1673.45. Two debits would subtract a net 400.00 from the portfolio instead of canceling internally and leave 20002 at 250.00.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Resolve an ambiguous client outcome</h3>
+  <p>The connection disappears immediately after sending the line-2 COMMIT. Compare the next actions for marker 1 with no line-two journal and marker 2 with the correct line-two journal.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>First establish a committed read in the same verified target. Marker 1 with no line-two journal allows source 2 to be retried after confirming input identity. Marker 2 with the correct entry proves progress through line 2, so reopen beyond it. A marker/receipt mismatch or unresolved state requires investigation before continuing.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Plan restart evidence for a file report</h3>
+  <p>The proposed account file is written outside the Db2 unit and the job fails after duplicating its append. Outline what evidence or design would stop the same publication from being accepted twice.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Uncontrolled file appends have separate durability. Use the input and result identity, an identifiable publication record, and committed receipt evidence to verify or regenerate the correct output. Reconcile the published artifact to the journal and verify the receiver&#x27;s result on retry. The Db2 marker and unique journal cover only the effects committed in Db2.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module12/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module12/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>The labs reuse the twelve original held transactions, their COBOL outcomes and the original account master. The replay follows source arrival position for its checkpoint and calculates the same accepted effects seen in the COBOL proposal and JCL held and clean comparisons. The durable receipts make it possible to reconcile both duplicate input occurrences and all three proposed balances after a repeated run.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>A durable checkpoint describes the highest contiguous input position whose application work has committed.</li><li>The restart probe shows which line-two effects survived the rollback and which work needed to run again.</li><li>A unique receipt key and a same-identity preflight make the single-worker replay observable as zero new effects.</li><li>The original held input is fully reconciled at twelve receipts and all three proposed balances reflect the four unique accepted rows.</li></ul><h3>Boundaries to remember</h3><ul><li>The worksheet calls for separate host evidence. Local SQLite verification checks the fixture and the script&#x27;s portable data flow.</li><li>The labs use ordered arrival positions and one worker. Site-specific recovery procedures, distributed units of work and external publication need their own design.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Defines an application unit of work and its boundaries. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recovery-unit-work">IBM Db2 13 for z/OS · Unit of work</a></li><li>Describes which pending database changes become durable. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit">IBM Db2 13 for z/OS · COMMIT statement</a></li><li>Distinguishes full rollback from savepoint rollback and describes cursor effects. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback">IBM Db2 13 for z/OS · ROLLBACK statement</a></li><li>Documents the affected-row count and scope of previous statement diagnostics. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics">IBM Db2 13 for z/OS · GET DIAGNOSTICS</a></li><li>Documents unique constraints, primary keys and non-null identifiers. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-keys">IBM Db2 13 for z/OS · Db2 keys</a></li><li>Describes duplicate value errors raised by uniqueness enforcement. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-803">IBM Db2 13 for z/OS · SQLCODE -803</a></li><li>Defines existence tests and the negated predicate used for the replay filter. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=predicates-exists-predicate">IBM Db2 13 for z/OS · EXISTS predicate</a></li><li>Explains cursor state across commit. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cursors-held-non-held">IBM Db2 13 for z/OS · Held and non-held cursors</a></li><li>Documents situations involving no qualifying row or no more data. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-100">IBM Db2 13 for z/OS · SQLCODE +100</a></li><li>Describes deferred JCL step and checkpoint restart. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=parameters-restart-parameter">IBM z/OS 3.2 · RESTART parameter</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-11-locking.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 11 · Locking, Isolation &amp; Deadlocks</span></a><a class="next" href="module-13-indexes.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 13 · Indexes &amp; Access Paths</span></a></nav>
+<footer><p>Mainframe Mastery · Db2 Module 12 · Checkpoints, Restart &amp; Rerun Safety</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

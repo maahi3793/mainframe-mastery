@@ -1,0 +1,690 @@
+{
+  "module": 6,
+  "slug": "module-06-disp.html",
+  "title": "DISP & Data Set Lifecycle",
+  "hero_title": [
+    "DISP & Data Set",
+    "Lifecycle"
+  ],
+  "subtitle": "Choose how a DD acquires a data set, trace what survives a step, and support each conclusion with host evidence.",
+  "objectives": [
+    "Expand the three DISP positions and choose NEW, OLD, SHR or MOD for the intended allocation.",
+    "Predict requested disposition for normal and abnormal termination, including normal nonzero return codes, omitted values and temporary-data rules.",
+    "Trace a passed sequential data set through guarded production, append, readback and cleanup.",
+    "Use allocation, utility, disposition and payload evidence to diagnose distinct outcomes.",
+    "Design a job-local work path and an approved review handoff for a future banking proposal."
+  ],
+  "sections": [
+    {
+      "id": "life-cycle",
+      "title": "Follow a DD through its lifecycle",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A DD gives the program a connection. DSN identifies the data set, and DISP tells z/OS how to acquire it and what to request at termination. In these jobs, SYSUT2 is the producer's output, while SYSUT1 is the consumer's input. Both DDs use the same DSN."
+        },
+        {
+          "type": "p",
+          "text": "Follow a job from conversion to allocation, program execution and disposition. At allocation, z/OS resolves a data set or reserves a new one and obtains the needed control. A program then opens the DD according to its interface, performs I/O and closes it. Termination processing handles the requested disposition. A conversion error can stop the job before allocation starts. An allocation problem can prevent the program from running. An OPEN or I/O error can occur after allocation succeeds."
+        },
+        {
+          "type": "p",
+          "text": "Predict allocation, record count, handoff and cleanup for a new work file. For an existing input, verify its identity, permitted access and expected retention. Use those predictions to check the evidence you collect in SDSF or your site's equivalent tool."
+        },
+        {
+          "type": "callout",
+          "level": "info",
+          "title": "Follow the identity",
+          "text": "Match the step name, DD name and actual data set name. A generated temporary name in the allocation messages can connect two steps that use different DD names."
+        }
+      ],
+      "source_ids": [
+        "disp",
+        "example-log"
+      ]
+    },
+    {
+      "id": "positions",
+      "title": "Read the positions and fill in omitted values",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Read the tuple from left to right as status, normal action and abnormal action. A single keyword such as DISP=SHR is the status alone. The commas mark positions. In DISP=(,CATLG,DELETE), the initial empty position means NEW. In DISP=(OLD,,DELETE), the two commas leave the normal action at its default."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "DD request",
+            "Status",
+            "Normal action",
+            "Abnormal action"
+          ],
+          "rows": [
+            [
+              "DISP omitted",
+              "NEW",
+              "DELETE",
+              "DELETE"
+            ],
+            [
+              "DISP=SHR",
+              "SHR",
+              "KEEP",
+              "KEEP"
+            ],
+            [
+              "DISP=(,CATLG,DELETE)",
+              "NEW",
+              "CATLG",
+              "DELETE"
+            ],
+            [
+              "DISP=(OLD,,DELETE)",
+              "OLD",
+              "KEEP",
+              "DELETE"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "These are defaults for ordinary non-temporary allocations. Omit the normal action and a new data set defaults to DELETE or an existing one defaults to KEEP. The abnormal action generally follows the explicit or implied normal action. When the normal action is PASS, the omitted abnormal value becomes DELETE for a new data set or KEEP for an existing one. The && jobs follow the temporary rule below."
+        },
+        {
+          "type": "p",
+          "text": "Expand abbreviated DDs during review. DISP=(NEW,CATLG) can request cataloging after an abend because the third value inherits CATLG. DISP=(OLD,,DELETE) can request deletion of an existing data set after an abend."
+        }
+      ],
+      "source_ids": [
+        "syntax",
+        "defaults"
+      ]
+    },
+    {
+      "id": "allocate-status",
+      "title": "Choose NEW, OLD or SHR for the operation",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "NEW requests creation. Allocation may require space, a storage class or unit, and a record definition. For a persistent output, choose a fresh name under the approved catalog and naming rules. If creation encounters a conflict, examine the messages and confirm ownership."
+        },
+        {
+          "type": "p",
+          "text": "OLD requests exclusive control of an existing data set. Use it for a coordinated change or for a read that requires exclusive control. The program determines the OPEN mode. An input program can read an OLD allocation, while an output program can rewrite it."
+        },
+        {
+          "type": "p",
+          "text": "SHR requests shared control of an existing data set. Use it for ordinary read-only input if the data owner permits shared access. Verify the program's DD role and OPEN behavior before treating an allocation as read-only. A program can request output with shared allocation under some access-method and installation rules. That requires a coordinated concurrency design."
+        },
+        {
+          "type": "p",
+          "text": "Review both the current step and the entire job. Changing SYSUT1 from SHR to OLD can increase contention even when the utility only reads. Changing a write DD to SHR in response to a wait can allow overlapping use. Identify the holder and confirm the data owner’s schedule and control requirements before changing either request."
+        }
+      ],
+      "source_ids": [
+        "status",
+        "disp",
+        "sharing"
+      ]
+    },
+    {
+      "id": "append",
+      "title": "Use MOD for a compatible sequential append",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "For ordinary existing sequential output, MOD requests exclusive control and positions the access method for append at OPEN. In J06C01, IEBGENER creates a passed FB80 work DSN. A second invocation opens the same DSN for output with MOD. The original pair of note records should precede the appended pair."
+        },
+        {
+          "type": "p",
+          "text": "If the requested resource does not exist, MOD can be treated as NEW when the allocation can be satisfied under the unit, volume and SMS rules. A typo can therefore produce a missing-data error or, with sufficient allocation attributes, create a different output. Confirm the name and the existence assumption before opening an existing permanent append target. This lab supplies the work file in a preceding step and requires that step's normal RC 0."
+        },
+        {
+          "type": "p",
+          "text": "Keep organization, record format and length compatible with the existing output. This lab uses ordinary FB. IBM gives a specific restriction on MOD with fixed standard blocks (FBS) processed by QSAM because a short block can affect end-of-file interpretation."
+        },
+        {
+          "type": "p",
+          "text": "A repeat append can add the same records again. Production recovery must distinguish previously written input from new input. The lab recreates its job-local note at the start of each complete run."
+        }
+      ],
+      "source_ids": [
+        "status",
+        "mod",
+        "gener-append"
+      ]
+    },
+    {
+      "id": "actions",
+      "title": "Decide what happens to permanent data",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Action",
+            "Effect to verify"
+          ],
+          "rows": [
+            [
+              "CATLG",
+              "Keep the data set and enter the information needed to find it by name."
+            ],
+            [
+              "KEEP",
+              "Retain storage. A newly created SMS-managed data set is also cataloged under KEEP."
+            ],
+            [
+              "UNCATLG",
+              "Remove the catalog reference when the operation is supported, retaining the data on its volume."
+            ],
+            [
+              "DELETE",
+              "Request removal of the data set. On the ordinary catalog-resolved path the catalog entry is removed as well."
+            ],
+            [
+              "PASS",
+              "Make the allocated data set available for a later step in this job. This is a second-position action."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "These are disposition requests. A catalog attempt can fail, and a delete can be rejected by retention, authorization or a resource error. If a retained non-SMS data set needs explicit device and volume identity, record those details while the known allocation is available. UNCATLG has additional restrictions. For example, z/OS ignores it for SMS-managed data sets and VSAM, and the non-SMS result depends on how volume information was resolved and on installation options."
+        },
+        {
+          "type": "p",
+          "text": "For practice, keep permanent cases on paper. A new proposal with DISP=(NEW,CATLG,DELETE) can be found by a different review job after successful catalog processing. An approved retained input with DISP=(SHR,KEEP,KEEP) stays available even if this reader fails after allocation. If a new failed work product must be investigated, decide in advance whether a documented quarantine copy is needed, who can see it, and when it can be removed."
+        },
+        {
+          "type": "p",
+          "text": "Check discoverability and physical retention separately. A successful lookup resolves the name. A successful read supplies content evidence. A failed lookup can occur while physical data still occupies storage. Check the earlier allocation and disposition messages."
+        }
+      ],
+      "source_ids": [
+        "normal",
+        "abnormal"
+      ]
+    },
+    {
+      "id": "return-codes",
+      "title": "Distinguish step completion, disposition and acceptance",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A normal program return can deliver RC 0, RC 4 or another value defined by that program. An abend is an abnormal step outcome. For ordinary permanent DDs, normal termination uses the second DISP value regardless of a nonzero return code. An applicable EXEC ABDISPCC can explicitly cause abnormal data-set disposition for selected normal completion codes. Review that parameter before inferring a disposition, and consult the reference for its rules."
+        },
+        {
+          "type": "p",
+          "text": "Suppose a program opens a new permanent work file coded DISP=(NEW,CATLG,DELETE), writes partial content, and returns 8 normally. With no matching ABDISPCC rule, the second subparameter still requests CATLG. A consumer should have an explicit acceptable-code test and a separate control check on the output. A downstream branch can skip the consumer while the artifact is already present under its cataloged name."
+        },
+        {
+          "type": "p",
+          "text": "J06P02 uses IDCAMS SET MAXCC=4. WARN completes normally with RC 4 on the intended path. SHOW checks WARN.RUN, WARN.ABEND = FALSE and WARN.RC = 4. WARN SYSPRINT and the host step result document completion. SHOW SYSUT2 supplies the readback of the record created by an earlier step."
+        },
+        {
+          "type": "callout",
+          "level": "info",
+          "title": "Choose codes per program",
+          "text": "This lab accepts exactly 4 only in its controlled WARN step. Review the producing program’s return-code contract and the batch's release rules when deciding what an acceptable completion means."
+        }
+      ],
+      "source_ids": [
+        "disp",
+        "abdispcc",
+        "if",
+        "rc-keywords",
+        "idcams"
+      ]
+    },
+    {
+      "id": "pass",
+      "title": "Hand work to a named consumer",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "PASS makes the allocated data set available to a later step in the same job. The receiver names the same data set and applies a disposition suited to the work's remaining life. The passing and receiving DD names come from their respective utility interfaces."
+        },
+        {
+          "type": "code",
+          "title": "Producer and receiver from J06P01",
+          "text": "//SYSUT2   DD DSN=&&M06WORK,DISP=(NEW,PASS),\n//             UNIT=SYSDA,SPACE=(TRK,(1,1)),\n//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=0)\n...\n//SYSUT1   DD DSN=&&M06WORK,DISP=(OLD,DELETE)"
+        },
+        {
+          "type": "p",
+          "text": "Read the illustration across two EXEC steps. The writer establishes the record attributes. The reader uses the recorded attributes without allocating new space or supplying a replacement DCB. SHOW uses exclusive control of the scratch allocation and requests deletion because this is the last receiver. For a second read after that, change the handoff design while the scratch is still available."
+        },
+        {
+          "type": "p",
+          "text": "An unreceived pass can arise because a condition bypasses the receiver or because a later step fails. For a named permanent file, end-of-job processing can depend on which step passed it and which dispositions applied. IBM documents a case where a later abend causes deletion of an already cataloged data set passed with abnormal DELETE. Prefer PASS for job-local scratch and use a separate durable handoff design when another job must consume the data."
+        }
+      ],
+      "source_ids": [
+        "normal",
+        "passed",
+        "temp"
+      ]
+    },
+    {
+      "id": "temporary",
+      "title": "Apply the temporary-data exception",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A name beginning && marks a JCL temporary data set in these jobs. z/OS generates the underlying name and associates the references within the job. Use second-position PASS for handoff or DELETE for a last use. Requests such as KEEP or CATLG on temporary data are treated as PASS and the data is deleted at job termination. Use an approved permanent name for a durable output that a separate job is meant to open."
+        },
+        {
+          "type": "p",
+          "text": "The ordinary third-position explanation has an important exception here. Once a step starts executing, z/OS applies the second position to its temporary data sets even when the step terminates abnormally, and ignores the third position. In that case, DISP=(NEW,PASS,DELETE) on an && DD still leaves PASS as the effective step action after an abend. A subsequent step that is permitted to execute may be able to open the passed work even after incomplete output."
+        },
+        {
+          "type": "p",
+          "text": "Treat the guard on the consuming step as part of the data contract. Each lab checks the expected producer result before reading or appending. If the receiver is bypassed, temporary work is normally cleaned up by job-end processing. After an interruption before cleanup, site storage management can remove residual system-managed work. A failed later restart needs a recreated producer or an authorized persistent checkpoint."
+        },
+        {
+          "type": "p",
+          "text": "The generated name and whether it contains your temporary label depend on installation settings. Match the names shown in the host allocation messages. Copied output can remain in spool after the temporary data set is gone."
+        }
+      ],
+      "source_ids": [
+        "temp",
+        "temp-abend",
+        "temp-format",
+        "sms-temp"
+      ]
+    },
+    {
+      "id": "serialization",
+      "title": "Plan serialization, input refresh and visibility",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "An enqueue, abbreviated ENQ, is the system's request to serialize access to a resource. For jobs with statically declared DDs, the initiator typically requests the strongest control a data set needs anywhere in the job before starting the first step. If all uses request SHR, the request can be shared. If any requests NEW, OLD or MOD, expect an exclusive request at job initiation for that data set."
+        },
+        {
+          "type": "p",
+          "text": "On a job and installation that allow DSENQSHR, eligible control can be downgraded to shared after the last exclusive use when only SHR uses remain. Dynamic allocation can alter that behavior. A later SHR DD on its own gives insufficient evidence of the actual lock at that point. Inspect job settings, the full set of DD uses, and the host's wait or contention information."
+        },
+        {
+          "type": "p",
+          "text": "Consider a daily account snapshot while an upstream process refreshes it. Shared input can support multiple readers, but the schedule still needs an identified snapshot or a confirmed completed refresh. Track the input's business date and expected control total. Use the data owner's process to ensure that the records read belong to a consistent generation throughout the run."
+        },
+        {
+          "type": "p",
+          "text": "Decide who needs the output and how to handle sensitive content before copying records to SYSOUT or keeping a permanent proposal or reject file. An ENQ coordinates access while authorized jobs run. Data-set access rules, spool visibility and retention policy govern who can read stored or displayed output. These labs use short training markers so the visible record checks can be shared with the class."
+        }
+      ],
+      "source_ids": [
+        "disp",
+        "enq",
+        "sharing"
+      ]
+    },
+    {
+      "id": "initialization",
+      "title": "Verify allocation, catalog and initialization separately",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Allocation provides the connection and the space or existing resource. Cataloging provides the lookup path. Opening and closing a sequential output establishes a readable record stream under the program and system's rules. Counting and validating those records is a further check. A new data-set name in a catalog does not prove that a writer opened it or that the correct output reached it."
+        },
+        {
+          "type": "p",
+          "text": "Consider IEFBR14 with a DD that allocates and catalogs a new PS data set. Its return code can reflect successful completion of a program that performs no file I/O. A data set intended to be a readable empty file requires appropriate initialization. Module 05 used IEBGENER with an explicitly described dummy SYSUT1 and a matching output DCB to create an empty sequential result."
+        },
+        {
+          "type": "p",
+          "text": "Each Module 06 writer uses IEBGENER and source records so the baseline is a nonempty, readable PS data set. When the copy to spool succeeds, compare the visible records and their order. A fixed record also has padding up to LRECL. The fixtures omit trailing blanks and spool presentation, so byte-level claims require evidence from a record-aware tool."
+        },
+        {
+          "type": "p",
+          "text": "For a permanent proposal, record the intended DSN, verify the catalog disposition, then read back the records and check format, counts and totals."
+        }
+      ],
+      "source_ids": [
+        "eof",
+        "dcb",
+        "gener",
+        "normal"
+      ]
+    },
+    {
+      "id": "retention-cases",
+      "title": "Walk through retention decisions before submitting",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Imagine that a proposal writer defines a new permanent review copy with DISP=(NEW,CATLG,DELETE). On a normal RC 0, expect a catalog request and then check its success. On a normal RC 8, expect the same request without an applicable ABDISPCC override. On an abend after allocation, the third subparameter asks for removal under the ordinary rules. A failed allocation, a skipped step or restart changes the evidence available to that analysis."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Resource and objective",
+            "Paper DD decision",
+            "Review question"
+          ],
+          "rows": [
+            [
+              "Existing protected input for a report",
+              "DISP=(SHR,KEEP,KEEP)",
+              "Does this program open only for input, and is the selected snapshot correct?"
+            ],
+            [
+              "New named proposal for a separate review job",
+              "DISP=(NEW,CATLG,DELETE)",
+              "Is creation approved and does review have a validated outcome gate?"
+            ],
+            [
+              "Existing non-SMS retention managed by volume",
+              "DISP=(OLD,UNCATLG,KEEP)",
+              "Is the volume known, and does the site's catalog policy permit the operation?"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "For the final paper case, the normal request removes the catalog reference while retaining the physical data when permitted. A normal open and a successful catalog operation tell you different things. If the data must remain discoverable by ordinary name lookup, choose the retention method with the storage administrator before changing its catalog status."
+        },
+        {
+          "type": "p",
+          "text": "On a rerun, first find out what the earlier run left: no allocation, an unreceived pass, a partially written persistent artifact, a completed output, or records added by MOD. Choose a fresh sandbox name for a fresh creation and reconstruct job-local work from its producer. A permanent write or cleanup should follow the owner's authorized recovery procedure."
+        }
+      ],
+      "source_ids": [
+        "defaults",
+        "normal",
+        "abnormal",
+        "passed"
+      ]
+    },
+    {
+      "id": "diagnose",
+      "title": "Read the earliest relevant message",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Identify the correct submitted job and step first. Review converted JCL and any diagnostic on the statement. Check the intended DSN, exact spelling, && label, DD name and continuation. Use the allocation messages to see whether the DD was resolved, held for control or rejected. Check the catalog and named volume where appropriate. A skipped step has no utility output to inspect."
+        },
+        {
+          "type": "p",
+          "text": "Next check the per-step result and utility messages. IEF142I records a normal completion and its condition code. IEF472I is an abnormal completion indicator. Look at the utility-specific SYSPRINT for its detailed explanation and at the correct payload DD, such as SHOW SYSUT2. The data output and the message output are separate evidence."
+        },
+        {
+          "type": "p",
+          "text": "Finish with the end-of-step disposition. When available, IEF285I helps trace the generated name and what happened to it. A delete failure such as IEF283I calls for its reason and volume. A catalog failure such as IEF287I calls for the exact action and reason code. Read nearby messages and the utility result because some operations can produce multiple entries for one data set."
+        },
+        {
+          "type": "callout",
+          "level": "info",
+          "title": "Record what you observed",
+          "text": "Save the job ID, step, DD, name, exact message ID and relevant reason. Preserve the actual output or a short authorized excerpt. Predicted output belongs in a separate comparison field."
+        }
+      ],
+      "source_ids": [
+        "example-log",
+        "disp",
+        "delmsg",
+        "catmsg"
+      ]
+    },
+    {
+      "id": "run-labs",
+      "title": "Run three controlled traces",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Job",
+            "Path to inspect",
+            "Visible text from SHOW SYSUT2"
+          ],
+          "rows": [
+            [
+              "J06P01",
+              "MAKE → SHOW after normal RC 0",
+              "Two records in the order supplied to MAKE"
+            ],
+            [
+              "J06P02",
+              "SEED → WARN at deliberate normal RC 4 → SHOW",
+              "One record from SEED"
+            ],
+            [
+              "J06C01",
+              "SEED → TAIL with MOD → SHOW",
+              "Two initial records followed by two review records"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Prepare one member per job with site-approved accounting, classes and DASD settings. Submit and save the job ID. Inspect the producer's output and the step result before checking whether the guard let the successor run. Next compare the exact visible record count and order in SHOW SYSUT2. Use allocation and disposition messages to trace the work and its last use when the host exposes them."
+        },
+        {
+          "type": "p",
+          "text": "Make a paper prediction for a skipped receiver. In J06P01, make the SHOW condition false while leaving MAKE intact. Predict that MAKE can still write and pass the two records, SHOW has no payload, and job-end cleanup handles the unreceived temporary data set. If you test the variant in training, preserve both traces and restore the original condition afterward."
+        },
+        {
+          "type": "p",
+          "text": "For J06P02, use WARN's own condition code to explain why SHOW ran. The passed record was created by SEED. For J06C01, check that readback starts with both original records before the appended pair."
+        }
+      ],
+      "source_ids": [
+        "gener",
+        "if",
+        "idcams",
+        "gener-append"
+      ]
+    },
+    {
+      "id": "banking-handoff",
+      "title": "Carry the lifecycle into the banking proposal design",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The earlier COBOL Module 15 builds an account proposal and reports reconciliation and rejects. Its source account payloads are 34 characters and its transaction payloads are 28. Module 05 treats the layout and host record mapping as separate decisions. Here the design adds choices about whose inputs may be read, which work stays inside one job and which proposal artifacts need approved retention."
+        },
+        {
+          "type": "p",
+          "text": "Start from validated snapshots of the account input and transaction batch. Bind them as existing read inputs using the appropriate shared access and site permissions. Write work files under fresh, isolated names. Pass an intermediate file to a guarded reconciliation step when both steps run in the same job. If review needs a durable record, give the proposal and its controls distinct approved names and confirm their actual catalog and readback state."
+        },
+        {
+          "type": "p",
+          "text": "Prepare the release evidence before using a later output. Compare read, accepted and rejected counts, and verify the control totals before releasing a proposal. The supplied COBOL run illustrates a reconciled proposal that still has rejects. A catalog success or a zero RC does not settle the reject-handling decision. An existing master remains an input to the proposal workflow. Release and posting need their own authorization and downstream procedure."
+        },
+        {
+          "type": "p",
+          "text": "The cumulative job copies four FB80 training sentences about that workflow. Its readback supports the append and cleanup exercise. A future host implementation needs COBOL FDs and DD bindings, payload validation, reconciliation rules and a separate release procedure."
+        }
+      ],
+      "source_ids": [
+        "gener",
+        "disp",
+        "abdispcc"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "disp",
+      "title": "IBM — DISP parameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statement-disp-parameter",
+      "context": "Lifecycle, initiation-time ENQ, normal step completion and abnormal completion indicators."
+    },
+    {
+      "id": "syntax",
+      "title": "IBM — DISP syntax",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_2.5.0/pdf/ieab600_v2r5.pdf#page=196",
+      "context": "Valid options by position and comma placeholders."
+    },
+    {
+      "id": "status",
+      "title": "IBM — DISP status and OPEN positioning",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_2.4.0/pdf/ieab600_v2r4.pdf#page=199",
+      "context": "NEW, OLD, SHR, MOD, sequential positioning and requirements for treating MOD as NEW."
+    },
+    {
+      "id": "defaults",
+      "title": "IBM — Disposition defaults and QSAM restriction",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=199",
+      "context": "Defaults, omitted abnormal action with PASS and the FBS restriction."
+    },
+    {
+      "id": "normal",
+      "title": "IBM — Normal termination disposition subparameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=definition-normal-termination-disposition-subparameter",
+      "context": "Requested actions, SMS behavior and catalog resolution details."
+    },
+    {
+      "id": "abnormal",
+      "title": "IBM — Abnormal termination disposition subparameter",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=198",
+      "context": "Conditional disposition options and qualifications."
+    },
+    {
+      "id": "abdispcc",
+      "title": "IBM — ABDISPCC parameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statement-abdispcc-parameter",
+      "context": "Select abnormal disposition processing using a normal completion code."
+    },
+    {
+      "id": "passed",
+      "title": "IBM — Disposition processing of unreceived passed data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=set-disposition-processing-unreceived-passed-data-sets",
+      "context": "End-of-job consequences and the caution about passing already cataloged data."
+    },
+    {
+      "id": "temp",
+      "title": "IBM — Temporary data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=set-temporary-data-sets",
+      "context": "Job-local scope, system-generated names, temporary KEEP and CATLG treatment."
+    },
+    {
+      "id": "temp-abend",
+      "title": "IBM — Disposition of temporary data sets",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=200",
+      "context": "The second subparameter applies on temporary DDs even after an abend."
+    },
+    {
+      "id": "temp-format",
+      "title": "IBM — System temporary name generation",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sc-parameters-3",
+      "context": "TEMPDSFORMAT controls generated name shape and inclusion of the JCL label."
+    },
+    {
+      "id": "sms-temp",
+      "title": "IBM — System-managed temporary storage",
+      "url": "https://www.ibm.com/docs/SSLTBW_3.2.0/pdf/idai600_v3r2.pdf#page=119",
+      "context": "Storage selection and management cleanup of residual system-managed temporary data."
+    },
+    {
+      "id": "enq",
+      "title": "IBM — DSENQSHR parameter",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=447",
+      "context": "Job-level control and rules for downgrading an exclusive request."
+    },
+    {
+      "id": "sharing",
+      "title": "IBM — Sharing non-VSAM data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=files-sharing-non-vsam-data-sets",
+      "context": "Shared allocation and the need for serialization when updating shared data."
+    },
+    {
+      "id": "if",
+      "title": "IBM — Using the IF/THEN/ELSE/ENDIF construct",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=steps-using-ifthenelseendif-statement-construct",
+      "context": "Conditional steps, compound guards and nesting."
+    },
+    {
+      "id": "rc-keywords",
+      "title": "IBM — Relational-expression keywords",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=field-relational-expression-keywords",
+      "context": "Step-qualified RUN, ABEND and RC tests."
+    },
+    {
+      "id": "idcams",
+      "title": "IBM — Access Method Services SET command",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=commands-set-command",
+      "context": "SET MAXCC command syntax."
+    },
+    {
+      "id": "gener",
+      "title": "IBM — IEBGENER utility",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set",
+      "context": "Utility DD contracts and ordinary sequential copying."
+    },
+    {
+      "id": "mod",
+      "title": "IBM — Multivolume positioning and disposition discussion",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=201",
+      "context": "Access method positioning and conditions for appending on sequential output."
+    },
+    {
+      "id": "gener-append",
+      "title": "IBM — IEBGENER output append example",
+      "url": "https://www.ibm.com/support/pages/how-concatenate-multiple-files-single-file-then-copy-file-using-sterling-connectdirect-zos",
+      "context": "IBM example of using DISP=MOD on IEBGENER SYSUT2 with compatible sequential input."
+    },
+    {
+      "id": "dcb",
+      "title": "IBM — Completing the data control block",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-completing-data-control-block",
+      "context": "How attributes from the label and other sources are resolved at OPEN."
+    },
+    {
+      "id": "eof",
+      "title": "IBM — IMS System Definition",
+      "url": "https://www.ibm.com/docs/en/SSEPH2_15.1.0/pdf/IMS_15_System_Definition.pdf",
+      "context": "The RDDS example distinguishes IEBGENER initialization from allocation by IEFBR14."
+    },
+    {
+      "id": "example-log",
+      "title": "IBM — Creating and submitting a job",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=jcl-exercise-creating-submitting-job",
+      "context": "Job listing, step result and allocation message locations."
+    },
+    {
+      "id": "delmsg",
+      "title": "IBM — IEF283I",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=messages-ief283i",
+      "context": "Requested deletion could not be completed."
+    },
+    {
+      "id": "catmsg",
+      "title": "IBM — IEF287I",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieam800_v3r1.pdf#page=199",
+      "context": "Explanation and reason codes for failed catalog disposition."
+    }
+  ],
+  "preparation": [
+    "Use an authorized z/OS training environment. The examples have been source-reviewed and do not include a host run.",
+    "Replace ACCT and adapt the JOB name, job card, accounting, class and message class to the site.",
+    "Confirm the approved DASD unit name and PS FB80 allocation. IEBGENER is used in all three jobs and IDCAMS is needed for J06P02.",
+    "Transfer JCL as text with correct host translation and intact record boundaries. Preserve columns 1–71, && names and in-stream delimiters."
+  ],
+  "run_steps": [
+    "Submit J06P01_PASS.jcl on the training host. Compare MAKE and SHOW allocation details and the two visible records on SHOW SYSUT2.",
+    "Submit J06P02_RC4.jcl. Inspect the actual WARN completion message and IDCAMS SYSPRINT before comparing SHOW SYSUT2 to the one-record expected output.",
+    "Submit J06C01_HANDOFF.jcl. Trace SEED, TAIL and SHOW to the same generated name and compare the four visible records in order.",
+    "Save actual per-step outcomes, DD-specific messages and readback evidence. If a step is bypassed or the output differs, record the actual path and diagnose the first relevant message."
+  ],
+  "notes": [
+    "Expected files contain visible payload only, without FB trailing blanks or spool headers. Use job logs for actual host evidence.",
+    "Keep && names intact. Their deletion is confined to the temporary work allocated by the submitted training job.",
+    "Treat J06P02 WARN RC 4 as deliberate. Inspect both its normal completion and SHOW readback.",
+    "The banking handoff markers are documentation records and contain no application data."
+  ],
+  "recap": [
+    "DISP specifies an allocation status and two requested termination actions.",
+    "NEW creates, OLD requests exclusive use, SHR requests shared use and MOD supports sequential append on existing output.",
+    "For ordinary persistent data, a normal nonzero return normally selects the second position without an applicable ABDISPCC override.",
+    "For temporary data, the second position applies even on an abend. Guard every consumer of a passed work file.",
+    "Check data-set identity, allocation, program completion, disposition and readback independently.",
+    "Use an approved durable name and verified release criteria for a proposal intended for a different job."
+  ],
+  "capstone_connection": "Model the banking proposal as validated input snapshots, job-local intermediate work and approved review artifacts. Keep the Module 15 counts, totals, rejects and reconciliation in the release decision. The cumulative lab copies documentation markers for that design. No banking executable is invoked.",
+  "limitations": [
+    "Host behavior remains to be verified in an authorized z/OS environment. Site accounting, allocation policy, job classes and spool presentation can affect the required setup and reported messages.",
+    "The runnable examples cover ordinary PS FB80 work. The permanent retention cases are paper exercises. VSAM, GDGs, multivolume output and complex restarts require their own rules.",
+    "The supplied fixtures verify visible payload only. They supply no evidence of encoding, physical blocking or banking reconciliation."
+  ]
+}

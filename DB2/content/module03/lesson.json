@@ -1,0 +1,211 @@
+{
+  "module": 3,
+  "slug": "module-03-joins.html",
+  "title": "Joins & Aggregation",
+  "hero_title": ["Join and Reconcile Banking Data"],
+  "subtitle": "Preserve every source line, summarize accepted activity by account and tie the report back to the COBOL batch.",
+  "objectives": [
+    "State the grain and identity of a result before connecting transaction, account and outcome rows.",
+    "Choose an inner or outer join and predict the impact of predicates in ON and WHERE.",
+    "Use GROUP BY, COUNT, SUM and HAVING with explicit null and eligibility rules.",
+    "Detect join fanout and reconcile the shared 12-line banking batch by its source-line key."
+  ],
+  "preparation": [
+    "Load the shared fixture from Practice/bank-fixture/README.md and resolve unqualified table names to the training schema. Confirm SELECT access to BANK_ACCOUNT, BANK_TXN and BANK_OUTCOME.",
+    "Verify the three account rows, twelve input rows and twelve reference outcomes before comparing joins and totals.",
+    "Keep the COBOL Module 15 expected banking report and the Db2 practice output files available for the final comparison."
+  ],
+  "sections": [
+    {
+      "id": "choose-grain",
+      "title": "Choose the grain before writing SQL",
+      "blocks": [
+        {"type": "p", "text": "Say what one delivered row represents before you choose the FROM table. A transaction lookup report needs one row for each physical input line. An account activity report needs one row for each account, even when an account has zero qualifying activity. The batch totals report needs one row for the full supplied input. These three views can all use the same fixture. The grain determines which key should appear, which table supplies the reporting population and how to test a returned row count."},
+        {"type": "p", "text": "The transaction file has twelve physical records. Both source lines 8 and 9 contain business transaction ID 00000008. A staged transaction uses SOURCE_LINE as its unique identity, so either row can be referred to independently of the duplicate business ID. BANK_OUTCOME refers to the same input record by SOURCE_LINE. BANK_ACCOUNT uses ACCOUNT_ID as its unique key, with three account rows from the master input."},
+        {"type": "p", "text": "Write the expected number of rows and the uniqueness check beside the grain statement. At source-line grain, GROUP BY SOURCE_LINE with HAVING COUNT(*) > 1 should find no repeated result key. An account report should return each of the three master IDs exactly once. A one-row batch report still needs separate input, matched and classified counts to describe what happened to its source population."},
+        {"type": "table", "headers": ["Report", "One result row represents", "Fixture row count"], "rows": [["DB03L01", "One physical source line", "12"], ["DB03L02", "One account", "3"], ["DB03L03", "The whole batch", "1"]]}
+      ]
+    },
+    {
+      "id": "join-shapes",
+      "title": "Choose the population a join will keep",
+      "source_ids": ["join-overview", "outer-join"],
+      "blocks": [
+        {"type": "p", "text": "An INNER JOIN returns pairs for which the join condition is true. Use it for a question about confirmed matches, such as a report of transactions with accepted reference outcomes. A LEFT OUTER JOIN keeps all matching pairs and also keeps a left-side row when it has no qualifying partner. The columns from the missing right-hand row appear as SQL null. This is useful for a review that must preserve input evidence even when an account lookup fails."},
+        {"type": "p", "text": "Predict the shape before running DB03L01. Two source lines have a destination that exists in BANK_ACCOUNT. One destination was supplied but the master has no corresponding ID. The rest have no destination code after normalization. An inner destination join keeps only lines 1 and 6. A left destination join keeps all twelve source lines under the unique master key, including line 5 with the unknown destination."},
+        {"type": "p", "text": "A right outer join preserves its right input, and a full outer join also includes the unmatched rows from both sides. A cross join forms every possible pair. With three accounts and twelve raw inputs, the cross product contains 36 rows before any further restriction. The desired data population governs the choice. If a reconciliation needs unmatched master rows as well as unmatched transaction rows, describe those two evidence sets before comparing the result with the transaction-grain report."},
+        {"type": "callout", "level": "info", "title": "Predict multiplicity independently of preservation", "text": "A left join guarantees inclusion of each left-hand row. A unique join key on the right is what limits a qualifying left row to one result when the predicate has only one partner."}
+      ]
+    },
+    {
+      "id": "two-account-roles",
+      "title": "Use two roles for the same account master",
+      "source_ids": ["correlation"],
+      "blocks": [
+        {"type": "p", "text": "In DB03L01 the same BANK_ACCOUNT master supplies an origin name and a destination name. The first reference, F, attaches to T.FROM_ACCOUNT. The second reference, D, attaches to T.TO_ACCOUNT. Alias qualification indicates which side provides each value. Both lookup keys point to BANK_ACCOUNT.ACCOUNT_ID, and each lookup can independently find a master record. The display aliases FROM_NAME and TO_NAME keep the two fields distinguishable in downstream reads."},
+        {"type": "p", "text": "Walk the fixture through both roles. Line 1 is a transfer from 10001, Grace Hopper, to 20002, Alan Turing. Line 6 supplies account 10001 for both roles, so both lookups return Grace Hopper. The original program rejects line 6 because a transfer requires distinct accounts. A correct SQL lookup can identify two existing account references and still belong to an invalid business transaction."},
+        {"type": "p", "text": "Use stable IDs for the relationship. A name can be changed by a maintenance update, and more than one account could share the same name. If a richer lookup were later introduced, such as a table of account name history, establish a rule that yields one name per account at the chosen effective date before you add it. Decide whether the report should display the loaded master snapshot or the name from the original posting period."},
+        {"type": "code", "title": "Match each role to its own source column", "text": "FROM BANK_TXN AS T\nLEFT OUTER JOIN BANK_ACCOUNT AS F\n    ON F.ACCOUNT_ID = T.FROM_ACCOUNT\nLEFT OUTER JOIN BANK_ACCOUNT AS D\n    ON D.ACCOUNT_ID = T.TO_ACCOUNT"}
+      ]
+    },
+    {
+      "id": "on-and-where",
+      "title": "Place match rules and row filters deliberately",
+      "source_ids": ["select-flow", "join-rules"],
+      "blocks": [
+        {"type": "p", "text": "Read a join as a logical pairing operation. The ON condition defines which right-hand partner can contribute columns. An outer join then produces the preserved rows for which no partner met that condition. The WHERE clause applies to the joined result. A filter such as WHERE D.ACCOUNT_ID = '20002' needs a true comparison to retain a row. For a null-extended D.ACCOUNT_ID the comparison is unknown, so the row leaves the result."},
+        {"type": "p", "text": "Compare two versions of a destination restriction in the lookup lab. Adding AND D.ACCOUNT_ID = '20002' to the D join allows a label only when that destination matches and leaves all twelve source lines available for review. Putting D.ACCOUNT_ID = '20002' in WHERE retrieves only line 1. For the restricted join version, give the lookup classification a meaning consistent with the narrower right-hand population. Line 6 still has an account in the unrestricted master."},
+        {"type": "p", "text": "A predicate on the preserved input behaves differently. WHERE T.SOURCE_LINE >= 5 filters away lines 1 through 4. The same condition added to the destination ON clause leaves all twelve transactions in the output, while it suppresses destination match data for the first four. Learn the logical row effect from the query itself. Db2 can choose a physical access plan that implements the same result without executing the clauses exactly in teaching order."},
+        {"type": "table", "headers": ["Clause", "Question it answers"], "rows": [["ON", "Can these two rows be paired?"], ["WHERE", "Should this joined row be included?"], ["HAVING", "Should this completed group be returned?"]]}
+      ]
+    },
+    {
+      "id": "read-null-evidence",
+      "title": "Read nulls with their original evidence",
+      "source_ids": ["outer-join", "case-expression"],
+      "blocks": [
+        {"type": "p", "text": "Keep the source value and the joined value side by side when you investigate a missing lookup. In this fixture the transfer destination 99999 remains in BANK_TXN.TO_ACCOUNT. Its destination name is null because the account lookup failed. A nontransfer record's original 00000 is normalized to a null TO_ACCOUNT, so there was no meaningful destination key to look up. A test on the joined account key plus a test on the source column distinguishes those two cases."},
+        {"type": "p", "text": "There is a third useful example at line 12. The raw amount remains 00000010X, and the parsed numeric AMOUNT is null because that text cannot represent cents. This row still has an origin account and no destination. Compare it with line 7, whose parsed amount equals decimal zero and whose original amount contains nine zero characters. A null parsed amount and a real amount of zero produce different count, sum and validation behavior."},
+        {"type": "p", "text": "Test an optional value with IS NULL or IS NOT NULL. For example, T.TO_ACCOUNT IS NOT NULL AND D.ACCOUNT_ID IS NULL identifies keys present in the staged row with no qualifying master row. Use the known nonnull master key for this test so an optional display name cannot make a matched row look absent. The expected output spells SQL null as NULL. Clients can display the same marker as a dash, a blank or a separate indicator."},
+        {"type": "callout", "level": "info", "title": "Keep null and raw input visible together", "text": "DB03L01 displays RAW_AMOUNT beside AMOUNT. Preserve both in a defect trace so the reviewer can see the original characters and the parsing result."}
+      ]
+    },
+    {
+      "id": "account-aggregation",
+      "title": "Prepare eligible detail before grouping by account",
+      "source_ids": ["group-values", "nested-table"],
+      "blocks": [
+        {"type": "p", "text": "DB03L02 starts by expressing the eligible deposit population. Its nested table expression joins BANK_TXN to BANK_OUTCOME by SOURCE_LINE, qualifies accepted outcome status A and selects operation D. The derived result therefore contains source lines 2 and 11. Each row still has its input identity and amount. In a training client you can run the inner SELECT by itself to inspect its two rows before you add the outside account list."},
+        {"type": "p", "text": "The outside query starts from BANK_ACCOUNT and left joins those deposit facts by originating account. It then groups by account ID and account name. Both are grouped because both appear as unaggregated output columns. The report has one group per account because the master ID is unique. Grouping by name alone would combine accounts with equal display names. Adding source line as another grouping column would return deposit-level detail for accounts with multiple matching deposits."},
+        {"type": "p", "text": "Try reading the same query at three stages. First count the eligible source rows under the deposit rules. Then remove GROUP BY and select ACCOUNT_ID, SOURCE_LINE and AMOUNT to see the row population just before aggregation. Finally inspect the measures on the grouped result. The three stages explain how the withdrawal account 20002 appears in the final report with no qualifying deposit. This also gives you a repeatable way to trace a missing amount without changing the supplied fixture."},
+        {"type": "code", "title": "Group the master identity and display name", "text": "GROUP BY A.ACCOUNT_ID, A.ACCOUNT_NAME\nORDER BY A.ACCOUNT_ID"}
+      ]
+    },
+    {
+      "id": "count-forms",
+      "title": "Count the rows or values the measure requires",
+      "source_ids": ["count-function"],
+      "blocks": [
+        {"type": "p", "text": "COUNT(*) measures rows at the current query level. It includes a null-extended row emitted by a left join. COUNT(expression) counts nonnull evaluations of the expression. COUNT(D.SOURCE_LINE) is therefore a count of actual deposit matches because a matched deposit has a nonnull physical key. COUNT(DISTINCT expression) counts different nonnull values. Each answers a separate question about the set available to the aggregate."},
+        {"type": "p", "text": "Account 20002 makes the difference visible. It has a master row and no accepted deposits. The outer join supplies one row with nulls in the deposited-fact columns. The account's JOIN_ROWS value is 1 and its DEPOSIT_COUNT is 0. If you chose COUNT(D.AMOUNT) instead of the deposit identity, the measure would count deposit rows with a numeric amount present. In staged data, COUNT(*) across BANK_TXN is 12 and COUNT(AMOUNT) across the same population is 11."},
+        {"type": "p", "text": "A conditional COUNT is useful when one input population supplies several measures. In DB03L03, CASE gives each accepted status a nonnull value of 1 and leaves other outcomes null by omitting ELSE. COUNT then counts only the accepted rows. Adding ELSE 0 to that CASE would make each value nonnull, including zero, and would count every row. An alternate measure using SUM can deliberately add one for eligible rows and zero for other rows."},
+        {"type": "table", "headers": ["Count expression", "What contributes"], "rows": [["COUNT(*)", "Every row of the current input"], ["COUNT(D.SOURCE_LINE)", "Rows with a matching deposit source key"], ["COUNT(DISTINCT T.TXN_ID)", "Different nonnull business IDs"]]}
+      ]
+    },
+    {
+      "id": "sum-reporting",
+      "title": "Carry numeric amounts through SUM",
+      "source_ids": ["sum-function", "coalesce-function"],
+      "blocks": [
+        {"type": "p", "text": "SUM adds the numeric nonnull values in its input set. When no nonnull inputs are available, SUM returns null. DB03L02 exposes that result separately as DEPOSIT_SUM, then uses COALESCE to present a dashboard value of 0.00 as DEPOSIT_TOTAL. Keep these two measures during training so the empty-set behavior remains observable. In a shorter business report the value and match count can be shown together to communicate the same detail."},
+        {"type": "p", "text": "The numeric amount represents the fixed-position cents field as a decimal number. Use AMOUNT for arithmetic and RAW_AMOUNT for input diagnosis. Adding a parsing default before the aggregate can hide a malformed record among zero amounts. A scope that excludes rejected rows can present an empty eligible total as zero, while a quality measure reports how many source amounts were unavailable. Apply each default at the layer where its meaning is clear."},
+        {"type": "p", "text": "Withdrawal volume in the reference report is a positive magnitude of 50.00. Portfolio net change subtracts that measure from deposits. The transfer volume of 200.00 records movement between two accounts. Its debit and credit offset across the portfolio. If a query instead needs per-account movement, give the two account roles explicit signs and keep the posting population defined. Validate the precision of amounts and aggregate ranges before applying the approach to larger extracts."},
+        {"type": "code", "title": "Expose the empty sum and a display total", "text": "SUM(D.AMOUNT) AS DEPOSIT_SUM,\nCOALESCE(SUM(D.AMOUNT), 0.00) AS DEPOSIT_TOTAL"}
+      ]
+    },
+    {
+      "id": "having-groups",
+      "title": "Use HAVING when the condition belongs to a group",
+      "source_ids": ["group-values", "having"],
+      "blocks": [
+        {"type": "p", "text": "A filter on a source fact and a filter on an account total answer different questions. WHERE T.OPERATION = 'D' selects deposit transactions before aggregation. HAVING SUM(D.AMOUNT) > 100.00 selects accounts whose combined eligible deposit amount exceeds the threshold. A WHERE clause on D.AMOUNT > 100.00 would remove individually smaller deposits even when several of them together could produce a qualifying total. It would also remove the null-extended account rows in this query."},
+        {"type": "p", "text": "Add the threshold after GROUP BY A.ACCOUNT_ID, A.ACCOUNT_NAME and before ORDER BY. Account 30003 qualifies with 123.45. Account 10001 is at exactly 100.00, below the strict greater-than criterion. Account 20002 has a null aggregate and the comparison is unknown. In a second run, HAVING COUNT(D.SOURCE_LINE) >= 1 should return only 10001 and 30003. The two filters illustrate a threshold on money versus a threshold on activity."},
+        {"type": "p", "text": "Where a product owner describes a threshold, ask what it applies to and whether equality qualifies. A threshold on individual payments may belong in the detail selection. A limit on summed accepted payments belongs in the group test. If empty accounts should still be visible with a threshold flag, place a CASE expression in the grouped SELECT to classify them, and leave the rows in the report."},
+        {"type": "code", "title": "Test the completed aggregate", "text": "GROUP BY A.ACCOUNT_ID, A.ACCOUNT_NAME\nHAVING SUM(D.AMOUNT) > 100.00\nORDER BY A.ACCOUNT_ID"}
+      ]
+    },
+    {
+      "id": "avoid-fanout",
+      "title": "Detect fanout before summing joined rows",
+      "source_ids": ["join-overview", "count-function", "sum-function"],
+      "blocks": [
+        {"type": "p", "text": "A join expands when one row can find multiple partners. With two BANK_TXN aliases joined on TXN_ID, the duplicated business ID 00000008 creates four pairs. Its physical lines 8 and 9 each match both line 8 and line 9 in the other alias. Summing the left amount across those pairs gives 4.00 even though the two original amounts total 2.00. The SQL engine has returned the pairs it was asked to form."},
+        {"type": "p", "text": "COUNT(DISTINCT TXN_ID) reports one distinct business ID in that example. SUM(DISTINCT AMOUNT) gives 1.00 because both original entries have the same amount. Neither calculation recovers a total over the two physical records. Check the grain of the inputs and the uniqueness of the matching key. To connect transaction outcomes, use SOURCE_LINE. If a fact table is genuinely one-to-many, aggregate it to one row per intended parent before connecting that amount to another one-to-many result."},
+        {"type": "p", "text": "When building an account report with both withdrawals and deposits, independently confirm how many rows each operation supplies per account. Joining both sets at their detail levels can produce one pair for every combination under the account, and both kinds of amount can be multiplied. Build each operation's grouped totals first or combine eligible rows into one population with conditional aggregation. Compare the totals before and after joining the account name and investigate any unexplained change."},
+        {"type": "callout", "level": "info", "title": "Check the join key on both inputs", "text": "Write the expected relationship as one-to-one, one-to-many or many-to-many. Use a key count on each input and a count of rows after the join to test that relationship."}
+      ]
+    },
+    {
+      "id": "reference-outcomes",
+      "title": "Join reference outcomes back to input evidence",
+      "source_ids": ["outer-join", "count-function"],
+      "blocks": [
+        {"type": "p", "text": "BANK_OUTCOME comes from the existing banking fixture's reference audit and rejects. It gives the status A or R for each physical source line and a rejection reason where applicable. DB03L03 joins this information by SOURCE_LINE. It reports what the reference run classified, which lets you practice reconciling decisions with submitted records without implementing the COBOL decision logic in the SQL lesson."},
+        {"type": "p", "text": "Several staged columns answer narrower questions. OPERATION identifies the submitted operation. AMOUNT describes how far numeric parsing got. A destination lookup says whether an account record can be attached. None of these observations alone gives an outcome. Source line 4 submits a withdrawal with a numeric amount of 1.00 and a valid origin account. The reference outcome is rejected for insufficient funds. Source line 6 has both account roles and is rejected because those roles use the same account."},
+        {"type": "p", "text": "Check source-line coverage before trusting the amounts. A left join retains any staged line with no reference status. Count all joined rows, count nonnull outcome keys, and compare the accepted and rejected measures. This evidence assumes at most one outcome per source line. When using independent extracts without relational constraints, test uniqueness first and also check for outcome keys missing from the input. The supplied reconciliation is anchored to BANK_TXN, so any orphan outcome needs a separate reverse check."},
+        {"type": "code", "title": "Keep input identities during reconciliation", "text": "FROM BANK_TXN AS T\nLEFT OUTER JOIN BANK_OUTCOME AS O\n    ON O.SOURCE_LINE = T.SOURCE_LINE"}
+      ]
+    },
+    {
+      "id": "control-totals",
+      "title": "Reconcile counts and accepted dollar totals",
+      "source_ids": ["count-function", "sum-function", "cte", "case-expression"],
+      "blocks": [
+        {"type": "p", "text": "DB03L03 computes the control totals in a common table expression called BATCH_TOTALS. In the outer SELECT, the aliases serve as readable inputs for the arithmetic and coverage label. The aggregate has no GROUP BY because the whole fixture is the reporting population. An empty input still produces an aggregate row, so the coverage label starts by distinguishing NO_INPUT from a nonempty result."},
+        {"type": "p", "text": "The supplied data yields twelve input rows, twelve matched outcomes, four accepted rows and eight rejected rows. The accepted records are the transfer for 200.00 at source line 1, the deposit for 100.00 at line 2, the withdrawal for 50.00 at line 3 and the deposit for 123.45 at line 11. All three amount expressions select status A and their own operation. The two accepted deposits combine to 223.45, and the portfolio grows by 173.45 after subtracting the accepted withdrawal."},
+        {"type": "p", "text": "The master has total opening balances of 1500.00. Adding the 173.45 net change yields the original proposed closing total of 1673.45. The transfer volume shows an internal movement of 200.00 and is visible as a reporting control of its own. The original banking proposal has eight rejects and is held under the capstone's workflow. Record the counted coverage and the release disposition as separate conclusions when you compare the SQL result with the COBOL report or JCL hold-path evidence."},
+        {"type": "table", "headers": ["Control", "Expected fixture value"], "rows": [["Input = accepted + rejected", "12 = 4 + 8"], ["Accepted deposits / withdrawals / transfers", "223.45 / 50.00 / 200.00"], ["Portfolio change", "+173.45"], ["Proposed closing total", "1673.45"]]}
+      ]
+    },
+    {
+      "id": "stable-results",
+      "title": "Compare ordered results against the fixture",
+      "source_ids": ["order", "correlation"],
+      "blocks": [
+        {"type": "p", "text": "Choose an explicit final ORDER BY key before saving a result for comparison. DB03L01 uses SOURCE_LINE to mirror the physical input, where line 1 contains ID 00000003. Sorting by business ID would present line 2 first and would need a second key to order the duplicates. DB03L02 sorts by unique ACCOUNT_ID. DB03L03 returns a one-row control and still declares its result order. Grouping controls row membership and a final sort controls display order."},
+        {"type": "p", "text": "Read the expected text as a comparison of result column names and values. Preserve all leading zeros in the character IDs and raw amount fields. Represent SQL null as NULL and display money with two decimal places. Some host outputs pad fixed-length values or apply their own money masks. Use a consistent client display or compare normalized values. Confirm the actual schema and data version before investigating a formatting difference as a calculation error."},
+        {"type": "p", "text": "Record the query file, the fixture identity and the ordered result together. Start with row count and keys, then check null cases and money. For the Module 03 output this means tracing lines 5, 6 and 12 in the lookup, account 20002 in the grouped report, and the one control row in the reconciliation. A matched row count with a shifted field or swapped lookup role still needs a content check."}
+      ]
+    },
+    {
+      "id": "trace-discrepancy",
+      "title": "Trace the first change in row count or amount",
+      "source_ids": ["join-rules", "group-values", "count-function"],
+      "blocks": [
+        {"type": "p", "text": "Work in the same direction as the query grain. On a copy of the SQL, count raw source rows, attach one lookup or outcome at a time, then count rows again and check each join key's multiplicity. Inspect the row-level predicate before you group. After grouping, list the contributing lines for any account whose total differs. Compare the final ordered columns with the expected tables and identify the exact operation where the population or amount changed."},
+        {"type": "p", "text": "Try a read-only failure simulation. In DB03L03, add AND O.SOURCE_LINE <> 12 to the outcome join condition. The left-side batch still has 12 input rows, with 11 matched outcomes, 4 accepted and 7 rejected. Accepted totals are unchanged because the affected outcome had status R. A separate query using the same join and WHERE O.SOURCE_LINE IS NULL points to line 12. Revert the query copy and rerun to recover the baseline."},
+        {"type": "p", "text": "Use the same sequence when adapting a maintenance query. A shifted join clause often changes which input lines survive. A grouping change often alters the number of account rows. A CASE or status change can keep the same counts while changing the amount totals. State the smallest reproducible difference with the relevant source ID and SQL clause so the developer or support analyst can verify the exact issue against the training fixture."},
+        {"type": "callout", "level": "info", "title": "Finish with the unchanged baseline", "text": "After experimenting in a query copy, rerun the original lab and confirm that it again matches the corresponding expected result file."}
+      ]
+    }
+  ],
+  "run_steps": [
+    "Use the shared fixture from Module 01 in your training schema. Confirm the three bank tables and compare their identities and row counts before running joins.",
+    "Run DB03L01_LOOKUPS.sql. Compare ordered rows, then trace the missing destination, self-transfer, duplicate ID and malformed amount to their physical input lines.",
+    "Run DB03L02_ACCOUNT_DEPOSITS.sql. Verify the three account rows and explain the four measures for account 20002. Try the HAVING variation in a copy.",
+    "Run DB03L03_RECONCILE.sql. Compare coverage and accepted amount totals to the original COBOL banking proposal. Diagnose the simulated missing outcome without modifying the data.",
+    "Work through all 14 exercises. Write your predicted row population or control total before running each variation, then compare against the self-check."
+  ],
+  "notes": [
+    "The lookup and grouped reports are read-only. Practice experiments change a query copy and read the same shared training fixture.",
+    "A valid lookup, a valid parsed amount and an accepted reference outcome are separate observations. Confirm the specific condition a report describes.",
+    "All expected tables use pipes, stable ordering, the NULL marker and two decimal places for amounts."
+  ],
+  "recap": [
+    "State the grain and unique key at each stage of a query.",
+    "Use an outer join to preserve review evidence and choose predicate placement according to the intended population.",
+    "Count matched keys for optional facts and apply HAVING to completed groups.",
+    "Keep accepted totals and source-line coverage visible in the same control report."
+  ],
+  "limitations": [
+    "The supplied expected tables describe the training fixture. A site-approved test subsystem and schema are required for host execution.",
+    "The source-line summaries compare the populated reference outcomes. The COBOL capstone supplies the business rules and its JCL continuation supplies the release gate."
+  ],
+  "sources": [
+    {"id": "join-overview", "title": "IBM Db2 13 for z/OS — Ways to join data from more than one table", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=add-ways-join-data-from-more-than-one-table", "context": "Join forms and eligible row pairings."},
+    {"id": "outer-join", "title": "IBM Db2 13 for z/OS — Outer joins", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=table-outer-joins", "context": "Expected unmatched-row and null-extension behavior."},
+    {"id": "correlation", "title": "IBM Db2 13 for z/OS — Correlation names", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=names-correlation", "context": "Role-specific table references and qualified columns."},
+    {"id": "select-flow", "title": "IBM Db2 13 for z/OS — How a SELECT statement works", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=data-how-select-statement-works", "context": "Logical interpretation of SELECT clauses."},
+    {"id": "join-rules", "title": "IBM Db2 13 for z/OS — SQL rules for statements that contain join operations", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=table-sql-rules-statements-that-contain-join-operations", "context": "Join conditions and related SELECT clauses."},
+    {"id": "nested-table", "title": "IBM Db2 13 for z/OS — Joining data from more than one table", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statement-joining-data-from-more-than-one-table", "context": "Using a nested table expression in an outer join."},
+    {"id": "group-values", "title": "IBM Db2 13 for z/OS — Summarizing group values", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statement-summarizing-group-values", "context": "Grouping keys and selected aggregate expressions."},
+    {"id": "having", "title": "IBM Db2 13 for z/OS — Filtering groups", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=values-filtering-groups", "context": "HAVING applied to grouped values."},
+    {"id": "count-function", "title": "IBM Db2 13 for z/OS — COUNT aggregate function", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count", "context": "Row count, nonnull values and distinct values."},
+    {"id": "sum-function", "title": "IBM Db2 13 for z/OS — SUM aggregate function", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-sum", "context": "Numeric totals, null input and empty sets."},
+    {"id": "coalesce-function", "title": "IBM Db2 13 for z/OS — List of supported built-in functions", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=bifsf-list-supported-built-in-functions-user-defined-functions-supplied-db2", "context": "COALESCE selects the first nonnull expression."},
+    {"id": "case-expression", "title": "IBM Db2 13 for z/OS — CASE expressions", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=expressions-case", "context": "Conditional expressions for classification and aggregation."},
+    {"id": "cte", "title": "IBM Db2 13 for z/OS — Common table expressions", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=expression-common-table-expressions", "context": "Naming the intermediate one-row batch result."},
+    {"id": "order", "title": "IBM Db2 13 for z/OS — ORDER BY clause", "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=subselect-order-by-clause", "context": "Explicit result ordering."}
+  ],
+  "capstone_connection": "The labs use the COBOL Module 15 held banking batch and the same reference outcomes carried into JCL Module 17. The joins preserve all twelve input records, including the duplicate, unknown destination and malformed amount. The SQL reconciliation recovers the four accepted and eight rejected outcomes and the proposed portfolio change while the existing capstone workflow retains responsibility for the hold decision."
+}

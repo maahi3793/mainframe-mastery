@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Module 09 — Loops & PERFORM · Mainframe Mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css">
+<style>
+  /* PERFORM form cards */
+  .perf-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+    margin: 1.5rem 0;
+  }
+  .perf-card {
+    background: linear-gradient(135deg, rgba(0,212,255,0.06), rgba(121,40,202,0.06));
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 12px;
+    padding: 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .perf-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent, #00d4ff);
+  }
+  .perf-card h4 {
+    color: var(--accent, #00d4ff);
+    font-family: 'JetBrains Mono', monospace;
+    margin: 0 0 0.4rem 0;
+    font-size: 1.05rem;
+  }
+  .perf-card .form-num {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    opacity: 0.7;
+    margin-bottom: 0.3rem;
+  }
+  .perf-card .syntax {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    color: #ffaa00;
+    background: rgba(13,2,32,0.6);
+    padding: 8px 10px;
+    border-radius: 6px;
+    margin: 0.5rem 0;
+  }
+  .perf-card p { font-size: 0.88rem; opacity: 0.9; margin: 0.4rem 0; }
+
+  /* Loop test position diagram */
+  .loop-diagram {
+    background: #0d0220;
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 10px;
+    padding: 1.25rem;
+    margin: 1rem 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+  }
+  .loop-half h5 {
+    color: #00d4ff;
+    font-family: 'JetBrains Mono', monospace;
+    margin: 0 0 0.6rem 0;
+    text-align: center;
+  }
+  .loop-step {
+    background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.2);
+    border-radius: 6px;
+    padding: 6px 10px;
+    margin: 4px 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    text-align: center;
+  }
+  .loop-step.test {
+    background: rgba(255,170,0,0.12);
+    border-color: rgba(255,170,0,0.4);
+    color: #ffaa00;
+  }
+  .loop-step.body {
+    background: rgba(39,201,63,0.1);
+    border-color: rgba(39,201,63,0.3);
+    color: #27c93f;
+  }
+  .loop-arrow { text-align: center; color: #6b6b8a; font-size: 1.2rem; }
+
+  /* GO TO warning */
+  .goto-warning {
+    background: linear-gradient(135deg, rgba(255,95,86,0.15), rgba(255,0,128,0.08));
+    border: 2px solid #ff5f56;
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 1.5rem 0;
+    position: relative;
+  }
+  .goto-warning::before {
+    content: '🚫 ANTI-PATTERN';
+    position: absolute;
+    top: -14px;
+    left: 1rem;
+    background: #ff5f56;
+    color: white;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-weight: 700;
+    font-size: 0.78rem;
+    letter-spacing: 1.5px;
+  }
+
+  /* Termination verb comparison */
+  .term-table th { background: rgba(255,170,0,0.15) !important; }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<nav class="top-nav">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">⚡ Mainframe Mastery</a>
+    <div class="nav-links">
+      <a href="../index.html">Home</a>
+      <a href="module-01-intro.html">M01</a>
+      <a href="module-02-structure.html">M02</a>
+      <a href="module-03-divisions.html">M03</a>
+      <a href="module-04-data.html">M04</a>
+      <a href="module-05-picture.html">M05</a>
+      <a href="module-06-usage.html">M06</a>
+      <a href="module-07-statements.html">M07</a>
+      <a href="module-08-arith.html">M08</a>
+      <a href="module-09-perform.html">M09</a>
+      <a href="../index.html#roadmap">All</a>
+      <a href="../interview-prep/questions.html">Interview</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+
+<header class="hero">
+  <div class="badge">🔁 Module 09 of 15</div>
+  <h1 class="main-title">Loops &amp;<br>PERFORM Family</h1>
+  <p class="subtitle">PERFORM is COBOL's superpower verb — it's a function call, a counted loop, a while loop, and a nested-loop construct, all in one. Master the 5 forms and you master COBOL control flow.</p>
+</header>
+
+<section class="reveal">
+  <div class="section-nav">
+    <a href="#why-perform">Why PERFORM</a>
+    <a href="#simple">Simple PERFORM</a>
+    <a href="#thru">PERFORM THRU</a>
+    <a href="#times">PERFORM TIMES</a>
+    <a href="#until">PERFORM UNTIL</a>
+    <a href="#varying">PERFORM VARYING</a>
+    <a href="#nested">VARYING ... AFTER</a>
+    <a href="#inline">Inline PERFORM</a>
+    <a href="#termination">GOBACK vs STOP</a>
+    <a href="#goto">The GO TO Story</a>
+    <a href="#programs">Programs</a>
+    <a href="#interview">Interview</a>
+  </div>
+</section>
+
+<!-- ============= 1. WHY PERFORM ============= -->
+<section class="reveal" id="why-perform">
+  <span class="section-tag">// 1. WHY PERFORM IS SPECIAL</span>
+  <h2>Why <span class="highlight">PERFORM</span> Matters</h2>
+
+  <p>Most languages have separate keywords for function calls (<code>call</code>), counted loops (<code>for</code>), and conditional loops (<code>while</code>). COBOL has just one: <strong>PERFORM</strong>. It does all three jobs through different syntax forms.</p>
+
+  <div class="callout info">
+    <strong>The unification:</strong> When you PERFORM a paragraph, you're calling it like a subroutine — execution jumps there, runs to the end, then returns to the line after the PERFORM. Add a TIMES, UNTIL, or VARYING clause and it becomes a loop where the paragraph is the body. <strong>One verb, five forms, total control over flow.</strong>
+  </div>
+
+  <h3>📋 The Five Forms at a Glance</h3>
+
+  <div class="perf-grid">
+    <div class="perf-card" style="--accent: #ff0080;">
+      <div class="form-num">FORM 1</div>
+      <h4>Simple PERFORM</h4>
+      <div class="syntax">PERFORM 1000-PROCESS</div>
+      <p>Call paragraph once, return after. Function-call semantics.</p>
+    </div>
+    <div class="perf-card" style="--accent: #00d4ff;">
+      <div class="form-num">FORM 2</div>
+      <h4>PERFORM TIMES</h4>
+      <div class="syntax">PERFORM X 5 TIMES</div>
+      <p>Count loop. Run X exactly N times. Like <code>for(i=0; i&lt;N; i++)</code>.</p>
+    </div>
+    <div class="perf-card" style="--accent: #ffaa00;">
+      <div class="form-num">FORM 3</div>
+      <h4>PERFORM UNTIL</h4>
+      <div class="syntax">PERFORM X UNTIL cond</div>
+      <p>While loop. Run X until condition becomes true. Test position matters!</p>
+    </div>
+    <div class="perf-card" style="--accent: #7928ca;">
+      <div class="form-num">FORM 4</div>
+      <h4>PERFORM VARYING</h4>
+      <div class="syntax">PERFORM X VARYING I FROM 1 BY 1 UNTIL I &gt; 10</div>
+      <p>For loop. Count variable + start + step + end test. With AFTER for nested loops.</p>
+    </div>
+    <div class="perf-card" style="--accent: #27c93f;">
+      <div class="form-num">FORM 5</div>
+      <h4>Inline PERFORM</h4>
+      <div class="syntax">PERFORM UNTIL ... statements ... END-PERFORM</div>
+      <p>Loop body is inline (no separate paragraph). Modern preferred style for short loops.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 2. SIMPLE PERFORM ============= -->
+<section class="reveal" id="simple">
+  <span class="section-tag">// 2. SIMPLE PERFORM</span>
+  <h2>Simple <span class="highlight">PERFORM</span></h2>
+
+  <p>The function-call form. Jump to the named paragraph, execute it to its end, then return to the line after the PERFORM.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Simple PERFORM example</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">PROCEDURE DIVISION</span>.
+
+       0000-MAIN.
+           <span class="kw">DISPLAY</span> <span class="str">"Starting..."</span>
+           <span class="kw">PERFORM</span> 1000-INIT
+           <span class="kw">PERFORM</span> 2000-PROCESS
+           <span class="kw">PERFORM</span> 3000-CLEANUP
+           <span class="kw">DISPLAY</span> <span class="str">"Done."</span>
+           <span class="kw">GOBACK</span>.
+
+       1000-INIT.
+           <span class="kw">DISPLAY</span> <span class="str">"  Init phase"</span>
+           <span class="kw">MOVE ZERO</span> <span class="kw">TO</span> WS-COUNTER.
+
+       2000-PROCESS.
+           <span class="kw">DISPLAY</span> <span class="str">"  Processing"</span>.
+
+       3000-CLEANUP.
+           <span class="kw">DISPLAY</span> <span class="str">"  Cleanup"</span>.</pre>
+  </div>
+
+  <p>Each PERFORM call executes its target paragraph and returns. Output:</p>
+
+  <div class="code-block">
+<pre>Starting...
+  Init phase
+  Processing
+  Cleanup
+Done.</pre>
+  </div>
+
+  <div class="callout">
+    <strong>Where the paragraph "ends":</strong> A paragraph runs until the next paragraph name OR a section end OR end of Procedure Division — whichever comes first. PERFORM returns at that boundary. <strong>You don't need any special "return" statement</strong> — the paragraph's natural end is the return point.
+  </div>
+</section>
+
+<!-- ============= 3. PERFORM THRU ============= -->
+<section class="reveal" id="thru">
+  <span class="section-tag">// 3. PERFORM THRU</span>
+  <h2>PERFORM <span class="highlight">THRU</span></h2>
+
+  <p>Execute a <em>range</em> of consecutive paragraphs as a single unit. Falls through from one to the next until reaching the THRU target.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">PERFORM ... THRU pattern</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">PERFORM</span> 1000-START <span class="kw">THRU</span> 1000-EXIT.
+                <span class="com">*&gt; runs 1000-START, then any paragraphs in between,</span>
+                <span class="com">*&gt; then 1000-EXIT, then returns</span>
+
+       1000-START.
+           <span class="kw">DISPLAY</span> <span class="str">"Step 1"</span>.
+       1000-MIDDLE.
+           <span class="kw">DISPLAY</span> <span class="str">"Step 2"</span>.
+       1000-MORE.
+           <span class="kw">DISPLAY</span> <span class="str">"Step 3"</span>.
+       1000-EXIT.
+           <span class="kw">EXIT</span>.            <span class="com">*&gt; common THRU target convention</span></pre>
+  </div>
+
+  <h3>📝 The EXIT Convention</h3>
+
+  <p>The trailing paragraph is conventionally named <code class="inline">XXXX-EXIT</code> and contains only the <code class="inline">EXIT</code> statement (a no-op marker). This gives you a stable "end of routine" anchor for THRU and makes refactoring safer.</p>
+
+  <div class="callout warn">
+    <strong>Why senior shops debate THRU:</strong> If someone adds a new paragraph inside the range, it becomes part of the THRU implicitly — possibly without realizing it. Some shops ban THRU; others embrace it. Be ready to discuss both sides. Modern style favors structured PERFORM (one paragraph per call) or inline PERFORM.
+  </div>
+</section>
+
+<!-- ============= 4. PERFORM TIMES ============= -->
+<section class="reveal" id="times">
+  <span class="section-tag">// 4. PERFORM TIMES</span>
+  <h2>PERFORM <span class="highlight">TIMES</span> — The Counter Loop</h2>
+
+  <p>Run a paragraph (or inline body) a specific number of times. The simplest looping form.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">PERFORM TIMES syntax</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- Literal count ---</span>
+       <span class="kw">PERFORM</span> 1000-PRINT-LINE <span class="num">5</span> <span class="kw">TIMES</span>.
+
+      <span class="com">*&gt; --- Variable count ---</span>
+       <span class="kw">PERFORM</span> 1000-PRINT-LINE WS-LOOP-COUNT <span class="kw">TIMES</span>.
+
+      <span class="com">*&gt; --- Inline form ---</span>
+       <span class="kw">PERFORM</span> <span class="num">3</span> <span class="kw">TIMES</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Hello"</span>
+       <span class="kw">END-PERFORM</span>.
+
+      <span class="com">*&gt; --- Edge case: 0 TIMES is valid (just doesn't run) ---</span>
+       <span class="kw">PERFORM</span> 1000-PROCESS <span class="num">0</span> <span class="kw">TIMES</span>.   <span class="com">*&gt; nothing happens</span></pre>
+  </div>
+
+  <div class="callout info">
+    <strong>Use case:</strong> Print headers, generate test data, repeat retries. When you know the count up front and don't need access to the iteration index, TIMES is the cleanest form. If you DO need the index (1, 2, 3...), use VARYING instead.
+  </div>
+</section>
+
+<!-- ============= 5. PERFORM UNTIL ============= -->
+<section class="reveal" id="until">
+  <span class="section-tag">// 5. PERFORM UNTIL</span>
+  <h2>PERFORM <span class="highlight">UNTIL</span> — The While Loop</h2>
+
+  <p>Run until a condition becomes true. Note: COBOL's UNTIL is the inverse of most languages' <code>while</code> — you specify the <em>exit</em> condition, not the <em>continue</em> condition.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">PERFORM UNTIL forms</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- TEST BEFORE (default): test, then body, then test... ---</span>
+       <span class="kw">PERFORM</span> 1000-READ-RECORD
+           <span class="kw">UNTIL</span> WS-EOF-FLAG = <span class="str">"Y"</span>.
+
+      <span class="com">*&gt; --- Equivalent with explicit TEST BEFORE ---</span>
+       <span class="kw">PERFORM</span> 1000-READ-RECORD
+           <span class="kw">WITH TEST BEFORE</span>
+           <span class="kw">UNTIL</span> WS-EOF-FLAG = <span class="str">"Y"</span>.
+
+      <span class="com">*&gt; --- TEST AFTER: like do-while, body runs at least once ---</span>
+       <span class="kw">PERFORM</span> 1000-PROMPT-USER
+           <span class="kw">WITH TEST AFTER</span>
+           <span class="kw">UNTIL</span> WS-RESPONSE = <span class="str">"Y"</span>.
+
+      <span class="com">*&gt; --- Inline form (preferred for short loops) ---</span>
+       <span class="kw">PERFORM UNTIL</span> WS-COUNTER &gt; <span class="num">100</span>
+           <span class="kw">DISPLAY</span> WS-COUNTER
+           <span class="kw">ADD</span> <span class="num">1</span> <span class="kw">TO</span> WS-COUNTER
+       <span class="kw">END-PERFORM</span>.</pre>
+  </div>
+
+  <h3>📊 TEST BEFORE vs TEST AFTER</h3>
+
+  <div class="loop-diagram">
+    <div class="loop-half">
+      <h5>WITH TEST BEFORE (default)</h5>
+      <div class="loop-step test">↻ Test condition</div>
+      <div class="loop-arrow">↓ if false</div>
+      <div class="loop-step body">Execute body</div>
+      <div class="loop-arrow">↑ loop back</div>
+      <p style="font-size:0.82rem; opacity:0.85; margin-top:0.6rem;">If condition true initially → body never runs (zero iterations possible). Like <code>while()</code> in C.</p>
+    </div>
+    <div class="loop-half">
+      <h5>WITH TEST AFTER</h5>
+      <div class="loop-step body">Execute body</div>
+      <div class="loop-arrow">↓</div>
+      <div class="loop-step test">↻ Test condition</div>
+      <div class="loop-arrow">↑ if false</div>
+      <p style="font-size:0.82rem; opacity:0.85; margin-top:0.6rem;">Body runs at least once before any test. Like <code>do { } while()</code> in C.</p>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <strong>The classic file-read pattern:</strong>
+<div class="code-block" style="margin-top: 0.5rem;">
+<pre>       <span class="kw">PERFORM</span> 1000-READ-FILE              <span class="com">*&gt; prime read</span>
+       <span class="kw">PERFORM</span> 2000-PROCESS-RECORD
+           <span class="kw">UNTIL</span> WS-EOF-FLAG = <span class="str">"Y"</span>          <span class="com">*&gt; processes + reads next</span>
+       <span class="kw">END-PERFORM</span></pre>
+</div>
+The "prime read" before the loop is essential because TEST BEFORE evaluates the EOF flag before the first iteration. Without the prime read, the flag wouldn't be set yet. <strong>Memorize this pattern</strong> — it's everywhere in batch COBOL.
+  </div>
+</section>
+
+<!-- ============= 6. PERFORM VARYING ============= -->
+<section class="reveal" id="varying">
+  <span class="section-tag">// 6. PERFORM VARYING</span>
+  <h2>PERFORM <span class="highlight">VARYING</span> — The For Loop</h2>
+
+  <p>The most powerful single-loop form. Initialize a counter, step it each iteration, test against an end condition. This is COBOL's <code>for</code> loop.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">PERFORM VARYING anatomy</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">PERFORM</span> 1000-PROCESS
+           <span class="kw">VARYING</span> WS-I    <span class="com">*&gt; the counter</span>
+           <span class="kw">FROM</span> <span class="num">1</span>           <span class="com">*&gt; initial value</span>
+           <span class="kw">BY</span> <span class="num">1</span>             <span class="com">*&gt; step amount</span>
+           <span class="kw">UNTIL</span> WS-I &gt; <span class="num">10</span>. <span class="com">*&gt; exit condition (NOT inclusive)</span>
+
+      <span class="com">*&gt; This is equivalent to: for(i=1; i&lt;=10; i++)</span>
+      <span class="com">*&gt; The counter goes 1, 2, 3, ..., 10, then 11.</span>
+      <span class="com">*&gt; When i becomes 11, condition (11 &gt; 10) is true → exit.</span>
+      <span class="com">*&gt; Body executed 10 times.</span></pre>
+  </div>
+
+  <h3>📐 Common Variations</h3>
+
+  <div class="code-block">
+<pre>      <span class="com">*&gt; --- Step by 2 ---</span>
+       <span class="kw">PERFORM</span> 1000-X <span class="kw">VARYING</span> WS-I <span class="kw">FROM</span> <span class="num">2</span> <span class="kw">BY</span> <span class="num">2</span>
+                              <span class="kw">UNTIL</span> WS-I &gt; <span class="num">100</span>.   <span class="com">*&gt; even numbers</span>
+
+      <span class="com">*&gt; --- Counting down ---</span>
+       <span class="kw">PERFORM</span> 1000-X <span class="kw">VARYING</span> WS-I <span class="kw">FROM</span> <span class="num">10</span> <span class="kw">BY</span> -<span class="num">1</span>
+                              <span class="kw">UNTIL</span> WS-I &lt; <span class="num">1</span>.
+
+      <span class="com">*&gt; --- Inline form ---</span>
+       <span class="kw">PERFORM VARYING</span> WS-I <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span>
+                       <span class="kw">UNTIL</span> WS-I &gt; <span class="num">10</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Iteration: "</span> WS-I
+       <span class="kw">END-PERFORM</span>.</pre>
+  </div>
+
+  <div class="callout">
+    <strong>Off-by-one warning:</strong> <code class="inline">UNTIL WS-I &gt; 10</code> stops AFTER WS-I exceeds 10 — so the body runs with WS-I = 1, 2, ..., 10, and exits when WS-I becomes 11. Many devs accidentally write <code class="inline">UNTIL WS-I = 10</code> which exits when WS-I REACHES 10, giving only 9 iterations. Use <code class="inline">&gt;</code> not <code class="inline">=</code> for inclusive end.
+  </div>
+</section>
+
+<!-- ============= 7. PERFORM VARYING ... AFTER ============= -->
+<section class="reveal" id="nested">
+  <span class="section-tag">// 7. NESTED LOOPS WITH AFTER</span>
+  <h2>PERFORM VARYING <span class="highlight">AFTER</span> — Nested Loops</h2>
+
+  <p>The senior-level magic. Define multiple counters in <strong>one PERFORM</strong> statement using <code class="inline">AFTER</code> clauses. Each AFTER counter cycles fully for every increment of the prior counter — exactly like nested for-loops.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">VARYING ... AFTER (single statement, nested behavior)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="kw">PERFORM</span> 1000-PROCESS
+           <span class="kw">VARYING</span> WS-ROW <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span> <span class="kw">UNTIL</span> WS-ROW &gt; <span class="num">3</span>
+           <span class="kw">AFTER</span>   WS-COL <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span> <span class="kw">UNTIL</span> WS-COL &gt; <span class="num">4</span>.
+
+      <span class="com">*&gt; Equivalent to nested for loops:</span>
+      <span class="com">*&gt;   for(row=1; row&lt;=3; row++)</span>
+      <span class="com">*&gt;     for(col=1; col&lt;=4; col++)</span>
+      <span class="com">*&gt;       process(row, col);</span>
+      <span class="com">*&gt;</span>
+      <span class="com">*&gt; Iterations: (1,1)(1,2)(1,3)(1,4)(2,1)(2,2)(2,3)(2,4)(3,1)...</span>
+      <span class="com">*&gt; Total: 3 × 4 = 12 iterations</span></pre>
+  </div>
+
+  <p>You can chain up to 6 levels of AFTER (per the standard) — though more than 2-3 is unusual. Triple-nested:</p>
+
+  <div class="code-block">
+<pre>       <span class="kw">PERFORM</span> 1000-CUBE
+           <span class="kw">VARYING</span> WS-X <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span> <span class="kw">UNTIL</span> WS-X &gt; <span class="num">3</span>
+           <span class="kw">AFTER</span>   WS-Y <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span> <span class="kw">UNTIL</span> WS-Y &gt; <span class="num">3</span>
+           <span class="kw">AFTER</span>   WS-Z <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span> <span class="kw">UNTIL</span> WS-Z &gt; <span class="num">3</span>.
+      <span class="com">*&gt; Visits all (x,y,z) where x,y,z ∈ {1,2,3}: 27 total iterations</span></pre>
+  </div>
+
+  <div class="callout info">
+    <strong>Senior interview gold:</strong> "How would you process every cell of a 2D table in COBOL?" → <strong>PERFORM ... VARYING row ... AFTER col ...</strong>. One statement, no separate inner-loop paragraph. Cleaner than nesting two PERFORMs.
+  </div>
+</section>
+
+<!-- ============= 8. INLINE PERFORM ============= -->
+<section class="reveal" id="inline">
+  <span class="section-tag">// 8. INLINE PERFORM</span>
+  <h2><span class="highlight">Inline</span> PERFORM</h2>
+
+  <p>The body lives inline between PERFORM and END-PERFORM, not in a separate paragraph. Modern style for short loops where pulling the body out into its own paragraph would actually <em>reduce</em> readability.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Inline PERFORM forms</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- Inline TIMES ---</span>
+       <span class="kw">PERFORM</span> <span class="num">3</span> <span class="kw">TIMES</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Hello"</span>
+       <span class="kw">END-PERFORM</span>.
+
+      <span class="com">*&gt; --- Inline UNTIL ---</span>
+       <span class="kw">PERFORM UNTIL</span> WS-DONE = <span class="str">"Y"</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Working..."</span>
+           <span class="kw">PERFORM</span> 1000-CHECK-STATUS
+       <span class="kw">END-PERFORM</span>.
+
+      <span class="com">*&gt; --- Inline VARYING ---</span>
+       <span class="kw">PERFORM VARYING</span> WS-I <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span> <span class="kw">UNTIL</span> WS-I &gt; <span class="num">5</span>
+           <span class="kw">DISPLAY</span> <span class="str">"Pass "</span> WS-I
+       <span class="kw">END-PERFORM</span>.
+
+      <span class="com">*&gt; --- Inline VARYING AFTER (multi-counter) ---</span>
+       <span class="kw">PERFORM VARYING</span> WS-R <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span> <span class="kw">UNTIL</span> WS-R &gt; <span class="num">3</span>
+                <span class="kw">AFTER</span>   WS-C <span class="kw">FROM</span> <span class="num">1</span> <span class="kw">BY</span> <span class="num">1</span> <span class="kw">UNTIL</span> WS-C &gt; <span class="num">3</span>
+           <span class="kw">DISPLAY</span> <span class="str">"("</span> WS-R <span class="str">","</span> WS-C <span class="str">")"</span>
+       <span class="kw">END-PERFORM</span>.</pre>
+  </div>
+
+  <h3>🆚 Inline vs Out-of-line PERFORM</h3>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Use inline when</h4>
+      <ul style="margin: 0; padding-left: 1.2rem; font-size: 0.92rem;">
+        <li>Body is &lt; 10 lines</li>
+        <li>Body is single-purpose</li>
+        <li>Body isn't reused elsewhere</li>
+        <li>Loop logic is right where you read it</li>
+      </ul>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Use out-of-line (paragraph) when</h4>
+      <ul style="margin: 0; padding-left: 1.2rem; font-size: 0.92rem;">
+        <li>Body is &gt; 10-15 lines</li>
+        <li>Body called from multiple places</li>
+        <li>You want a meaningful paragraph name</li>
+        <li>Body itself contains loops or complex flow</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Style note:</strong> Old-school COBOL was almost entirely paragraph-based — every loop body had its own paragraph. Modern code freely mixes inline and paragraph PERFORMs based on what makes the program readable. Senior code review emphasizes this judgment.
+  </div>
+</section>
+
+<!-- ============= 9. TERMINATION VERBS ============= -->
+<section class="reveal" id="termination">
+  <span class="section-tag">// 9. PROGRAM TERMINATION</span>
+  <h2>GOBACK vs STOP RUN vs <span class="highlight">EXIT PROGRAM</span></h2>
+
+  <p>Three different ways to "end" execution. They have <strong>distinct semantics</strong> — and confusing them is a classic interview failure.</p>
+
+  <div class="tbl-wrap">
+    <table class="tbl term-table">
+      <thead>
+        <tr><th>Verb</th><th>Behavior</th><th>When to use</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>GOBACK</strong></td>
+          <td>Returns control to whoever called this program. If main → returns to OS. If subprogram → returns to caller.</td>
+          <td><strong>The modern default.</strong> Use everywhere. Works correctly in main programs, subprograms, and called programs.</td>
+        </tr>
+        <tr>
+          <td><strong>STOP RUN</strong></td>
+          <td>Terminates the entire run unit, including all called subprograms. Returns to OS regardless of where called from.</td>
+          <td>Only in main programs where you genuinely want to terminate everything. <strong>Dangerous in subprograms</strong> — kills the whole job.</td>
+        </tr>
+        <tr>
+          <td><strong>EXIT PROGRAM</strong></td>
+          <td>Returns from a subprogram to its caller. Has no effect in a main program (becomes a no-op).</td>
+          <td>Old-school subprogram return. <strong>Replaced by GOBACK</strong> in modern code, since GOBACK works in both main and subprogram.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">When each verb behaves differently</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- In a main program: all three return to OS ---</span>
+       <span class="kw">GOBACK</span>.            <span class="com">*&gt; ✓ returns to OS</span>
+       <span class="kw">STOP RUN</span>.          <span class="com">*&gt; ✓ returns to OS</span>
+       <span class="kw">EXIT PROGRAM</span>.      <span class="com">*&gt; ⚠ no-op (treated as fall-through)</span>
+
+      <span class="com">*&gt; --- In a subprogram (called from another program) ---</span>
+       <span class="kw">GOBACK</span>.            <span class="com">*&gt; ✓ returns to caller</span>
+       <span class="kw">STOP RUN</span>.          <span class="com">*&gt; 💥 KILLS THE WHOLE JOB - dangerous!</span>
+       <span class="kw">EXIT PROGRAM</span>.      <span class="com">*&gt; ✓ returns to caller</span></pre>
+  </div>
+
+  <div class="callout warn">
+    <strong>Senior rule of thumb:</strong> Use <code class="inline">GOBACK</code> in 99% of code. It does the right thing in any context — main program returns to OS, subprogram returns to caller. Reserve <code class="inline">STOP RUN</code> for the rare case in a main program where you want to be explicit. <strong>Avoid STOP RUN in any code that might be called as a subprogram.</strong>
+  </div>
+
+  <h3>🚪 EXIT (the bare statement)</h3>
+
+  <p>Plain <code class="inline">EXIT</code> (without PROGRAM) is just a no-op statement, used as a stable target for PERFORM THRU:</p>
+
+  <div class="code-block">
+<pre>       1000-PROCESS-START.
+           <span class="kw">DISPLAY</span> <span class="str">"step 1"</span>.
+       1000-PROCESS-EXIT.
+           <span class="kw">EXIT</span>.            <span class="com">*&gt; just a marker, does nothing</span>
+
+       <span class="com">*&gt; Then call as: PERFORM 1000-PROCESS-START THRU 1000-PROCESS-EXIT.</span></pre>
+  </div>
+</section>
+
+<!-- ============= 10. GO TO ============= -->
+<section class="reveal" id="goto">
+  <span class="section-tag">// 10. THE GO TO STORY</span>
+  <h2>The <span class="highlight">GO TO</span> Discussion</h2>
+
+  <p>COBOL has GO TO. It works exactly like you'd expect — unconditional jump to a paragraph or section. Old COBOL code (pre-1985 style) used it heavily. Modern code rejects it.</p>
+
+  <div class="goto-warning">
+    <strong>The case against GO TO:</strong> Unstructured jumps create "spaghetti code" — control flow you can't follow without tracing every branch. Hard to read, harder to maintain, impossible to refactor safely. The <em>structured programming</em> revolution (1970s-80s) showed any program can be written using only sequence, selection (IF/EVALUATE), and iteration (PERFORM) — no GOTO needed. Most senior shops <strong>ban</strong> GO TO in new code via coding standards.
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">GO TO syntax (mostly for reading legacy code)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- Unconditional GO TO ---</span>
+       <span class="kw">GO TO</span> 9999-CLEANUP.
+
+      <span class="com">*&gt; --- GO TO ... DEPENDING ON (computed goto) ---</span>
+       <span class="kw">GO TO</span> 1000-A 2000-B 3000-C
+            <span class="kw">DEPENDING ON</span> WS-CHOICE.
+       <span class="com">*&gt;     If WS-CHOICE = 1 → goto 1000-A</span>
+       <span class="com">*&gt;     If WS-CHOICE = 2 → goto 2000-B</span>
+       <span class="com">*&gt;     If WS-CHOICE = 3 → goto 3000-C</span>
+       <span class="com">*&gt;     Otherwise        → fall through</span></pre>
+  </div>
+
+  <h3>📜 The Lone Acceptable GO TO Use</h3>
+
+  <p>Most coding standards permit <strong>one</strong> GO TO use: jumping to a paragraph's exit label within a PERFORM THRU range, to short-circuit out:</p>
+
+  <div class="code-block">
+<pre>       1000-VALIDATE.
+           <span class="kw">IF</span> WS-INPUT &lt; <span class="num">0</span>
+               <span class="kw">DISPLAY</span> <span class="str">"Bad input"</span>
+               <span class="kw">GO TO</span> 1000-EXIT     <span class="com">*&gt; early return out of paragraph</span>
+           <span class="kw">END-IF</span>
+           <span class="kw">PERFORM</span> 1500-CALCULATE.
+       1000-EXIT.
+           <span class="kw">EXIT</span>.</pre>
+  </div>
+
+  <div class="callout">
+    <strong>The senior view:</strong> Even the "early return" use case is better expressed with structured IF/ELSE or EVALUATE. GO TO is a code smell. If you find yourself reaching for it, restructure. The exception: when reading legacy code from the 1970s where every paragraph branches with GOTOs, you'll just have to follow it. Don't add new GOTOs to such code without first refactoring it structurally.
+  </div>
+</section>
+
+<!-- ============= 11. PROGRAMS ============= -->
+<section class="reveal" id="programs">
+  <span class="section-tag">// 11. PROGRAMS FOR THIS MODULE</span>
+  <h2>Three Programs to <span class="highlight">Lock It In</span></h2>
+
+  <div class="program-list">
+    <div class="prog">
+      <div class="prog-name">📘 M09P01_PERFORMS.cbl</div>
+      <div class="prog-desc">Topic Program 1 — All 5 forms of PERFORM in action: simple, TIMES, UNTIL (TEST BEFORE and TEST AFTER), VARYING, and inline. Plus PERFORM THRU and the difference between out-of-line and inline styles.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">📗 M09P02_NESTED.cbl</div>
+      <div class="prog-desc">Topic Program 2 — VARYING with AFTER for nested loops. Builds a multiplication table, traverses a 2D coordinate grid, and a 3-level cube of values. Demonstrates the order of iteration.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">🏆 M09C01_BATCH.cbl</div>
+      <div class="prog-desc">Cumulative — A batch transaction processor combining M1-M9. Uses the classic prime-read-then-loop pattern to process a list of transactions, classifies each via EVALUATE TRUE, accumulates totals, and prints a summary report. Real mainframe batch program structure.</div>
+    </div>
+  </div>
+
+  <h3>🖥️ Verified Output</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M09P02_NESTED OUTPUT (excerpt - multiplication table)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>--- 1. Multiplication Table (1-5 x 1-5) ---
+        c=1   c=2   c=3   c=4   c=5
+      -----------------------------
+  r=01    1     2     3     4     5
+  r=02    2     4     6     8    10
+  r=03    3     6     9    12    15
+  r=04    4     8    12    16    20
+  r=05    5    10    15    20    25
+
+--- 2. VARYING ... AFTER (single statement) ---
+  iter 0001: (row=01, col=01)
+  iter 0002: (row=01, col=02)
+  iter 0003: (row=01, col=03)
+  iter 0004: (row=01, col=04)
+  iter 0005: (row=02, col=01)
+  ...
+  iter 0012: (row=03, col=04)
+Total iterations: 0012  (3 rows x 4 cols = 12)
+
+--- 3. Triple-nested AFTER (3D cube) ---
+  (01,01,01)  iter=0001
+  (01,01,02)  iter=0002
+  (01,02,01)  iter=0003
+  (01,02,02)  iter=0004
+  (02,01,01)  iter=0005
+  (02,01,02)  iter=0006
+  (02,02,01)  iter=0007
+  (02,02,02)  iter=0008
+Total: 0008  (2 x 2 x 2 = 8 cube vertices)</pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M09C01_BATCH OUTPUT (verified)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>**********************************************************************
+======================================================================
+       BATCH TRANSACTION PROCESSOR - M09 CUMULATIVE
+       Run Date: 2026/05/09
+======================================================================
+ 
+  TXN ID    Type        Amount     Category
+----------------------------------------------------------------------
+  TXN00001  D      $1,500.00   DEBIT
+  TXN00002  C        $250.00   CREDIT
+  TXN00003  D         $50.00   DEBIT
+  TXN00004  F         $25.00   FEE
+  TXN00005  C      $4,500.00   CREDIT
+  TXN00006  D        $800.00   DEBIT
+  TXN00007  F         $35.00   FEE
+  TXN00008  C      $1,200.00   CREDIT
+----------------------------------------------------------------------
+ 
+  TRANSACTION SUMMARY
+----------------------------------------------------------------------
+  Debits  :    3 transactions,     $2,350.00
+  Credits :    3 transactions,     $5,950.00
+  Fees    :    2 transactions,        $60.00
+----------------------------------------------------------------------
+  NET POSITION:     $3,540.00   (credits - debits - fees)
+ 
+  Total transactions:       8
+  Large transactions(&gt;1000):    3
+======================================================================</pre>
+  </div>
+
+  <p style="font-size:0.9rem; opacity:0.8; margin-top:1rem">↑ The cumulative demonstrates the <strong>classic batch program pattern</strong>: prime read → PERFORM UNTIL EOF → process current record → read next. The processing paragraph itself uses EVALUATE TRUE for transaction classification, COMP-3 for accumulation, and COMP for counters. Real-world mainframe batch jobs follow exactly this structure.</p>
+</section>
+
+<!-- ============= 12. INTERVIEW QUESTIONS ============= -->
+<section class="reveal" id="interview">
+  <span class="section-tag">// 12. INTERVIEW DRILL</span>
+  <h2>Module 9 <span class="highlight">Interview Questions</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q1. The 5 PERFORM forms?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> (1) Simple PERFORM (function call), (2) PERFORM TIMES (count loop), (3) PERFORM UNTIL (while loop), (4) PERFORM VARYING (for loop, with AFTER for nested), (5) Inline PERFORM (body inline with END-PERFORM).</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q2. TEST BEFORE vs TEST AFTER?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> TEST BEFORE (default) checks the condition first — body might never run. TEST AFTER runs the body once before checking — like do-while in C.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q3. Why use AFTER in PERFORM VARYING?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Express nested loops in one statement. The AFTER counter cycles fully for every increment of the prior counter. Cleaner than nesting two separate PERFORM VARYING statements.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>Q4. GOBACK vs STOP RUN — when each?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> GOBACK = return to caller (or OS if main). STOP RUN = terminate entire run unit including all callers (dangerous in subprograms). Use GOBACK by default; STOP RUN only in main program when you explicitly want to kill everything.</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>Q5. EXIT PROGRAM in a main program?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> No-op. EXIT PROGRAM only has effect in subprograms. In a main program it's treated as fall-through. Use GOBACK instead — works correctly in both contexts.</p>
+    </div>
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>Q6. What's the prime-read pattern?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> READ once before the PERFORM UNTIL loop, then READ at the end of each iteration. Necessary because TEST BEFORE checks the EOF flag before any read. Without the prime read, the flag wouldn't be set initially.</p>
+    </div>
+    <div class="card" style="--accent: #ff66b3;">
+      <h4>Q7. PERFORM THRU — pros and cons?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Pro: groups consecutive paragraphs into one logical unit. Con: anyone adding a paragraph in the range silently joins the THRU. Many shops avoid it; convention is to use XXXX-EXIT paragraphs as stable THRU targets.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q8. Off-by-one trap in VARYING?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> <code class="inline">UNTIL WS-I &gt; 10</code> runs body for I=1..10. <code class="inline">UNTIL WS-I = 10</code> runs body for I=1..9 (exits when I reaches 10). Use &gt; for inclusive end, = for exclusive.</p>
+    </div>
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q9. When is GO TO acceptable?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Most shops never. The "exception" is jumping to a paragraph's EXIT label for early return — but even that's better expressed with structured IF/EVALUATE. New code shouldn't use GO TO. Read it in legacy code; don't write it.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q10. Inline PERFORM — when use it?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> When the loop body is short (under ~10 lines), single-purpose, and not reused. Keeps logic in context. For longer or reusable bodies, use a paragraph. Modern style mixes both based on readability.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 13. SUMMARY ============= -->
+<section class="reveal" id="summary">
+  <span class="section-tag">// 13. MODULE SUMMARY</span>
+  <h2>What You <span class="highlight">Locked In</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>🔁 Five PERFORM Forms</h4>
+      <p>Simple (call), TIMES (count), UNTIL (while), VARYING (for), Inline (body inline). One verb covers function calls and three loop types.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>🪺 VARYING + AFTER</h4>
+      <p>Nested loops in one statement. Up to 6 levels. Cleaner than nesting two PERFORMs. Senior signature pattern for table traversal.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>📤 Termination</h4>
+      <p>GOBACK: default, works everywhere. STOP RUN: only in main, kills run unit. EXIT PROGRAM: subprogram return (legacy). Plain EXIT: no-op marker for THRU.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>🚫 No GO TO</h4>
+      <p>Modern shops ban it. Use IF/ELSE/EVALUATE for selection, PERFORM forms for iteration. Structured programming since 1985.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Coming up — Module 10:</strong> Arrays & Tables. The OCCURS clause for declaring tables, OCCURS DEPENDING ON (variable-length tables), subscripts vs INDEXES (and why INDEX is faster), SEARCH (linear), SEARCH ALL (binary search — requires sorted data), SET for index manipulation, multi-dimensional tables. The legendary "subscript out of range" debugging story.
+  </div>
+</section>
+
+<div style="max-width:1100px; margin:0 auto; padding: 0 2rem;">
+  <div class="module-nav">
+    <a href="module-08-arith.html">
+      <span class="nav-label">← Previous</span>
+      <span class="nav-title">Module 08: Arithmetic & IF</span>
+    </a>
+    <a href="module-10-tables.html" class="next">
+      <span class="nav-label">Next →</span>
+      <span class="nav-title">Module 10: Arrays & Tables</span>
+    </a>
+  </div>
+</div>
+
+<footer>
+  <p>🔁 Module 09 complete · Mainframe Mastery · Senior Track</p>
+</footer>
+
+<script src="../js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,507 @@
+{
+  "module": 12,
+  "slug": "module-12-checkpoints.html",
+  "title": "Checkpoints, Restart & Rerun Safety",
+  "hero_title": [
+    "Checkpoints, Restart",
+    "& Rerun Safety"
+  ],
+  "subtitle": "Resume the held banking input from its last durable source line and reconcile a repeated run.",
+  "objectives": [
+    "Record journal effects and application progress in one unit of work.",
+    "Use stable batch and source identities to decide whether to resume or replay.",
+    "Verify a full rollback from its surviving state before restarting the missing unit.",
+    "Use a unique receipt key and a guarded replay to protect a single-worker batch.",
+    "Reconcile account-level proposals and original outcomes after a repeated submission."
+  ],
+  "preparation": [
+    "Use the original held fixture with three accounts, twelve transaction occurrences, four accepted outcomes and eight rejects.",
+    "Use an approved training schema with read-only access to BANK_ACCOUNT, BANK_TXN and BANK_OUTCOME and newly provisioned M12 targets.",
+    "Select manual commit and one training worker. Use a client that exposes statement diagnostics and affected rows."
+  ],
+  "sections": [
+    {
+      "id": "recovery-contract",
+      "title": "Define what recovery must prove",
+      "source_ids": [
+        "work",
+        "commit"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A Db2 batch can do part of its work before a client, program or system interruption. The recovery question is which work became durable and which input can be handled next. A return code, last log line and last row displayed are useful evidence at different layers. For the training stream, the durable record consists of application progress and the corresponding receipt or journal entries in Db2. An operator should be able to identify both with a consistent read."
+        },
+        {
+          "type": "p",
+          "text": "Use the original held input from the COBOL banking and JCL capstones. The master has three opening-balance rows. There are twelve physical transaction records, and the reference outcome for each is indexed by source line. All labs read those fixtures and carry out writes solely on private M12 training tables. The journal represents exercise evidence and the closing balances in Lab 3 are calculated proposals. The held run still has eight business rejects."
+        },
+        {
+          "type": "p",
+          "text": "Choose the scenario by the uncertainty you want to resolve. Lab 1 commits one accepted transfer entry together with its progress row. Lab 2 interrupts the next work unit at the exact point where both changes exist but remain uncommitted, then records the state after rollback. Lab 3 finishes the entire accepted and rejected input, repeats the guarded writes, and sums each accepted effect once. Each resulting table captures a separate proof of the intended behavior."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Lab",
+            "Recovery claim",
+            "Evidence after commit"
+          ],
+          "rows": [
+            [
+              "DB12L01",
+              "First unit reached a single commit boundary",
+              "Transfer journal at source 1 and marker 1"
+            ],
+            [
+              "DB12L02",
+              "Interrupted second unit was backed out and retried",
+              "Probe 1/0, then source 2 with marker 2"
+            ],
+            [
+              "DB12L03",
+              "Repeated work did not change the completed book of receipts",
+              "12 receipts, 4 accepted, 8 rejected and the three proposed balances"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "identity",
+      "title": "Bind the batch identity to the original input",
+      "source_ids": [
+        "keys"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A restart key refers to an immutable version of the input and one occurrence within it. The examples use HELD001 for the original twelve held transactions and SOURCE_LINE for their original arrival positions. The chapter treats the identifier as an agreed training value. A production run registry can associate a batch ID with a retained dataset generation or other versioned source, the accepted processing configuration and the outcome snapshot that was verified for that run."
+        },
+        {
+          "type": "p",
+          "text": "The original source proves why this key has two parts. Lines 8 and 9 both contain business transaction ID 00000008. Those are still distinct arrivals and both have registered rejected outcomes. Line 12 contains a malformed amount, with a raw field ending in X and a parsed NULL. Keeping the physical position and original text makes those inputs verifiable even when the business identifier or parsed value is unsuitable as an occurrence key."
+        },
+        {
+          "type": "p",
+          "text": "Reuse HELD001 only for the exact held file and reference evidence. The clean four-row fixture has a distinct identity, even though its accepted proposal equals the held result. A reorder, replacement, correction or different classification snapshot changes the input contract. For a conflicting repeat, stop and compare the original retained batch with the new file. Do not silently turn a changed input at the same line into a successfully handled duplicate."
+        }
+      ]
+    },
+    {
+      "id": "unit-boundary",
+      "title": "Commit progress with the effects it describes",
+      "source_ids": [
+        "work",
+        "commit",
+        "rollback"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Db2 begins and ends units of work according to the application environment. In these single-session SQL labs, the statements following a successful boundary belong to the next unit. Set the training client to manual commit so the journal insert and marker update can share one transaction. The setup commit creates a known starting state. From there, the work writes are pending until the lab reaches its explicit commit."
+        },
+        {
+          "type": "p",
+          "text": "Within one work unit, record the input receipt or journal effect, verify the result and then advance the marker. Check that the marker still references the expected predecessor and that the matching receipt exists. A single commit makes both updates durable. A full rollback restores the previously committed marker and removes any journal entry added in that interrupted unit. This pattern works when all of the effects being promised are in the same recoverable transaction."
+        },
+        {
+          "type": "p",
+          "text": "Separate commits between those two writes open failure windows. A completed journal with an older mark can make the next run attempt it again. A newer mark with a missing effect can cause the restart to skip work that should have happened. Inspect the same recovery unit around each database change, including any tool configuration that commits automatically between statements. Record the commitment outcome as a separate item from each affected-row check."
+        }
+      ]
+    },
+    {
+      "id": "marker-position",
+      "title": "Use the last contiguous handled position",
+      "source_ids": [
+        "keys"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A highest observed source number cannot by itself show complete coverage. If 11 is present while line 10 is missing, a marker of 11 can hide the gap. In Lab 1 the transition is from 0 to 1 and requires a receipt for exactly source line 1. In Lab 3 there are twelve distinct integer source positions, their minimum is 1, and their maximum is 12. Together those checks establish the contiguous range for this fixed fixture."
+        },
+        {
+          "type": "p",
+          "text": "Handled means that the application durably recorded the required business outcome. A rejected source cannot generate a financial effect, but it still needs an accurate receipt so that the source range is accounted for. Lab 3 writes the accepted or rejected disposition from the held reference and uses only accepted records to compute proposals. This distinction lets an operator separate proof that a file was fully handled from proof that it qualifies for publication."
+        },
+        {
+          "type": "p",
+          "text": "The cursor or reader on restart should use a stable order and fetch strictly after the committed end of the handled range. These labs follow arrival positions 1 through 12 from the staged input. The original COBOL audit is in transaction-ID processing order. Those are different traversal policies. This chapter uses the known accepted outcomes from the original program and reconciles their balance effects, while attaching its progress marker to the input-stage order."
+        }
+      ]
+    },
+    {
+      "id": "diagnostics-gates",
+      "title": "Read the statement result before the next action",
+      "source_ids": [
+        "diagnostics",
+        "nodata"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Keep the allowed keys, expected affected count, actual count, SQL diagnostics and commit or rollback result in the run worksheet. In a native application, obtain the appropriate count for the just-executed data-change statement, for example with GET DIAGNOSTICS ROW_COUNT where supported. A count describes the target statement and excludes additional work by triggers or referential actions. The labs have no such auxiliary effects, so the direct affected counts form a clear gate."
+        },
+        {
+          "type": "p",
+          "text": "A marker update guarded by LAST_LINE can qualify zero rows. For the first transition that is a mismatch: it might indicate that a previous worker or prior run already advanced the marker, that the wrong batch was selected, or that the journal receipt was absent. Preserve the statement status and observed counts and roll back the pending unit before investigating. A later commit should follow fresh proof that all intended changes occurred together."
+        },
+        {
+          "type": "p",
+          "text": "Lab 3 explicitly expects zero inserts and zero marker updates during its controlled replay. If the client reports a no-data condition when no row qualified, check its semantics for that statement and record the diagnostic with the affected count. A zero-row result becomes useful only against the current context: same source identity, committed complete receipt set and preflight matching the raw input. SQL errors and conflicting identity evidence stop the run."
+        }
+      ]
+    },
+    {
+      "id": "atomic-lab",
+      "title": "Walk the first atomic transaction",
+      "source_ids": [
+        "commit"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Load the fixed held fixture and use a fresh namespace with the M12_A targets absent. Run the setup statements individually in one connection. The first marker row is HELD001 with position 0 and the transfer journal is empty. The setup commit matters because a failure during the next unit should leave the initialized state intact. The source SELECT uses marker plus one to identify position 1 and checks the accepted transfer disposition."
+        },
+        {
+          "type": "p",
+          "text": "The source row is transaction 00000003 with operation T and amount 200.00. The first write adds the journal row for that exact occurrence. The second write expects marker 0 and a matching row in the journal, including the row just written by the same connection. Predicates with the batch ID and prior progress bound the work. The two write counts for the work unit must each be one before issuing COMMIT."
+        },
+        {
+          "type": "p",
+          "text": "After committing, read the marker and journal together. Their positions should agree at 1, while the original transaction ID and amount establish which source record actually got recorded. In a diagnosis, a shared high-water value and correct row count still need key and payload checks. A journal row for the wrong transfer could satisfy a coarse count but fail this source-level comparison. Retain both the counts and the final ordered row."
+        }
+      ]
+    },
+    {
+      "id": "rollback-probe",
+      "title": "Interrupt line two and inspect what survived",
+      "source_ids": [
+        "rollback",
+        "work"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Lab 2 provisions separate M12_B tables. The first commit records original source line 1 and its corresponding marker. The next attempt inserts line 2, transaction 00000001, a deposit of 100.00, and updates the marker to 2 in the same transaction. Verify one affected row for each provisional statement. At the stated gate execute the full ROLLBACK to model the loss of that unit during failure."
+        },
+        {
+          "type": "p",
+          "text": "Start the recovery attempt by observing persisted state. The probe records marker 1 and counts zero journal rows for source line 2. Its insert happens after the full rollback and before the new journal insert. If line 2 had been committed or the marker had advanced, the probe would capture different evidence, so the guarded re-insert would produce a different count. Read that check before treating an attempted recovery as successful."
+        },
+        {
+          "type": "p",
+          "text": "The replay selects the next source position from the durable marker, checks acceptance and reuses the existing input identity. It commits the new journal entry and marker together, along with the probe collected at the start of this new unit. Compare the final row to 1/0 before retry and 2 as the final marker. The result helps separate a valid current row from a duplicate that had survived the interrupted attempt."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Phase",
+            "Marker",
+            "Line 2 receipts",
+            "Boundary"
+          ],
+          "rows": [
+            [
+              "Already handled",
+              "1",
+              "0",
+              "Committed"
+            ],
+            [
+              "Interruption point",
+              "2",
+              "1",
+              "Pending in the same session"
+            ],
+            [
+              "After rollback",
+              "1",
+              "0",
+              "Last earlier committed state"
+            ],
+            [
+              "After retry",
+              "2",
+              "1",
+              "Committed"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "restart-entry",
+      "title": "Find the application restart point",
+      "source_ids": [
+        "restart",
+        "held",
+        "rollback"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A JES deferred step restart can control the JCL entry point on resubmission. A z/OS system checkpoint facility can use its own checkpoint ID where that facility was used. These labs define an application checkpoint stored in Db2. Its value comes from the application journal, so a JOB RESTART option alone does not choose a source line or establish that previous application changes are safe to repeat."
+        },
+        {
+          "type": "p",
+          "text": "Before a restart, identify the JCL step, Db2 subsystem, program and package versions, expected dataset and batch ID. If the selected step depends on a temporary dataset or previous step that no longer exists in this job, its inputs must be recovered by the site-defined route. Then reconnect and read the application checkpoint from the same private relations used by the failed run. Use that evidence to determine the next query boundary."
+        },
+        {
+          "type": "p",
+          "text": "A held cursor can remain open across a commit under the documented behavior for its environment. A process restart requires a new connection or execution context, fresh cursor state and the durable key stored by the application. Reopen a new ordered query with a predicate beyond that key. A full rollback also closes Db2 cursors. The original fetched position is a session detail and does not supply durable progress on its own."
+        }
+      ]
+    },
+    {
+      "id": "replay-preflight",
+      "title": "Compare content behind a repeated key",
+      "source_ids": [
+        "exists",
+        "keys"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A guarded insert can skip an occurrence that is already present. The key answers whether a row with that identity exists. Verify that the supplied input represents the same work before treating such a match as an ordinary replay. For Lab 3, compare the retained original dataset and recorded outcomes, then inspect raw text and disposition on the persisted keys. With the correct fixture, there are no mismatches in this comparison."
+        },
+        {
+          "type": "p",
+          "text": "Use this read-only comparison as a preflight between the first completed commit and the deliberate replay. A missing original transaction or outcome, a different raw record, or a changed disposition requires investigation. Also check the actual source population, coverage and file identity, since this direction starts from existing journal rows and does not enumerate every extra input row. For restart-safe operations keep the original inputs available for both directions of comparison."
+        },
+        {
+          "type": "p",
+          "text": "If a later delivery deliberately corrects the held batch, give the correction a defined operational identity and review whether the earlier run journal is still applicable. Do not bypass the anti-match filter or change the stored source text just to make the report agree. A harmless retry and a separate corrective batch have different reconciliation requirements even if their business account identifiers happen to match."
+        },
+        {
+          "type": "code",
+          "title": "Preflight before replay · expect no rows with the verified fixture",
+          "text": "SELECT J.SOURCE_LINE, J.RAW_RECORD, T.RAW_RECORD AS INPUT_RAW,\n       J.OUTCOME_CODE, O.STATUS\nFROM M12_C_JOURNAL AS J\nLEFT JOIN BANK_TXN AS T ON T.SOURCE_LINE = J.SOURCE_LINE\nLEFT JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = J.SOURCE_LINE\nWHERE J.BATCH_ID = 'HELD001'\n  AND (T.SOURCE_LINE IS NULL OR O.SOURCE_LINE IS NULL\n       OR J.RAW_RECORD <> T.RAW_RECORD OR J.OUTCOME_CODE <> O.STATUS)\nORDER BY J.SOURCE_LINE;"
+        }
+      ]
+    },
+    {
+      "id": "idempotency",
+      "title": "Use one durable receipt for each occurrence",
+      "source_ids": [
+        "exists",
+        "keys",
+        "duplicate",
+        "work"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A repeat of the same verified held input should reach the same durable journal and proposed balances. The first pass copies twelve records, including the eight held rejects. Its successful mark update is conditional on the completed key range. The replay repeats the same insert and marker update without provisioning fresh tables. The guarded writes reach zero affected rows because every key already exists and the marker has already advanced to 12."
+        },
+        {
+          "type": "p",
+          "text": "The table primary key enforces uniqueness for batch and source position. Separate receipt identities protect the two occurrences of business transaction ID 00000008. The NOT EXISTS filter gives a straightforward no-change path to the single worker. It checks the currently visible journal. A second concurrent worker may race with that observation or encounter waits, timeouts or a uniqueness error. Treat a duplicate diagnostic as a fact to inspect against the actual key and payload."
+        },
+        {
+          "type": "p",
+          "text": "The lesson assumes one owner for each input identity. A production multi-worker design needs a defined claim rule or other coordination, transaction-level invariants and tested handling for conflicts. Work claimed by two processes requires a safe retry strategy and proof that effects cannot appear twice in another table or system. The key can backstop journal uniqueness, while the surrounding transaction or output protocol must protect every effect it represents."
+        }
+      ]
+    },
+    {
+      "id": "reconcile-results",
+      "title": "Reconcile counts and signed money legs",
+      "source_ids": [
+        "exists"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The cumulative result starts with three original opening balances totaling 1500.00. The journal counts 12 inputs, with the four accepted occurrences at lines 1, 2, 3 and 11 and the other eight accounted for as rejects. All accepted deposits add 223.45, the accepted withdrawal subtracts 50.00, and an accepted transfer of 200.00 moves money from account 10001 to account 20002."
+        },
+        {
+          "type": "p",
+          "text": "A transfer produces two signed legs, with a debit from the origin and a credit at the destination. The query uses UNION ALL so each intended leg reaches the account grouping, then joins the aggregate back to the original master. The three proposed balances are 900.00, 650.00 and 123.45. Their total is 1673.45. The portfolio change is 173.45, as the transfer is internal and cancels across the portfolio."
+        },
+        {
+          "type": "p",
+          "text": "Compare the outcome counts, source identities, net total and each account proposal. A total may look correct while money is attributed to the wrong account. An unchanged proposal after retry is meaningful when the receipt key remains unique and the debit and credit are still paired. The same accepted rows produce the same proposal in the JCL clean path. The held path retains all eight rejected records and its hold disposition."
+        }
+      ]
+    },
+    {
+      "id": "external-effects",
+      "title": "Account for side effects outside the Db2 unit",
+      "source_ids": [
+        "work",
+        "commit"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The private checkpoint and journal change together because they belong to one Db2 unit of work. A spool record, ordinary file copy or external API call has its own lifecycle. A failure can occur after an external effect and before the database records that it happened, or after the database commit and before an external report is written. Identify which resources share an actual coordinated unit before promising recovery behavior across them."
+        },
+        {
+          "type": "p",
+          "text": "A course exercise can journal the work and regenerate an ordered proposal from committed data, using its stable identity for publication. In a production flow the publishing process also needs a reliable plan for retries, receipts and reconciling what the receiver accepted. If a file is simply appended anew on every retry, its duplicate records are possible even if the Db2 journal has no duplicate keys. Compare external publication evidence to the durable journal."
+        },
+        {
+          "type": "p",
+          "text": "The JCL banking capstone produces auditable spool records and distinct clean and held dispositions. Its outputs are useful comparison evidence. For these labs record the exact subsystem and batch identifier along with the SQL and result file. Decide which application data is authoritative for charting progress and which external output is a derived report. This keeps the checkpoint meaningful when other job steps are resubmitted."
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-commit",
+      "title": "Resolve a lost commit response before retrying",
+      "source_ids": [
+        "work",
+        "commit",
+        "rollback"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A client can lose its connection or receive an ambiguous response around a commit. Its last visible message may reflect a request rather than the durable outcome. Reconnect to the approved target and confirm the intended subsystem, schema and batch identity. Use a committed read of both the marker and the exact journal keys. The two positions together show whether the prior unit is visible, still pending resolution or inconsistent with the application contract."
+        },
+        {
+          "type": "p",
+          "text": "For the line-2 rehearsal, a committed marker of 2 with the correct line-2 journal entry indicates the prior unit reached its intended durable state. A marker of 1 and no line-2 journal row allow a fresh attempt after confirming the source. A marker at 2 with no line-2 effect, or an unexpected payload at line 2, requires investigation before the restart proceeds. Preserve the observed evidence and follow the operational path for unresolved resource state."
+        },
+        {
+          "type": "p",
+          "text": "Save the previous run identifier, submission version, timing of the commit request and last diagnostics. On the new connection record the observed marker, exact source identity and complete evidence rows. That separates failed communication from actual backout. The workbook positions these observations alongside the normal rollback and rerun checks so the learner can decide the next permitted action without relying on a guessed client outcome."
+        }
+      ]
+    },
+    {
+      "id": "evidence-matrix",
+      "title": "Exercise the recovery gates and keep a run record",
+      "source_ids": [
+        "diagnostics",
+        "rollback"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Treat the private training scripts as a sequence of individual statements, with manual checkpoints after the affected-count checks. Record a separate run worksheet for each scenario. Start with the ordinary path before exercising failure variants. For Lab 2 the deliberate full rollback is a controlled interruption; follow the next observation query path only after verifying the client has successfully ended the pending unit."
+        },
+        {
+          "type": "p",
+          "text": "Choose short, observable failure points. Try imagining a failure before the journal statement, after the journal but before the marker update, and after both writes but before commit. All three points should leave the earlier durable state after a successful full rollback. Then reason through a lost response after a successful commit and verify which state provides permission to move the work cursor forward. Keep fault selection and actual database evidence in the same worksheet."
+        },
+        {
+          "type": "p",
+          "text": "Reconcile the final state with an ordered source comparison, the durable marker and application totals. Use labels that identify whether a number is an observed prior marker, an affected count, a committed receipt count or a proposed balance. For the published examples, the local reference verifies SQL flow and final result rows. On Db2 for z/OS, retain the actual diagnostics and confirm the transaction boundaries and expected results on the training subsystem."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Failure point",
+            "What to check before restart"
+          ],
+          "rows": [
+            [
+              "During pending line 2 unit",
+              "Last earlier marker is 1 and line 2 has no durable receipt after rollback."
+            ],
+            [
+              "After confirmed line 2 commit",
+              "Marker 2 and exact receipt are durable. Start reading beyond 2."
+            ],
+            [
+              "During repeated held submission",
+              "Input identity matches, 12 receipts already cover the full input, both write counts are zero."
+            ],
+            [
+              "Changed payload for an existing key",
+              "Stop and compare original input version, raw text and outcome."
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "run_steps": [
+    "Establish the private working schema and verify the shared input population and immutable fixture identity.",
+    "Run one statement at a time and record affected-row gates. On unexpected evidence roll back and stop before the next COMMIT.",
+    "Look up the durable checkpoint and specific journal records after the planned boundaries. Obtain a fresh committed read when resolving a lost connection response.",
+    "Before Lab 3's deliberate replay, run the same-key content comparison in the lesson and verify the original input version and complete coverage.",
+    "Compare the exact output file and record the approved Db2 target diagnostics and run identity separately."
+  ],
+  "notes": [
+    "HELD001 labels the original twelve-row held fixture throughout these exercises. Verify the exact input version and outcome snapshot each time.",
+    "The full rollback in Lab 2 is deliberate. In all labs an unexpected diagnostic or affected count requires a stop and a rollback rather than continuing to the next boundary."
+  ],
+  "recap": [
+    "A durable checkpoint describes the highest contiguous input position whose application work has committed.",
+    "The restart probe shows which line-two effects survived the rollback and which work needed to run again.",
+    "A unique receipt key and a same-identity preflight make the single-worker replay observable as zero new effects.",
+    "The original held input is fully reconciled at twelve receipts and all three proposed balances reflect the four unique accepted rows."
+  ],
+  "limitations": [
+    "The worksheet calls for separate host evidence. Local SQLite verification checks the fixture and the script's portable data flow.",
+    "The labs use ordered arrival positions and one worker. Site-specific recovery procedures, distributed units of work and external publication need their own design."
+  ],
+  "sources": [
+    {
+      "id": "work",
+      "title": "IBM Db2 13 for z/OS · Unit of work",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recovery-unit-work",
+      "context": "Defines an application unit of work and its boundaries."
+    },
+    {
+      "id": "commit",
+      "title": "IBM Db2 13 for z/OS · COMMIT statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit",
+      "context": "Describes which pending database changes become durable."
+    },
+    {
+      "id": "rollback",
+      "title": "IBM Db2 13 for z/OS · ROLLBACK statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback",
+      "context": "Distinguishes full rollback from savepoint rollback and describes cursor effects."
+    },
+    {
+      "id": "diagnostics",
+      "title": "IBM Db2 13 for z/OS · GET DIAGNOSTICS",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics",
+      "context": "Documents the affected-row count and scope of previous statement diagnostics."
+    },
+    {
+      "id": "keys",
+      "title": "IBM Db2 13 for z/OS · Db2 keys",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-keys",
+      "context": "Documents unique constraints, primary keys and non-null identifiers."
+    },
+    {
+      "id": "duplicate",
+      "title": "IBM Db2 13 for z/OS · SQLCODE -803",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-803",
+      "context": "Describes duplicate value errors raised by uniqueness enforcement."
+    },
+    {
+      "id": "exists",
+      "title": "IBM Db2 13 for z/OS · EXISTS predicate",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=predicates-exists-predicate",
+      "context": "Defines existence tests and the negated predicate used for the replay filter."
+    },
+    {
+      "id": "held",
+      "title": "IBM Db2 13 for z/OS · Held and non-held cursors",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=cursors-held-non-held",
+      "context": "Explains cursor state across commit."
+    },
+    {
+      "id": "nodata",
+      "title": "IBM Db2 13 for z/OS · SQLCODE +100",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-100",
+      "context": "Documents situations involving no qualifying row or no more data."
+    },
+    {
+      "id": "restart",
+      "title": "IBM z/OS 3.2 · RESTART parameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=parameters-restart-parameter",
+      "context": "Describes deferred JCL step and checkpoint restart."
+    }
+  ],
+  "capstone_connection": "The labs reuse the twelve original held transactions, their COBOL outcomes and the original account master. The replay follows source arrival position for its checkpoint and calculates the same accepted effects seen in the COBOL proposal and JCL held and clean comparisons. The durable receipts make it possible to reconcile both duplicate input occurrences and all three proposed balances after a repeated run."
+}

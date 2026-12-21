@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Db2 Module 13 · Indexes &amp; Access Paths · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · Db2</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All Db2 Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">Db2 Module 13</div>
+  <h1 class="main-title">Indexes &amp;<br>Access Paths</h1>
+  <p class="subtitle">Measure how Db2 finds banking rows, then prove that the same rows still satisfy the application contract.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#logical-contract">Separate the result from the route</a><a href="#predicate-shape">Preserve data types and predicate meaning</a><a href="#capture-context">Capture EXPLAIN in the right context</a><a href="#composite-lab">Run a controlled composite-index comparison</a><a href="#investigate-disagreement">Investigate missing or unexpected evidence</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Training setup</strong>
+    <p>Use the shared banking fixture before running any SQL in the lab. The supplied tables show the expected logical results.</p>
+    <a href="../Practice/bank-fixture/README.md">Banking fixture guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Choose a candidate index from the leading predicates, result order and projected columns.</li><li>Trace match counts, access type, chosen index, join steps and sort evidence in PLAN_TABLE.</li><li>Collect a trustworthy before-and-after EXPLAIN while holding the banking result constant.</li><li>Connect statistics and preparation context to the selected path and scope runtime claims.</li></ul></section>
+<section id="logical-contract"><h2>Separate the result from the route</h2><p>Start with the rows that the bank actually needs. The held input has three opening accounts, twelve transaction occurrences, four accepted outcomes and eight rejected outcomes. The transaction identifier 00000008 occurs on two separate physical records. Any query or tuning experiment that changes those identities has changed its logical contract. For each lab, first run the primary SQL and compare its exact output file, then collect evidence about how the subsystem would obtain those rows.</p><p>An access path describes how Db2 finds and processes candidate rows. It can scan table-space pages, navigate an index, do key screening, join row sources, sort data or combine several of those operations. Db2 chooses among legal paths using a cost model and the information available during preparation or bind. The SQL query defines the intended result, while the chosen path records a set of physical decisions. Learn to describe both for the same statement and subsystem.</p><p>An index associates key values with row locations. A unique index can support enforcement of a key constraint. A candidate performance index can permit duplicate key values and can still provide useful range access, lookup, screening or ordering. In this chapter the candidate indexes are nonunique and belong to private copies of the banking data. The account lookup exercises the existing BANK_ACCOUNT primary key, and reads also preserve the shared amount and outcome fixtures.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Lab</th><th>Stable result</th><th>Access-path observation</th></tr></thead><tbody><tr><td>Account lookup</td><td>One row for account 10001</td><td>Access type and key matching</td></tr><tr><td>Transaction range</td><td>Six occurrences, positions 5 to 10</td><td>Before and after one composite index</td></tr><tr><td>Held reject review</td><td>Eight rejected occurrences</td><td>Join inputs, access order and sorting</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=performance-using-explain-understand-access-path">IBM Db2 13 for z/OS · Using EXPLAIN to understand the access path</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-index">IBM Db2 13 for z/OS · CREATE INDEX statement</a></p></section>
+<section id="choose-the-key"><h2>Design for the actual search shape</h2><p>Write the common search shape before choosing index columns. The account lookup uses one exact value of ACCOUNT_ID. That is a natural unique key because the opening master has one row per account. The transaction review starts with an account and selects a window of physical arrivals. Its search shape calls for account equality followed by a source-line range. The held rejection query selects one status and may then need source order and an efficient join.</p><p>Consider how an ordered index groups values. An index ordered by FROM_ACCOUNT followed by SOURCE_LINE places each account&#x27;s bounded source positions together. Reversing those keys groups first by physical line regardless of account. These two index definitions contain the same columns and support different searches. A report that often begins with one source position can already benefit from the existing unique index on that position, so an account-led index should serve a distinct workload requirement.</p><p>Keep the index key as narrow as the supported search allows. Extra key or included columns can sometimes avoid a data-page lookup, but every additional index occupies space and may need maintenance when data changes. A training table with twelve records gives a useful way to reason about the search. A production review needs observed predicates, result sizes, update frequency and the existing index inventory before deciding that an additional structure earns its cost.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-index">IBM Db2 13 for z/OS · CREATE INDEX statement</a> · <a href="https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_introbook.pdf#page=131">IBM Db2 13 for z/OS · Indexes</a></p></section>
+<section id="matching-columns"><h2>Read matching left to right</h2><p>Matching index predicates bound the part of an ordered index that Db2 needs to examine when it chooses that index. Read from the leading key column. With account equality followed by an inclusive source-line range, the candidate in Lab 2 has two possible matching keys. The range usually ends the ordinary matching sequence. For example, a hypothetical third OPERATION column can still be relevant to screening or coverage, but the range on the second key generally prevents that third key from extending the matching prefix.</p><p>A missing leading key predicate usually ends that prefix immediately for this ordinary two-column candidate. The same SOURCE_LINE BETWEEN predicate can fit an index whose first key is SOURCE_LINE. Db2 can also choose to scan index entries without matching a leading key, or to use specialized alternatives. Use the IBM rules for the observed access type before attributing a plan to an index design. A useful first prediction includes both the key order and the constraint on each leading column.</p><p>In a plan row for applicable index access, MATCHCOLS reports the count Db2 actually uses. A two-column index with one matching key may still have a useful path, and a zero match count on an index access row can describe a nonmatching scan. On a table-space scan the same zero value has a different meaning. Interpret MATCHCOLS together with ACCESSTYPE and ACCESSNAME, and refrain from estimating the match count from the index definition alone.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=dx-matching-index-scan-matchcols0">IBM Db2 13 for z/OS · Matching index scan</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-plan-table">IBM Db2 13 for z/OS · PLAN_TABLE</a></p></section>
+<section id="predicate-shape"><h2>Preserve data types and predicate meaning</h2><p>A simple comparison on an unmodified key is a good starting point for review. Lab 1 compares a five-character ACCOUNT_ID with a five-character literal. Preserve leading zeros when an identifier is defined as character data, even if a particular value appears numeric. Converting a stored identifier to an integer changes the data contract and can alter predicate processing. Validate lengths and data types on both sides of a comparison when reviewing a statement changed by another team.</p><p>Db2 distinguishes predicates that can drive index access, predicates that can screen index entries, other stage 1 filters and later stage 2 filters. Those categories answer when a filter can be applied. They do not imply that every early filter becomes a matching index key. Db2 can also transform some predicates during optimization, so naming these categories is only the start of the analysis. Read the official classification for the exact predicate shape and inspect evidence from the target subsystem.</p><p>Before changing a query, make the possible edge cases explicit. Extending the Lab 2 upper bound to twelve retains the malformed amount record for account 10001. It has an SQL null after parsing, while the row at source line seven has amount 0.00. A rewrite such as COALESCE in a filter can merge distinct business meanings if it is applied carelessly. Compare inclusion of both cases and preserve the required order before treating a rewrite as a tuning candidate.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=efficiently-summary-predicate-processing">IBM Db2 12 for z/OS · Summary of predicate processing</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=selection-stage-1-stage-2-predicates">IBM Db2 12 for z/OS · Stage 1 and stage 2 predicates</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=dx-matching-index-scan-matchcols0">IBM Db2 13 for z/OS · Matching index scan</a></p></section>
+<section id="ordering-and-coverage"><h2>Check ordering, coverage and table access separately</h2><p>Keep ORDER BY in a query that promises sequence. A candidate&#x27;s physical key sequence may supply the order Db2 needs and avoid an explicit sort, but the choice can depend on equality filters, scan direction and later operations such as a join. The composite key in Lab 2 fixes the leading account in the filter, leaving source-line order within that account as a useful property. Look at the actual plan and check the resulting sequence against the output file.</p><p>Coverage is a different question. Lab 2 projects TXN_ID and AMOUNT in addition to FROM_ACCOUNT and SOURCE_LINE. The two-column candidate does not contain both projected payloads. Lab 3 requests REASON from the outcomes and additional values from the transaction table, so that query also needs more data than its status-and-source candidate alone provides. An index-only path is possible when the specific step can derive everything it needs from the chosen index.</p><p>Prefer to separate a proposed widening of an index from a decision about sorting. A narrower index might be useful for filtering and order but still require table access. A wider candidate can improve some reads while making index pages larger and increases work during changes. Verify applicable index definition restrictions before attempting to add coverage. Record INDEXONLY from the plan and state which additional data would require access beyond the original key.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_introbook.pdf#page=245">IBM Db2 13 for z/OS · Physical database and query performance</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-plan-table">IBM Db2 13 for z/OS · PLAN_TABLE</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-index">IBM Db2 13 for z/OS · CREATE INDEX statement</a></p></section>
+<section id="statistics"><h2>Explain how statistics influence the choice</h2><p>Catalog statistics describe the size and distribution of database objects. Db2 can use sizes, key cardinalities, frequencies and related information to estimate qualifying rows and the relative effort of a table-space scan, an index path or a join. Those values can be out of date or can fail to represent the inputs used by a particular job. The optimizer works with estimates at prepare or bind time, so actual rows, CPU and elapsed time remain separate observations.</p><p>Count the held outcomes before interpreting selectivity. Eight of twelve are marked R and four are marked A. That is strong evidence about this fixture and a weak basis for predicting production distributions. The same status on a long-running operational table could match a handful of rows during normal processing and many rows during a failure backlog. A report plan taken against one distribution might lead to a different choice when the qualifying population changes.</p><p>Use the approved RUNSTATS procedure or profile to gather appropriate statistics when an experiment calls for it. Retain the target name, collection options, timing and before-and-after catalog or explain evidence. Leave RUNSTATS out of the simple before-and-after lab run unless you can track it as a separate change. An index addition and a statistics refresh can both alter the optimizer&#x27;s information. Separating them makes each recorded explanation easier to interpret.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statistics-maintaining-db2-database">IBM Db2 13 for z/OS · Maintaining Db2 database statistics</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=profiles-collecting-statistics-by-using-statistics">IBM Db2 13 for z/OS · Collecting statistics by using statistics profiles</a></p></section>
+<section id="capture-context"><h2>Capture EXPLAIN in the right context</h2><p>EXPLAIN PLAN SET QUERYNO captures the optimizer&#x27;s description of a statement at the selected Db2 subsystem. The nested SELECT is the study subject. Its logical rows come from running the primary SELECT separately. Give each plan capture a fresh query number in the personal plan table and retain the timestamp. A query number is a label for retrieving rows. It does not guarantee global uniqueness or establish which environment created them.</p><p>Use a PLAN_TABLE that matches your Db2 release, provisioned or upgraded with an approved process such as the installation sample or the administration routine. Basic EXPLAIN requires a usable plan table for the explaining authorization ID or qualifying role under the applicable rules. Confirm the qualifier and SELECT access for read-back. The placeholder XPLAN in the companions represents that evidence table&#x27;s actual qualifier, which can differ from the banking application schema.</p><p>Record CURRENT SCHEMA and CURRENT SQLID before running the SQL. Under ordinary dynamic run behavior CURRENT SCHEMA supplies the default for unqualified table names. Under bind, define or invoke behavior Db2 documents a CURRENT SQLID exception for EXPLAIN output tables. Trusted contexts and authorized aliases can also affect which object you must inspect. Confirm the actual plan-table destination with your site&#x27;s configuration and use it in place of XPLAN. Keep the application references aligned across the primary file and its companion.</p><div class="code-block"><div class="code-header"><span class="code-title">Check both session identities</span></div><pre>VALUES (CURRENT SCHEMA, CURRENT SQLID);</pre></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-explain">IBM Db2 13 for z/OS · EXPLAIN statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=explain-creating-tables">IBM Db2 13 for z/OS · Creating EXPLAIN tables</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-plan-table">IBM Db2 13 for z/OS · PLAN_TABLE</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-unqualified-object-name-resolution">IBM Db2 13 for z/OS · Unqualified object name resolution</a></p></section>
+<section id="reading-plan-table"><h2>Walk the plan in step order</h2><p>Start with QUERYNO and EXPLAIN_TIME to identify the capture you intended. Then group by QBLOCKNO and read PLANNO and MIXOPSEQ in sequence. A join or complex access can produce several records. A single selected row can tell you about one step while hiding the other table or a separate sort. Keep TNAME and METHOD in the review so the access details are tied to a specific operation and input.</p><p>Look at ACCESSTYPE before reading the following fields. R indicates a table-space scan. Several other values describe index access and specific variations. For an applicable index step, ACCESSNAME identifies the chosen index and MATCHCOLS counts matching key columns. Inspect INDEXONLY when asking whether a step can avoid fetching table data. A blank or zero value may be normal when an index field is inapplicable.</p><p>Check SORTN_ORDERBY and SORTC_ORDERBY for relevant ORDER BY sorting information, alongside related steps and join method. Plan rows do not stand on their own as a performance verdict. A sort can be appropriate for a small result. A lookup through an index can still touch many pages for a broad predicate. Save exact fields as evidence and write a separate interpretation naming the path, the observed inputs and any uncertainty.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Field family</th><th>What it helps establish</th></tr></thead><tbody><tr><td>QUERYNO / EXPLAIN_TIME</td><td>Which capture is under review</td></tr><tr><td>QBLOCKNO / PLANNO / MIXOPSEQ</td><td>Statement structure and step order</td></tr><tr><td>ACCESSTYPE / ACCESSNAME / MATCHCOLS</td><td>Chosen access and match evidence</td></tr><tr><td>INDEXONLY / ORDER BY flags</td><td>Evidence of table access and sorting</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-plan-table">IBM Db2 13 for z/OS · PLAN_TABLE</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=explain-questions-investigating-data-access">IBM Db2 13 for z/OS · Questions for investigating data access</a></p></section>
+<section id="lookup-lab"><h2>Run the account lookup as a control</h2><p>Read the master for ACCOUNT_ID 10001. Compare the holder name and the 1000.00 opening balance with the expected file. The table has a unique primary key, so the requested contract yields one row in this fixture. The original master and its indexes are read as they were provided. There is no index DDL to run for this control, and a surprising lookup result should be corrected before any plan comparison begins.</p><p>Run the optional native script after confirming the target and the personal plan table. The sample uses QUERYNO 13001. Record the access method and name if an index was selected, then read matching and coverage fields in context. A scan fits the fixture without violating the lookup contract. Also retain the query used to obtain the data row so that the known result can be compared with the explained text.</p><p>For diagnosis, change the account literal in a private query copy to another original key. The expected output for 30003 is Ada Lovelace with 0.00, whereas a missing key yields no row. Both are valuable result checks because an empty result and a real zero balance mean different things to the banking program. If collecting a second plan, allocate another query tag instead of mixing these cases.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-explain">IBM Db2 13 for z/OS · EXPLAIN statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=explain-questions-investigating-data-access">IBM Db2 13 for z/OS · Questions for investigating data access</a></p></section>
+<section id="composite-lab"><h2>Run a controlled composite-index comparison</h2><p>Prepare M13_RANGE_TXN once in a fresh private namespace. The setup supplies the physical source key and the original values needed for the report. Confirm that the INSERT copied all twelve transaction occurrences and that the setup commit succeeded. The supplied setup assumes that Db2 can create its implicit table space and enforce the primary key. If your site provisions explicit placement, obtain the enforcing index through the approved setup before loading.</p><p>Run the final SELECT and retain the six records from 5 through 10 inclusive. On the host, capture the baseline for precisely this SELECT, then add M13_RANGE_ACCT_LINE on FROM_ACCOUNT and SOURCE_LINE through the companion. Confirm the new index exists on the intended private target before explaining again. Keep the same statement and hold other intentional state changes until both comparisons are recorded.</p><p>The choice can stay the same. On this small fixture, a scan or the existing source-line index can remain competitive. If the candidate is chosen and MATCHCOLS is two, identify which predicate contributes each chosen key. If a different access method is selected, explain that observation with the actual columns rather than assuming failure of the index definition. Rerun only the final SELECT and verify that its result remains identical.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=dx-matching-index-scan-matchcols0">IBM Db2 13 for z/OS · Matching index scan</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-index">IBM Db2 13 for z/OS · CREATE INDEX statement</a></p></section>
+<section id="support-review-lab"><h2>Reconcile the hold report while comparing plans</h2><p>The last lab copies transaction and outcome tables under separate private names. Physical source position is the join key because it is unique in both copies. An outcome of R classifies a row as rejected from the verified capstone evidence. Joining on TXN_ID would break that relationship for the two rows named 00000008. A tuning change must retain the exact reject classification and both original source positions.</p><p>Run the ordered reject query and compare its eight rows with the expected file. Line seven has a real 0.00. Line twelve has a null parsed amount and a reason indicating nonnumeric data. Every row carries a source position, business identifier, operation, parsed amount and verified reason. The complete output is a more precise guard than counting alone because a missing row and an unwanted extra row can cancel in the count.</p><p>The candidate M13_OUT_STATUS_LINE can help find the outcomes under one status and may deliver source positions in useful order. The underlying transaction copy also has a primary-key access option for probing by position. Check both sides of the join, any sort step and the full row output before forming a recommendation. The baseline proportions favor few strong claims, so pair your interpretation with the actual chosen results and the environment identity.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=explain-questions-investigating-data-access">IBM Db2 13 for z/OS · Questions for investigating data access</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-plan-table">IBM Db2 13 for z/OS · PLAN_TABLE</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statistics-maintaining-db2-database">IBM Db2 13 for z/OS · Maintaining Db2 database statistics</a></p></section>
+<section id="production-comparison"><h2>Make a comparison that can survive review</h2><p>Keep the primary and companion captures useful for someone who cannot observe your session directly. Save the exact SQL, result file, query tags, target qualifiers, DDL or index changes, plan details and data version. If path stability matters for COBOL static SQL, capture the appropriate package evidence from the team&#x27;s bind or rebind process. An interactive dynamic EXPLAIN of similar text is a useful experiment with its own context, and package evidence establishes what the workload actually uses.</p><p>A baseline and a candidate should isolate one change where practical. If an operations window changes statistics, bind options and an index together, write down every change and avoid assigning responsibility to the index alone. A representative test uses realistic parameter patterns, data distributions and a comparable runtime environment. Record actual elapsed time, work volume and resource measures available through the approved monitoring process before making a runtime claim.</p><p>A production decision may retain the current design if it is stable and less costly to maintain. If a candidate appears useful, prepare the deployment and verification evidence for the exact database, application package and traffic window. Also identify what to compare if staging succeeds but production behavior differs. Keep the training index changes separate from these live decisions. They exercise the measurement process while leaving production objects outside the work.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=performance-maintaining-data-organization-statistics">IBM Db2 13 for z/OS · Maintaining data organization and statistics</a> · <a href="https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_trbshootbook.pdf#page=490">IBM Db2 13 for z/OS · Collecting access path diagnostic data</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=services-explain">IBM Db2 13 for z/OS · EXPLAIN bind option</a></p></section>
+<section id="investigate-disagreement"><h2>Investigate missing or unexpected evidence</h2><p>If the expected result differs, inspect the SQL and current schema before looking for an optimizer defect. Count the appropriate source rows, check the precise predicate and order, and compare full keys and amounts. The original banking fixtures, the private copies and the explain evidence each have their own identities. A report can read valid rows from a wrong schema, and a valid plan can belong to a query number reused by another run.</p><p>If EXPLAIN appears to return no new rows, review the statement diagnostics and confirm that the selected personal PLAN_TABLE is the object the host populated. Check version compatibility, authorization and tag alignment in both the EXPLAIN and the read-back. If the expected candidate was not selected, compare catalog definitions and statistics, check the leading predicate and look for a different access choice. A missing candidate name is an observation to explain.</p><p>Keep the failure point visible. A baseline might be valid even if the private index creation fails. Evidence captured after that failure does not represent a successful candidate experiment. End the incomplete activity under the training client&#x27;s transaction controls and use a fresh target or a documented corrected sequence. Retaining the original output and diagnostics makes it easier to decide where to resume the laboratory comparison.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-explain">IBM Db2 13 for z/OS · EXPLAIN statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=explain-creating-tables">IBM Db2 13 for z/OS · Creating EXPLAIN tables</a> · <a href="https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_trbshootbook.pdf#page=490">IBM Db2 13 for z/OS · Collecting access path diagnostic data</a></p></section>
+<section id="handoff"><h2>Prepare the next support decision</h2><p>Finish each observation with four independently checkable items. Identify the logical rows and their count, the exact target and data version, the chosen path fields and the change you tested. A separate note can record what you would measure next. For this module, the control values are one account result, six account-range occurrences and eight rejected occurrences. Each has a complete result file that a reviewer can compare without you present.</p><p>An operator should be able to distinguish an incomplete experiment from a proven regression. A missing plan record asks for capture verification. A different plan with identical business results asks for a runtime comparison if performance matters. Unexpected business rows ask for query and fixture diagnosis first. These branches guide what evidence to request from the developer, DBA or batch support team and avoid unnecessary changes during an incident.</p><p>Carry this discipline into the utilities and production changes modules. Catalog statistics can be refreshed by a utility and an application package can be changed by a release procedure. Each creates a new opportunity to observe or compare plans under controlled conditions. Retain exact steps, approved training boundaries and stable banking results. The goal is an evidence trail that still makes sense when the next person reviews it after the window ends.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=performance-using-explain-understand-access-path">IBM Db2 13 for z/OS · Using EXPLAIN to understand the access path</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=performance-maintaining-data-organization-statistics">IBM Db2 13 for z/OS · Maintaining data organization and statistics</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=profiles-collecting-statistics-by-using-statistics">IBM Db2 13 for z/OS · Collecting statistics by using statistics profiles</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <p>Predict the result, then trace the source and compare each row. The first two labs isolate concepts and the third brings them together.</p>
+  <p>Run the banking query and compare its rows. Use the separate Db2 EXPLAIN script with a private PLAN_TABLE to record the optimizer’s chosen path for that same query.</p>
+  <div class="download-row">
+    <a href="../Practice/module13/README.md">Module practice guide</a>
+    <a download href="../Practice/bank-fixture/setup.sql">Download shared setup SQL</a>
+  </div>
+  <article class="job-section" id="DB13L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Explain an exact account-key lookup</h3>
+  <p class="job-goal">Compare a one-row account lookup against an independently recorded Db2 plan for precisely the same SQL.</p>
+  <h4>Before you run</h4>
+  <ul><li>Run the primary SELECT against the approved banking schema and retain its result.</li><li>Use the approved Db2-version-matched personal PLAN_TABLE owned by or aliased for the SQL authorization ID or qualifying role that explains the statement. Replace XPLAN only with the actual read-back qualifier.</li><li>Reserve an unused query number and update the EXPLAIN and read-back together. Confirm the bank table and PLAN_TABLE identities independently.</li></ul>
+  <h4>SQL and expected result</h4>
+  <div class="download-row"><a download href="../labs/module13/DB13L01_ACCOUNT_KEY.sql">Download DB13L01_ACCOUNT_KEY.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB13L01_ACCOUNT_KEY.sql</span></div>
+  <pre data-source="DB13L01_ACCOUNT_KEY.sql">SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE
+FROM BANK_ACCOUNT
+WHERE ACCOUNT_ID = &#x27;10001&#x27;
+ORDER BY ACCOUNT_ID;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB13L01_ACCOUNT_KEY.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE</td><td>Project the account key, the copy of the holder name and the original decimal balance.</td></tr><tr><td>2</td><td class="source-line">FROM BANK_ACCOUNT</td><td>Read the existing banking fixture without changing an index or a row.</td></tr><tr><td>3</td><td class="source-line">WHERE ACCOUNT_ID = &#x27;10001&#x27;</td><td>Apply equality to the five-character primary key. The literal has the same character type as the key.</td></tr><tr><td>4</td><td class="source-line">ORDER BY ACCOUNT_ID;</td><td>Keep the output column and order contract explicit. The unique key limits this case to one row.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Db2 EXPLAIN and PLAN_TABLE</h4>
+  <div class="download-row"><a download href="../labs/module13/DB13L01_EXPLAIN.sql">Download DB13L01_EXPLAIN.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB13L01_EXPLAIN.sql</span></div>
+  <pre data-source="DB13L01_EXPLAIN.sql">-- Use a current, approved personal PLAN_TABLE.
+-- Replace XPLAN and choose an unused QUERYNO in that table.
+EXPLAIN PLAN SET QUERYNO = 13001
+FOR
+SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE
+FROM BANK_ACCOUNT
+WHERE ACCOUNT_ID = &#x27;10001&#x27;
+ORDER BY ACCOUNT_ID;
+SELECT QUERYNO, QBLOCKNO, PLANNO, MIXOPSEQ, METHOD, TNAME,
+       ACCESSTYPE, ACCESSNAME, MATCHCOLS, INDEXONLY,
+       SORTN_ORDERBY, SORTC_ORDERBY, EXPLAIN_TIME
+FROM XPLAN.PLAN_TABLE
+WHERE QUERYNO = 13001
+ORDER BY QUERYNO, QBLOCKNO, PLANNO, MIXOPSEQ;
+COMMIT;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB13L01_EXPLAIN.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Use a current, approved personal PLAN_TABLE.</td><td>Provision the Db2-version-matched plan table with the site&#x27;s authorized tooling and confirm write access before explaining.</td></tr><tr><td>2</td><td class="source-line">-- Replace XPLAN and choose an unused QUERYNO in that table.</td><td>Reserve an unused tag and update both the EXPLAIN and read-back if the sample tag has already been used.</td></tr><tr><td>3</td><td class="source-line">EXPLAIN PLAN SET QUERYNO = 13001</td><td>Ask Db2 to record the access path for the precise lookup and tag its plan rows.</td></tr><tr><td>4</td><td class="source-line">FOR</td><td>Attach the precise explainable statement from the primary source.</td></tr><tr><td>5</td><td class="source-line">SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE</td><td>Project the account key, the copy of the holder name and the original decimal balance.</td></tr><tr><td>6</td><td class="source-line">FROM BANK_ACCOUNT</td><td>Read the existing banking fixture without changing an index or a row.</td></tr><tr><td>7</td><td class="source-line">WHERE ACCOUNT_ID = &#x27;10001&#x27;</td><td>Apply equality to the five-character primary key. The literal has the same character type as the key.</td></tr><tr><td>8</td><td class="source-line">ORDER BY ACCOUNT_ID;</td><td>Keep the output column and order contract explicit. The unique key limits this case to one row.</td></tr><tr><td>9</td><td class="source-line">SELECT QUERYNO, QBLOCKNO, PLANNO, MIXOPSEQ, METHOD, TNAME,</td><td>Select the query and step identifiers, join method, and affected table.</td></tr><tr><td>10</td><td class="source-line">       ACCESSTYPE, ACCESSNAME, MATCHCOLS, INDEXONLY,</td><td>Show the selected access method, index name, matched key count and index-only indicator.</td></tr><tr><td>11</td><td class="source-line">       SORTN_ORDERBY, SORTC_ORDERBY, EXPLAIN_TIME</td><td>Show the two ORDER BY sort indicators and retain the capture timestamp.</td></tr><tr><td>12</td><td class="source-line">FROM XPLAN.PLAN_TABLE</td><td>Replace XPLAN with the approved qualifier for the personal plan table populated by these statements.</td></tr><tr><td>13</td><td class="source-line">WHERE QUERYNO = 13001</td><td>Limit the observations to the query numbers reserved for this rehearsal in the personal plan table.</td></tr><tr><td>14</td><td class="source-line">ORDER BY QUERYNO, QBLOCKNO, PLANNO, MIXOPSEQ;</td><td>Read each query block in plan-step order, preserving multiple rows for a join or mixed access.</td></tr><tr><td>15</td><td class="source-line">COMMIT;</td><td>End the training unit of work after retaining the plan evidence.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The query returns one row for 10001, Grace Hopper, with opening balance 1000.00. The optional host probe should produce a new set of plan rows tagged with the chosen query number after a successful EXPLAIN.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-account-key.txt</span></div>
+  <pre data-expected="expected-account-key.txt">ACCOUNT_ID|ACCOUNT_NAME|OPENING_BALANCE
+10001|Grace Hopper|1000.00
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module13/expected-account-key.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Verify that the logical result matches the one expected record.</li><li>On the Db2 host, capture QBLOCKNO, PLANNO, ACCESSTYPE, ACCESSNAME, MATCHCOLS and INDEXONLY. A table-space scan or an index path can both satisfy the lookup.</li><li>Explain an index path only when the observed values support it. A successful EXPLAIN records optimizer estimates without timing the actual SELECT.</li></ul>
+</article>
+<article class="job-section" id="DB13L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Compare a leading-key equality and trailing range</h3>
+  <p class="job-goal">Keep six original transactions stable while observing whether a private account-plus-source-line index affects access or ordering.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use a fresh approved training schema and run the primary setup in manual commit mode. Confirm M13_RANGE_TXN and the candidate index name are unused. Confirm the twelve-row insert before committing.</li><li>Run the Db2 companion one statement at a time. Capture and retain the baseline before index creation. Use private candidate placement and two unused EXPLAIN tags.</li><li>If approved location requirements call for explicit table-space placement, confirm the required primary-key enforcing index is available before inserting training rows.</li></ul>
+  <h4>SQL and expected result</h4>
+  <div class="download-row"><a download href="../labs/module13/DB13L02_COMPOSITE_RANGE.sql">Download DB13L02_COMPOSITE_RANGE.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB13L02_COMPOSITE_RANGE.sql</span></div>
+  <pre data-source="DB13L02_COMPOSITE_RANGE.sql">-- Prepare a fresh private training table once.
+CREATE TABLE M13_RANGE_TXN (
+    SOURCE_LINE INTEGER NOT NULL PRIMARY KEY,
+    TXN_ID CHAR(8) NOT NULL,
+    FROM_ACCOUNT CHAR(5) NOT NULL,
+    AMOUNT DECIMAL(9,2)
+);
+INSERT INTO M13_RANGE_TXN (SOURCE_LINE, TXN_ID, FROM_ACCOUNT, AMOUNT)
+SELECT SOURCE_LINE, TXN_ID, FROM_ACCOUNT, AMOUNT
+FROM BANK_TXN;
+COMMIT;
+SELECT SOURCE_LINE, TXN_ID, FROM_ACCOUNT, AMOUNT
+FROM M13_RANGE_TXN
+WHERE FROM_ACCOUNT = &#x27;10001&#x27;
+  AND SOURCE_LINE BETWEEN 5 AND 10
+ORDER BY SOURCE_LINE;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB13L02_COMPOSITE_RANGE.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Prepare a fresh private training table once.</td><td>Use a new private table name so no old index or data contaminates the baseline.</td></tr><tr><td>2</td><td class="source-line">CREATE TABLE M13_RANGE_TXN (</td><td>Create the private range-query table.</td></tr><tr><td>3</td><td class="source-line">    SOURCE_LINE INTEGER NOT NULL PRIMARY KEY,</td><td>Enforce one row per original input position. The primary index provides a baseline candidate.</td></tr><tr><td>4</td><td class="source-line">    TXN_ID CHAR(8) NOT NULL,</td><td>Preserve the original business identifier as eight characters, including leading zeros.</td></tr><tr><td>5</td><td class="source-line">    FROM_ACCOUNT CHAR(5) NOT NULL,</td><td>Use the training account key shape for the leading candidate column.</td></tr><tr><td>6</td><td class="source-line">    AMOUNT DECIMAL(9,2)</td><td>Preserve two-place monetary precision and allow the malformed original amount to remain null.</td></tr><tr><td>7</td><td class="source-line">);</td><td>Finish the private definition. The sample uses the subsystem&#x27;s implicit object-creation path.</td></tr><tr><td>8</td><td class="source-line">INSERT INTO M13_RANGE_TXN (SOURCE_LINE, TXN_ID, FROM_ACCOUNT, AMOUNT)</td><td>List the private target columns explicitly before loading the fixture projection.</td></tr><tr><td>9</td><td class="source-line">SELECT SOURCE_LINE, TXN_ID, FROM_ACCOUNT, AMOUNT</td><td>Copy the same four attributes in positionally matching order.</td></tr><tr><td>10</td><td class="source-line">FROM BANK_TXN;</td><td>Read all twelve raw occurrences, including the two duplicate business IDs.</td></tr><tr><td>11</td><td class="source-line">COMMIT;</td><td>Check the DBMS reports twelve inserted rows and complete setup before collecting either access-path sample.</td></tr><tr><td>12</td><td class="source-line">SELECT SOURCE_LINE, TXN_ID, FROM_ACCOUNT, AMOUNT</td><td>Return each physical occurrence, its raw business ID, source account and parsed amount.</td></tr><tr><td>13</td><td class="source-line">FROM M13_RANGE_TXN</td><td>Read the private copy whose rows come from the original transaction fixture.</td></tr><tr><td>14</td><td class="source-line">WHERE FROM_ACCOUNT = &#x27;10001&#x27;</td><td>Constrain the leading column of the candidate index to a single account.</td></tr><tr><td>15</td><td class="source-line">  AND SOURCE_LINE BETWEEN 5 AND 10</td><td>Apply an inclusive integer range to the second candidate key column.</td></tr><tr><td>16</td><td class="source-line">ORDER BY SOURCE_LINE;</td><td>Request ascending physical positions explicitly. Both occurrences of the repeated ID remain distinct.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Db2 EXPLAIN and PLAN_TABLE</h4>
+  <div class="download-row"><a download href="../labs/module13/DB13L02_EXPLAIN.sql">Download DB13L02_EXPLAIN.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB13L02_EXPLAIN.sql</span></div>
+  <pre data-source="DB13L02_EXPLAIN.sql">-- Run the primary file before collecting this baseline.
+-- Replace XPLAN and reserve both query tags in PLAN_TABLE.
+EXPLAIN PLAN SET QUERYNO = 13021
+FOR
+SELECT SOURCE_LINE, TXN_ID, FROM_ACCOUNT, AMOUNT
+FROM M13_RANGE_TXN
+WHERE FROM_ACCOUNT = &#x27;10001&#x27;
+  AND SOURCE_LINE BETWEEN 5 AND 10
+ORDER BY SOURCE_LINE;
+COMMIT;
+CREATE INDEX M13_RANGE_ACCT_LINE
+    ON M13_RANGE_TXN (FROM_ACCOUNT, SOURCE_LINE);
+COMMIT;
+EXPLAIN PLAN SET QUERYNO = 13022
+FOR
+SELECT SOURCE_LINE, TXN_ID, FROM_ACCOUNT, AMOUNT
+FROM M13_RANGE_TXN
+WHERE FROM_ACCOUNT = &#x27;10001&#x27;
+  AND SOURCE_LINE BETWEEN 5 AND 10
+ORDER BY SOURCE_LINE;
+SELECT QUERYNO, QBLOCKNO, PLANNO, MIXOPSEQ, METHOD, TNAME,
+       ACCESSTYPE, ACCESSNAME, MATCHCOLS, INDEXONLY,
+       SORTN_ORDERBY, SORTC_ORDERBY, EXPLAIN_TIME
+FROM XPLAN.PLAN_TABLE
+WHERE QUERYNO IN (13021, 13022)
+ORDER BY QUERYNO, QBLOCKNO, PLANNO, MIXOPSEQ;
+COMMIT;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB13L02_EXPLAIN.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Run the primary file before collecting this baseline.</td><td>Use the committed private fixture without the candidate index. Keep the same connection identity and SQL settings.</td></tr><tr><td>2</td><td class="source-line">-- Replace XPLAN and reserve both query tags in PLAN_TABLE.</td><td>Select fresh plan-table tags and update the EXPLAIN statements and read-back together if necessary.</td></tr><tr><td>3</td><td class="source-line">EXPLAIN PLAN SET QUERYNO = 13021</td><td>Obtain the baseline access path before creating the candidate.</td></tr><tr><td>4</td><td class="source-line">FOR</td><td>Attach the precise explainable statement from the primary source.</td></tr><tr><td>5</td><td class="source-line">SELECT SOURCE_LINE, TXN_ID, FROM_ACCOUNT, AMOUNT</td><td>Return each physical occurrence, its raw business ID, source account and parsed amount.</td></tr><tr><td>6</td><td class="source-line">FROM M13_RANGE_TXN</td><td>Read the private copy whose rows come from the original transaction fixture.</td></tr><tr><td>7</td><td class="source-line">WHERE FROM_ACCOUNT = &#x27;10001&#x27;</td><td>Constrain the leading column of the candidate index to a single account.</td></tr><tr><td>8</td><td class="source-line">  AND SOURCE_LINE BETWEEN 5 AND 10</td><td>Apply an inclusive integer range to the second candidate key column.</td></tr><tr><td>9</td><td class="source-line">ORDER BY SOURCE_LINE;</td><td>Request ascending physical positions explicitly. Both occurrences of the repeated ID remain distinct.</td></tr><tr><td>10</td><td class="source-line">COMMIT;</td><td>Persist the baseline plan evidence before advancing to the index change.</td></tr><tr><td>11</td><td class="source-line">CREATE INDEX M13_RANGE_ACCT_LINE</td><td>Create a nonunique candidate under the approved private index qualifier.</td></tr><tr><td>12</td><td class="source-line">    ON M13_RANGE_TXN (FROM_ACCOUNT, SOURCE_LINE);</td><td>Define candidate key columns in the specified leading-to-trailing order on the private copy only.</td></tr><tr><td>13</td><td class="source-line">COMMIT;</td><td>Complete the private index change and verify diagnostics before explaining again.</td></tr><tr><td>14</td><td class="source-line">EXPLAIN PLAN SET QUERYNO = 13022</td><td>Observe the new access path for the same statement after index creation.</td></tr><tr><td>15</td><td class="source-line">FOR</td><td>Attach the precise explainable statement from the primary source.</td></tr><tr><td>16</td><td class="source-line">SELECT SOURCE_LINE, TXN_ID, FROM_ACCOUNT, AMOUNT</td><td>Return each physical occurrence, its raw business ID, source account and parsed amount.</td></tr><tr><td>17</td><td class="source-line">FROM M13_RANGE_TXN</td><td>Read the private copy whose rows come from the original transaction fixture.</td></tr><tr><td>18</td><td class="source-line">WHERE FROM_ACCOUNT = &#x27;10001&#x27;</td><td>Constrain the leading column of the candidate index to a single account.</td></tr><tr><td>19</td><td class="source-line">  AND SOURCE_LINE BETWEEN 5 AND 10</td><td>Apply an inclusive integer range to the second candidate key column.</td></tr><tr><td>20</td><td class="source-line">ORDER BY SOURCE_LINE;</td><td>Request ascending physical positions explicitly. Both occurrences of the repeated ID remain distinct.</td></tr><tr><td>21</td><td class="source-line">SELECT QUERYNO, QBLOCKNO, PLANNO, MIXOPSEQ, METHOD, TNAME,</td><td>Select the query and step identifiers, join method, and affected table.</td></tr><tr><td>22</td><td class="source-line">       ACCESSTYPE, ACCESSNAME, MATCHCOLS, INDEXONLY,</td><td>Show the selected access method, index name, matched key count and index-only indicator.</td></tr><tr><td>23</td><td class="source-line">       SORTN_ORDERBY, SORTC_ORDERBY, EXPLAIN_TIME</td><td>Show the two ORDER BY sort indicators and retain the capture timestamp.</td></tr><tr><td>24</td><td class="source-line">FROM XPLAN.PLAN_TABLE</td><td>Replace XPLAN with the approved qualifier for the personal plan table populated by these statements.</td></tr><tr><td>25</td><td class="source-line">WHERE QUERYNO IN (13021, 13022)</td><td>Limit the observations to the query numbers reserved for this rehearsal in the personal plan table.</td></tr><tr><td>26</td><td class="source-line">ORDER BY QUERYNO, QBLOCKNO, PLANNO, MIXOPSEQ;</td><td>Read each query block in plan-step order, preserving multiple rows for a join or mixed access.</td></tr><tr><td>27</td><td class="source-line">COMMIT;</td><td>End the training unit of work after retaining the plan evidence.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The query returns original source lines 5 through 10 for account 10001. Both occurrences of 00000008 survive, and line 7 has amount 0.00. The records are the same before and after any index change.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-composite-range.txt</span></div>
+  <pre data-expected="expected-composite-range.txt">SOURCE_LINE|TXN_ID|FROM_ACCOUNT|AMOUNT
+5|00000005|10001|1.00
+6|00000006|10001|1.00
+7|00000007|10001|0.00
+8|00000008|10001|1.00
+9|00000008|10001|1.00
+10|00000009|10001|1.00
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module13/expected-composite-range.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>The FROM_ACCOUNT equality and SOURCE_LINE range are potential matching columns in that order. MATCHCOLS is a property of the plan Db2 actually chose.</li><li>Compare ACCESSTYPE, ACCESSNAME, MATCHCOLS, INDEXONLY and the ORDER BY sort columns for the two runs. Both observations may describe the same plan on this fixture.</li><li>After the native index change, run only the last SELECT of the primary file again and compare all six rows and duplicates. If a third experiment collects new statistics, tag it separately.</li></ul>
+</article>
+<article class="job-section" id="DB13L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Review a rejected-batch join and its sort</h3>
+  <p class="job-goal">Keep all eight held rejects in source order while comparing a status-and-source index and the lookup into the transaction table.</p>
+  <h4>Before you run</h4>
+  <ul><li>Run the primary file once using fresh M13_REVIEW targets in an approved private schema. Check both twelve-row inserts and query output before starting the Db2 companion.</li><li>Reserve two new query numbers and capture the baseline plan before creating M13_OUT_STATUS_LINE on the private outcome table.</li><li>Keep SQL text, connection settings, data and statistics practices comparable. Record any extra collection as a separate experiment.</li></ul>
+  <h4>SQL and expected result</h4>
+  <div class="download-row"><a download href="../labs/module13/DB13L03_REJECT_REVIEW.sql">Download DB13L03_REJECT_REVIEW.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB13L03_REJECT_REVIEW.sql</span></div>
+  <pre data-source="DB13L03_REJECT_REVIEW.sql">-- Prepare both private training tables once.
+CREATE TABLE M13_REVIEW_TXN (
+    SOURCE_LINE INTEGER NOT NULL PRIMARY KEY,
+    TXN_ID CHAR(8) NOT NULL,
+    OPERATION CHAR(1) NOT NULL,
+    AMOUNT DECIMAL(9,2)
+);
+CREATE TABLE M13_REVIEW_OUTCOME (
+    SOURCE_LINE INTEGER NOT NULL PRIMARY KEY,
+    STATUS_CODE CHAR(1) NOT NULL,
+    REASON VARCHAR(80)
+);
+INSERT INTO M13_REVIEW_TXN (SOURCE_LINE, TXN_ID, OPERATION, AMOUNT)
+SELECT SOURCE_LINE, TXN_ID, OPERATION, AMOUNT
+FROM BANK_TXN;
+INSERT INTO M13_REVIEW_OUTCOME (SOURCE_LINE, STATUS_CODE, REASON)
+SELECT SOURCE_LINE, STATUS, REASON
+FROM BANK_OUTCOME;
+COMMIT;
+SELECT O.SOURCE_LINE, T.TXN_ID, T.OPERATION, T.AMOUNT, O.REASON
+FROM M13_REVIEW_OUTCOME AS O
+JOIN M13_REVIEW_TXN AS T ON T.SOURCE_LINE = O.SOURCE_LINE
+WHERE O.STATUS_CODE = &#x27;R&#x27;
+ORDER BY O.SOURCE_LINE;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB13L03_REJECT_REVIEW.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Prepare both private training tables once.</td><td>Create fresh private targets so prior indexes and runs stay out of the comparison.</td></tr><tr><td>2</td><td class="source-line">CREATE TABLE M13_REVIEW_TXN (</td><td>Define the transaction half of the local support stream.</td></tr><tr><td>3</td><td class="source-line">    SOURCE_LINE INTEGER NOT NULL PRIMARY KEY,</td><td>Enforce uniqueness on the original physical occurrence key.</td></tr><tr><td>4</td><td class="source-line">    TXN_ID CHAR(8) NOT NULL,</td><td>Keep transaction IDs as text so leading zeros and repeated values survive.</td></tr><tr><td>5</td><td class="source-line">    OPERATION CHAR(1) NOT NULL,</td><td>Preserve the source operation, including the rejected unknown code.</td></tr><tr><td>6</td><td class="source-line">    AMOUNT DECIMAL(9,2)</td><td>Allow the malformed original value to remain null.</td></tr><tr><td>7</td><td class="source-line">);</td><td>Finish the private transaction-table definition.</td></tr><tr><td>8</td><td class="source-line">CREATE TABLE M13_REVIEW_OUTCOME (</td><td>Define a separate private table for the verified outcomes.</td></tr><tr><td>9</td><td class="source-line">    SOURCE_LINE INTEGER NOT NULL PRIMARY KEY,</td><td>Ensure each original source line can contribute at most one stored outcome.</td></tr><tr><td>10</td><td class="source-line">    STATUS_CODE CHAR(1) NOT NULL,</td><td>Copy the original status under a name that identifies the leading candidate key.</td></tr><tr><td>11</td><td class="source-line">    REASON VARCHAR(80)</td><td>Carry the original nullable reason rather than deriving it from the index or the transaction ID.</td></tr><tr><td>12</td><td class="source-line">);</td><td>Finish the private outcome-table definition.</td></tr><tr><td>13</td><td class="source-line">INSERT INTO M13_REVIEW_TXN (SOURCE_LINE, TXN_ID, OPERATION, AMOUNT)</td><td>Name the private transaction target columns.</td></tr><tr><td>14</td><td class="source-line">SELECT SOURCE_LINE, TXN_ID, OPERATION, AMOUNT</td><td>Project original transaction values without reclassifying the rows.</td></tr><tr><td>15</td><td class="source-line">FROM BANK_TXN;</td><td>Read all twelve occurrences from the held banking input.</td></tr><tr><td>16</td><td class="source-line">INSERT INTO M13_REVIEW_OUTCOME (SOURCE_LINE, STATUS_CODE, REASON)</td><td>Map the stored reference status to the private status column.</td></tr><tr><td>17</td><td class="source-line">SELECT SOURCE_LINE, STATUS, REASON</td><td>Preserve the source line, stored classification and input reason.</td></tr><tr><td>18</td><td class="source-line">FROM BANK_OUTCOME;</td><td>Load the unchanged reference outcomes, four accepted and eight rejected.</td></tr><tr><td>19</td><td class="source-line">COMMIT;</td><td>Complete setup only after both inserts return twelve rows and no unexpected SQL diagnostics.</td></tr><tr><td>20</td><td class="source-line">SELECT O.SOURCE_LINE, T.TXN_ID, T.OPERATION, T.AMOUNT, O.REASON</td><td>Keep the occurrence, transaction details and rejection cause in the output.</td></tr><tr><td>21</td><td class="source-line">FROM M13_REVIEW_OUTCOME AS O</td><td>Define the private outcome table as the source of classification and reason.</td></tr><tr><td>22</td><td class="source-line">JOIN M13_REVIEW_TXN AS T ON T.SOURCE_LINE = O.SOURCE_LINE</td><td>Join on the unique physical occurrence key shared by the two tables.</td></tr><tr><td>23</td><td class="source-line">WHERE O.STATUS_CODE = &#x27;R&#x27;</td><td>Restrict the review stream to rejected occurrences. STATUS_CODE is the leading candidate key.</td></tr><tr><td>24</td><td class="source-line">ORDER BY O.SOURCE_LINE;</td><td>Return rejection evidence in original source order, regardless of the join or access method.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Db2 EXPLAIN and PLAN_TABLE</h4>
+  <div class="download-row"><a download href="../labs/module13/DB13L03_EXPLAIN.sql">Download DB13L03_EXPLAIN.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB13L03_EXPLAIN.sql</span></div>
+  <pre data-source="DB13L03_EXPLAIN.sql">-- Run the primary file before collecting this baseline.
+-- Replace XPLAN and reserve both query tags in PLAN_TABLE.
+EXPLAIN PLAN SET QUERYNO = 13031
+FOR
+SELECT O.SOURCE_LINE, T.TXN_ID, T.OPERATION, T.AMOUNT, O.REASON
+FROM M13_REVIEW_OUTCOME AS O
+JOIN M13_REVIEW_TXN AS T ON T.SOURCE_LINE = O.SOURCE_LINE
+WHERE O.STATUS_CODE = &#x27;R&#x27;
+ORDER BY O.SOURCE_LINE;
+COMMIT;
+CREATE INDEX M13_OUT_STATUS_LINE
+    ON M13_REVIEW_OUTCOME (STATUS_CODE, SOURCE_LINE);
+COMMIT;
+EXPLAIN PLAN SET QUERYNO = 13032
+FOR
+SELECT O.SOURCE_LINE, T.TXN_ID, T.OPERATION, T.AMOUNT, O.REASON
+FROM M13_REVIEW_OUTCOME AS O
+JOIN M13_REVIEW_TXN AS T ON T.SOURCE_LINE = O.SOURCE_LINE
+WHERE O.STATUS_CODE = &#x27;R&#x27;
+ORDER BY O.SOURCE_LINE;
+SELECT QUERYNO, QBLOCKNO, PLANNO, MIXOPSEQ, METHOD, TNAME,
+       ACCESSTYPE, ACCESSNAME, MATCHCOLS, INDEXONLY,
+       SORTN_ORDERBY, SORTC_ORDERBY, EXPLAIN_TIME
+FROM XPLAN.PLAN_TABLE
+WHERE QUERYNO IN (13031, 13032)
+ORDER BY QUERYNO, QBLOCKNO, PLANNO, MIXOPSEQ;
+COMMIT;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB13L03_EXPLAIN.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Run the primary file before collecting this baseline.</td><td>Use the committed private fixture without the candidate index. Keep the same connection identity and SQL settings.</td></tr><tr><td>2</td><td class="source-line">-- Replace XPLAN and reserve both query tags in PLAN_TABLE.</td><td>Select fresh plan-table tags and update the EXPLAIN statements and read-back together if necessary.</td></tr><tr><td>3</td><td class="source-line">EXPLAIN PLAN SET QUERYNO = 13031</td><td>Obtain the baseline access path before creating the candidate.</td></tr><tr><td>4</td><td class="source-line">FOR</td><td>Attach the precise explainable statement from the primary source.</td></tr><tr><td>5</td><td class="source-line">SELECT O.SOURCE_LINE, T.TXN_ID, T.OPERATION, T.AMOUNT, O.REASON</td><td>Keep the occurrence, transaction details and rejection cause in the output.</td></tr><tr><td>6</td><td class="source-line">FROM M13_REVIEW_OUTCOME AS O</td><td>Define the private outcome table as the source of classification and reason.</td></tr><tr><td>7</td><td class="source-line">JOIN M13_REVIEW_TXN AS T ON T.SOURCE_LINE = O.SOURCE_LINE</td><td>Join on the unique physical occurrence key shared by the two tables.</td></tr><tr><td>8</td><td class="source-line">WHERE O.STATUS_CODE = &#x27;R&#x27;</td><td>Restrict the review stream to rejected occurrences. STATUS_CODE is the leading candidate key.</td></tr><tr><td>9</td><td class="source-line">ORDER BY O.SOURCE_LINE;</td><td>Return rejection evidence in original source order, regardless of the join or access method.</td></tr><tr><td>10</td><td class="source-line">COMMIT;</td><td>Persist the baseline plan evidence before advancing to the index change.</td></tr><tr><td>11</td><td class="source-line">CREATE INDEX M13_OUT_STATUS_LINE</td><td>Create a nonunique candidate under the approved private index qualifier.</td></tr><tr><td>12</td><td class="source-line">    ON M13_REVIEW_OUTCOME (STATUS_CODE, SOURCE_LINE);</td><td>Define candidate key columns in the specified leading-to-trailing order on the private copy only.</td></tr><tr><td>13</td><td class="source-line">COMMIT;</td><td>Complete the private index change and verify diagnostics before explaining again.</td></tr><tr><td>14</td><td class="source-line">EXPLAIN PLAN SET QUERYNO = 13032</td><td>Observe the new access path for the same statement after index creation.</td></tr><tr><td>15</td><td class="source-line">FOR</td><td>Attach the precise explainable statement from the primary source.</td></tr><tr><td>16</td><td class="source-line">SELECT O.SOURCE_LINE, T.TXN_ID, T.OPERATION, T.AMOUNT, O.REASON</td><td>Keep the occurrence, transaction details and rejection cause in the output.</td></tr><tr><td>17</td><td class="source-line">FROM M13_REVIEW_OUTCOME AS O</td><td>Define the private outcome table as the source of classification and reason.</td></tr><tr><td>18</td><td class="source-line">JOIN M13_REVIEW_TXN AS T ON T.SOURCE_LINE = O.SOURCE_LINE</td><td>Join on the unique physical occurrence key shared by the two tables.</td></tr><tr><td>19</td><td class="source-line">WHERE O.STATUS_CODE = &#x27;R&#x27;</td><td>Restrict the review stream to rejected occurrences. STATUS_CODE is the leading candidate key.</td></tr><tr><td>20</td><td class="source-line">ORDER BY O.SOURCE_LINE;</td><td>Return rejection evidence in original source order, regardless of the join or access method.</td></tr><tr><td>21</td><td class="source-line">SELECT QUERYNO, QBLOCKNO, PLANNO, MIXOPSEQ, METHOD, TNAME,</td><td>Select the query and step identifiers, join method, and affected table.</td></tr><tr><td>22</td><td class="source-line">       ACCESSTYPE, ACCESSNAME, MATCHCOLS, INDEXONLY,</td><td>Show the selected access method, index name, matched key count and index-only indicator.</td></tr><tr><td>23</td><td class="source-line">       SORTN_ORDERBY, SORTC_ORDERBY, EXPLAIN_TIME</td><td>Show the two ORDER BY sort indicators and retain the capture timestamp.</td></tr><tr><td>24</td><td class="source-line">FROM XPLAN.PLAN_TABLE</td><td>Replace XPLAN with the approved qualifier for the personal plan table populated by these statements.</td></tr><tr><td>25</td><td class="source-line">WHERE QUERYNO IN (13031, 13032)</td><td>Limit the observations to the query numbers reserved for this rehearsal in the personal plan table.</td></tr><tr><td>26</td><td class="source-line">ORDER BY QUERYNO, QBLOCKNO, PLANNO, MIXOPSEQ;</td><td>Read each query block in plan-step order, preserving multiple rows for a join or mixed access.</td></tr><tr><td>27</td><td class="source-line">COMMIT;</td><td>End the training unit of work after retaining the plan evidence.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Expect eight ordered rows, including duplicate-ID lines 8 and 9 and NULL amount at line 12. Observe each step of the before and after plans separately from this result table.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-reject-review.txt</span></div>
+  <pre data-expected="expected-reject-review.txt">SOURCE_LINE|TXN_ID|OPERATION|AMOUNT|REASON
+4|00000004|W|1.00|INSUFFICIENT FUNDS
+5|00000005|T|1.00|DESTINATION ACCOUNT NOT FOUND
+6|00000006|T|1.00|TRANSFER ACCOUNTS MUST DIFFER
+7|00000007|D|0.00|AMOUNT MUST BE POSITIVE
+8|00000008|D|1.00|DUPLICATE TRANSACTION ID
+9|00000008|W|1.00|DUPLICATE TRANSACTION ID
+10|00000009|X|1.00|UNKNOWN OPERATION
+12|00000011|D|NULL|NONNUMERIC TRANSACTION DATA
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module13/expected-reject-review.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Capture all plan rows for each query number. Read table names, method, QBLOCKNO and PLANNO with the sort and index evidence rather than examining the first row alone.</li><li>Eight of twelve outcomes qualify in this fixture. The candidate does not cover O.REASON or transaction columns, and sort avoidance depends on the full plan.</li><li>After the candidate EXPLAIN, run the final SELECT only and compare the eighth row, both duplicate occurrences and the expected control 12 = 4 + 8.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Try each task with the banking fixture or on paper before opening its self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Establish the account lookup result</h3>
+  <p>Run Lab 1. Then try account 30003 and an ID outside the three original accounts in separate query copies. State which result is zero and which result is empty.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>10001 returns Grace Hopper and 1000.00. 30003 returns Ada Lovelace and 0.00. A missing key such as 99999 returns no row. A database row with a zero balance is valid banking data.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Trace an EXPLAIN capture to its session</h3>
+  <p>Record CURRENT SCHEMA, CURRENT SQLID, target subsystem, actual qualifying plan table and the Lab 1 query number. Suppose the SELECT works and the qualifying PLAN_TABLE has no rows for that number. List two facts to check.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Check whether EXPLAIN itself succeeded under the explaining identity and whether its output was written to the object you queried. Compare the actual tag and time. Object name resolution can place application tables and evidence under different qualifiers.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Read mutually exclusive path observations</h3>
+  <p>Consider an access row with ACCESSTYPE R, blank ACCESSNAME and MATCHCOLS 0. Consider a second capture with ACCESSTYPE I, an index name and MATCHCOLS 1. Explain what each shows for the lookup.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>R indicates a table-space scan. An applicable I row identifies the named index access with one matching column. Both plans can produce the same one-row result. The values describe choices without establishing which plan ran faster.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Predict the matching prefix</h3>
+  <p>For the Lab 2 equality FROM_ACCOUNT and range SOURCE_LINE, evaluate candidate orders (FROM_ACCOUNT, SOURCE_LINE, OPERATION) and (SOURCE_LINE, FROM_ACCOUNT). Use a hypothetical additional equality on OPERATION.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The first order can ordinarily use FROM_ACCOUNT and SOURCE_LINE for matching. The range on SOURCE_LINE ends the ordinary prefix before OPERATION, which can still be evaluated as another filter. In the reverse order the leading SOURCE_LINE range usually ends the matching prefix after one key. Verify the actual plan and any optimizer exceptions.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Remove the leading equality in a query copy</h3>
+  <p>Change only the final Lab 2 SELECT to keep SOURCE_LINE BETWEEN 5 AND 10 without the account filter. Predict the output count and say why the plan still deserves comparison.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>All six positions happen to belong to 10001 in this fixture, so the result remains six rows. The FROM_ACCOUNT leading key is now unconstrained. The predicate contract is broader and may return other accounts on different data. Compare which index, if any, Db2 chose instead of treating fixture equality as equivalence.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Extend the range and retain nulls</h3>
+  <p>In a copy of the final Lab 2 SELECT, extend the upper bound to twelve. List the source lines that qualify and identify the two different unusual amount values.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The qualifying lines are 5, 6, 7, 8, 9, 10 and 12. Line 11 belongs to account 30003. Line 7 has numeric 0.00 and line 12 has SQL NULL. The result preserves both original duplicate-ID rows.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Judge index-only access from a projection</h3>
+  <p>Explain why the two-column candidate in Lab 2 cannot by itself cover all four projected fields. Which two projected fields would build a simple covered variant to investigate?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The candidate contains FROM_ACCOUNT and SOURCE_LINE. It contains neither TXN_ID nor AMOUNT. A variant projecting only FROM_ACCOUNT and SOURCE_LINE can make coverage possible if Db2 uses the candidate and needs no additional columns. Read INDEXONLY for the chosen step.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Assess the ordering claim</h3>
+  <p>A developer proposes removing ORDER BY SOURCE_LINE because the candidate keeps source lines sorted within one account. Review that change for an application that promises arrival order.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Keep ORDER BY in the statement. An access path can supply its requested sequence without a sort, yet the optimizer may use a different path later. The consumer needs a statement-level ordering contract independent of which index is used. Compare sort evidence without changing that requirement.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Keep the duplicate rejection occurrences</h3>
+  <p>List the two business-identical IDs in the reject review and give their occurrence keys and operation codes. Explain why testing only total row count can miss a regression.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>ID 00000008 appears on source lines 8 and 9 with D and W respectively. A missing row and an extra row can leave the same count. Compare ordered source-line keys, classification, operation, amount and reason. The original inputs and their stored outcomes match on unique source position.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Read the reject plan across both tables</h3>
+  <p>Collect both QUERYNO sets in the native Lab 3 companion. Describe a method to compare access to the outcome and transaction copies and any sort.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Separate the baseline and candidate by QUERYNO and EXPLAIN_TIME. Walk QBLOCKNO, PLANNO and MIXOPSEQ within each capture. For each named input record METHOD, ACCESSTYPE, ACCESSNAME, MATCHCOLS and INDEXONLY, then inspect the ORDER BY sort fields and any separate steps. Verify all eight output rows after the change.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Reason about status selectivity</h3>
+  <p>Eight of twelve held outcomes are rejected. Another batch has very few rejects. What evidence should you gather before predicting that a status-leading index will benefit both?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Record row and page counts, relevant statistics and the frequency of each target value, together with the exact predicates and output volume. Obtain plans in matching contexts and representative workload measurements if runtime matters. The twelve-row fixture provides an observation and does not model the larger population.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Isolate the index and statistics effects</h3>
+  <p>You create the candidate and collect new statistics before taking one combined post-change plan. Propose a more informative comparison that still uses the same logical report.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Save the original plan, then capture another after index creation under documented unchanged collection conditions. If approved, collect the relevant statistics with the specified profile and capture a third plan. Use distinct query tags, exact query text and data version, and verify each unchanged query result.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Distinguish package evidence from scratch SQL</h3>
+  <p>A COBOL batch uses bound static SQL. An interactive SELECT with similar wording explains a candidate index, while the nightly package still consumes excessive CPU. What do you request?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Gather the exact static statement identity, package and version, bind context and actual package plan evidence. Compare the resolved tables, catalog statistics and production telemetry for the workload. Keep the interactive plan as a separate experiment.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Hand off a clean before-and-after observation</h3>
+  <p>Write a short review note for Lab 3 if both captures use a scan and the ordered eight-row results are unchanged. Include a valid next piece of evidence.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Record the held fixture identity and counts, both fresh query tags and timestamps, the scan evidence, the candidate index and target schema, and a match to the complete ordered output. Explain that this fixture showed no path change. Obtain an appropriate representative plan and runtime comparison before deciding whether to use the candidate.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module13/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module13/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>The original capstone rejected eight held input occurrences and retained both rows that use transaction ID 00000008. The last lab preserves those outcomes, source positions, amounts and reasons while testing one access-path change on a private copy. This is the same evidence a support analyst uses to verify a tuning change leaves the reported batch intact.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Explain why an equality-plus-range predicate has a useful candidate key order.</li><li>Read PLAN_TABLE by query and step, with access fields tied to the actual table.</li><li>Keep the held results stable across a before-and-after index experiment.</li><li>Record how statistics and target context limit conclusions from the observed plan.</li></ul><h3>Boundaries to remember</h3><ul><li>Access type, join method, sort selection and timing require Db2 for z/OS observation. The expected files contain logical data rows checked locally.</li><li>Use a fresh private namespace for another run. Consult the approved training process for object cleanup and Db2 catalog changes.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Introduces access, join, sort and plan interpretation. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=performance-using-explain-understand-access-path">IBM Db2 13 for z/OS · Using EXPLAIN to understand the access path</a></li><li>Documents syntax, tag semantics, scope and authorization. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-explain">IBM Db2 13 for z/OS · EXPLAIN statement</a></li><li>Covers basic PLAN_TABLE prerequisites and approved creation methods. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=explain-creating-tables">IBM Db2 13 for z/OS · Creating EXPLAIN tables</a></li><li>Defines the plan fields and access codes used in the labs. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-plan-table">IBM Db2 13 for z/OS · PLAN_TABLE</a></li><li>Organizes plan interpretation by access, join and sorting evidence. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=explain-questions-investigating-data-access">IBM Db2 13 for z/OS · Questions for investigating data access</a></li><li>Explains leading keys, matching counts, range predicates and exceptions. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=dx-matching-index-scan-matchcols0">IBM Db2 13 for z/OS · Matching index scan</a></li><li>Covers index keys, uniqueness, coverage and placement choices. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-index">IBM Db2 13 for z/OS · CREATE INDEX statement</a></li><li>Explains nonunique indexes and physical clustering. <a href="https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_introbook.pdf#page=131">IBM Db2 13 for z/OS · Indexes</a></li><li>Gives the sequence of matching, screening and later predicates. <a href="https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=efficiently-summary-predicate-processing">IBM Db2 12 for z/OS · Summary of predicate processing</a></li><li>Explains stage classification, type and predicate form. <a href="https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=selection-stage-1-stage-2-predicates">IBM Db2 12 for z/OS · Stage 1 and stage 2 predicates</a></li><li>Explains index-only access and practical access design. <a href="https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_introbook.pdf#page=245">IBM Db2 13 for z/OS · Physical database and query performance</a></li><li>Covers RUNSTATS, use of catalog statistics and comparing EXPLAIN data. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statistics-maintaining-db2-database">IBM Db2 13 for z/OS · Maintaining Db2 database statistics</a></li><li>Details the optimizer context, maintenance and comparison tools. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=performance-maintaining-data-organization-statistics">IBM Db2 13 for z/OS · Maintaining data organization and statistics</a></li><li>Covers profile-based utility collection and its effect on catalog evidence. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=profiles-collecting-statistics-by-using-statistics">IBM Db2 13 for z/OS · Collecting statistics by using statistics profiles</a></li><li>Lists the SQL, statistics and host plan evidence useful for troubleshooting. <a href="https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_trbshootbook.pdf#page=490">IBM Db2 13 for z/OS · Collecting access path diagnostic data</a></li><li>Describes how package bind options capture static SQL plan evidence. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=services-explain">IBM Db2 13 for z/OS · EXPLAIN bind option</a></li><li>Explains dynamic name resolution and the EXPLAIN output exception. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-unqualified-object-name-resolution">IBM Db2 13 for z/OS · Unqualified object name resolution</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-12-checkpoints.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 12 · Checkpoints, Restart &amp; Rerun Safety</span></a><a class="next" href="module-14-utilities.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 14 · Utilities &amp; Recovery</span></a></nav>
+<footer><p>Mainframe Mastery · Db2 Module 13 · Indexes &amp; Access Paths</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

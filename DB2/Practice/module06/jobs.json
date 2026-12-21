@@ -1,0 +1,536 @@
+{
+  "jobs": [
+    {
+      "filename": "DB06L01_EXCEPTIONS.sql",
+      "id": "DB06L01",
+      "title": "Find repeated inputs and unresolved transfer destinations",
+      "purpose": "Run two read-only evidence tests at source-line grain. Compare observed flags with saved COBOL rejection reasons.",
+      "expected": "Source lines 5, 8 and 9 appear in order. Line 5 has one occurrence of its ID and reports an unresolved destination. Lines 8 and 9 each have two occurrences of their shared ID. The carried outcome is R for all three rows.",
+      "output_file": "expected-exceptions.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Load the shared held-run fixture and confirm that BANK_ACCOUNT, BANK_TXN and BANK_OUTCOME resolve to your training schema.",
+        "Predict the output separately for each predicate. Keep the original transaction ID and one-based source line visible in your comparison."
+      ],
+      "observations": [
+        "Both appearances of 00000008 survive the query. Its occurrence count is an ID-level measure displayed on each physical input.",
+        "Unknown supplied destination 99999 triggers the anti-match. The normalized NULL destination on deposit or withdrawal records stays outside this particular rule.",
+        "Tests in the projection use the current table snapshot. STATUS and REASON come from the persisted COBOL evidence."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Name the input-level checks so the final query can filter on their aliases."
+        },
+        {
+          "line": 2,
+          "text": "Keep each source-line key next to the ID and the normalized destination from that record."
+        },
+        {
+          "line": 3,
+          "text": "Start a scalar fullselect. Its aggregate returns one occurrence count for the value on the outer row."
+        },
+        {
+          "line": 4,
+          "text": "Read the staged inputs in the duplicate-check role. D and T refer to independent scans of the same source."
+        },
+        {
+          "line": 5,
+          "text": "Correlate the count to the outer transaction ID and include the current record in that count."
+        },
+        {
+          "line": 6,
+          "text": "Start the destination review flag. Its branches return a one-character value."
+        },
+        {
+          "line": 7,
+          "text": "Limit this destination lookup to transfer operations."
+        },
+        {
+          "line": 8,
+          "text": "Require a supplied destination, leaving absence to a separate validation rule."
+        },
+        {
+          "line": 9,
+          "text": "Ask whether the destination master lookup has zero qualifying rows. The constant 1 provides an unused projection."
+        },
+        {
+          "line": 10,
+          "text": "Read the account master inside the lookup."
+        },
+        {
+          "line": 11,
+          "text": "Bind the master lookup to this transaction's destination code and end the correlated subquery."
+        },
+        {
+          "line": 12,
+          "text": "Mark the current row when all three conditions are true."
+        },
+        {
+          "line": 13,
+          "text": "Keep an explicit negative flag for all other staged rows."
+        },
+        {
+          "line": 14,
+          "text": "Name the destination flag for the output and final filter."
+        },
+        {
+          "line": 15,
+          "text": "Read the original staged population as the outer row source."
+        },
+        {
+          "line": 16,
+          "text": "End the one-row-per-source-line review CTE."
+        },
+        {
+          "line": 17,
+          "text": "Show input identity and destination even when the destination is SQL null."
+        },
+        {
+          "line": 18,
+          "text": "Show both current flags alongside the recorded outcome and reason for comparison."
+        },
+        {
+          "line": 19,
+          "text": "Take the flagged data from the named review stage."
+        },
+        {
+          "line": 20,
+          "text": "Look up evidence by physical input identity. Preserve a reviewed input even if its outcome is absent."
+        },
+        {
+          "line": 21,
+          "text": "Retain an input when either evidence check signals an exception."
+        },
+        {
+          "line": 22,
+          "text": "Return a reproducible listing in arrival order. The semicolon ends the statement."
+        }
+      ]
+    },
+    {
+      "filename": "DB06L02_COMPARE_RUNS.sql",
+      "id": "DB06L02",
+      "title": "Compare held acceptance with the original clean selection",
+      "purpose": "Use intersection and directional set differences on original source identity and exact raw record. Reconcile the clean JCL selection with the accepted rows of the held batch.",
+      "expected": "Seven measures in check order. Held inputs 12, clean reference rows 4, held accepted 4, common rows 4, accepted-only 0, clean-only 0 and held input outside clean 8.",
+      "output_file": "expected-run-comparison.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Read the four original clean raw records in JCL Module 17. Confirm each payload and its original held source position in the CLEAN_INPUT literals.",
+        "Keep held outcome evidence separate from clean membership. The reference uses the clean file's payloads and original positions from the shared held fixture."
+      ],
+      "observations": [
+        "Clean file positions 1, 2, 3 and 4 map to held source lines 1, 2, 3 and 11. Both directions compare original identity plus payload.",
+        "The aggregate anchor provides one row to each literal SELECT independent of held row count. An omitted held row can still appear in CLEAN_ONLY.",
+        "The eight held inputs outside the clean reference still exist in BANK_TXN. The two physical occurrences of transaction ID 00000008 each contribute one held-only row."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Create an explicit base view of the held input grain for these set comparisons."
+        },
+        {
+          "line": 2,
+          "text": "Project physical source identity first and full original fixed-width payload second."
+        },
+        {
+          "line": 3,
+          "text": "Define a one-row relation to give every constant-row SELECT a portable FROM source."
+        },
+        {
+          "line": 4,
+          "text": "An ungrouped COUNT(*) emits exactly one row even when staging is empty. The value of the count never becomes a comparison key or payload."
+        },
+        {
+          "line": 5,
+          "text": "Name the two columns of the independent reference exactly as the held operand projects them."
+        },
+        {
+          "line": 6,
+          "text": "Declare original held line 1 and the exact 28-character record from clean file position 1."
+        },
+        {
+          "line": 7,
+          "text": "Emit that literal pair once using the aggregate anchor."
+        },
+        {
+          "line": 8,
+          "text": "Append another reference pair without duplicate suppression."
+        },
+        {
+          "line": 9,
+          "text": "Declare original held line 2 and the exact deposit payload from clean file position 2."
+        },
+        {
+          "line": 10,
+          "text": "Emit the second literal pair once."
+        },
+        {
+          "line": 11,
+          "text": "Append the third clean reference."
+        },
+        {
+          "line": 12,
+          "text": "Declare original held line 3 and the exact withdrawal payload from clean file position 3."
+        },
+        {
+          "line": 13,
+          "text": "Emit the third literal pair once."
+        },
+        {
+          "line": 14,
+          "text": "Append the final clean reference."
+        },
+        {
+          "line": 15,
+          "text": "Declare original held line 11 and the exact deposit payload from clean file position 4."
+        },
+        {
+          "line": 16,
+          "text": "Emit the fourth literal pair once. A missing held row cannot remove this clean reference pair."
+        },
+        {
+          "line": 17,
+          "text": "Start a separate population based on the persisted acceptance evidence."
+        },
+        {
+          "line": 18,
+          "text": "Select the same two columns in the same order for compatible set branches."
+        },
+        {
+          "line": 19,
+          "text": "Read from the held input population."
+        },
+        {
+          "line": 20,
+          "text": "Find the recorded outcome belonging to this exact physical input line."
+        },
+        {
+          "line": 21,
+          "text": "Keep accepted outcomes from the held batch."
+        },
+        {
+          "line": 22,
+          "text": "Define a result containing rows represented in both selected populations."
+        },
+        {
+          "line": 23,
+          "text": "Supply the held accepted identity and payload as the first operand."
+        },
+        {
+          "line": 24,
+          "text": "Retain each distinct pair that also appears in the second operand."
+        },
+        {
+          "line": 25,
+          "text": "Supply the matched clean identity and payload as the second operand."
+        },
+        {
+          "line": 26,
+          "text": "Name the first directional discrepancy set."
+        },
+        {
+          "line": 27,
+          "text": "Start from the accepted identities and payloads."
+        },
+        {
+          "line": 28,
+          "text": "Remove pairs present in the clean operand."
+        },
+        {
+          "line": 29,
+          "text": "Supply the fixed clean reference pairs that subtract from the held accepted set."
+        },
+        {
+          "line": 30,
+          "text": "Name the reverse directional discrepancy set."
+        },
+        {
+          "line": 31,
+          "text": "Start from the clean identities and payloads this time."
+        },
+        {
+          "line": 32,
+          "text": "Remove pairs present in the accepted operand."
+        },
+        {
+          "line": 33,
+          "text": "Use the held acceptance pairs as the membership check."
+        },
+        {
+          "line": 34,
+          "text": "Name the raw held population outside the clean selection."
+        },
+        {
+          "line": 35,
+          "text": "Start from all twelve held rows including the rejects."
+        },
+        {
+          "line": 36,
+          "text": "Keep each held pair absent from the clean population."
+        },
+        {
+          "line": 37,
+          "text": "Identify the clean pairs to subtract."
+        },
+        {
+          "line": 38,
+          "text": "Assemble the measures as rows with an explicit ordering key."
+        },
+        {
+          "line": 39,
+          "text": "Set the output names and mark the held input count as the first measure."
+        },
+        {
+          "line": 40,
+          "text": "Count the entire held input. This aggregate yields one result row."
+        },
+        {
+          "line": 41,
+          "text": "Append the next control measure without removing rows."
+        },
+        {
+          "line": 42,
+          "text": "Count the independent clean reference. Its four rows remain visible even when a corresponding held row is missing."
+        },
+        {
+          "line": 43,
+          "text": "Append the held acceptance measure."
+        },
+        {
+          "line": 44,
+          "text": "Count original input rows carrying accepted outcome evidence."
+        },
+        {
+          "line": 45,
+          "text": "Append the common count as its own measure."
+        },
+        {
+          "line": 46,
+          "text": "Count pair matches in both populations."
+        },
+        {
+          "line": 47,
+          "text": "Append the first directional discrepancy count."
+        },
+        {
+          "line": 48,
+          "text": "Count held accepted pairs that are absent from the clean selection."
+        },
+        {
+          "line": 49,
+          "text": "Append the reverse direction as a separate control."
+        },
+        {
+          "line": 50,
+          "text": "Count clean pairs that are missing from the held acceptance evidence."
+        },
+        {
+          "line": 51,
+          "text": "Append the volume of full held input outside the clean subset."
+        },
+        {
+          "line": 52,
+          "text": "Count held pairs excluded from the clean selection. Both repeated business IDs are included separately."
+        },
+        {
+          "line": 53,
+          "text": "End the measure list."
+        },
+        {
+          "line": 54,
+          "text": "Return the order key, stable measure label and row count."
+        },
+        {
+          "line": 55,
+          "text": "Read the assembled checks."
+        },
+        {
+          "line": 56,
+          "text": "Present the seven controls in the documented order."
+        }
+      ]
+    },
+    {
+      "filename": "DB06L03_PROPOSE_BALANCES.sql",
+      "id": "DB06L03",
+      "title": "Reconcile proposed balances from signed posting legs",
+      "purpose": "Turn the four accepted banking transactions into five accounting legs and aggregate them by account to rebuild the original proposed master balances without changing a table.",
+      "expected": "Three account rows with proposed balances 900.00, 650.00 and 123.45. Leg counts total five. Transfer-out and transfer-in each total 200.00. The combined opening, net change and proposed sums are 1500.00, 173.45 and 1673.45.",
+      "output_file": "expected-proposed-balances.txt",
+      "decimal_columns": [
+        "OPENING_BALANCE",
+        "DEPOSITS",
+        "WITHDRAWALS",
+        "TRANSFER_OUT",
+        "TRANSFER_IN",
+        "NET_CHANGE",
+        "PROPOSED_BALANCE"
+      ],
+      "preparation": [
+        "Confirm original held outcome counts of 4 accepted and 8 rejected. Check that accepted operations have numeric amounts and valid posting accounts.",
+        "Use both original COBOL source and proposed master samples when comparing openings and proposals. The supplied query issues no UPDATE or INSERT."
+      ],
+      "observations": [
+        "Source line 1 transfers 200.00 from 10001 to 20002. It contributes a debit to 10001 and an equal credit to 20002.",
+        "Compare debit and credit volume separately, then verify they cancel in the combined net. An account-level transfer balance is allowed to be nonzero.",
+        "The original held batch stays held with eight rejects. All displayed balances are calculated proposals rather than persisted movements."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the source-line population carrying the original successful COBOL outcome."
+        },
+        {
+          "line": 2,
+          "text": "Retain the source key, operation and account funded or debited on the origin side."
+        },
+        {
+          "line": 3,
+          "text": "Keep the destination and the original parsed decimal amount."
+        },
+        {
+          "line": 4,
+          "text": "Read the held input transactions."
+        },
+        {
+          "line": 5,
+          "text": "Attach the single outcome by physical source identity."
+        },
+        {
+          "line": 6,
+          "text": "Keep the four accepted input lines. Rejects stay available in the fixture and contribute no posting legs."
+        },
+        {
+          "line": 7,
+          "text": "Start the contributor set. One row here represents one movement for one account."
+        },
+        {
+          "line": 8,
+          "text": "Assign the origin account to the first leg of each eligible transaction."
+        },
+        {
+          "line": 9,
+          "text": "Tag the leg as D for deposit, W for withdrawal or T for transfer debit."
+        },
+        {
+          "line": 10,
+          "text": "A deposit increases the identified origin-side account in this input layout."
+        },
+        {
+          "line": 11,
+          "text": "Negate the withdrawal and outgoing transfer values to show debits."
+        },
+        {
+          "line": 12,
+          "text": "Read the origin-side movements from the accepted source set."
+        },
+        {
+          "line": 13,
+          "text": "Restrict the first branch to the three operations with defined posting behavior."
+        },
+        {
+          "line": 14,
+          "text": "Append destination legs and preserve movement multiplicity."
+        },
+        {
+          "line": 15,
+          "text": "Use the transfer destination as account key, I as the incoming transfer tag and a positive movement."
+        },
+        {
+          "line": 16,
+          "text": "Read that second leg from the same accepted physical transaction set."
+        },
+        {
+          "line": 17,
+          "text": "Only an accepted transfer has a second posting leg."
+        },
+        {
+          "line": 18,
+          "text": "Aggregate the signed legs on account identity, with one row for every master account."
+        },
+        {
+          "line": 19,
+          "text": "Return the master identity and opening balance in each account group."
+        },
+        {
+          "line": 20,
+          "text": "Count matched legs only. A preserved account without movement contributes zero legs."
+        },
+        {
+          "line": 21,
+          "text": "Use signed credit for deposit legs and start their separate measure."
+        },
+        {
+          "line": 22,
+          "text": "Supply zero for other leg types or no match, then name the deposit total."
+        },
+        {
+          "line": 23,
+          "text": "Display withdrawal debit volume as a positive value."
+        },
+        {
+          "line": 24,
+          "text": "Exclude other leg types from withdrawal volume."
+        },
+        {
+          "line": 25,
+          "text": "Display outgoing transfer debit volume as a positive value."
+        },
+        {
+          "line": 26,
+          "text": "Exclude every other movement from transfer-out volume."
+        },
+        {
+          "line": 27,
+          "text": "Display incoming transfer credit volume as a separate value."
+        },
+        {
+          "line": 28,
+          "text": "Exclude every other movement from transfer-in volume."
+        },
+        {
+          "line": 29,
+          "text": "Sum signed effects directly. Report zero when the account has no movement."
+        },
+        {
+          "line": 30,
+          "text": "Use the master as the preserved account population."
+        },
+        {
+          "line": 31,
+          "text": "Attach both origin and destination legs by their stable account key."
+        },
+        {
+          "line": 32,
+          "text": "Collapse the matched movement rows to a single row per master account."
+        },
+        {
+          "line": 33,
+          "text": "End the per-account measures."
+        },
+        {
+          "line": 34,
+          "text": "Return the account identity, source opening balance and leg count."
+        },
+        {
+          "line": 35,
+          "text": "Return positive movement volumes by role."
+        },
+        {
+          "line": 36,
+          "text": "Show signed net movement and derive the closing balance without updating the master."
+        },
+        {
+          "line": 37,
+          "text": "Read the three account-level control rows."
+        },
+        {
+          "line": 38,
+          "text": "Return the same order as the original account master for direct comparison."
+        }
+      ]
+    }
+  ]
+}

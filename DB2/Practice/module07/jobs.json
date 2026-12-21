@@ -1,0 +1,647 @@
+{
+  "execution": "embedded-cobol",
+  "jobs": [
+    {
+      "id": "DB07L01",
+      "member": "DB07L01",
+      "filename": "DB07L01.cbl",
+      "title": "Read one account and handle the missing key",
+      "output_file": "expected-account.txt",
+      "host_inputs": {
+        "HV-ACCOUNT-ID": [
+          "10001",
+          "99999"
+        ]
+      },
+      "expected_return_code": 0,
+      "decimal_columns": [],
+      "purpose": "Read the original opening balance for account 10001 through COBOL host variables, then demonstrate the +100 branch with 99999.",
+      "expected": "Two application records appear. The account row shows Grace Hopper and 0001000.00. The missing key produces NO ACCOUNT|99999. The program returns 0 because both outcomes are expected.",
+      "preparation": [
+        "Verify that BANK_ACCOUNT has the three original rows and that 99999 is absent.",
+        "Build and bind the fixed-format member DB07L01 with the approved Module 08 procedure. Bind the package with the training schema as its QUALIFIER and use the approved Db2 runtime plan.",
+        "Predict both SQLCODE outcomes before comparing the final application records."
+      ],
+      "observations": [
+        "The character key 10001 is copied to the input host variable first. SQLCODE 0 permits use of the returned name and balance.",
+        "The second call gets +100 and displays only the requested key. Old output host bytes might still contain Grace Hopper’s values, so those bytes are not used.",
+        "Compare both application records and the program return code separately from TSO, DSN, JES and LE messages."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the COBOL program identification division."
+        },
+        {
+          "line": 2,
+          "text": "Name the program DB07L01. Use that program identity for the built module and runtime request."
+        },
+        {
+          "line": 3,
+          "text": "Open the data division, where storage for the program is defined."
+        },
+        {
+          "line": 4,
+          "text": "Allocate host fields and display work areas in working storage."
+        },
+        {
+          "line": 5,
+          "text": "Request the Db2 SQL communications area. Its SQLCODE field is updated for each executable statement."
+        },
+        {
+          "line": 6,
+          "text": "Reserve exactly five characters for the account key so the predicate preserves the input layout."
+        },
+        {
+          "line": 7,
+          "text": "Reserve enough fixed character storage for the longest BANK_ACCOUNT name. A shorter received value can be blank padded."
+        },
+        {
+          "line": 8,
+          "text": "Map DECIMAL(9,2) to seven integral digits and two fractional digits in signed packed decimal."
+        },
+        {
+          "line": 9,
+          "text": "Define a separate display field with an actual visible decimal point and fixed leading digits."
+        },
+        {
+          "line": 10,
+          "text": "Start the executable COBOL division."
+        },
+        {
+          "line": 11,
+          "text": "Label the main paragraph that prepares and invokes both reads."
+        },
+        {
+          "line": 12,
+          "text": "Put the known account key into the input host variable."
+        },
+        {
+          "line": 13,
+          "text": "Invoke the same singleton query paragraph with that key."
+        },
+        {
+          "line": 14,
+          "text": "Run the missing-account case only after the first read completed as planned."
+        },
+        {
+          "line": 15,
+          "text": "Change the same host field to the absent account 99999."
+        },
+        {
+          "line": 16,
+          "text": "Call the paragraph again. Db2 sees the new value in the shared host field."
+        },
+        {
+          "line": 17,
+          "text": "End the guard around the second read."
+        },
+        {
+          "line": 18,
+          "text": "Return control with the value in the COBOL return-code register."
+        },
+        {
+          "line": 19,
+          "text": "Name the paragraph that submits and interprets each account lookup."
+        },
+        {
+          "line": 20,
+          "text": "Start the embedded SQL block."
+        },
+        {
+          "line": 21,
+          "text": "Project the two columns in the same order as the receiving fields."
+        },
+        {
+          "line": 22,
+          "text": "Define the corresponding output host targets. A colon marks each COBOL item as a host variable."
+        },
+        {
+          "line": 23,
+          "text": "Read the table name resolved using the static package qualifier."
+        },
+        {
+          "line": 24,
+          "text": "Compare the account key with the current COBOL value. The master’s primary key bounds the result to one row."
+        },
+        {
+          "line": 25,
+          "text": "Close the SQL statement before COBOL processing resumes."
+        },
+        {
+          "line": 26,
+          "text": "Set the program status explicitly after the Db2 call. Its SQL result remains in SQLCA."
+        },
+        {
+          "line": 27,
+          "text": "Branch on the SQLCODE that belongs to this statement."
+        },
+        {
+          "line": 28,
+          "text": "Handle a successful row assignment."
+        },
+        {
+          "line": 29,
+          "text": "Move the packed amount into the numeric-edited display item."
+        },
+        {
+          "line": 30,
+          "text": "Start the account record with its tag and original key."
+        },
+        {
+          "line": 31,
+          "text": "Remove right padding from the received name and preserve its internal space."
+        },
+        {
+          "line": 32,
+          "text": "Finish the record with its delimiter and fixed-format display amount."
+        },
+        {
+          "line": 33,
+          "text": "Handle the expected no-row condition separately."
+        },
+        {
+          "line": 34,
+          "text": "Report the key without reading either output host field."
+        },
+        {
+          "line": 35,
+          "text": "Catch any outcome outside the planned cases."
+        },
+        {
+          "line": 36,
+          "text": "Emit the unexpected code as evidence tied to the account query."
+        },
+        {
+          "line": 37,
+          "text": "Set an application failure return code that the caller can distinguish from +100."
+        },
+        {
+          "line": 38,
+          "text": "Close the account read paragraph."
+        },
+        {
+          "line": 39,
+          "text": "End the named program."
+        }
+      ]
+    },
+    {
+      "id": "DB07L02",
+      "member": "DB07L02",
+      "filename": "DB07L02.cbl",
+      "title": "Distinguish a parsed zero from a missing amount",
+      "output_file": "expected-amount.txt",
+      "host_inputs": {
+        "HV-SOURCE-LINE": [
+          7,
+          12
+        ]
+      },
+      "expected_return_code": 0,
+      "decimal_columns": [],
+      "purpose": "Use one physical transaction key and an output indicator to distinguish numeric zero from SQL NULL while keeping the original raw evidence.",
+      "expected": "Two application records appear in invocation order. AMOUNT|07|0000000.00 represents a parsed numeric zero and AMOUNT|12|NULL represents the unparsed amount. The program returns 0.",
+      "preparation": [
+        "Confirm source line 7 has a valid zero amount and source line 12 has a malformed amount. Both rows must remain staged.",
+        "Build and bind the program against the same approved training schema as DB07L01.",
+        "Keep the raw fields and the SQL indicator visible as separate pieces of evidence when reviewing the run."
+      ],
+      "observations": [
+        "On source line 7 SQLCODE is 0 and the indicator becomes 0. The actual assigned value is numeric zero.",
+        "On source line 12 SQLCODE is 0 and the indicator becomes -1. The amount host field must not be used even if it still holds the deliberately preloaded sentinel.",
+        "No returned row differs from a returned row with a null column. This program treats missing fixture rows as failure."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the identification division."
+        },
+        {
+          "line": 2,
+          "text": "Set the program identity for the null-indicator example."
+        },
+        {
+          "line": 3,
+          "text": "Open the data declarations."
+        },
+        {
+          "line": 4,
+          "text": "Place the SQL communications area and fields in working storage."
+        },
+        {
+          "line": 5,
+          "text": "Include the SQLCA used to test the result of the one select."
+        },
+        {
+          "line": 6,
+          "text": "Match the integer source-line key with a four-byte native binary host item."
+        },
+        {
+          "line": 7,
+          "text": "Reserve a signed packed-decimal target matching the staged amount scale."
+        },
+        {
+          "line": 8,
+          "text": "Declare a two-byte signed binary null indicator separate from the amount."
+        },
+        {
+          "line": 9,
+          "text": "Choose a two-digit numeric DISPLAY item for these small fixture positions."
+        },
+        {
+          "line": 10,
+          "text": "Use a numeric-edited amount for a visible decimal point in the result."
+        },
+        {
+          "line": 11,
+          "text": "Begin executable COBOL."
+        },
+        {
+          "line": 12,
+          "text": "Mark the paragraph that submits the two fixture positions."
+        },
+        {
+          "line": 13,
+          "text": "Choose the valid zero amount at physical input line 7."
+        },
+        {
+          "line": 14,
+          "text": "Perform the select and display paragraph for the first position."
+        },
+        {
+          "line": 15,
+          "text": "Continue to the second test only if the first case completed normally."
+        },
+        {
+          "line": 16,
+          "text": "Choose line 12, whose original amount could not be parsed."
+        },
+        {
+          "line": 17,
+          "text": "Perform the same paragraph for the second position."
+        },
+        {
+          "line": 18,
+          "text": "Close the conditional guard."
+        },
+        {
+          "line": 19,
+          "text": "Return the program result to its caller."
+        },
+        {
+          "line": 20,
+          "text": "Label the paragraph that maps one source record to one observable result."
+        },
+        {
+          "line": 21,
+          "text": "Put a sentinel amount in the host target to show why storage bytes cannot establish nullability."
+        },
+        {
+          "line": 22,
+          "text": "Reset the indicator for the next statement. The returned indicator, after checking SQLCODE, drives the result."
+        },
+        {
+          "line": 23,
+          "text": "Start the embedded SQL block."
+        },
+        {
+          "line": 24,
+          "text": "Select the parsed amount only. The source line remains in the input host field."
+        },
+        {
+          "line": 25,
+          "text": "Associate the second colon item as an output indicator for the first. There is no comma between the host and its indicator."
+        },
+        {
+          "line": 26,
+          "text": "Resolve the staged transaction table through the training package qualifier."
+        },
+        {
+          "line": 27,
+          "text": "Specify the physical source position instead of the potentially duplicated transaction ID."
+        },
+        {
+          "line": 28,
+          "text": "End this executable SQL statement."
+        },
+        {
+          "line": 29,
+          "text": "Set the program status explicitly after the Db2 call. Its SQL result remains in SQLCA."
+        },
+        {
+          "line": 30,
+          "text": "Format the known input position for application output and error messages."
+        },
+        {
+          "line": 31,
+          "text": "Evaluate the statement outcome before inspecting nullability."
+        },
+        {
+          "line": 32,
+          "text": "Treat every nonzero SQLCODE as unexpected in this fixed fixture demonstration."
+        },
+        {
+          "line": 33,
+          "text": "Identify the affected input and SQL code so a missing row is distinguishable from a null amount."
+        },
+        {
+          "line": 34,
+          "text": "Return the application failure value to the caller."
+        },
+        {
+          "line": 35,
+          "text": "Check the ordinary null indicator only after successful execution."
+        },
+        {
+          "line": 36,
+          "text": "Report the literal NULL and do not move the packed host target."
+        },
+        {
+          "line": 37,
+          "text": "Recognize a present amount by a zero indicator."
+        },
+        {
+          "line": 38,
+          "text": "Move the known present amount into its display format."
+        },
+        {
+          "line": 39,
+          "text": "Display the source position and numeric amount, including all zero digits for line 7."
+        },
+        {
+          "line": 40,
+          "text": "Take a separate branch if the indicator is unexpected for this query."
+        },
+        {
+          "line": 41,
+          "text": "Prepare a diagnostic tagged with the source line."
+        },
+        {
+          "line": 42,
+          "text": "Display the indicator that did not fit the assumed contract."
+        },
+        {
+          "line": 43,
+          "text": "Signal that the expected case did not complete."
+        },
+        {
+          "line": 44,
+          "text": "End the condition and the paragraph."
+        },
+        {
+          "line": 45,
+          "text": "Close the named COBOL program."
+        }
+      ]
+    },
+    {
+      "id": "DB07L03",
+      "member": "DB07L03",
+      "filename": "DB07L03.cbl",
+      "title": "Read the held banking batch controls into COBOL",
+      "output_file": "expected-control.txt",
+      "host_inputs": {},
+      "expected_return_code": 4,
+      "decimal_columns": [],
+      "purpose": "Bring back four aggregate counts in one static SELECT INTO, verify coverage in COBOL, and produce the original held-run disposition.",
+      "expected": "CONTROL|12|12|4|8 followed by HOLD. The program returns 4 for the recorded mixed batch. This is the expected application result and the SQL SELECT itself succeeds with SQLCODE 0.",
+      "preparation": [
+        "Confirm BANK_TXN and BANK_OUTCOME are the staged held run from the shared twelve-input fixture.",
+        "Use a plan and package with SELECT access to both tables. Record the actual application result separately from bind and runner status.",
+        "Predict the matched-outcome count as well as the accepted and rejected counts."
+      ],
+      "observations": [
+        "Each original source line is retained by the left join. The non-null joined key identifies lines with a matching outcome, including both duplicate-ID rows.",
+        "The application checks empty input and incomplete coverage separately before making a disposition decision.",
+        "The original held fixture satisfies all coverage rules and records eight rejects, so application return code 4 means HOLD. There is no balance or ledger update."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Open the COBOL identification division."
+        },
+        {
+          "line": 2,
+          "text": "Name the cumulative static SQL program DB07L03."
+        },
+        {
+          "line": 3,
+          "text": "Open the program data declarations."
+        },
+        {
+          "line": 4,
+          "text": "Allocate host variables and printable fields in working storage."
+        },
+        {
+          "line": 5,
+          "text": "Include the DB2 SQL communications area used for status."
+        },
+        {
+          "line": 6,
+          "text": "Receive the number of staged input rows."
+        },
+        {
+          "line": 7,
+          "text": "Receive the number of rows with a matching outcome key."
+        },
+        {
+          "line": 8,
+          "text": "Receive the number of recorded acceptances."
+        },
+        {
+          "line": 9,
+          "text": "Receive the number of recorded rejections."
+        },
+        {
+          "line": 10,
+          "text": "Format input count for display without visible leading zeroes."
+        },
+        {
+          "line": 11,
+          "text": "Prepare the separate display form of the matched count."
+        },
+        {
+          "line": 12,
+          "text": "Prepare the display form of the accepted count."
+        },
+        {
+          "line": 13,
+          "text": "Prepare the display form of the rejected count."
+        },
+        {
+          "line": 14,
+          "text": "Open the executable portion of COBOL."
+        },
+        {
+          "line": 15,
+          "text": "Label the entry paragraph."
+        },
+        {
+          "line": 16,
+          "text": "Open the embedded static SELECT block."
+        },
+        {
+          "line": 17,
+          "text": "Count all retained input rows and separately count non-null matched keys."
+        },
+        {
+          "line": 18,
+          "text": "Count records whose carried status is A. The implicit ELSE NULL excludes all others."
+        },
+        {
+          "line": 19,
+          "text": "Apply the same aggregate rule for status R."
+        },
+        {
+          "line": 20,
+          "text": "Start assigning result columns to their corresponding host variables in order."
+        },
+        {
+          "line": 21,
+          "text": "Complete the aggregate target list with the two status counts."
+        },
+        {
+          "line": 22,
+          "text": "Read each staged physical input as the retained group."
+        },
+        {
+          "line": 23,
+          "text": "Join the saved outcomes while retaining input with missing evidence."
+        },
+        {
+          "line": 24,
+          "text": "Use the shared source-line identity, which stays unique even if transaction IDs repeat."
+        },
+        {
+          "line": 25,
+          "text": "Return to COBOL with the statement result."
+        },
+        {
+          "line": 26,
+          "text": "Set the program status explicitly after the Db2 call. Its SQL result remains in SQLCA."
+        },
+        {
+          "line": 27,
+          "text": "Gate all output-host usage on the execution code."
+        },
+        {
+          "line": 28,
+          "text": "Record the unexpected SQL condition."
+        },
+        {
+          "line": 29,
+          "text": "Set the application failure code."
+        },
+        {
+          "line": 30,
+          "text": "Return before formatting untrustworthy host values."
+        },
+        {
+          "line": 31,
+          "text": "End the early error guard."
+        },
+        {
+          "line": 32,
+          "text": "Edit the input count into display form."
+        },
+        {
+          "line": 33,
+          "text": "Edit the matched count into display form."
+        },
+        {
+          "line": 34,
+          "text": "Edit the acceptance count into display form."
+        },
+        {
+          "line": 35,
+          "text": "Edit the rejection count into display form."
+        },
+        {
+          "line": 36,
+          "text": "Start the controls record with the input count."
+        },
+        {
+          "line": 37,
+          "text": "Add the matched count and a separator."
+        },
+        {
+          "line": 38,
+          "text": "Add the acceptance count and a separator."
+        },
+        {
+          "line": 39,
+          "text": "Finish the record with the reject count."
+        },
+        {
+          "line": 40,
+          "text": "Select the disposition from explicit mutually ordered tests."
+        },
+        {
+          "line": 41,
+          "text": "Recognize an empty file before the coverage arithmetic can yield a vacuous match."
+        },
+        {
+          "line": 42,
+          "text": "Show that the run has no input."
+        },
+        {
+          "line": 43,
+          "text": "Use the application review code for the empty population."
+        },
+        {
+          "line": 44,
+          "text": "Check whether some input rows were missing their outcome keys."
+        },
+        {
+          "line": 45,
+          "text": "Also compare the sum of the two allowed status counts with the input."
+        },
+        {
+          "line": 46,
+          "text": "Complete the coverage comparison against the original row count."
+        },
+        {
+          "line": 47,
+          "text": "Report that the outcome snapshot needs investigation."
+        },
+        {
+          "line": 48,
+          "text": "Use the application failure code for invalid coverage."
+        },
+        {
+          "line": 49,
+          "text": "Handle a reconciled batch with recorded rejects."
+        },
+        {
+          "line": 50,
+          "text": "Emit the hold status corresponding to the fixture."
+        },
+        {
+          "line": 51,
+          "text": "Return the application review code for the held proposal."
+        },
+        {
+          "line": 52,
+          "text": "Handle a reconciled nonempty batch with no rejects."
+        },
+        {
+          "line": 53,
+          "text": "Emit a candidate disposition consistent with the original training process."
+        },
+        {
+          "line": 54,
+          "text": "End the disposition decision."
+        },
+        {
+          "line": 55,
+          "text": "Return to the caller with the application status already selected."
+        },
+        {
+          "line": 56,
+          "text": "Close the program declaration."
+        }
+      ]
+    }
+  ]
+}

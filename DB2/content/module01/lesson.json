@@ -1,0 +1,477 @@
+{
+  "module": 1,
+  "slug": "module-01-intro.html",
+  "title": "Introduction to Db2 for z/OS",
+  "hero_title": [
+    "Introduction to Db2",
+    "for z/OS"
+  ],
+  "subtitle": "Identify the training environment, read the shared banking seed, and retain SQL execution evidence.",
+  "objectives": [
+    "Distinguish a Db2 subsystem or location from a schema, table, database and table space.",
+    "Describe what the Db2 catalog can confirm about a training table.",
+    "Predict the result shape and order of a small read-only SELECT.",
+    "Identify the evidence from SPUFI and a site-approved batch SQL route.",
+    "Verify the known account and raw transaction populations against the COBOL input fixture."
+  ],
+  "preparation": [
+    "Confirm access to the Db2 for z/OS training target and SELECT privileges for BANK_ACCOUNT and BANK_TXN under the approved training schema.",
+    "Confirm that the training owner provisioned the three-account master and twelve raw incoming transactions from the mixed fixture. Follow the shared instructions in Practice/bank-fixture/README.md for environment setup.",
+    "Choose SPUFI, the site's approved DSNTEP2 wrapper, or another approved Db2 SQL client. Keep one scratch output reference per statement.",
+    "In a dynamic SQL session with run behavior, issue SET SCHEMA = 'ZTRAIN' using the site's approved qualifier and confirm it with VALUES CURRENT SCHEMA. Apply the same preparation in any new SQL session. For a tool with different name resolution, explicitly qualify the table names in your own lab copies."
+  ],
+  "sections": [
+    {
+      "id": "db2-work",
+      "title": "Follow a request from the learner to the rows",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Db2 for z/OS is IBM's relational database management system on z/OS. A query describes the data the result should contain. Db2 resolves the referenced objects, checks authority, and uses an access path to retrieve the result. For this module the unit of work you can observe directly is a small read-only statement. Its evidence includes the submitted SQL, target connection, actual result rows, and any diagnostic messages."
+        },
+        {
+          "type": "p",
+          "text": "The same training bank has already appeared as fixed-width input in COBOL Module 15 and in the JCL Module 17 capstone. Those programs read files and apply banking rules. Here the relational tables give you named columns and typed values to query. An account ID is a value in a column, and the relation between an account and an incoming transaction is expressed by values that can be compared. Querying the rows lets you inspect the inputs before any new logic is introduced."
+        },
+        {
+          "type": "p",
+          "text": "Start by deciding precisely what one result row means. An account roster has one row per account. A raw transaction list has one row per submitted transaction. A total count has a single row with a summary value. The three labs move through these shapes independently so that a missing account, an unexpected transaction and an incorrect count leave different evidence."
+        }
+      ],
+      "source_ids": [
+        "objects",
+        "select"
+      ]
+    },
+    {
+      "id": "connection",
+      "title": "Confirm the training connection",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A Db2 subsystem is the z/OS runtime environment that processes Db2 requests. Sites can maintain separate environments for training, development and production. A data sharing installation may expose a group or subgroup attachment name, and a remote SQL client usually shows a Db2 location or a connection profile. Record what your host documentation calls the target. The name is supplied by the site, and the identifier shown in your own session is essential evidence."
+        },
+        {
+          "type": "p",
+          "text": "Before you select from a table, check the target in the tool that actually executes SQL. In DB2I, verify the subsystem selected for that session. In batch, check the actual expanded attachment statement and any named procedure. In an approved remote client, check the active connection for the SQL editor or worksheet. A site can use similar display names for two connections, so include the server or location as approved by the site."
+        },
+        {
+          "type": "p",
+          "text": "A connection and an SQL qualifier solve different parts of the lookup. The connection identifies the execution environment. The schema in a two-part table name identifies which object name to resolve within that environment. These labs use single-part table names with the current training schema in a dynamic SQL session that uses run behavior. Check the active schema before using the result. If your site uses different name resolution, use explicit qualification in your lab copies. The same schema and table names can also exist on two independent targets. Record the actual target and resolved schema together."
+        }
+      ],
+      "source_ids": [
+        "naming",
+        "spufi",
+        "name-resolution",
+        "set-schema"
+      ]
+    },
+    {
+      "id": "object-map",
+      "title": "Map a table name to its storage context",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A table presents rows and named columns. A schema qualifies its name and can group many objects under a naming convention. A Db2 database groups related Db2 objects, including table spaces and their associated index structures. A table space is a logical storage structure in a Db2 database. For ordinary queries you name tables or views. A database administrator may identify the table's database and table space for a utility operation or to diagnose resource availability."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Name in the workflow",
+            "What it identifies",
+            "Where you use it"
+          ],
+          "rows": [
+            [
+              "Subsystem or location",
+              "The execution target for the SQL request",
+              "Connection profile, DB2I settings or batch attachment"
+            ],
+            [
+              "Schema and table",
+              "The qualified SQL object to query",
+              "FROM clause"
+            ],
+            [
+              "Database and table space",
+              "Administrative grouping and table storage context",
+              "Catalog investigation and utility targeting"
+            ],
+            [
+              "Index and index space",
+              "A key-based access structure and its storage",
+              "Access-path and administrative work"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Reading a table through an index is a choice Db2 can make when an index is available and suitable. SQL result order still comes from the statement. A table space or an underlying data set is useful for infrastructure work, while the two-part table name is the piece to record in a query review. Read each name in the context where it is used."
+        }
+      ],
+      "source_ids": [
+        "objects"
+      ]
+    },
+    {
+      "id": "metadata",
+      "title": "Use the catalog to check object identity",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Db2 maintains catalog metadata describing defined objects, including tables, columns and indexes. In Db2 for z/OS, IBM documents the catalog database as DSNDB06 and its catalog table qualifier as SYSIBM. With appropriate access, a catalog inquiry can confirm the type and definition of an object. An administrator can also inspect the object metadata when direct catalog access is unavailable to the learner."
+        },
+        {
+          "type": "p",
+          "text": "For instance, an authorized inquiry into SYSIBM.SYSTABLES can identify a table by the catalog's CREATOR and NAME fields and reveal its associated database and table-space names. Those metadata rows describe a table. The account IDs and balances are business rows retrieved by querying the training table itself. Keep those two results separate when presenting your evidence. A catalog row can confirm that the definition exists even when the table has never been loaded."
+        },
+        {
+          "type": "p",
+          "text": "The supplied labs use only the seeded business tables. Follow your site's existing authorized route if you need metadata after a missing-object error. Ask for the name of the expected object and any site-approved metadata view. Catalog contents are managed by Db2. Treat catalog queries as diagnostic input to decisions about names, privilege and setup."
+        }
+      ],
+      "source_ids": [
+        "objects",
+        "catalog"
+      ]
+    },
+    {
+      "id": "cohort",
+      "title": "Keep each row population identifiable",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The shared banking fixture starts with three account records in ZTRAIN.BANK_ACCOUNT and twelve incoming transactions in ZTRAIN.BANK_TXN. Some submitted transactions contain intentionally invalid values or refer to an account that does not exist. Those transactions are evidence of what arrived. Preserving the original input population lets later lessons demonstrate which checks identify each rejected row and how to reconcile a rejected item with a source record."
+        },
+        {
+          "type": "p",
+          "text": "The corresponding COBOL run provides a useful paired comparison. It approves four incoming transactions and rejects eight. The mixed-run workflow ends with a held proposal. The initial balance values in this Db2 module come from the master input snapshot. Compare them with that input, and use the raw transaction count to confirm that invalid items survived the import into the training representation."
+        },
+        {
+          "type": "p",
+          "text": "Before comparing numbers, name the population in your explanation. Three is the account roster size. Twelve is the raw incoming transaction count. Four is the accepted count for the original mixed run. Eight is its rejected count. A distinct later clean run can also contain four inputs, so a number alone cannot identify a run. Record the fixture or run identifier alongside every comparison, and retain the selected fields that connect each row to that population."
+        }
+      ],
+      "source_ids": [
+        "objects"
+      ]
+    },
+    {
+      "id": "typed-columns",
+      "title": "Read values through the banking column definitions",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "COBOL file layouts tell a program how wide a field is and whether its bytes carry display data or an implied decimal. A relational table exposes character, numeric, and other defined SQL types. The lab roster keeps account IDs such as 10001 as characters. The transaction identifier 00000003 has meaningful leading zeroes. Opening balances use a fixed numeric scale, so the reporting comparison retains two decimal positions."
+        },
+        {
+          "type": "p",
+          "text": "Inspect what each column represents before predicting a result. FROM_ACCOUNT and TO_ACCOUNT let you identify the parties in a submission. The character field RAW_AMOUNT preserves the original amount characters. SOURCE_LINE tells you the physical occurrence in the raw fixture. A sequence becomes especially useful when two submissions share a transaction ID. Keep SOURCE_LINE available when you reconcile query rows to the file, and display the fields required for the question you are answering."
+        },
+        {
+          "type": "p",
+          "text": "A business constraint and its implementation belong to a particular table. A well-formed account roster can enforce unique account identifiers while a raw feed retains unknown account references sent by a source. Destination 00000 in the original file is a sentinel represented by SQL NULL in TO_ACCOUNT. Destination 99999 remains visible as a submitted destination. The raw record preserves the source characters for both values. At this point, use the read-only probes to confirm which values arrived and which fields you would need to classify them."
+        }
+      ],
+      "source_ids": [
+        "objects",
+        "select"
+      ]
+    },
+    {
+      "id": "select-shape",
+      "title": "Predict the columns and rows of a simple SELECT",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The SELECT list decides the result columns. Name the fields in the order you intend to explain or compare them. The FROM clause names the source, which Db2 resolves under the applicable name resolution rule. A WHERE clause, when supplied, keeps rows whose condition is true. For the first lab, the displayed fields are an account roster rather than a copy of the file layout. The subsequent raw-transaction probe shows source line, transaction ID, operation, both account references, and the raw amount so that you can trace the rows in input order."
+        },
+        {
+          "type": "p",
+          "text": "Construct your prediction by reading the source first, then the filter if there is one, then the returned columns. This is a way to reason about the logical result. Db2 may evaluate the work using an access path that reorganizes individual operations while preserving the result. Comparing a saved output therefore tests a statement's meaning more directly than guessing how many physical reads it performed."
+        },
+        {
+          "type": "p",
+          "text": "The count lab uses COUNT(*) to ask how many rows qualify in the selected input. It returns an aggregate row even if that input has zero matching rows. Give the expression an AS alias so that an output comparison has a stable, readable label. That count is one check on the source. A full list with explicit identifiers can reveal a replacement or duplicate that leaves the count unchanged."
+        }
+      ],
+      "source_ids": [
+        "select",
+        "count"
+      ]
+    },
+    {
+      "id": "row-order",
+      "title": "Make a result reproducible with an explicit order",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "SQL tables present rows as a collection. Ask for an order when the result feeds a report, is inspected alongside a source file, or serves as a normalized comparison. The lab roster asks Db2 to order by account identifier. The raw transaction list orders by its unique input sequence to recreate the supplied record order. Both use simple ordering keys whose values you can verify directly."
+        },
+        {
+          "type": "p",
+          "text": "A query with tied sort keys gives Db2 freedom to return tied rows in either relative order. If you adapt the transaction probe to sort first by account, keep the input sequence as a second sort key. This makes the ordering reproducible and reconstructs the submission sequence within each account. Check the complete ORDER BY list when an output has correct rows in different positions."
+        },
+        {
+          "type": "p",
+          "text": "The visible order in an earlier run is weak evidence of a query guarantee. A plan or data change can produce another valid order when no top-level ORDER BY was supplied. When a statement returns exactly one count row, there is no second row to order. Record the expected key for each multirow result before editing a statement or comparing results across execution paths."
+        }
+      ],
+      "source_ids": [
+        "select"
+      ]
+    },
+    {
+      "id": "spufi-run",
+      "title": "Run a statement interactively through SPUFI",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "DB2I is an interactive Db2 facility that runs under TSO with ISPF services. SPUFI, SQL Processor Using File Input, reads SQL from an input data set and writes the resulting report to an output data set. A training site can have its own entry panel or navigation shortcut. Use the course or site instructions to open DB2I, then verify the selected target before using SPUFI."
+        },
+        {
+          "type": "p",
+          "text": "Place one supplied statement in the authorized input member, confirm the statement terminator and verify how your editor transfers source text to the host. In the SPUFI panel, identify that input and supply the approved scratch output data set. Use a fresh output target if you need to preserve the results of earlier runs. Review the edit and execution choices to make sure the statement you intend to run is the member content."
+        },
+        {
+          "type": "p",
+          "text": "After a run, keep the output reference and look at the report for the submitted statement, rows and Db2 diagnostic information. A screen may show one page of a longer report. Check the complete output before counting rows. Repeat with the second and third lab statements under the same target and record the separate output evidence for each. A controlled environment may give you a different approved client using the same SQL."
+        }
+      ],
+      "source_ids": [
+        "spufi"
+      ]
+    },
+    {
+      "id": "batch-run",
+      "title": "Trace the controlled batch SQL route",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "On a site that provides it, DSNTEP2 is an IBM sample program for dynamic SQL. A typical TSO batch wrapper establishes a Db2 attachment and invokes the installed program under a site-selected plan. The site supplies the job card, subsystem name, libraries, plan and authorization details. Use the installation's approved sample or procedure. Module 01 supplies SQL statements for that environment."
+        },
+        {
+          "type": "p",
+          "text": "For DSNTEP2, SYSIN carries the SQL statements and SYSPRINT is the report destination. The host job can also provide a TSO message stream, commonly SYSTSPRT with a standard TSO-in-batch wrapper. If the job fails before you see SQL, use the job log and attachment messages to trace the earlier step. When DSNTEP2 runs the query, its report is the place to look for statement-level messages and displayed rows."
+        },
+        {
+          "type": "p",
+          "text": "Trace the wrapper, attachment, dynamic SQL execution and output collection as distinct checkpoints. Use job ID and step name to associate statements with their spool output. Compare the normalized report rows with the interactive result for the same target and schema, then look at each tool's diagnostic messages in its original format. This connects the skills from the JCL lessons to a SQL investigation that has an independent result."
+        }
+      ],
+      "source_ids": [
+        "dsntep2"
+      ]
+    },
+    {
+      "id": "access",
+      "title": "Check access before diagnosing a data issue",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "For the labs you need a connection to the intended training Db2 environment and effective authority to read the relevant training tables. Interactive and batch routes can use different authorization contexts. The account used to sign on, the authorization context effective for a statement and the identity named in an error should be correlated using the site's normal support process."
+        },
+        {
+          "type": "p",
+          "text": "When an object fails to resolve, first record the actual connection and the exact object spelling from the statement that ran. Use the site's authorized metadata or ask the owner to confirm the current training schema. When the message instead names insufficient privilege, record the operation, object and reported identity for the owner. The lab requires SELECT access to specific objects, which makes the access request concrete and easy to check."
+        },
+        {
+          "type": "p",
+          "text": "Lab results establish a baseline only when the named tables are populated from the intended fixture at the expected point in time. If you can connect but the data is empty, be prepared to verify who loaded the seed and which target was used. A run with borrowed data or an unrecorded schema substitution creates a new baseline. Record the verified current schema or explicit source names and rerun the related probes together."
+        }
+      ],
+      "source_ids": [
+        "catalog",
+        "sqlstate"
+      ]
+    },
+    {
+      "id": "diagnostics",
+      "title": "Read status and result evidence together",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "SQLCODE and SQLSTATE describe a statement condition. A client can also present its own connection or scripting failures. Batch adds step and job completion evidence. Capture the layer where a failure occurred, along with the statement or operation that reached that layer. A tool's successful launch tells you that execution started. The SQL message and returned rows tell you what happened to the particular request."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Evidence",
+            "Initial interpretation",
+            "First follow-up"
+          ],
+          "rows": [
+            [
+              "SQLSTATE 02000 or SQLCODE +100",
+              "No applicable row or end of fetching, depending on context",
+              "Check whether the result should be empty and how many rows were fetched"
+            ],
+            [
+              "SQLSTATE 42704 for the named table",
+              "Object reference is unresolved",
+              "Verify the target and qualified object name"
+            ],
+            [
+              "SQLSTATE 42501 for SELECT",
+              "The effective authorization context lacks required privilege",
+              "Capture the identity, operation and object for the owner"
+            ],
+            [
+              "Expected rows plus a completion message",
+              "The tool reports completion with visible data",
+              "Compare row values, order and the fixture identity"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "A count of zero and an empty detail report are distinct observations. COUNT(*) normally produces a result row with zero for an empty input. An empty detail report can reflect a valid filter that found no matching transaction. Keep the query text that produced each outcome. A useful incident note contains enough evidence for another analyst to repeat the test safely."
+        }
+      ],
+      "source_ids": [
+        "sqlstate",
+        "nodata",
+        "dsntep2",
+        "count"
+      ]
+    },
+    {
+      "id": "comparison",
+      "title": "Normalize report formatting for exact comparison",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The expected files are pipe-delimited representations of result tables. The first line is the list of uppercase result labels, and subsequent lines appear in query order. Host reports can include pagination, right-padding and decimal formatting chosen by the tool. Decode the report as requested by the site, then extract the logical result cells while preserving significant spaces, identifier zeroes, negative signs, decimal values, and row order."
+        },
+        {
+          "type": "p",
+          "text": "For numeric columns use ordinary decimal text in the expected comparison. A scale-two value uses two fractional digits. A count or integer sequence has no fractional part. RAW_AMOUNT is a nine-character field, so its leading zeroes and any invalid character remain part of the output. Interpret a null according to the tool's display and render it as NULL. NULL is distinct from blank text, a zero monetary value and a string whose contents happen to spell NULL."
+        },
+        {
+          "type": "p",
+          "text": "After comparing the first mismatch, inspect the rest of the report. A truncated final page can leave the first rows looking correct. A different account identifier beside a familiar balance is a content mismatch. A leading zero omitted from a transaction ID is also a mismatch because it changes how the identifier is represented. The normalized comparison supplements the intact output and its diagnostic trail."
+        }
+      ],
+      "source_ids": [
+        "select",
+        "spufi",
+        "dsntep2"
+      ]
+    },
+    {
+      "id": "handoff",
+      "title": "Write a repeatable account of the baseline",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "For each lab save the SQL file name or member, target identifier, schema, seed identity, execution route, timestamp, statement outcome and result counts. Add job ID and step for batch, or the saved output reference for an interactive execution. Attach a small normalized output or list the first mismatched cell and its row key. This lets the next analyst reproduce the same read against the intended copy."
+        },
+        {
+          "type": "p",
+          "text": "Consider a query that returns three account rows but lists a different balance for one of them. Identify the row by account, record the actual and expected balances, then compare with the input fixture for the same run. A connection with fresh postings might still contain three accounts. The transaction list and count are useful companion evidence, and a confirmed target and fixture can decide whether the discrepancy belongs to the lab or its setup."
+        },
+        {
+          "type": "p",
+          "text": "Carry the baseline forward into the next lessons. Once the table names, input order and populations are clear, you can use filters and typed comparisons to ask narrower questions. The final training workflow will connect those SQL results to records from the COBOL application and the JCL batch. Record the observed query results before relating them to application checks or release decisions."
+        }
+      ],
+      "source_ids": [
+        "select",
+        "sqlstate"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Confirm the connected training target and seed. Verify CURRENT SCHEMA in the session that will run the labs, or record the explicitly qualified table references if your installed client uses a different resolution rule.",
+    "Run the roster SELECT and compare all three account rows with the expected table.",
+    "Run the raw transaction SELECT and verify the statement returned the original input rows in sequence.",
+    "Run the separate count SELECT, then reconcile its value to the raw detail result and document the relationship to the COBOL counts.",
+    "Record the statement outcome and review the normalized result together with the original output or spool reference."
+  ],
+  "notes": [
+    "Each lab member contains one read-only SELECT and expects a provisioned training seed.",
+    "Expected files show logical result rows in pipe-delimited form. Keep tool messages, page formatting and job completion evidence in the original run output.",
+    "The supplied names resolve through CURRENT SCHEMA when dynamic SQL uses run behavior. The training fixture guide covers explicit qualification for other modes."
+  ],
+  "recap": [
+    "Describe the connection, qualified object name and storage names in one Db2 query investigation.",
+    "Identify which files or DD streams carry a SPUFI or DSNTEP2 statement and its result.",
+    "Explain why raw detail, source counts and COBOL outcomes each carry different evidence.",
+    "Report an unresolved object, insufficient privilege or empty result using the relevant identifiers and statements."
+  ],
+  "limitations": [
+    "These expected results describe the supplied fixture. A host run requires the site's connection, privileges, client setup and preloaded training data.",
+    "The lab outputs use normalized text and omit tool-specific messages, page decoration and numeric padding.",
+    "The module introduces environment and SELECT evidence. Setup policy, application posting, and later query topics are handled separately."
+  ],
+  "sources": [
+    {
+      "id": "objects",
+      "title": "IBM Db2 13 for z/OS - Database objects overview",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=concepts-db2-database-objects-overview",
+      "context": "Relationships among databases, tables, table spaces, indexes, and storage."
+    },
+    {
+      "id": "catalog",
+      "title": "IBM Db2 13 for z/OS - Catalog tables and table spaces",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=tables-db2-catalog-table-spaces",
+      "context": "Catalog ownership, qualification, and metadata descriptions."
+    },
+    {
+      "id": "spufi",
+      "title": "IBM Db2 13 for z/OS - Executing SQL by using SPUFI",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=zos-executing-sql-by-using-spufi",
+      "context": "Interactive setup, input data sets, and output handling."
+    },
+    {
+      "id": "dsntep2",
+      "title": "IBM Db2 13 for z/OS - DSNTEP2 and DSNTEP4 sample programs",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=dpasp-dsntep2-dsntep4-sample-programs",
+      "context": "Dynamic SQL, input and output DDs, and installation-specific parameters."
+    },
+    {
+      "id": "select",
+      "title": "IBM Db2 13 for z/OS - SELECT statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-select",
+      "context": "Result tables, expressions, and top-level result ordering."
+    },
+    {
+      "id": "sqlstate",
+      "title": "IBM Db2 13 for z/OS - SQLSTATE values and common error codes",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-sqlstate-values-common-error",
+      "context": "Common no-data, authorization, and unresolved-object states."
+    },
+    {
+      "id": "nodata",
+      "title": "IBM Db2 13 for z/OS - SQLCODE +100",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-100",
+      "context": "Context for an empty result and end of data."
+    },
+    {
+      "id": "naming",
+      "title": "IBM Db2 13 for z/OS - Naming in Db2 data sharing",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=sharing-naming-db2-data",
+      "context": "Distinguishes location, subsystem member, and attachment names."
+    },
+    {
+      "id": "count",
+      "title": "IBM Db2 13 for z/OS - COUNT aggregate function",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count",
+      "context": "How COUNT(*) counts rows, including rows containing NULL."
+    },
+    {
+      "id": "set-schema",
+      "title": "IBM Db2 13 for z/OS - SET SCHEMA statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-set-schema",
+      "context": "Sets the CURRENT SCHEMA special register for the session."
+    },
+    {
+      "id": "name-resolution",
+      "title": "IBM Db2 13 for z/OS - Unqualified object name resolution",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=elements-unqualified-object-name-resolution",
+      "context": "Explains which schema resolves unqualified table names under dynamic SQL."
+    }
+  ],
+  "capstone_connection": "The lesson reads the original three-account master and twelve mixed incoming transactions used in COBOL Module 15 and JCL Module 17. COBOL accepted four and rejected eight in the mixed fixture, and JCL held the proposed master at application RC 4. The twelve Db2 raw rows preserve the source evidence for later checks. Their presence in the training schema records the input snapshot and does not authorize or execute a posting."
+}

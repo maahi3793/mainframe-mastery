@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Module 07 — Statements & Data Movement · Mainframe Mastery</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/styles.css">
+<style>
+  /* MOVE rules table - color-coded matrix */
+  .move-matrix {
+    background: #0d0220;
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 10px;
+    padding: 1rem;
+    margin: 1.5rem 0;
+    overflow-x: auto;
+  }
+  .move-matrix table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+  }
+  .move-matrix th,
+  .move-matrix td {
+    padding: 8px 12px;
+    text-align: center;
+    border: 1px solid rgba(0,212,255,0.15);
+  }
+  .move-matrix th {
+    background: rgba(0,212,255,0.15);
+    color: #00d4ff;
+    font-weight: 700;
+  }
+  .move-matrix th:first-child,
+  .move-matrix td:first-child {
+    text-align: left;
+    color: #ff66b3;
+    font-weight: 700;
+  }
+  .move-yes { color: #27c93f; }
+  .move-no { color: #ff5f56; }
+  .move-warn { color: #ffaa00; }
+
+  /* CORR demo box */
+  .corr-demo {
+    background: linear-gradient(135deg, rgba(255,170,0,0.08), rgba(121,40,202,0.08));
+    border: 1px solid rgba(255,170,0,0.3);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin: 1rem 0;
+  }
+  .corr-pair {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 1rem;
+    align-items: center;
+    margin: 0.5rem 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+  }
+  .corr-source {
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.3);
+    padding: 6px 10px;
+    border-radius: 6px;
+    color: #00d4ff;
+  }
+  .corr-arrow {
+    color: #ffaa00;
+    font-size: 1.5rem;
+    font-weight: 700;
+    text-align: center;
+  }
+  .corr-target {
+    background: rgba(255,102,179,0.1);
+    border: 1px solid rgba(255,102,179,0.3);
+    padding: 6px 10px;
+    border-radius: 6px;
+    color: #ff66b3;
+  }
+  .corr-no {
+    opacity: 0.4;
+    text-decoration: line-through;
+  }
+
+  /* Reference modification visualization */
+  .refmod-grid {
+    display: flex;
+    gap: 4px;
+    margin: 0.6rem 0;
+    font-family: 'JetBrains Mono', monospace;
+    overflow-x: auto;
+  }
+  .refmod-cell {
+    background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.3);
+    color: #00d4ff;
+    padding: 8px 6px;
+    text-align: center;
+    min-width: 32px;
+    font-size: 0.85rem;
+    border-radius: 4px;
+    position: relative;
+  }
+  .refmod-cell.selected {
+    background: rgba(255,170,0,0.2);
+    border-color: #ffaa00;
+    color: #ffaa00;
+    font-weight: 700;
+  }
+  .refmod-cell .pos {
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.65rem;
+    opacity: 0.7;
+    color: #6b6b8a;
+  }
+</style>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<nav class="top-nav">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">⚡ Mainframe Mastery</a>
+    <div class="nav-links">
+      <a href="../index.html">Home</a>
+      <a href="module-01-intro.html">M01</a>
+      <a href="module-02-structure.html">M02</a>
+      <a href="module-03-divisions.html">M03</a>
+      <a href="module-04-data.html">M04</a>
+      <a href="module-05-picture.html">M05</a>
+      <a href="module-06-usage.html">M06</a>
+      <a href="module-07-statements.html">M07</a>
+      <a href="../index.html#roadmap">All</a>
+      <a href="../interview-prep/questions.html">Interview</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+
+<header class="hero">
+  <div class="badge">⚡ Module 07 of 15</div>
+  <h1 class="main-title">Statements<br>& Data Movement</h1>
+  <p class="subtitle">The verbs that bring COBOL to life — ACCEPT, DISPLAY, INITIALIZE, MOVE, SET. Plus the legendary MOVE CORRESPONDING and reference modification, two senior-only tools for elegant code.</p>
+</header>
+
+<section class="reveal">
+  <div class="section-nav">
+    <a href="#categories">Categories</a>
+    <a href="#display">DISPLAY</a>
+    <a href="#accept">ACCEPT</a>
+    <a href="#move">MOVE</a>
+    <a href="#refmod">Reference Mod</a>
+    <a href="#corresponding">CORRESPONDING</a>
+    <a href="#initialize">INITIALIZE</a>
+    <a href="#set">SET</a>
+    <a href="#programs">Programs</a>
+    <a href="#interview">Interview</a>
+  </div>
+</section>
+
+<!-- ============= 1. CATEGORIES ============= -->
+<section class="reveal" id="categories">
+  <span class="section-tag">// 1. STATEMENT CATEGORIES</span>
+  <h2>The <span class="highlight">Six Categories</span> of Statements</h2>
+
+  <p>COBOL classifies statements by what they do. This module focuses on <strong>data movement</strong> and <strong>imperative I/O</strong>, but here's the full taxonomy for context:</p>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>📦 Data Movement</h4>
+      <p>MOVE, INITIALIZE, SET. <strong>This module's focus.</strong></p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>🖥️ Input/Output</h4>
+      <p>ACCEPT, DISPLAY, READ, WRITE, OPEN, CLOSE. ACCEPT/DISPLAY here; file I/O in Module 12.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>🧮 Arithmetic</h4>
+      <p>ADD, SUBTRACT, MULTIPLY, DIVIDE, COMPUTE. Module 8.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>🔀 Conditional</h4>
+      <p>IF, EVALUATE. Module 8.</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>🔁 Procedural</h4>
+      <p>PERFORM, GO TO, EXIT, GOBACK, STOP RUN. Module 9.</p>
+    </div>
+    <div class="card" style="--accent: #ff66b3;">
+      <h4>🔗 Inter-Program</h4>
+      <p>CALL, ENTRY, CANCEL. Module 14.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 2. DISPLAY ============= -->
+<section class="reveal" id="display">
+  <span class="section-tag">// 2. DISPLAY STATEMENT</span>
+  <h2>The <span class="highlight">DISPLAY</span> Statement</h2>
+
+  <p>You've used DISPLAY in every program. But there's more to it than meets the eye — multiple operands, output redirection, advancing control, and even environment variables.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">DISPLAY syntax variants</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- Simple ---</span>
+       <span class="kw">DISPLAY</span> <span class="str">"Hello, world"</span>.
+
+      <span class="com">*&gt; --- Multiple operands (concatenated) ---</span>
+       <span class="kw">DISPLAY</span> <span class="str">"Account: "</span> WS-ID <span class="str">"  Balance: "</span> WS-BAL.
+
+      <span class="com">*&gt; --- UPON SYSOUT (default) or UPON SYSERR ---</span>
+       <span class="kw">DISPLAY</span> <span class="str">"Normal message"</span>      <span class="kw">UPON SYSOUT</span>.
+       <span class="kw">DISPLAY</span> <span class="str">"Error message"</span>       <span class="kw">UPON SYSERR</span>.
+
+      <span class="com">*&gt; --- WITH NO ADVANCING (no newline) ---</span>
+       <span class="kw">DISPLAY</span> <span class="str">"Enter name: "</span>      <span class="kw">WITH NO ADVANCING</span>.
+       <span class="kw">ACCEPT</span> WS-NAME.
+
+      <span class="com">*&gt; --- DISPLAY a group item ---</span>
+       <span class="kw">DISPLAY</span> WS-WHOLE-RECORD.   <span class="com">*&gt; treats it as one big alpha string</span>
+
+      <span class="com">*&gt; --- UPON ENVIRONMENT-NAME (read or set env vars) ---</span>
+       <span class="kw">DISPLAY</span> WS-VALUE <span class="kw">UPON ENVIRONMENT-NAME</span>.
+       <span class="kw">DISPLAY</span> WS-NAME  <span class="kw">UPON ENVIRONMENT-VALUE</span>.</pre>
+  </div>
+
+  <div class="callout info">
+    <strong>WITH NO ADVANCING is your friend</strong> for prompts. Without it, every DISPLAY ends with a newline. With it, the cursor stays on the same line — perfect for "Enter X: " followed by ACCEPT.
+  </div>
+</section>
+
+<!-- ============= 3. ACCEPT ============= -->
+<section class="reveal" id="accept">
+  <span class="section-tag">// 3. ACCEPT STATEMENT</span>
+  <h2>The <span class="highlight">ACCEPT</span> Statement</h2>
+
+  <p>ACCEPT reads input — from keyboard, environment, or system. It's COBOL's primary <em>interactive</em> input mechanism (file I/O is separate, Module 12). It also has special forms for getting the system date/time.</p>
+
+  <h3>📥 ACCEPT from Console</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">ACCEPT for input</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- Read from stdin/SYSIN ---</span>
+       <span class="kw">ACCEPT</span> WS-USER-INPUT.
+       <span class="kw">ACCEPT</span> WS-USER-INPUT <span class="kw">FROM CONSOLE</span>.
+
+      <span class="com">*&gt; --- Common interactive pattern ---</span>
+       <span class="kw">DISPLAY</span> <span class="str">"Enter customer ID: "</span> <span class="kw">WITH NO ADVANCING</span>.
+       <span class="kw">ACCEPT</span> WS-CUST-ID.</pre>
+  </div>
+
+  <h3>📅 ACCEPT for System Date/Time</h3>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Form</th><th>Format</th><th>Example (May 9, 2026)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>ACCEPT X FROM DATE</code></td><td>YYMMDD (6 digits)</td><td><code>260509</code></td></tr>
+        <tr><td><code>ACCEPT X FROM DATE YYYYMMDD</code></td><td>YYYYMMDD (8 digits)</td><td><code>20260509</code></td></tr>
+        <tr><td><code>ACCEPT X FROM DAY</code></td><td>YYDDD (Julian)</td><td><code>26129</code></td></tr>
+        <tr><td><code>ACCEPT X FROM DAY YYYYDDD</code></td><td>YYYYDDD (Julian, 4-digit year)</td><td><code>2026129</code></td></tr>
+        <tr><td><code>ACCEPT X FROM DAY-OF-WEEK</code></td><td>1 digit (1=Mon)</td><td><code>6</code></td></tr>
+        <tr><td><code>ACCEPT X FROM TIME</code></td><td>HHMMSSCC (8 digits, CC=hundredths)</td><td><code>14253045</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Date/time pattern (must use 8-digit forms post-Y2K)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl">01</span>  WS-CURRENT-DATE   <span class="kw">PIC</span> 9(<span class="num">8</span>).            <span class="com">*&gt; YYYYMMDD</span>
+<span class="lvl">01</span>  WS-CURRENT-TIME   <span class="kw">PIC</span> 9(<span class="num">8</span>).            <span class="com">*&gt; HHMMSSCC</span>
+
+       <span class="kw">ACCEPT</span> WS-CURRENT-DATE  <span class="kw">FROM DATE YYYYMMDD</span>.
+       <span class="kw">ACCEPT</span> WS-CURRENT-TIME  <span class="kw">FROM TIME</span>.</pre>
+  </div>
+
+  <div class="callout warn">
+    <strong>Y2K interview question:</strong> "Why use <code class="inline">DATE YYYYMMDD</code> and not just <code class="inline">DATE</code>?" → The 6-digit form returns YYMMDD with a 2-digit year, the cause of countless Y2K bugs. <strong>Always use the 8-digit forms in modern code.</strong> If you find legacy code using plain DATE, that's a Y2K liability worth flagging.
+  </div>
+
+  <h3>🌐 FUNCTION CURRENT-DATE — The Modern Way</h3>
+
+  <p>For richer date/time information, modern COBOL (1989+) provides the intrinsic function:</p>
+
+  <div class="code-block">
+<pre><span class="lvl">01</span>  WS-NOW.
+    <span class="lvl">05</span>  WS-NOW-DATE     <span class="kw">PIC</span> 9(<span class="num">8</span>).         <span class="com">*&gt; YYYYMMDD</span>
+    <span class="lvl">05</span>  WS-NOW-TIME     <span class="kw">PIC</span> 9(<span class="num">8</span>).         <span class="com">*&gt; HHMMSSCC</span>
+    <span class="lvl">05</span>  WS-NOW-OFFSET   <span class="kw">PIC</span> X(<span class="num">5</span>).         <span class="com">*&gt; +/-HHMM from GMT</span>
+
+       <span class="kw">MOVE FUNCTION CURRENT-DATE</span> <span class="kw">TO</span> WS-NOW.
+       <span class="com">*&gt; Returns 21-char string: YYYYMMDDHHMMSScc+HHMM</span></pre>
+  </div>
+</section>
+
+<!-- ============= 4. MOVE ============= -->
+<section class="reveal" id="move">
+  <span class="section-tag">// 4. MOVE STATEMENT</span>
+  <h2>The <span class="highlight">MOVE</span> Statement</h2>
+
+  <p>MOVE is COBOL's assignment operator, but with subtleties unlike anything in modern languages. It auto-converts between types, pads or truncates as needed, and respects PIC clause semantics.</p>
+
+  <h3>📐 MOVE Syntax Forms</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">MOVE variants</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- Simple ---</span>
+       <span class="kw">MOVE</span> <span class="str">"Hello"</span> <span class="kw">TO</span> WS-GREETING.
+       <span class="kw">MOVE</span> <span class="num">12345</span>   <span class="kw">TO</span> WS-NUMBER.
+       <span class="kw">MOVE</span> WS-A    <span class="kw">TO</span> WS-B.
+
+      <span class="com">*&gt; --- Multiple targets ---</span>
+       <span class="kw">MOVE</span> <span class="kw">ZERO</span>     <span class="kw">TO</span> WS-A WS-B WS-C WS-D.
+
+      <span class="com">*&gt; --- Figurative constants ---</span>
+       <span class="kw">MOVE SPACES</span>      <span class="kw">TO</span> WS-NAME.
+       <span class="kw">MOVE ZERO</span>        <span class="kw">TO</span> WS-COUNT.
+       <span class="kw">MOVE HIGH-VALUES</span> <span class="kw">TO</span> WS-EOF-MARKER.
+       <span class="kw">MOVE ALL</span> <span class="str">"-"</span>     <span class="kw">TO</span> WS-DASH-LINE.
+
+      <span class="com">*&gt; --- Group MOVE (whole record at once) ---</span>
+       <span class="kw">MOVE</span> WS-OLD-RECORD <span class="kw">TO</span> WS-NEW-RECORD.
+
+      <span class="com">*&gt; --- MOVE CORRESPONDING (see below) ---</span>
+       <span class="kw">MOVE CORRESPONDING</span> WS-INPUT-REC <span class="kw">TO</span> WS-OUTPUT-REC.</pre>
+  </div>
+
+  <h3>📊 MOVE Compatibility Matrix</h3>
+
+  <p>Not all MOVEs are valid. The compiler enforces rules based on source and target categories:</p>
+
+  <div class="move-matrix">
+    <table>
+      <thead>
+        <tr>
+          <th>Source ↓ Target →</th>
+          <th>Numeric</th>
+          <th>Numeric Edited</th>
+          <th>Alphanumeric</th>
+          <th>Alphabetic</th>
+          <th>Group</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Numeric</td>
+          <td class="move-yes">✓</td>
+          <td class="move-yes">✓</td>
+          <td class="move-warn">✓ integer only</td>
+          <td class="move-no">✗</td>
+          <td class="move-yes">✓</td>
+        </tr>
+        <tr>
+          <td>Numeric Edited</td>
+          <td class="move-warn">✓ de-edits</td>
+          <td class="move-yes">✓</td>
+          <td class="move-yes">✓</td>
+          <td class="move-no">✗</td>
+          <td class="move-yes">✓</td>
+        </tr>
+        <tr>
+          <td>Alphanumeric</td>
+          <td class="move-warn">✓ if numeric</td>
+          <td class="move-warn">✓ if numeric</td>
+          <td class="move-yes">✓</td>
+          <td class="move-warn">✓ if alpha</td>
+          <td class="move-yes">✓</td>
+        </tr>
+        <tr>
+          <td>Alphabetic</td>
+          <td class="move-no">✗</td>
+          <td class="move-no">✗</td>
+          <td class="move-yes">✓</td>
+          <td class="move-yes">✓</td>
+          <td class="move-yes">✓</td>
+        </tr>
+        <tr>
+          <td>Group</td>
+          <td class="move-yes">✓</td>
+          <td class="move-yes">✓</td>
+          <td class="move-yes">✓</td>
+          <td class="move-yes">✓</td>
+          <td class="move-yes">✓</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>📏 MOVE Padding & Truncation Rules</h3>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>📐 Alphanumeric MOVEs</h4>
+      <ul style="margin: 0; padding-left: 1.2rem; font-size: 0.9rem;">
+        <li><strong>Source shorter than target</strong> → pad with SPACES on the right</li>
+        <li><strong>Source longer than target</strong> → truncate from the right</li>
+        <li><strong>JUSTIFIED RIGHT target</strong> → reverse: pad/truncate from the left</li>
+      </ul>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>🔢 Numeric MOVEs</h4>
+      <ul style="margin: 0; padding-left: 1.2rem; font-size: 0.9rem;">
+        <li><strong>Source has fewer digits</strong> → pad with ZEROS on the left (high order)</li>
+        <li><strong>Source has more integer digits</strong> → high-order truncation (silent!)</li>
+        <li><strong>Source has more decimal digits</strong> → low-order truncation</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <strong>Silent truncation = bug factory.</strong> If <code class="inline">PIC 9(5)</code> receives 1234567, it stores 34567 (high-order truncation). No error, no warning, just a wrong value. Senior tip: enable compiler option <code class="inline">SSRANGE</code> or use <code class="inline">ON SIZE ERROR</code> on COMPUTE for protection.
+  </div>
+</section>
+
+<!-- ============= 5. REFERENCE MODIFICATION ============= -->
+<section class="reveal" id="refmod">
+  <span class="section-tag">// 5. REFERENCE MODIFICATION</span>
+  <h2><span class="highlight">Reference Modification</span> — Substring</h2>
+
+  <p>COBOL's substring operator. Lets you reference a portion of an alphanumeric field by position and length: <code class="inline">field-name(start:length)</code>.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Reference modification syntax</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl">01</span>  WS-PHONE   <span class="kw">PIC</span> X(<span class="num">12</span>) <span class="kw">VALUE</span> <span class="str">"555-123-4567"</span>.
+
+       <span class="com">*&gt; --- field(start-position : length) ---</span>
+       <span class="kw">DISPLAY</span> WS-PHONE(<span class="num">1</span>:<span class="num">3</span>).      <span class="com">*&gt; "555" (positions 1-3)</span>
+       <span class="kw">DISPLAY</span> WS-PHONE(<span class="num">5</span>:<span class="num">3</span>).      <span class="com">*&gt; "123" (positions 5-7)</span>
+       <span class="kw">DISPLAY</span> WS-PHONE(<span class="num">9</span>:<span class="num">4</span>).      <span class="com">*&gt; "4567" (positions 9-12)</span>
+
+       <span class="com">*&gt; --- length omitted = to end of field ---</span>
+       <span class="kw">DISPLAY</span> WS-PHONE(<span class="num">5</span>:).        <span class="com">*&gt; "123-4567"</span>
+
+       <span class="com">*&gt; --- can MOVE INTO a substring ---</span>
+       <span class="kw">MOVE</span> <span class="str">"999"</span> <span class="kw">TO</span> WS-PHONE(<span class="num">1</span>:<span class="num">3</span>).
+       <span class="kw">DISPLAY</span> WS-PHONE.       <span class="com">*&gt; "999-123-4567"</span></pre>
+  </div>
+
+  <h3>🎯 Visual: <code class="inline">WS-PHONE(5:3)</code></h3>
+
+  <div class="refmod-grid">
+    <div class="refmod-cell"><span class="pos">1</span>5</div>
+    <div class="refmod-cell"><span class="pos">2</span>5</div>
+    <div class="refmod-cell"><span class="pos">3</span>5</div>
+    <div class="refmod-cell"><span class="pos">4</span>-</div>
+    <div class="refmod-cell selected"><span class="pos">5</span>1</div>
+    <div class="refmod-cell selected"><span class="pos">6</span>2</div>
+    <div class="refmod-cell selected"><span class="pos">7</span>3</div>
+    <div class="refmod-cell"><span class="pos">8</span>-</div>
+    <div class="refmod-cell"><span class="pos">9</span>4</div>
+    <div class="refmod-cell"><span class="pos">10</span>5</div>
+    <div class="refmod-cell"><span class="pos">11</span>6</div>
+    <div class="refmod-cell"><span class="pos">12</span>7</div>
+  </div>
+  <p style="font-size:0.85rem; opacity:0.8;">Start at position 5, take 3 characters → "123"</p>
+
+  <h3>⚙️ Use Cases</h3>
+
+  <ul>
+    <li><strong>Parsing fixed-format data</strong> — extract date components from a YYYYMMDD field</li>
+    <li><strong>Dynamic field building</strong> — copy character ranges</li>
+    <li><strong>Inspecting record headers</strong> — read first N bytes of a generic record</li>
+    <li><strong>Variable arguments</strong> — start and length can be data items, not just literals</li>
+  </ul>
+
+  <div class="callout info">
+    <strong>Reference modification is 1-indexed</strong> (position 1 = first character). Many junior devs come from 0-indexed languages and trip on this. Length is in characters, not bytes (matters for DBCS in international shops).
+  </div>
+</section>
+
+<!-- ============= 6. CORRESPONDING ============= -->
+<section class="reveal" id="corresponding">
+  <span class="section-tag">// 6. MOVE CORRESPONDING — SENIOR-ONLY</span>
+  <h2><span class="highlight">MOVE CORRESPONDING</span> (CORR)</h2>
+
+  <p>This is the senior interview gem. <code class="inline">MOVE CORRESPONDING</code> (often abbreviated <code class="inline">MOVE CORR</code>) automatically moves only the fields with <strong>matching names</strong> from one group to another. It's mass assignment by name-matching.</p>
+
+  <h3>🪄 The Magic</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">Without CORR — tedious</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre><span class="lvl">01</span>  WS-INPUT-REC.
+    <span class="lvl">05</span>  CUST-ID         <span class="kw">PIC</span> 9(<span class="num">5</span>).
+    <span class="lvl">05</span>  CUST-NAME       <span class="kw">PIC</span> X(<span class="num">20</span>).
+    <span class="lvl">05</span>  CUST-PHONE      <span class="kw">PIC</span> X(<span class="num">12</span>).
+    <span class="lvl">05</span>  CUST-BALANCE    <span class="kw">PIC</span> S9(<span class="num">9</span>)V99.
+    <span class="lvl">05</span>  CUST-INTERNAL   <span class="kw">PIC</span> X(<span class="num">10</span>).        <span class="com">*&gt; not in output</span>
+
+<span class="lvl">01</span>  WS-OUTPUT-REC.
+    <span class="lvl">05</span>  CUST-ID         <span class="kw">PIC</span> 9(<span class="num">5</span>).
+    <span class="lvl">05</span>  CUST-NAME       <span class="kw">PIC</span> X(<span class="num">20</span>).
+    <span class="lvl">05</span>  CUST-PHONE      <span class="kw">PIC</span> X(<span class="num">12</span>).
+    <span class="lvl">05</span>  CUST-BALANCE    <span class="kw">PIC</span> S9(<span class="num">9</span>)V99.
+    <span class="lvl">05</span>  CUST-DERIVED    <span class="kw">PIC</span> S9(<span class="num">9</span>)V99.       <span class="com">*&gt; computed elsewhere</span>
+
+       <span class="com">*&gt; --- The OLD way: 4 separate MOVEs ---</span>
+       <span class="kw">MOVE</span> CUST-ID      <span class="kw">OF</span> WS-INPUT-REC <span class="kw">TO</span> CUST-ID      <span class="kw">OF</span> WS-OUTPUT-REC.
+       <span class="kw">MOVE</span> CUST-NAME    <span class="kw">OF</span> WS-INPUT-REC <span class="kw">TO</span> CUST-NAME    <span class="kw">OF</span> WS-OUTPUT-REC.
+       <span class="kw">MOVE</span> CUST-PHONE   <span class="kw">OF</span> WS-INPUT-REC <span class="kw">TO</span> CUST-PHONE   <span class="kw">OF</span> WS-OUTPUT-REC.
+       <span class="kw">MOVE</span> CUST-BALANCE <span class="kw">OF</span> WS-INPUT-REC <span class="kw">TO</span> CUST-BALANCE <span class="kw">OF</span> WS-OUTPUT-REC.</pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">With CORR — one line</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>       <span class="com">*&gt; --- The MODERN way: one statement ---</span>
+       <span class="kw">MOVE CORRESPONDING</span> WS-INPUT-REC <span class="kw">TO</span> WS-OUTPUT-REC.
+
+       <span class="com">*&gt; That's it. The compiler matches:</span>
+       <span class="com">*&gt;   CUST-ID      → CUST-ID      (match)</span>
+       <span class="com">*&gt;   CUST-NAME    → CUST-NAME    (match)</span>
+       <span class="com">*&gt;   CUST-PHONE   → CUST-PHONE   (match)</span>
+       <span class="com">*&gt;   CUST-BALANCE → CUST-BALANCE (match)</span>
+       <span class="com">*&gt;   CUST-INTERNAL → (no match in output - skipped)</span>
+       <span class="com">*&gt;   CUST-DERIVED  → (no match in input - left untouched)</span></pre>
+  </div>
+
+  <h3>🎯 Visual: How CORR Pairs Fields</h3>
+
+  <div class="corr-demo">
+    <div class="corr-pair">
+      <div class="corr-source">CUST-ID (input)</div>
+      <div class="corr-arrow">→</div>
+      <div class="corr-target">CUST-ID (output)</div>
+    </div>
+    <div class="corr-pair">
+      <div class="corr-source">CUST-NAME (input)</div>
+      <div class="corr-arrow">→</div>
+      <div class="corr-target">CUST-NAME (output)</div>
+    </div>
+    <div class="corr-pair">
+      <div class="corr-source">CUST-PHONE (input)</div>
+      <div class="corr-arrow">→</div>
+      <div class="corr-target">CUST-PHONE (output)</div>
+    </div>
+    <div class="corr-pair">
+      <div class="corr-source">CUST-BALANCE (input)</div>
+      <div class="corr-arrow">→</div>
+      <div class="corr-target">CUST-BALANCE (output)</div>
+    </div>
+    <div class="corr-pair corr-no">
+      <div class="corr-source">CUST-INTERNAL (input)</div>
+      <div class="corr-arrow">⊘</div>
+      <div class="corr-target">— (not in output)</div>
+    </div>
+    <div class="corr-pair corr-no">
+      <div class="corr-source">— (not in input)</div>
+      <div class="corr-arrow">⊘</div>
+      <div class="corr-target">CUST-DERIVED (output)</div>
+    </div>
+  </div>
+
+  <h3>📋 CORR Rules</h3>
+
+  <ul>
+    <li><strong>Names must match exactly</strong> (after stripping the qualifying group name)</li>
+    <li><strong>Both must be group items</strong> — CORR doesn't work on elementary items</li>
+    <li><strong>Compatible categories required</strong> — same MOVE rules apply per pair</li>
+    <li><strong>FILLER fields are skipped</strong></li>
+    <li><strong>Non-matching fields are silently ignored</strong> in both directions</li>
+    <li><strong>ADD CORR and SUBTRACT CORR</strong> exist too — Module 8</li>
+  </ul>
+
+  <div class="callout">
+    <strong>Senior interview gold:</strong> "How would you copy 30 fields from input to output where 25 names match?" <strong>Answer:</strong> "MOVE CORRESPONDING — one line. The compiler does the field-by-field matching, and you don't accidentally miss one or typo a name." This is the kind of answer that signals real COBOL fluency.
+  </div>
+
+  <div class="callout warn">
+    <strong>The CORR catch:</strong> Because non-matching fields are silently ignored, if you mistype a name in either group, that field will be silently NOT moved. Test thoroughly. Some shops avoid CORR for this reason; others use it freely. Be ready to defend either position in interviews.
+  </div>
+</section>
+
+<!-- ============= 7. INITIALIZE ============= -->
+<section class="reveal" id="initialize">
+  <span class="section-tag">// 7. INITIALIZE STATEMENT</span>
+  <h2>The <span class="highlight">INITIALIZE</span> Statement</h2>
+
+  <p>INITIALIZE resets fields to their default values: numerics to ZERO, alphanumerics to SPACES. It's the runtime version of VALUE clauses. Use it to reset working storage between iterations.</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">INITIALIZE syntax</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- Basic: numerics→0, alphas→spaces ---</span>
+       <span class="kw">INITIALIZE</span> WS-RECORD.
+
+      <span class="com">*&gt; --- Multiple fields at once ---</span>
+       <span class="kw">INITIALIZE</span> WS-A WS-B WS-C.
+
+      <span class="com">*&gt; --- REPLACING clause: custom values per category ---</span>
+       <span class="kw">INITIALIZE</span> WS-RECORD
+           <span class="kw">REPLACING NUMERIC DATA BY</span> <span class="num">99</span>
+           <span class="kw">REPLACING ALPHANUMERIC DATA BY</span> <span class="str">"X"</span>.
+
+      <span class="com">*&gt; --- ALL types replaced (sweep) ---</span>
+       <span class="kw">INITIALIZE</span> WS-RECORD <span class="kw">REPLACING ALL DATA BY</span> <span class="kw">SPACES</span>.
+
+      <span class="com">*&gt; --- WITH FILLER (default skips FILLER fields) ---</span>
+       <span class="kw">INITIALIZE</span> WS-RECORD <span class="kw">WITH FILLER</span>.</pre>
+  </div>
+
+  <h3>📊 Default Values by Category</h3>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>Category</th><th>Default Value</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Numeric (PIC 9, S, V)</td><td>ZERO</td></tr>
+        <tr><td>Numeric Edited</td><td>ZERO (formatted to PIC)</td></tr>
+        <tr><td>Alphabetic (PIC A)</td><td>SPACES</td></tr>
+        <tr><td>Alphanumeric (PIC X)</td><td>SPACES</td></tr>
+        <tr><td>Alphanumeric Edited</td><td>SPACES</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout info">
+    <strong>VALUE vs INITIALIZE pattern:</strong> Use <code class="inline">VALUE</code> on declaration for values that never change (banner lines, lookup tables). Use <code class="inline">INITIALIZE</code> at runtime to reset working storage between iterations of a loop or batches in a job. The two are complementary.
+  </div>
+</section>
+
+<!-- ============= 8. SET ============= -->
+<section class="reveal" id="set">
+  <span class="section-tag">// 8. SET STATEMENT</span>
+  <h2>The <span class="highlight">SET</span> Statement</h2>
+
+  <p>SET handles three special-purpose assignments that MOVE can't: 88-level conditions, INDEX values, and pointers. You've seen <code class="inline">SET ... TO TRUE</code> in Module 4; here are the other forms.</p>
+
+  <h3>📋 SET Forms</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">All SET forms</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>      <span class="com">*&gt; --- 1. Set 88-level to TRUE (reverse-direction) ---</span>
+       <span class="kw">SET</span> EMP-ACTIVE  <span class="kw">TO TRUE</span>.   <span class="com">*&gt; stores "A" (or whatever 88 has)</span>
+       <span class="kw">SET</span> EMP-ACTIVE  <span class="kw">TO FALSE</span>.  <span class="com">*&gt; needs FALSE clause on 88-level</span>
+
+      <span class="com">*&gt; --- 2. Set INDEX (for OCCURS tables - Module 10) ---</span>
+       <span class="kw">SET</span> WS-INDEX        <span class="kw">TO</span> <span class="num">1</span>.
+       <span class="kw">SET</span> WS-INDEX        <span class="kw">UP BY</span> <span class="num">1</span>.
+       <span class="kw">SET</span> WS-INDEX        <span class="kw">DOWN BY</span> <span class="num">1</span>.
+
+      <span class="com">*&gt; --- 3. Set POINTER (for dynamic memory - rare) ---</span>
+       <span class="kw">SET</span> WS-POINTER      <span class="kw">TO ADDRESS OF</span> WS-DATA.
+       <span class="kw">SET ADDRESS OF</span> WS-LINKED <span class="kw">TO</span> WS-POINTER.
+
+      <span class="com">*&gt; --- 4. Set environment variable name ---</span>
+       <span class="kw">SET ENVIRONMENT</span> <span class="str">"DD_NAME"</span> <span class="kw">TO</span> <span class="str">"OUTPUT.FILE"</span>.</pre>
+  </div>
+
+  <h3>🎯 SET vs MOVE — When Each Wins</h3>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Use SET for</h4>
+      <ul style="margin: 0; padding-left: 1.2rem;">
+        <li>88-level condition assignment (TO TRUE/FALSE)</li>
+        <li>INDEX names (USAGE INDEX) — see Module 10</li>
+        <li>POINTERS and ADDRESS OF</li>
+        <li>UP BY / DOWN BY (relative arithmetic on indexes)</li>
+      </ul>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Use MOVE for</h4>
+      <ul style="margin: 0; padding-left: 1.2rem;">
+        <li>Regular data items (PIC clauses)</li>
+        <li>Group items</li>
+        <li>Anything in a numeric or alphanumeric field</li>
+        <li>Reference-modified destinations</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 9. PROGRAMS ============= -->
+<section class="reveal" id="programs">
+  <span class="section-tag">// 9. PROGRAMS FOR THIS MODULE</span>
+  <h2>Three Programs to <span class="highlight">Lock It In</span></h2>
+
+  <div class="program-list">
+    <div class="prog">
+      <div class="prog-name">📘 M07P01_MOVES.cbl</div>
+      <div class="prog-desc">Topic Program 1 — Every MOVE variant: simple, multiple targets, figurative constants, group MOVE, padding/truncation rules, type conversion. Plus reference modification with substring extraction and update.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">📗 M07P02_CORR.cbl</div>
+      <div class="prog-desc">Topic Program 2 — MOVE CORRESPONDING in action. Shows the long way vs the short way, what gets matched, what gets skipped, FILLER handling, and a real-world copybook-mirror pattern.</div>
+    </div>
+    <div class="prog">
+      <div class="prog-name">🏆 M07C01_PROCESS.cbl</div>
+      <div class="prog-desc">Cumulative — Customer record processor combining M1-M7. Reads simulated input records (DISPLAY), uses ACCEPT for date/time, processes via MOVE CORRESPONDING into COMP-3 working fields, parses with reference modification, formats and outputs. The full mainframe data-flow pipeline.</div>
+    </div>
+  </div>
+
+  <h3>🖥️ Verified Output</h3>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M07P01_MOVES OUTPUT (excerpt - verified GnuCOBOL 3.1.2)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>--- 3. Truncation ---
+X(20)->X(10) truncates RIGHT: [VeryLongSt]
+X(20)->X(10) JUST RIGHT trunc LEFT: [ringHere!!]
+
+--- 4. Numeric truncation (silent!) ---
+MOVE 42 TO 9(5)        : 00042
+MOVE 1234567 TO 9(2)   : 67  &lt;- silent high-order truncation!
+
+--- 8. Reference modification ---
+WS-PHONE full         : [555-123-4567]
+WS-PHONE(1:3) area    : [555]
+WS-PHONE(5:3) prefix  : [123]
+WS-PHONE(9:4) line    : [4567]
+WS-PHONE(5:) tail     : [123-4567]
+
+--- 9. MOVE INTO a substring ---
+After MOVE '999' TO WS-PHONE(1:3): [999-123-4567]
+
+--- 10. Parsing 20260509 with ref mod ---
+Year : 2026
+Month: 05
+Day  : 09
+Combined: 05/09/2026</pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M07P02_CORR OUTPUT (excerpt)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>--- Executing: MOVE CORR INPUT TO OUTPUT ---
+
+--- OUTPUT record (after CORR) ---
+  CUST-ID      : 12345      (matched)
+  CUST-NAME    : Grace Hopper          (matched)
+  CUST-PHONE   : 555-123-4567  (matched)
+  CUST-BALANCE :     $1,500.50    (matched)
+  CUST-EMAIL   : grace@navy.mil        (matched)
+  CUST-DERIVED : [OUT-ONLY       ]  (untouched - no input match)
+
+--- Note ---
+  CUST-INTERNAL existed in INPUT but not in
+  OUTPUT, so it was silently NOT copied.
+  CUST-DERIVED existed in OUTPUT but not in
+  INPUT, so it kept its prior value.
+  FILLER fields are always skipped by CORR.</pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header">
+      <span class="code-title">▶️ M07C01_PROCESS OUTPUT (verified)</span>
+      <div class="code-dots"><span></span><span></span><span></span></div>
+    </div>
+<pre>**********************************************************************
+======================================================================
+       CUSTOMER RECORD PROCESSOR - M07 CUMULATIVE
+       Run Date: 2026/05/09    Time: 13 19 18
+======================================================================
+ 
+  ID    Name                Phone         Balance       Tier     Area
+----------------------------------------------------------------------
+  10001 Grace Hopper         555-100-0001     $2,500.75  STANDARD 555
+  10002 Alan Turing          555-100-0002     $8,500.00  PREMIUM  555
+  10003 Ada Lovelace         555-100-0003       $425.00  BASIC    555
+----------------------------------------------------------------------
+ 
+  Records processed:    3
+  Total balance:         $11,425.75
+  Average balance:        $3,808.58
+======================================================================
+  Notes from this run:
+    - ACCEPT FROM DATE YYYYMMDD used (Y2K-safe)
+    - MOVE CORRESPONDING used to copy 5 fields
+    - Reference mod (1:3) extracted area code
+    - INITIALIZE reset output between records
+    - CUST-INTERNAL not copied (no output match)
+======================================================================</pre>
+  </div>
+
+  <p style="font-size:0.9rem; opacity:0.8; margin-top:1rem">↑ The cumulative pulls together every concept: <strong>ACCEPT FROM DATE YYYYMMDD</strong> for Y2K-safe date, <strong>MOVE CORR</strong> for bulk record copying, <strong>reference modification</strong> to extract the 3-digit area code from a 12-char phone, <strong>88-level tier conditions</strong>, <strong>COMP-3 arithmetic</strong>, and <strong>numeric edited</strong> formatted output.</p>
+</section>
+
+<!-- ============= 10. INTERVIEW QUESTIONS ============= -->
+<section class="reveal" id="interview">
+  <span class="section-tag">// 10. INTERVIEW DRILL</span>
+  <h2>Module 7 <span class="highlight">Interview Questions</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q1. ACCEPT FROM DATE vs DATE YYYYMMDD?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Plain DATE returns YYMMDD (6 digits, 2-digit year — the Y2K problem). DATE YYYYMMDD returns 8 digits with a 4-digit year. Always use the 8-digit form in modern code.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q2. What does MOVE CORR do?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Moves only fields with matching names from one group to another. Compiler does the matching. Saves dozens of explicit MOVEs and prevents typos. Both must be group items.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q3. Reference modification syntax?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> <code class="inline">field-name(start:length)</code>. 1-indexed. Example: <code class="inline">WS-DATE(1:4)</code> gets first 4 characters. Length optional — without it, goes to end. Can be MOVE target too.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>Q4. MOVE 1234567 TO PIC 9(5) — what happens?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> High-order truncation. Stores 34567. Silent — no error, no warning. Use ON SIZE ERROR on COMPUTE for protection, or ensure target is large enough.</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>Q5. INITIALIZE vs MOVE SPACES vs VALUE?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> VALUE = compile-time, set once. MOVE SPACES = single field at runtime. INITIALIZE = group item, runtime, sets each elementary item to its category default (numerics→0, alphas→space). Most flexible.</p>
+    </div>
+    <div class="card" style="--accent: #ff5f56;">
+      <h4>Q6. SET vs MOVE — when use which?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> SET for 88-level (TO TRUE), INDEX names (UP BY/DOWN BY), POINTERS. MOVE for everything else (regular data, group items).</p>
+    </div>
+    <div class="card" style="--accent: #ff66b3;">
+      <h4>Q7. ACCEPT WS-X — where does data come from?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> By default, from SYSIN/console. In batch JCL, that means a SYSIN DD statement with inline data. In TSO it means terminal input. Add FROM CONSOLE for explicit terminal.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>Q8. DISPLAY WITH NO ADVANCING?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Suppresses the newline at end of DISPLAY. Used for prompts: "Enter X: " with no advancing, then ACCEPT. Without it, the cursor moves to next line and the prompt appears separated from input.</p>
+    </div>
+    <div class="card" style="--accent: #ff0080;">
+      <h4>Q9. CORR risks?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> Silent skipping of mismatched names. Typo in either copybook → field doesn't move and you get no warning. Solution: thorough testing, code review of name lists. Some shops disallow CORR for this reason.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>Q10. FUNCTION CURRENT-DATE format?</h4>
+      <p style="opacity:0.85; font-size:0.92rem"><strong>A:</strong> 21-character string: YYYYMMDDHHMMSScc±HHMM. Year(4) + month(2) + day(2) + hour(2) + min(2) + sec(2) + hundredths(2) + offset sign + offset hours(2) + offset minutes(2). Best modern way to get date and time together.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============= 11. SUMMARY ============= -->
+<section class="reveal" id="summary">
+  <span class="section-tag">// 11. MODULE SUMMARY</span>
+  <h2>What You <span class="highlight">Locked In</span></h2>
+
+  <div class="card-grid">
+    <div class="card" style="--accent: #ff0080;">
+      <h4>📥 ACCEPT / 📤 DISPLAY</h4>
+      <p>Interactive I/O. ACCEPT for input (incl. DATE/TIME special forms — always use 8-digit). DISPLAY with NO ADVANCING for prompts.</p>
+    </div>
+    <div class="card" style="--accent: #00d4ff;">
+      <h4>📦 MOVE Mastery</h4>
+      <p>Auto-conversion, padding/truncation rules, multi-target syntax, group MOVEs, JUSTIFIED reversal. Silent truncation = bug factory.</p>
+    </div>
+    <div class="card" style="--accent: #ffaa00;">
+      <h4>✂️ Reference Modification</h4>
+      <p>Substring with <code class="inline">field(start:length)</code>. 1-indexed. Works on source AND target. Powerful for parsing fixed-format data.</p>
+    </div>
+    <div class="card" style="--accent: #7928ca;">
+      <h4>🪄 MOVE CORR</h4>
+      <p>Senior favorite. Group-to-group with name matching. Skip the tedium of 30 explicit MOVEs. Test for typos.</p>
+    </div>
+    <div class="card" style="--accent: #27c93f;">
+      <h4>🧹 INITIALIZE</h4>
+      <p>Runtime reset to category defaults. The "between batches" friend. Use VALUE for once, INITIALIZE for repeated resets.</p>
+    </div>
+    <div class="card" style="--accent: #ff66b3;">
+      <h4>🎯 SET</h4>
+      <p>For 88-level, INDEX, POINTER. UP BY / DOWN BY for relative index arithmetic. Everything else: MOVE.</p>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Coming up — Module 08:</strong> Arithmetic & Conditionals. ADD, SUBTRACT, MULTIPLY, DIVIDE, COMPUTE — with ON SIZE ERROR, ROUNDED, REMAINDER. IF, EVALUATE, condition names, complex Boolean expressions, and the EVALUATE TRUE pattern (COBOL's switch statement).
+  </div>
+</section>
+
+<div style="max-width:1100px; margin:0 auto; padding: 0 2rem;">
+  <div class="module-nav">
+    <a href="module-06-usage.html">
+      <span class="nav-label">← Previous</span>
+      <span class="nav-title">Module 06: USAGE Clause</span>
+    </a>
+    <a href="module-08-arith.html" class="next">
+      <span class="nav-label">Next →</span>
+      <span class="nav-title">Module 08: Arithmetic & IF/EVALUATE</span>
+    </a>
+  </div>
+</div>
+
+<footer>
+  <p>⚡ Module 07 complete · Mainframe Mastery · Senior Track</p>
+</footer>
+
+<script src="../js/main.js"></script>
+</body>
+</html>

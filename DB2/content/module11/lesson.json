@@ -1,0 +1,489 @@
+{
+  "module": 11,
+  "slug": "module-11-locking.html",
+  "title": "Locking, Isolation & Deadlocks",
+  "hero_title": [
+    "Locking, Isolation",
+    "& Deadlocks"
+  ],
+  "subtitle": "Trace two Db2 sessions, observe a controlled wait, and reconcile the opening balances after rollback.",
+  "objectives": [
+    "Trace the holding operation, requested resource and live unit of work in two independent sessions.",
+    "Choose between UR, CS, RS and RR for a specified read and identify the actual statement setting.",
+    "Distinguish dirty reads, lock waits, resource timeouts and detected deadlocks using the observed timing and reason.",
+    "Interpret -911 and -913 with the associated unit-of-work behavior and preserve the first diagnostic.",
+    "Roll back two private sessions and verify the unchanged committed account baseline."
+  ],
+  "preparation": [
+    "Provision the shared banking fixture and approved private logged table spaces. Use independent connections with autocommit off.",
+    "Read the paired A and B files together and agree on a short observation bound and cleanup route.",
+    "Work only against fresh M11_ tables. Use the same training schema on both connections."
+  ],
+  "sections": [
+    {
+      "id": "banking-units",
+      "title": "Relate each lock to a unit of work",
+      "source_ids": [
+        "unit",
+        "controls"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start with a concrete session, operation and row. In the banking fixture, account 10001 opens with 1000.00, account 20002 with 500.00 and account 30003 with 0.00. A writer adjusts a private copy of account 10001. Until the current unit ends, Db2 protects the pending change and the writer has the option to roll it back. A different connection may observe the row, wait for the row, or fail a request according to its operation, the statement isolation and the resources it encounters."
+        },
+        {
+          "type": "p",
+          "text": "A unit of work spans the application operations between recoverable boundaries. COMMIT makes the unit’s changes permanent. A full ROLLBACK backs out the current unit. The labs commit only object setup and fixture copies, then exercise their writes in separate units that are always rolled back. That separation makes the session with the pending change easy to identify and preserves a fixed opening balance to compare at the end of every exercise."
+        },
+        {
+          "type": "p",
+          "text": "The original BANK_ACCOUNT, BANK_TXN and BANK_OUTCOME tables remain the cohort’s reference data. Work on a copy with a distinct private name and keep the outcome tables available for the capstone. If the final snapshot differs from the three original balances, resolve the difference before drawing a conclusion about concurrency. A useful run needs both a sensible timing trace and a confirmed terminal data state."
+        }
+      ]
+    },
+    {
+      "id": "lock-resources",
+      "title": "Identify the lockable resource and lock mode",
+      "source_ids": [
+        "controls",
+        "locksize"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "An update protects changed data so other units cannot overwrite it while the first unit is still deciding what to do. A reader can acquire a share lock. An update can use an update lock before requesting exclusive access. An exclusive lock protects writes against incompatible activity by other units. Intent locks at a parent resource describe the kind of locks the process is taking at a lower level. A report that lists an intent lock and a page or row lock is describing different scopes in the object hierarchy."
+        },
+        {
+          "type": "p",
+          "text": "A primary-key predicate identifies one account logically. Its lock footprint still depends on access path, lock granularity, indexes, table space and phase of the statement. With page locking, work on a different account can wait if both rows use the same protected page. A higher-level lock can affect a larger set. An observed wait is evidence that requests conflict on a real resource. Use its resource information to check the apparent row-level explanation."
+        },
+        {
+          "type": "p",
+          "text": "In these examples the wait lab uses the same account key and table in both sessions for a deliberate overlap. The cycle lab uses two independently lockable private objects so the first writes can both succeed. Learn to describe the protected resource before predicting a wait. Group the observations by session and mark the first operation that could not progress."
+        }
+      ]
+    },
+    {
+      "id": "isolation-options",
+      "title": "Choose an isolation level for the question",
+      "source_ids": [
+        "controls",
+        "clause"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Isolation controls which concurrent effects a statement can encounter and how long Db2 protects relevant reads. Start with the business question, such as whether the result will drive a balance report, whether it will be consulted twice in the same unit, or whether it is a low-stakes sample inside a training demonstration. Then choose the access behavior that satisfies the result contract. A lower lock footprint and more stable reads answer different needs."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Level",
+            "Read behavior to check",
+            "Banking use to discuss"
+          ],
+          "rows": [
+            [
+              "UR",
+              "A read-only result can include a pending change.",
+              "A deliberately labeled sample while the training writer is open."
+            ],
+            [
+              "CS",
+              "Committed data with cursor-position stability.",
+              "The single account lookup after both rollback boundaries."
+            ],
+            [
+              "RS",
+              "Protects qualifying data within the unit. Additional qualifying rows can appear.",
+              "Revisit rows selected for a review and allow for new matching arrivals."
+            ],
+            [
+              "RR",
+              "Maintains the qualifying result across repeat reads within the unit and can protect accessed rows outside that result.",
+              "Repeat a control query whose population must remain stable."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "CS is an appropriate committed baseline for these fixtures after both units end. It is not a promise that data remains unchanged across later independent queries. RS prevents concurrent updates or deletes to the qualifying rows it protects, yet another unit can introduce a new qualifier. RR provides stronger repeatability and can increase lock footprint and wait time, especially when a broad predicate forces a large scan."
+        },
+        {
+          "type": "p",
+          "text": "Use UR for the specific read-only observation in Lab 1. A payment decision, reconciliation gate or restart high-water mark needs stable evidence tied to its transaction design. Locking alone leaves separate questions about input identity and coverage. Capture those controls explicitly before selecting a stronger read or changing the unit boundary."
+        }
+      ]
+    },
+    {
+      "id": "scope-and-qualifier",
+      "title": "Read the effective isolation and target",
+      "source_ids": [
+        "clause",
+        "controls",
+        "current-access"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The isolation used by an application can come from bind options and can be overridden on an eligible statement with an isolation clause. Check the SQL text, package and target instead of inferring behavior from a tool name. In the interactive labs B’s test SELECT statements carry explicit WITH UR or WITH CS modifiers. Those modifiers describe their own reads and leave A’s independent connection and pending write unchanged."
+        },
+        {
+          "type": "p",
+          "text": "WITH UR belongs on a read-only fullselect or SELECT INTO. Changing B’s read clause therefore cannot bypass the conflicting update in Lab 2. The two units still need compatible access to the resource to make progress. If a query behaves differently after a package rebuild, compare effective options, object qualification and access paths alongside the observed wait. Use the Module 08 artifact identities to find the package that actually ran."
+        },
+        {
+          "type": "p",
+          "text": "Preserve the exact training qualifier. Two sessions with matching unqualified SQL can still resolve different tables, and a no-wait result then proves little. They also need separate active connections. Some tools reuse or automatically replace a session when switching tabs. Record a site-appropriate connection identity, confirm manual commit on each tab and avoid setup SQL on the connection after it enters the hold phase. Stash the original input revision with both records so the comparison survives a later rerun."
+        }
+      ]
+    },
+    {
+      "id": "two-session-rehearsal",
+      "title": "Set up two connections and a bounded schedule",
+      "source_ids": [
+        "unit",
+        "rollback"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use two approved connections capable of holding independent units on the same Db2 for z/OS training subsystem. Load the shared fixture once in the private schema. If your installation provisions table spaces for the lab, use its supported CREATE TABLE placement. For the cycle rehearsal, confirm the two working tables are in independently lockable table spaces and use ordinary logged tables. This preserves the intended rollback behavior."
+        },
+        {
+          "type": "p",
+          "text": "Turn autocommit off in both sessions, save their identities and verify you can still operate one connection while the other has a statement pending. Read the paired files as action lists. Open A and B source side by side. Execute only the next marked gate, one SQL statement at a time. The A1 gate has multiple statements for setup, including its explicit COMMIT. Subsequent update gates intentionally have no commit. A whole-file execution can remove the hold before the other session reaches it."
+        },
+        {
+          "type": "p",
+          "text": "Set an observation limit with the training operator and agree on a way to end a pending training statement. At any unexpected result, retain the last diagnostic and move to the cleanup gates when statements return. Enter rollback in each connection with pending work and compare the final rows. If your tool cannot maintain independent units or reveal which statement is pending, work the timeline as a paper exercise and keep the outcomes labeled predicted."
+        }
+      ]
+    },
+    {
+      "id": "dirty-read-schedule",
+      "title": "Observe what UR can read during a pending write",
+      "source_ids": [
+        "clause",
+        "controls"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Run A1 to create and commit M11_UR_ACCT. Run B1 before any changes. B reads 1000.00 for account 10001 using cursor stability and ends the read unit. Run A2 to add 25.00 to that row, check the one-row update count and leave A open. A now has a value of 1025.00 in its pending unit. A2 has no COMMIT by design."
+        },
+        {
+          "type": "p",
+          "text": "While A remains pending, run B2. The WITH UR read can expose 1025.00. If that value appears, record the time and isolation clause and label the value uncommitted. Retain the actual result when it differs and review the timing, qualification and client settings. If the observation reaches the agreed bound, release the writer and finish the B statement according to the training plan."
+        },
+        {
+          "type": "p",
+          "text": "Run A3, then B3 and B4 once B2 has completed or its pending work has been cleaned up. B uses a separate CS read after rollback. It should return the three original balances ordered by the account key. This gives two independently checkable claims. You can compare an observed in-flight value against 1025.00 and you can prove the committed dataset after rollback matches all three original values. If the first observation was inconclusive, the second still serves as the training data cleanup check."
+        }
+      ]
+    },
+    {
+      "id": "contention-schedule",
+      "title": "Observe a single wait and its release",
+      "source_ids": [
+        "controls",
+        "timeout",
+        "unit"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Lab 2 blocks a second update to one known row. Run A1 and B1. At A2 leave the successful one-row adjustment uncommitted in A. Submit B2 in B and keep A available. As long as A retains the relevant incompatible lock, B may wait. With two real connections and matching table names, seeing B2 wait gives evidence of contention between the two requests."
+        },
+        {
+          "type": "p",
+          "text": "In the normal classroom route release A using A3 as soon as you have recorded the wait. If B2 then succeeds it applies its 5.00 decrease to the restored 1000.00. B3 can read its own temporary 995.00 before B4 backs it out. Use B5 after both closures and confirm the full baseline. If A committed its 1025.00 instead, B could calculate 1020.00 after release and the final baseline after B rollback would still show A’s committed 1025.00."
+        },
+        {
+          "type": "p",
+          "text": "A second route is available when the training operator has approved waiting for the configured lock outcome. If B2 times out, preserve the actual statement diagnostic and skip B3. End both units and verify the same baseline as the early-release route. Record whether the wait ended because the holder released, Db2 reported a timeout, or the client canceled. Those outcomes guide different investigations even though this lab returns to the same committed values."
+        }
+      ]
+    },
+    {
+      "id": "diagnostic-scope",
+      "title": "Interpret SQLCODE, SQLSTATE and reason together",
+      "source_ids": [
+        "sql911",
+        "sql913",
+        "deadlock",
+        "timeout"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A negative SQLCODE identifies the statement condition. Classify the episode using the associated reason and resource. On Db2 for z/OS, 00C90088 is a common reason for a detected deadlock and 00C9008E reports a lock request that exceeded the installation’s wait limit. Check whether the lab observed either exact reason. Timing from the client is useful context, but a slow request by itself cannot tell you which Db2 decision ended it."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Observed Db2 response",
+            "Disposition described by IBM",
+            "Lab response"
+          ],
+          "rows": [
+            [
+              "-911 / 40001",
+              "Db2 rolled back the current unit.",
+              "Save the diagnostics and inspect the prior commit and verified data."
+            ],
+            [
+              "-913 / 57033",
+              "The failing statement did not complete and automatic rollback is not indicated.",
+              "Stop this training unit and issue a full ROLLBACK."
+            ],
+            [
+              "Pending statement",
+              "The client has not returned a final statement outcome.",
+              "Check the schedule and release or cancel according to the lab’s bound."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Capture diagnostics before executing cleanup SQL. In a COBOL application keep the original SQLCODE, SQLSTATE, reason and resource information in separate saved fields. The next SQL call can replace the live SQLCA. For -911 and -913 IBM also documents the reason in SQLERRD(3). Read it in the context of the failing operation, especially if previous SQL used that field for an affected-row count."
+        },
+        {
+          "type": "p",
+          "text": "For -911 the prior commit with its durable records is the restart reference. For -913, earlier statements may remain pending. If the statement was a cursor FETCH, IBM documents cursor close for -913. End the exercise unit, then confirm what survives before attempting another request. The lab always uses rollback for any remaining pending writes. It also keeps the first diagnostic for later analysis."
+        }
+      ]
+    },
+    {
+      "id": "deadlock-cycle",
+      "title": "Build and read the two-request cycle",
+      "source_ids": [
+        "controls",
+        "deadlock",
+        "timeout"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Run Lab 3 through A1 so both connections can see the prepared rows. A2 updates the left table for account 10001. B1 updates the right table for account 20002. Require both first updates to report one affected row before continuing. If either first update stalls, capture that fact and roll back the units when available. Verify that the table spaces and complex environments actually provide the independent resources the schedule requires."
+        },
+        {
+          "type": "p",
+          "text": "Submit A3 so it requests the right resource while B keeps B1 pending. When A3 is still waiting, submit B2 so it requests the left resource. Together these edges form the intended cycle. A tolerable isolated wait has become two units waiting on each other. The installation’s detection interval, timeout and client behavior affect whether Db2 detects the cycle before one statement ends for another reason. The lesson does not assign a fixed victim."
+        },
+        {
+          "type": "p",
+          "text": "When a statement returns, capture its first status and run its cleanup gate A4 or B3. If the other request then succeeds, treat its write as pending and roll it back too. After both units end, B4 reads all accounts from the disjoint private subsets with UNION ALL. Verify every balance including the deliberately untouched account 30003, then run B5. Report the final balance check and the observed reason as separate findings."
+        }
+      ]
+    },
+    {
+      "id": "safe-change-order",
+      "title": "Reduce conflict by ordering whole units",
+      "source_ids": [
+        "controls",
+        "unit"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Where multiple worker paths routinely modify the same accounts, use a documented order for acquiring their resources. For a transfer this might be ascending account ID within a paired debit and credit. Both program paths follow the same resource order even when logical debit and credit are reversed. Consistent order reduces the opportunity for the specific reciprocal cycle in Lab 3. Other statements, access paths and tables still belong in the contention review."
+        },
+        {
+          "type": "p",
+          "text": "Keep the unit focused on the business change. Avoid operator waiting or unrelated long reads while holding provisional writes. A small unit can release locks sooner, provided the debit, credit and corresponding restart marker stay within the required atomic boundary. Adding a COMMIT between the debit and credit may reduce lock duration while allowing a half-transfer to survive a failure. The business invariant takes precedence over an appealing statement count."
+        },
+        {
+          "type": "p",
+          "text": "A wait release or successful retry still needs a known precondition. Recover from the most recent durable progress and verify whether the intended change was already committed, especially when the connection vanished before the client saw the reply. Use a bounded retry only for conditions your workflow classifies as retryable and within a proven replay strategy. Module 12 builds that strategy from durable progress and from inspecting the business evidence after an interruption."
+        }
+      ]
+    },
+    {
+      "id": "read-concurrency-options",
+      "title": "Evaluate currently committed and skipped rows",
+      "source_ids": [
+        "current-access",
+        "controls",
+        "clause"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Db2 for z/OS offers controls beyond the four isolation levels. In qualifying circumstances the currently committed option lets a reader progress past an uncommitted insert or delete. The option’s effect depends on the operation, access path and eligible table space, plus relevant bind options and subsystem settings. Check IBM’s scope conditions for your environment and record what the actual worker observed. A reader’s behavior around an insert or delete is not evidence that two competing updates can overwrite the same row safely."
+        },
+        {
+          "type": "p",
+          "text": "SKIP LOCKED DATA is for selected use cases such as a queue that can safely revisit omitted items. Under supported CS or RS conditions it can skip rows inaccessible under incompatible row or page locks. If applied to the held banking batch, a query might appear to have finished while some intended inputs were absent. A later lock release does not by itself deliver those skipped rows to the earlier result."
+        },
+        {
+          "type": "p",
+          "text": "Decide how a consumer detects omission before adopting skipping. A complete reconciliation reports the intended population, accepted and rejected counts, and a stable input identifier. If order and coverage are necessary, build explicit verification rather than selecting a more permissive read option to keep a worker moving. The provided labs avoid skipping and make their deliberate UR observation a separate, labeled result from each final comparison."
+        }
+      ]
+    },
+    {
+      "id": "resource-evidence",
+      "title": "Gather evidence that survives the incident",
+      "source_ids": [
+        "monitoring",
+        "sharing",
+        "sql913"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A useful handoff includes the failing statement or paragraph, ordered statements in the unit, job or application identity, actual subsystem and schema, timestamps, and the full Db2 diagnostic with reason and resource information. Add the closest confirmed COMMIT or ROLLBACK, observed affected-row counts and the target IDs. Mark what the client observed and what is inferred. In a suspected cycle write the holder and waiter for each edge in order."
+        },
+        {
+          "type": "p",
+          "text": "For an authorized support investigation ask the Db2 team to correlate this evidence with site-approved traces and messages. IBM describes accounting and statistics data for locks, suspensions and deadlocks or timeouts. For example, IFCID 0172 is used for deadlocks and IFCID 0196 for timeouts. In a data sharing group a holder can be on another member, so preserving the member or location in the application record helps the team correlate system evidence."
+        },
+        {
+          "type": "p",
+          "text": "Compare incident evidence with deployment details. A newly bound package, different access path, modified commit scope or a busier batch window can change timing without changing the text of a single SQL statement. A diagnosis explains the conflict with observed holder, requester and boundary data. Reserve broad policy changes or system diagnostics for the activity and authority approved by the Db2 team. This exercise needs only private SQL, normal client diagnostics and a final baseline query."
+        }
+      ]
+    },
+    {
+      "id": "footprint-and-timing",
+      "title": "Connect access footprint to predictable waits",
+      "source_ids": [
+        "controls",
+        "locksize",
+        "monitoring"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A broad access path may touch more pages than the account-key predicate suggests. The unit can encounter lock contention while qualifying rows, updating an index or promoting lock modes. A long scan with many fine-grained locks can also trigger escalation according to table space and subsystem limits. Escalation is the promotion of the lock scope to a coarser resource, which can extend the effect to other application requests."
+        },
+        {
+          "type": "p",
+          "text": "Review the isolation, effective LOCKSIZE and LOCKMAX settings, current access path and distribution of account keys before attributing a wait to a specific row. With independently placed lab objects, the two first writes should proceed; with a larger or common locked resource they might not. If the lab stops there, the evidence supports an initial conflict and tells you to review resource placement, session identity or a third active request."
+        },
+        {
+          "type": "p",
+          "text": "Resist tuning on a single elapsed time. A wait can end when the holder backs out, when the detector selects a victim, when a configured time limit returns a timeout, or when a training operator cancels. Keep each of those labels distinct. Compare production timing samples across comparable access and workload conditions if permitted. The training lab’s decisive results are the documented sequence and the verified closing of both units, regardless of which session first returned."
+        }
+      ]
+    },
+    {
+      "id": "capstone-and-handoff",
+      "title": "Carry clean boundaries into restart and reconciliation",
+      "source_ids": [
+        "unit",
+        "rollback",
+        "sql911"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The COBOL and JCL capstone separates business outcomes from infrastructure evidence. Twelve original input records produced four accepted outcomes and eight rejects. That earlier dataset gives this lesson fixed account identities, clean opening balances and a meaningful reason to inspect partial work. The locking examples add no accepted postings or changes to the original audit. They show how the surrounding database work can block or return without a successful business operation."
+        },
+        {
+          "type": "p",
+          "text": "Close a run by reconciling every expected row. Identify the private table or disjoint tables, establish that both connections ended their write units, run the committed verification and retain the three-row result. Compare 1000.00, 500.00 and 0.00 at the right account keys. A portfolio total alone could miss offsetting errors. For the two-table case both subsets must appear exactly once in the output."
+        },
+        {
+          "type": "p",
+          "text": "Record for each attempted scenario whether it occurred and how you know. The optional UR sample needs the reader’s actual value before release. The wait test needs both the holding action and the blocked action or returned timeout. The deadlock test needs two opposite waits and a reason from the observed participant to classify the host decision. Attach the clean baseline to all three. That evidence is the input for the next lesson’s questions about durable restart and duplicate prevention."
+        }
+      ]
+    }
+  ],
+  "run_steps": [
+    "Use A1 once on each pair and commit the fixture copy before B starts.",
+    "Execute only the marked action block in its specified session. Continue as the gate checklist directs.",
+    "Save original diagnostics before running cleanup. After both units end, compare the ordered three-row baseline."
+  ],
+  "notes": [
+    "Expected files include a deterministic terminal snapshot and conditional observations. Record observed and expected values independently.",
+    "Use the organization’s training cleanup rules for the private tables after completing the exercise."
+  ],
+  "recap": [
+    "Separate session identity, transaction identity, object identity and statement isolation.",
+    "Identify the lock owner, waiter, cycle and expiration from evidence.",
+    "Verify resolution against committed per-account data after both units end."
+  ],
+  "limitations": [
+    "Local serialized replay checks the seed and rollback outcomes. Only the native Db2 sessions can establish their isolation behavior, timing or returned diagnostics.",
+    "The two-session experiment requires connections that permit private units to stay open. Variations can legitimately terminate with waits, cancellation or timeout before the planned observation."
+  ],
+  "capstone_connection": "This lesson uses the original opening accounts to isolate concurrency behavior from the batch’s four accepted and eight rejected outcomes. The shared COBOL and JCL datasets support independent verification. The next module uses that discipline to establish a durable restart position and protect a committed posting from replay.",
+  "sources": [
+    {
+      "id": "unit",
+      "title": "IBM Db2 13 for z/OS · Unit of work",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recovery-unit-work",
+      "context": "Unit boundaries and the lifetime of locks protecting pending data."
+    },
+    {
+      "id": "controls",
+      "title": "IBM Db2 13 for z/OS · Concurrency and locking controls",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=concurrency-controls-locking",
+      "context": "Isolation levels, timeouts, lock size and scope, escalation and related Db2 controls."
+    },
+    {
+      "id": "clause",
+      "title": "IBM Db2 13 for z/OS · Isolation clause",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statement-isolation-clause",
+      "context": "Statement-level WITH RR, RS, CS and UR syntax and constraints."
+    },
+    {
+      "id": "sql911",
+      "title": "IBM Db2 13 for z/OS · SQLCODE -911",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-911",
+      "context": "Automatic current-unit rollback and interpretation of the reason code."
+    },
+    {
+      "id": "sql913",
+      "title": "IBM Db2 13 for z/OS · SQLCODE -913",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-913",
+      "context": "Statement failure without automatic rollback, cursor behavior and diagnostics."
+    },
+    {
+      "id": "deadlock",
+      "title": "IBM Db2 13 for z/OS · Reason 00C90088",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-00c90088",
+      "context": "Db2 deadlock diagnostics."
+    },
+    {
+      "id": "timeout",
+      "title": "IBM Db2 13 for z/OS · Reason 00C9008E",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-00c9008e",
+      "context": "Db2 installation lock-timeout diagnostics."
+    },
+    {
+      "id": "rollback",
+      "title": "IBM Db2 13 for z/OS · ROLLBACK statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback",
+      "context": "Full rollback and restrictions on the backing out of changes."
+    },
+    {
+      "id": "current-access",
+      "title": "IBM Db2 13 for z/OS · CONCURRENTACCESSRESOLUTION",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=services-concurrentaccessresolution",
+      "context": "Currently committed scope and read behavior during concurrent insert and delete."
+    },
+    {
+      "id": "locksize",
+      "title": "IBM Db2 13 for z/OS · ALTER TABLESPACE statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-alter-tablespace",
+      "context": "LOCKSIZE and LOCKMAX options and escalation behavior."
+    },
+    {
+      "id": "monitoring",
+      "title": "IBM Db2 13 for z/OS · Monitoring concurrency and locks",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=performance-monitoring-concurrency-locks",
+      "context": "Statistics and accounting evidence for waits, deadlocks and timeouts."
+    },
+    {
+      "id": "sharing",
+      "title": "IBM Db2 13 for z/OS · Timeouts and deadlocks in a data sharing environment",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=diagnosis-timeouts-deadlocks-in-data-sharing-environment",
+      "context": "Holder and member evidence and Db2 messages for data sharing."
+    }
+  ]
+}

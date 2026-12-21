@@ -1,0 +1,570 @@
+{
+  "module": 14,
+  "slug": "module-14-icetool.html",
+  "title": "Advanced DFSORT & ICETOOL",
+  "hero_title": [
+    "Advanced DFSORT",
+    "& ICETOOL"
+  ],
+  "subtitle": "Route records to different outputs, join keyed populations, and reconcile a batch with independent counts.",
+  "objectives": [
+    "Trace the positions and widths of data as it moves from input into a transformed output.",
+    "Use OUTFIL selection, SAVE, conditional reformats, reports and trailer counts.",
+    "Configure a JOINKEYS application and verify paired and unmatched evidence.",
+    "Use ICETOOL exact counts, filters and threshold tests with distinct job outputs.",
+    "Preserve original transaction identity and review evidence for the banking capstone."
+  ],
+  "sections": [
+    {
+      "id": "record-path",
+      "title": "Follow a record through DFSORT",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A basic DFSORT job creates one ordered or copied stream. The same utility can reformat that stream, write several outputs and generate reports from the chosen records. A JOINKEYS application adds an earlier matching stage. ICETOOL can drive multiple operations over one or more data sets. Decide which stage owns each decision before writing the JCL and control statements."
+        },
+        {
+          "type": "flow",
+          "nodes": [
+            {
+              "title": "Source layout",
+              "text": "Record input offsets and format for each input DD."
+            },
+            {
+              "title": "Transformation",
+              "text": "Follow the main input selection, INREC and operation, then the OUTREC layout."
+            },
+            {
+              "title": "Named outputs",
+              "text": "Compare each OUTFIL group independently using its own selection and record width."
+            },
+            {
+              "title": "Evidence",
+              "text": "Compare the exact payloads and then inspect the return codes and diagnostic DDs."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "For the direct copy in J14P01, the raw bytes arrive in SORTIN. SYSIN describes OPTION COPY, the OUTREC additions and then the OUTFIL groups. The routing expression sees the result of OUTREC, so it can use a tag that did not exist in the original. That order gives you a clean separation between classification, selection and presentation. Move the same comparison to a main INCLUDE statement and it would test the earlier input layout."
+        },
+        {
+          "type": "p",
+          "text": "A complete trace names the step, input DD, control DD, output DD and expected record count. Examples in this module place diagnostic messages in separate spool data sets. When re-running a copied job, replace site JOB fields and confirm the intended IBM DFSORT program is in use. For problems involving a changed data source, capture the actual record attributes alongside the source version."
+        }
+      ],
+      "source_ids": [
+        "processing",
+        "outfil",
+        "icetool"
+      ]
+    },
+    {
+      "id": "field-offsets",
+      "title": "Write down every working layout",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "DFSORT positions start at one. For a fixed-length record, position 1 is the first data byte. For a variable-length record that contains a four-byte record descriptor word, the first data byte is at position 5. Offset values also change within a job when a control statement constructs a new record. Keep separate maps for the original input, any working layouts, and each output DD."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Lab stream",
+            "Positions",
+            "Interpretation"
+          ],
+          "rows": [
+            [
+              "SPLIT input",
+              "1–4, 5, 6–8",
+              "Identifier, source flag, measure text"
+            ],
+            [
+              "SPLIT after OUTREC",
+              "1–8, 9",
+              "Original fields, added routing tag"
+            ],
+            [
+              "JOINRUN after REFORMAT",
+              "1, 2–6, 7–11",
+              "Match marker, F1 fields, F2 fields"
+            ],
+            [
+              "RECON STATUS",
+              "1–2, 3–10, 11",
+              "Source ordinal, transaction ID, recorded outcome"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "A numeric-looking field can be key bytes, a printed measure or a decimal value. The examples keep keys as equal-length digit strings. Character sorting then gives the order needed for these zero-padded values with ordinary EBCDIC collation. Banking money uses its own display-digit and implied-cent contract. Before doing arithmetic, verify signs and numeric content and choose an appropriate numeric format. A character field comparison does not validate an amount."
+        },
+        {
+          "type": "p",
+          "text": "The supplied decks have short visible rows in an in-stream data source. Their logical teaching fields occupy only the stated leading positions. FB padding and spool display can differ from the copied ASCII comparison files. The expected text documents data positions and records. Use the producer DCB, the utility messages and the next program’s record contract when comparing an actual target run."
+        }
+      ],
+      "source_ids": [
+        "processing",
+        "reformat",
+        "joinfields"
+      ]
+    },
+    {
+      "id": "build-overlay",
+      "title": "Choose between BUILD and OVERLAY",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "BUILD explicitly constructs a result from selected byte ranges, literals and formatting items. OVERLAY changes specified positions while preserving the other existing fields. Which one you use determines which bytes carry forward. In J14P01, OUTREC overlays byte 9 so the original eight fields remain available to the OUTFIL decisions. Each output uses BUILD=(1,9) to trim the unchanged trailing input padding."
+        },
+        {
+          "type": "code",
+          "title": "Paper variants for the first sample record",
+          "text": "  OUTREC BUILD=(1,4,C':',5,1,6,3)\n  OUTREC OVERLAY=(5:C'N')"
+        },
+        {
+          "type": "p",
+          "text": "Treat those statements as alternatives. For the first sample, BUILD gives 0001:Y120, where the source flag has moved to byte 6. The OVERLAY alternative changes only the flag, so the leading bytes become 0001N120 while positions 6 through 8 remain the measure. When comparing results, write the full affected byte range so a duplicated or displaced identifier is visible."
+        },
+        {
+          "type": "p",
+          "text": "If input and output need different layouts for several consumers, build each description with explicit lengths and named DDs. Run a small example whose keys and tags are visibly different. If changing an existing record that other readers already consume, prepare a versioned layout, confirm the output LRECL and preserve a copy of the original layout and source for reconciliation."
+        }
+      ],
+      "source_ids": [
+        "reformat-out",
+        "outfil"
+      ]
+    },
+    {
+      "id": "conditional-reformat",
+      "title": "Initialize a routing tag and change it conditionally",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "WHEN=INIT clauses run for every record before conditional tests. A WHEN containing a logical expression applies a transformation when the expression is true. A matching conditional clause ordinarily ends conditional processing for that record unless it requests HIT=NEXT. WHEN=NONE offers a final rule for a record that satisfied none of the logical expressions, after initialization or grouping changes have been applied."
+        },
+        {
+          "type": "code",
+          "title": "The two OUTREC clauses in the split job",
+          "text": "  OUTREC IFTHEN=(WHEN=INIT,OVERLAY=(9:C'R')),\n         IFTHEN=(WHEN=(5,1,CH,EQ,C'Y'),OVERLAY=(9:C'A'))"
+        },
+        {
+          "type": "p",
+          "text": "Run the initialization mentally for all four rows before reviewing the exception. The tag starts as R even on rows that later become A. A row whose byte 5 contains Y gets A, and the N and X rows keep R. The source code remains visible in byte 5 on both outputs, including the unexpected X. That evidence lets you distinguish a known review case from a new flag that also reached review."
+        },
+        {
+          "type": "p",
+          "text": "For overlapping conditions, check whether one matching clause prevents later clauses from running. When HIT=NEXT is intended, trace the updated record before the next comparison because an earlier change can affect what a later rule sees. Choose an example that matches both conditions and one that matches neither, and compare the intermediate fields before attaching any downstream release decision."
+        }
+      ],
+      "source_ids": [
+        "ifthen",
+        "reformat-out"
+      ]
+    },
+    {
+      "id": "split-and-save",
+      "title": "Split an output population with INCLUDE and SAVE",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Each OUTFIL group can apply its own record-selection rule and write to its own named DD through FNAMES. Two independent INCLUDE rules can select the same record. SAVE selects records left after considering the selection for the other OUTFIL groups. The records it can receive are the records actually reaching OUTFIL, so an earlier main-task OMIT can remove a record from all these destinations."
+        },
+        {
+          "type": "p",
+          "text": "J14P01 selects A for ACCEPT and uses SAVE for REVIEW. One successful route for each row makes the two result counts add up to the four copied input rows. Add a third OUTFIL group selecting all four rows and SAVE has nothing to catch. Add a third group selecting only one of the A rows and that row can go to both named inclusion groups. Check the whole set of destinations when you change a rule."
+        },
+        {
+          "type": "p",
+          "text": "For an output intended as a partition, choose disjoint explicit conditions plus a complement, and test the counts together. If the new group is an audit copy of all records, its inclusion changes a SAVE-based remainder. An explicit review predicate tied to the derived tag can preserve the intended behavior when there is also an overlapping audit output. Document the intended overlap and compare counts with and without audit traffic."
+        },
+        {
+          "type": "p",
+          "text": "Other OUTFIL controls serve different distribution purposes. SPLIT distributes individual records in rotation across the DDs in FNAMES, while SPLITBY distributes chunks of a specified size in rotation. Use content-based predicates where business meaning determines the destination. A chunking change must preserve the consumer’s assumptions about input order and volume."
+        }
+      ],
+      "source_ids": [
+        "outfil",
+        "multi"
+      ]
+    },
+    {
+      "id": "reports-and-trailers",
+      "title": "Keep detail files and formatted reports distinct",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A downstream batch program often needs detail-only records with predictable fields, while an operations review can use a readable report. OUTFIL can generate both from a common sorted, merged or copied stream. A report can use HEADER1 and TRAILER1 for whole-report framing, and page-level or section-level options when grouping is needed. With NODETAIL you can write control information while omitting the detail rows from that report stream."
+        },
+        {
+          "type": "code",
+          "title": "Paper variation that adds one count record on a separate DD",
+          "text": "  OUTFIL FNAMES=REPCNT,NODETAIL,REMOVECC,\n    TRAILER1=(COUNT=(M11,LENGTH=6))"
+        },
+        {
+          "type": "p",
+          "text": "For four records in the selected report group, this count payload is 000004. Code REMOVECC if the receiving layout starts with data and should not contain the ANSI carriage-control byte. A traditional printed report can use FBA or VBA, whose leading control byte belongs to the record format. Allocate for every header, detail and trailer width, including control bytes when present, and compare actual output to the correct view."
+        },
+        {
+          "type": "p",
+          "text": "The report count describes that OUTFIL group’s detail population. If the stream includes a header or trailer from upstream, define which records qualify as detail before counting. Record counts from intake, detail and reporting can all differ for documented reasons. Keep the machine comparison file and the reviewer report on separate DDs so a formatting change cannot silently become a data layout change."
+        }
+      ],
+      "source_ids": [
+        "outfil",
+        "trailers",
+        "reports"
+      ]
+    },
+    {
+      "id": "join-tasks",
+      "title": "Identify the two JOINKEYS subtasks and the main task",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A DFSORT JOINKEYS application has one subtask per input and a main task. Each JOINKEYS statement specifies the key layout and order for its input. FILE=F1 and FILE=F2 select the usual SORTJNF1 and SORTJNF2 DD names. The two key definitions can use different starting offsets if the corresponding byte lengths and sort directions agree. The two data sources must represent the keys consistently for the desired matches."
+        },
+        {
+          "type": "p",
+          "text": "The subtasks normally sort their own data and pass the fields internally to the main task. You can supply subtask control statements through JNF1CNTL and JNF2CNTL to prepare or filter just that side. If you reformat a key in a subtask, verify the position in that subtask’s effective record. The main SYSIN describes how to join and process the resulting records. A main INCLUDE that removes joined rows changes a different population from a subtask filter."
+        },
+        {
+          "type": "p",
+          "text": "In J14P02 both inputs arrive unsorted and no SORTED operand is coded. SORTED declares that the relevant input is already in the exact required key order, allowing a copy with sequence checking. NOSEQCK can suppress that check only when SORTED is used. Incorrect ordering with NOSEQCK can give incorrect output. Verify the ordering and normalized key range on both sides before accepting that optimization."
+        },
+        {
+          "type": "p",
+          "text": "Plan resources for the subtask work and the main sort when expanding this small job. In a fault investigation, examine available subtask messages such as JNF1JMSG or JNF2JMSG as well as the main SYSOUT. A key-range or input failure on a side can precede the final main-task termination message."
+        }
+      ],
+      "source_ids": [
+        "jointasks",
+        "joinjcl",
+        "joinfields"
+      ]
+    },
+    {
+      "id": "join-modes",
+      "title": "Choose match and missing-side outputs",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "With no JOIN statement the application keeps paired records only. JOIN UNPAIRED,F1 retains paired records and F1-only rows, while JOIN UNPAIRED,F2 does the symmetric operation. JOIN UNPAIRED,F1,F2 retains all three populations. Specify ONLY with the desired side or sides when the output calls for unpaired rows exclusively. Choose the mode from the evidence needed, then name the DDs that will retain the related results."
+        },
+        {
+          "type": "code",
+          "title": "Join layout and routing marker from J14P02",
+          "text": "  JOIN UNPAIRED,F1,F2\n  REFORMAT FIELDS=(?,F1:1,5,F2:1,5),FILL=C'-'"
+        },
+        {
+          "type": "p",
+          "text": "The question mark in REFORMAT inserts a one-byte indicator. It is B when both sides participated, 1 when only F1 participated and 2 when only F2 participated. The next five bytes contain the F1 key and payload, and the last five contain their F2 counterparts. Missing-side fields use the explicit hyphen fill so a reviewer can see the empty half without counting blank columns."
+        },
+        {
+          "type": "p",
+          "text": "The marker is the authoritative routing field. An ordinary data value could contain a fill character, and real data may include blanks. Classifying by the marker avoids guessing about presence from payload bytes. The case of differing original lengths or variable-length files requires a separate output format decision. This lab deliberately uses only fixed-length REFORMAT fields, producing an 11-byte fixed joined record."
+        }
+      ],
+      "source_ids": [
+        "joinoverview",
+        "reformat",
+        "joinexamples"
+      ]
+    },
+    {
+      "id": "join-multiplicity",
+      "title": "Check duplicate keys before interpreting a join count",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A paired join combines every matching occurrence on one side with every matching occurrence on the other side. If key 0001 appears twice in F1 and three times in F2, that key yields six paired rows. Repeated keys can represent a valid one-to-many relationship, a duplicate input condition or an incorrect choice of fields. Decide which case applies before summing amounts or interpreting output row counts."
+        },
+        {
+          "type": "p",
+          "text": "For the teaching fixture, F1 contains 0004D, 0001A and 0002B. F2 contains 0003L, 0001J and 0004M. Thus 0001 and 0004 pair, F1 key 0002 stands alone and F2 key 0003 stands alone. The main task sorts the joined records on the marker, then the four-byte F1 key and the four-byte F2 key. MATCHED consequently contains B0001A0001J before B0004D0004M. UNMATCH gets 10002B----- before 2-----0003L."
+        },
+        {
+          "type": "p",
+          "text": "For source-level reconciliation, count originals separately and preserve source identities. On a production comparison, prepare an inventory of duplicates per side and the expected business cardinality. If the effective contract is one source row against at most one reference row, a duplicate lookup key should surface as an integrity problem before a downstream amount is multiplied. Preserve both rejected duplicate transactions in the COBOL fixture, including their separate source ordinals."
+        }
+      ],
+      "source_ids": [
+        "joinoverview",
+        "joinexamples",
+        "reformat"
+      ]
+    },
+    {
+      "id": "icetool-dds",
+      "title": "Map ICETOOL operators to their JCL streams",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "ICETOOL runs operator statements from TOOLIN. It writes its own operation summary and outcomes to TOOLMSG, and messages from the DFSORT operations it invokes to DFSMSG. FROM names the input DD. Other operands can name result DDs. USING with a four-character value selects a corresponding xxxxCNTL data set, which supplies DFSORT control statements for that one call."
+        },
+        {
+          "type": "p",
+          "text": "In J14C01, SEED creates a rereadable temporary FB80 disk file once. RECON opens that same input population for each count operation. ACC1CNTL includes A at byte 11, and REJ1CNTL includes R. The shared file and explicit filters make it possible to compare three logically different counts without creating three separately maintained teaching fixtures. The first COUNT omits USING and reads the whole copy."
+        },
+        {
+          "type": "p",
+          "text": "The default ICETOOL mode is STOP. An operator failure can switch the following operators in that group to syntax scanning without execution. CONTINUE permits independent operators to follow a failed one, and MODE SCAN checks operator statements without performing them. Use independent output only when downstream handling distinguishes it from an all-checks-passed result. Consult TOOLMSG for each operator’s status as well as the overall step code."
+        },
+        {
+          "type": "p",
+          "text": "Other operators suit related checks. OCCUR reports a value frequency across nominated fields, while SELECT can retain records based on field occurrences. A separate SELECT with ALLDUPS can preserve every record whose key repeats for investigation. Any such diagnostic extract supplements the complete original population. The remaining business decisions still use the full input evidence."
+        }
+      ],
+      "source_ids": [
+        "icetool",
+        "mode",
+        "count"
+      ]
+    },
+    {
+      "id": "count-and-threshold",
+      "title": "Distinguish exact counts from threshold tests",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "COUNT without a threshold can determine the complete number of eligible input records. WRITE requests a separate count data set. TEXT adds a prefix before the digits and DIGITS requests a chosen number of zero-padded digits. ICETOOL determines the FB count record length from the formatted content unless WIDTH is specified. Allow enough digits for the intended population and align the output with the receiving layout."
+        },
+        {
+          "type": "code",
+          "title": "Two different operations from J14C01",
+          "text": "  COUNT FROM(STATUS) WRITE(READTOT) TEXT('READ=') DIGITS(3)\n  COUNT FROM(STATUS) USING(REJ1) NOTEMPTY RC4"
+        },
+        {
+          "type": "p",
+          "text": "The first operator writes READ=012 for this fixture. The second requests a return code based on whether the rejected subset is nonempty. It returns 4 when the criterion is met and 0 if it is not met, assuming successful processing. Without RC4, RC8 or RC12, a met threshold defaults to RC 12. This is an operator convention. Inspect TOOLMSG to distinguish a met threshold from a control error or another utility problem."
+        },
+        {
+          "type": "p",
+          "text": "The threshold can stop after enough records have been examined to decide the predicate. In this example, use REJTOT from the preceding exact-count operation for the full value 8. Confirm the normal RECON code and the specific met-threshold operation before recording why the review is held. Later operational tests can use a clean fixture with zero rejected rows to check the other normal return path."
+        }
+      ],
+      "source_ids": [
+        "count",
+        "countformat",
+        "toolrc"
+      ]
+    },
+    {
+      "id": "reconciliation",
+      "title": "Reconcile counts without losing identity",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A population check starts with three measurements from the same batch. Count the original rows independently, then count each intended outcome. If accepted and rejected are mutually exclusive and exhaustive, the original count should equal their sum. The status fixture uses one outcome byte per row, so a new undocumented flag appears as a count gap. Tags that cannot be classified should also be available in a review output for diagnosis."
+        },
+        {
+          "type": "p",
+          "text": "Matching totals are only one invariant. A duplicated status row and an omitted source row can cancel numerically. To detect that case, compare the complete source ordinal together with run identity and transaction ID. For a population with repeated transaction IDs, retain the original row ordinal or an equivalent identity. In the banking fixture, rows 08 and 09 carry the same eight-character ID and must continue to appear independently."
+        },
+        {
+          "type": "p",
+          "text": "Counts can also agree when amount or account mappings are wrong. The bank reconciliation checks amounts from the accepted audit and the proposed balances against the original master. Keep accepted and rejected records tied to the same input versions, and verify that opening plus deposits minus withdrawals equals proposed closing for the whole population. Transfers affect individual accounts but cancel in the grand total. Hold remains the expected operational outcome for the code-4 fixture."
+        }
+      ],
+      "source_ids": [
+        "count",
+        "outfil",
+        "select"
+      ]
+    },
+    {
+      "id": "diagnostic-sequence",
+      "title": "Diagnose each result with a repeatable trace",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "First establish that the expected implementation ran and that the interpreted input matches the intended fixture. Compare J14P01 ACCEPT and REVIEW with their specified lines in the expected file. If the count is correct but a tag is wrong, trace byte 5 and then byte 9 through OUTREC. If records disappeared before OUTFIL, inspect the upstream selection or the input DD before modifying SAVE."
+        },
+        {
+          "type": "p",
+          "text": "Next compare each J14P02 spool separately. Confirm the 11-byte joined layout and the composite sort fields. If the wrong row paired, inspect each original key definition and normalization first. If a missing side prints unexpected bytes, compare the marker with the selected fields and FILL. If too many rows appeared, calculate the paired product for each repeated key. Each approach narrows the problem before you edit an output clause."
+        },
+        {
+          "type": "p",
+          "text": "Finally, compare the three J14C01 count DDs to the expected file and read both TOOLMSG and DFSMSG. A threshold-only pass does not provide the full rejected population. If one count stream is absent, locate the operator that skipped or failed and check its filter DD. Preserve the complete job identity, data set identity, utility controls and messages before reopening a recovery investigation. When testing a revised source, keep prior evidence under its original run identity."
+        }
+      ],
+      "source_ids": [
+        "processing",
+        "jointasks",
+        "toolrc"
+      ]
+    },
+    {
+      "id": "banking-bridge",
+      "title": "Prepare the Module 17 banking handoff",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The actual local COBOL Module 15 banking run reads three accounts and twelve transactions and produces four accepted outcomes and eight rejections. J14C01 uses status rows derived from that recorded result. It reads those rows and counts their classes. The status format is an exercise adapter, separate from the COBOL files and its financial calculations. The training job does not invoke the banking program or calculate account balances."
+        },
+        {
+          "type": "p",
+          "text": "A future target-compatible chain can bind the preserved source records to the bank program, stage its proposed master and both streams of outcome evidence, then run an independent check. A join can be useful for cross-reference verification when each business key’s cardinality is known. Protect original input membership and sequence evidence. Keep any duplicate report or enriched feed separate from the original transaction input."
+        },
+        {
+          "type": "p",
+          "text": "Record counts support operational release review alongside observed run codes, source identity, the audit totals and account-level checks. The supplied sample intentionally holds a proposal containing rejections. A separate valid fixture can demonstrate the normal zero candidate path under the additional checks. Preserve the receipts used to decide both cases and their source versions, so a restart can reconstruct what happened without silently selecting a newer input."
+        }
+      ],
+      "source_ids": [
+        "joinoverview",
+        "count",
+        "toolrc"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "processing",
+      "title": "IBM — DFSORT processing",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=works-dfsort-processing",
+      "context": "Shows the order of input selection, reformatting and output processing."
+    },
+    {
+      "id": "outfil",
+      "title": "IBM — OUTFIL control statements",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statements-outfil-control",
+      "context": "Defines record selection, SAVE, OUTFIL reformatting and reporting formats."
+    },
+    {
+      "id": "multi",
+      "title": "IBM — Creating multiple output data sets and reports",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statements-creating-multiple-output-data-sets-reports",
+      "context": "Explains selection and distribution features from one stream."
+    },
+    {
+      "id": "reformat-out",
+      "title": "IBM — OUTREC control statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statements-outrec-control-statement",
+      "context": "Defines BUILD, OVERLAY and conditional reformatting."
+    },
+    {
+      "id": "ifthen",
+      "title": "IBM — Reformatting records with IFTHEN",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=fields-reformatting-records-ifthen",
+      "context": "Illustrates running initialization and applying conditional conditions."
+    },
+    {
+      "id": "reports",
+      "title": "IBM — DFSORT: Getting Started, OUTFIL reports and REMOVECC",
+      "url": "https://publibfp.boulder.ibm.com/epubs/pdf/ice1cg60.pdf#page=117",
+      "context": "Covers writing a count record and removing print carriage control."
+    },
+    {
+      "id": "trailers",
+      "title": "IBM — Trailers and statistics",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=outfil-trailers-statistics",
+      "context": "Describes report trailers and summarized counts and totals."
+    },
+    {
+      "id": "jointasks",
+      "title": "IBM — JOINKEYS application processing",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=overview-joinkeys-application-processing",
+      "context": "Describes the two input subtasks and main processing task."
+    },
+    {
+      "id": "joinjcl",
+      "title": "IBM — JCL for a JOINKEYS application",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=files-jcl-joinkeys-application",
+      "context": "Lists the required and optional DDs."
+    },
+    {
+      "id": "joinfields",
+      "title": "IBM — JOINKEYS statements",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=files-joinkeys-statements",
+      "context": "Documents key fields, SORTED, NOSEQCK and subtask routing."
+    },
+    {
+      "id": "joinoverview",
+      "title": "IBM — JOINKEYS overview",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=files-overview",
+      "context": "Describes paired, outer and unpaired join choices."
+    },
+    {
+      "id": "reformat",
+      "title": "IBM — REFORMAT statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=files-reformat-statement",
+      "context": "Defines the indicator, output format and missing-side fill behavior."
+    },
+    {
+      "id": "joinexamples",
+      "title": "IBM — Sample JOINKEYS applications",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=overview-sample-joinkeys-applications",
+      "context": "Worked examples of joins with explicit input and result handling."
+    },
+    {
+      "id": "icetool",
+      "title": "IBM — Using the ICETOOL utility",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=icetool-using-utility",
+      "context": "Introduces the operators and how several operations share a job step."
+    },
+    {
+      "id": "mode",
+      "title": "IBM — ICETOOL Mini-User Guide, MODE operator",
+      "url": "https://www.ibm.com/support/pages/sites/default/files/inline-files/%24FILE/sorttool.pdf#page=40",
+      "context": "Explains STOP, CONTINUE, and SCAN coverage."
+    },
+    {
+      "id": "count",
+      "title": "IBM — ICETOOL COUNT operator",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=icetool-count-operator",
+      "context": "Defines COUNT, filters, exact result records and threshold tests."
+    },
+    {
+      "id": "countformat",
+      "title": "IBM — COUNT in output record",
+      "url": "https://www.ibm.com/support/pages/system/files/inline-files/%24FILE/sortugpf.pdf#page=60",
+      "context": "Explains DIGITS, TEXT, WIDTH and output record attributes."
+    },
+    {
+      "id": "toolrc",
+      "title": "IBM — ICETOOL return codes",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=icetool-return-codes",
+      "context": "Connects step results to COUNT options and utility messages."
+    },
+    {
+      "id": "select",
+      "title": "IBM — ICETOOL SELECT operator",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=icetool-select-operator",
+      "context": "Documents selecting records according to duplicate values or counts."
+    }
+  ],
+  "preparation": [
+    "Confirm PGM=SORT invokes IBM DFSORT under your approved training setup, and ICETOOL and IEBGENER are available. Apply approved accounting, output-class and temporary disk choices.",
+    "Use the tiny fixed-width samples as supplied. Keep spaces, punctuation, the DFSORT comma continuation, the ICETOOL hyphen continuation and each in-stream delimiter intact.",
+    "Review authorized storage and dynamic sort work requirements. Only the cumulative job creates a named temporary disk data set."
+  ],
+  "run_steps": [
+    "Predict the output of each DD in J14P01. Submit and compare ACCEPT and REVIEW independently with their documented ranges.",
+    "Submit J14P02 with the unsorted in-stream inputs and compare MATCHED and UNMATCH, including the indicator, key positions and order.",
+    "Submit J14C01 and record SEED and RECON results. Compare READTOT, ACCTOT and REJTOT and verify which operation accounts for normal RC 4.",
+    "Retain the job ID, listing, individual output identities and diagnostic DDs in the run evidence worksheet."
+  ],
+  "notes": [
+    "The expected files combine several separately identified spool streams in a fixed comparison order. The expected line ranges identify the per-DD payloads. A spool browser can display those DDs in another order.",
+    "Source fixtures are ASCII for download. Transfer using the installation-approved text conversion for target EBCDIC source and data."
+  ],
+  "limitations": [
+    "The exercises use the IBM DFSORT and ICETOOL contracts. They assume a training system with the approved implementation and work allocation available.",
+    "An observed COUNT RC 4 records the met training predicate only after checking the operator messages. Release at the banking capstone also requires identity, amount reconciliation and authorization.",
+    "No z/OS job result is supplied as captured evidence."
+  ],
+  "recap": [
+    "Explain why an OUTFIL predicate can read a byte created in OUTREC.",
+    "Produce a partition or an intentional overlap and compute the expected count for each DD.",
+    "Predict an inner or outer join and show the effect of repeated keys.",
+    "Use ICETOOL to produce a complete count and a separate threshold result.",
+    "Distinguish count agreement from record identity and financial reconciliation."
+  ],
+  "capstone_connection": "The J14C01 status fixture preserves the three-account, twelve-transaction scenario from COBOL Module 15 and represents both rejected occurrences of transaction 00000008. Its ICETOOL counts and hold signal train a check that Module 17 can apply to the output of a compatible banking run. The planned release decision also needs original source identity, accepted and rejected row evidence, account and amount reconciliation, and authorization."
+}

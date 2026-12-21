@@ -1,0 +1,559 @@
+{
+  "execution": "access-path",
+  "jobs": [
+    {
+      "id": "DB13L01",
+      "member": "DB13L01",
+      "filename": "DB13L01_ACCOUNT_KEY.sql",
+      "source_label": "SQL and expected result",
+      "title": "Explain an exact account-key lookup",
+      "purpose": "Compare a one-row account lookup against an independently recorded Db2 plan for precisely the same SQL.",
+      "expected": "The query returns one row for 10001, Grace Hopper, with opening balance 1000.00. The optional host probe should produce a new set of plan rows tagged with the chosen query number after a successful EXPLAIN.",
+      "output_file": "expected-account-key.txt",
+      "decimal_columns": [
+        "OPENING_BALANCE"
+      ],
+      "local_execution": "read-only",
+      "preparation": [
+        "Run the primary SELECT against the approved banking schema and retain its result.",
+        "Use the approved Db2-version-matched personal PLAN_TABLE owned by or aliased for the SQL authorization ID or qualifying role that explains the statement. Replace XPLAN only with the actual read-back qualifier.",
+        "Reserve an unused query number and update the EXPLAIN and read-back together. Confirm the bank table and PLAN_TABLE identities independently."
+      ],
+      "observations": [
+        "Verify that the logical result matches the one expected record.",
+        "On the Db2 host, capture QBLOCKNO, PLANNO, ACCESSTYPE, ACCESSNAME, MATCHCOLS and INDEXONLY. A table-space scan or an index path can both satisfy the lookup.",
+        "Explain an index path only when the observed values support it. A successful EXPLAIN records optimizer estimates without timing the actual SELECT."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Project the account key, the copy of the holder name and the original decimal balance."
+        },
+        {
+          "line": 2,
+          "text": "Read the existing banking fixture without changing an index or a row."
+        },
+        {
+          "line": 3,
+          "text": "Apply equality to the five-character primary key. The literal has the same character type as the key."
+        },
+        {
+          "line": 4,
+          "text": "Keep the output column and order contract explicit. The unique key limits this case to one row."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "DB13L01_EXPLAIN.sql",
+          "label": "Db2 EXPLAIN and PLAN_TABLE",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Provision the Db2-version-matched plan table with the site's authorized tooling and confirm write access before explaining."
+            },
+            {
+              "line": 2,
+              "text": "Reserve an unused tag and update both the EXPLAIN and read-back if the sample tag has already been used."
+            },
+            {
+              "line": 3,
+              "text": "Ask Db2 to record the access path for the precise lookup and tag its plan rows."
+            },
+            {
+              "line": 4,
+              "text": "Attach the precise explainable statement from the primary source."
+            },
+            {
+              "line": 5,
+              "text": "Project the account key, the copy of the holder name and the original decimal balance."
+            },
+            {
+              "line": 6,
+              "text": "Read the existing banking fixture without changing an index or a row."
+            },
+            {
+              "line": 7,
+              "text": "Apply equality to the five-character primary key. The literal has the same character type as the key."
+            },
+            {
+              "line": 8,
+              "text": "Keep the output column and order contract explicit. The unique key limits this case to one row."
+            },
+            {
+              "line": 9,
+              "text": "Select the query and step identifiers, join method, and affected table."
+            },
+            {
+              "line": 10,
+              "text": "Show the selected access method, index name, matched key count and index-only indicator."
+            },
+            {
+              "line": 11,
+              "text": "Show the two ORDER BY sort indicators and retain the capture timestamp."
+            },
+            {
+              "line": 12,
+              "text": "Replace XPLAN with the approved qualifier for the personal plan table populated by these statements."
+            },
+            {
+              "line": 13,
+              "text": "Limit the observations to the query numbers reserved for this rehearsal in the personal plan table."
+            },
+            {
+              "line": 14,
+              "text": "Read each query block in plan-step order, preserving multiple rows for a join or mixed access."
+            },
+            {
+              "line": 15,
+              "text": "End the training unit of work after retaining the plan evidence."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "DB13L02",
+      "member": "DB13L02",
+      "filename": "DB13L02_COMPOSITE_RANGE.sql",
+      "source_label": "SQL and expected result",
+      "title": "Compare a leading-key equality and trailing range",
+      "purpose": "Keep six original transactions stable while observing whether a private account-plus-source-line index affects access or ordering.",
+      "expected": "The query returns original source lines 5 through 10 for account 10001. Both occurrences of 00000008 survive, and line 7 has amount 0.00. The records are the same before and after any index change.",
+      "output_file": "expected-composite-range.txt",
+      "decimal_columns": [
+        "AMOUNT"
+      ],
+      "local_execution": "transaction",
+      "preparation": [
+        "Use a fresh approved training schema and run the primary setup in manual commit mode. Confirm M13_RANGE_TXN and the candidate index name are unused. Confirm the twelve-row insert before committing.",
+        "Run the Db2 companion one statement at a time. Capture and retain the baseline before index creation. Use private candidate placement and two unused EXPLAIN tags.",
+        "If approved location requirements call for explicit table-space placement, confirm the required primary-key enforcing index is available before inserting training rows."
+      ],
+      "observations": [
+        "The FROM_ACCOUNT equality and SOURCE_LINE range are potential matching columns in that order. MATCHCOLS is a property of the plan Db2 actually chose.",
+        "Compare ACCESSTYPE, ACCESSNAME, MATCHCOLS, INDEXONLY and the ORDER BY sort columns for the two runs. Both observations may describe the same plan on this fixture.",
+        "After the native index change, run only the last SELECT of the primary file again and compare all six rows and duplicates. If a third experiment collects new statistics, tag it separately."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Use a new private table name so no old index or data contaminates the baseline."
+        },
+        {
+          "line": 2,
+          "text": "Create the private range-query table."
+        },
+        {
+          "line": 3,
+          "text": "Enforce one row per original input position. The primary index provides a baseline candidate."
+        },
+        {
+          "line": 4,
+          "text": "Preserve the original business identifier as eight characters, including leading zeros."
+        },
+        {
+          "line": 5,
+          "text": "Use the training account key shape for the leading candidate column."
+        },
+        {
+          "line": 6,
+          "text": "Preserve two-place monetary precision and allow the malformed original amount to remain null."
+        },
+        {
+          "line": 7,
+          "text": "Finish the private definition. The sample uses the subsystem's implicit object-creation path."
+        },
+        {
+          "line": 8,
+          "text": "List the private target columns explicitly before loading the fixture projection."
+        },
+        {
+          "line": 9,
+          "text": "Copy the same four attributes in positionally matching order."
+        },
+        {
+          "line": 10,
+          "text": "Read all twelve raw occurrences, including the two duplicate business IDs."
+        },
+        {
+          "line": 11,
+          "text": "Check the DBMS reports twelve inserted rows and complete setup before collecting either access-path sample."
+        },
+        {
+          "line": 12,
+          "text": "Return each physical occurrence, its raw business ID, source account and parsed amount."
+        },
+        {
+          "line": 13,
+          "text": "Read the private copy whose rows come from the original transaction fixture."
+        },
+        {
+          "line": 14,
+          "text": "Constrain the leading column of the candidate index to a single account."
+        },
+        {
+          "line": 15,
+          "text": "Apply an inclusive integer range to the second candidate key column."
+        },
+        {
+          "line": 16,
+          "text": "Request ascending physical positions explicitly. Both occurrences of the repeated ID remain distinct."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "DB13L02_EXPLAIN.sql",
+          "label": "Db2 EXPLAIN and PLAN_TABLE",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Use the committed private fixture without the candidate index. Keep the same connection identity and SQL settings."
+            },
+            {
+              "line": 2,
+              "text": "Select fresh plan-table tags and update the EXPLAIN statements and read-back together if necessary."
+            },
+            {
+              "line": 3,
+              "text": "Obtain the baseline access path before creating the candidate."
+            },
+            {
+              "line": 4,
+              "text": "Attach the precise explainable statement from the primary source."
+            },
+            {
+              "line": 5,
+              "text": "Return each physical occurrence, its raw business ID, source account and parsed amount."
+            },
+            {
+              "line": 6,
+              "text": "Read the private copy whose rows come from the original transaction fixture."
+            },
+            {
+              "line": 7,
+              "text": "Constrain the leading column of the candidate index to a single account."
+            },
+            {
+              "line": 8,
+              "text": "Apply an inclusive integer range to the second candidate key column."
+            },
+            {
+              "line": 9,
+              "text": "Request ascending physical positions explicitly. Both occurrences of the repeated ID remain distinct."
+            },
+            {
+              "line": 10,
+              "text": "Persist the baseline plan evidence before advancing to the index change."
+            },
+            {
+              "line": 11,
+              "text": "Create a nonunique candidate under the approved private index qualifier."
+            },
+            {
+              "line": 12,
+              "text": "Define candidate key columns in the specified leading-to-trailing order on the private copy only."
+            },
+            {
+              "line": 13,
+              "text": "Complete the private index change and verify diagnostics before explaining again."
+            },
+            {
+              "line": 14,
+              "text": "Observe the new access path for the same statement after index creation."
+            },
+            {
+              "line": 15,
+              "text": "Attach the precise explainable statement from the primary source."
+            },
+            {
+              "line": 16,
+              "text": "Return each physical occurrence, its raw business ID, source account and parsed amount."
+            },
+            {
+              "line": 17,
+              "text": "Read the private copy whose rows come from the original transaction fixture."
+            },
+            {
+              "line": 18,
+              "text": "Constrain the leading column of the candidate index to a single account."
+            },
+            {
+              "line": 19,
+              "text": "Apply an inclusive integer range to the second candidate key column."
+            },
+            {
+              "line": 20,
+              "text": "Request ascending physical positions explicitly. Both occurrences of the repeated ID remain distinct."
+            },
+            {
+              "line": 21,
+              "text": "Select the query and step identifiers, join method, and affected table."
+            },
+            {
+              "line": 22,
+              "text": "Show the selected access method, index name, matched key count and index-only indicator."
+            },
+            {
+              "line": 23,
+              "text": "Show the two ORDER BY sort indicators and retain the capture timestamp."
+            },
+            {
+              "line": 24,
+              "text": "Replace XPLAN with the approved qualifier for the personal plan table populated by these statements."
+            },
+            {
+              "line": 25,
+              "text": "Limit the observations to the query numbers reserved for this rehearsal in the personal plan table."
+            },
+            {
+              "line": 26,
+              "text": "Read each query block in plan-step order, preserving multiple rows for a join or mixed access."
+            },
+            {
+              "line": 27,
+              "text": "End the training unit of work after retaining the plan evidence."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "DB13L03",
+      "member": "DB13L03",
+      "filename": "DB13L03_REJECT_REVIEW.sql",
+      "source_label": "SQL and expected result",
+      "title": "Review a rejected-batch join and its sort",
+      "purpose": "Keep all eight held rejects in source order while comparing a status-and-source index and the lookup into the transaction table.",
+      "expected": "Expect eight ordered rows, including duplicate-ID lines 8 and 9 and NULL amount at line 12. Observe each step of the before and after plans separately from this result table.",
+      "output_file": "expected-reject-review.txt",
+      "decimal_columns": [
+        "AMOUNT"
+      ],
+      "local_execution": "transaction",
+      "preparation": [
+        "Run the primary file once using fresh M13_REVIEW targets in an approved private schema. Check both twelve-row inserts and query output before starting the Db2 companion.",
+        "Reserve two new query numbers and capture the baseline plan before creating M13_OUT_STATUS_LINE on the private outcome table.",
+        "Keep SQL text, connection settings, data and statistics practices comparable. Record any extra collection as a separate experiment."
+      ],
+      "observations": [
+        "Capture all plan rows for each query number. Read table names, method, QBLOCKNO and PLANNO with the sort and index evidence rather than examining the first row alone.",
+        "Eight of twelve outcomes qualify in this fixture. The candidate does not cover O.REASON or transaction columns, and sort avoidance depends on the full plan.",
+        "After the candidate EXPLAIN, run the final SELECT only and compare the eighth row, both duplicate occurrences and the expected control 12 = 4 + 8."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Create fresh private targets so prior indexes and runs stay out of the comparison."
+        },
+        {
+          "line": 2,
+          "text": "Define the transaction half of the local support stream."
+        },
+        {
+          "line": 3,
+          "text": "Enforce uniqueness on the original physical occurrence key."
+        },
+        {
+          "line": 4,
+          "text": "Keep transaction IDs as text so leading zeros and repeated values survive."
+        },
+        {
+          "line": 5,
+          "text": "Preserve the source operation, including the rejected unknown code."
+        },
+        {
+          "line": 6,
+          "text": "Allow the malformed original value to remain null."
+        },
+        {
+          "line": 7,
+          "text": "Finish the private transaction-table definition."
+        },
+        {
+          "line": 8,
+          "text": "Define a separate private table for the verified outcomes."
+        },
+        {
+          "line": 9,
+          "text": "Ensure each original source line can contribute at most one stored outcome."
+        },
+        {
+          "line": 10,
+          "text": "Copy the original status under a name that identifies the leading candidate key."
+        },
+        {
+          "line": 11,
+          "text": "Carry the original nullable reason rather than deriving it from the index or the transaction ID."
+        },
+        {
+          "line": 12,
+          "text": "Finish the private outcome-table definition."
+        },
+        {
+          "line": 13,
+          "text": "Name the private transaction target columns."
+        },
+        {
+          "line": 14,
+          "text": "Project original transaction values without reclassifying the rows."
+        },
+        {
+          "line": 15,
+          "text": "Read all twelve occurrences from the held banking input."
+        },
+        {
+          "line": 16,
+          "text": "Map the stored reference status to the private status column."
+        },
+        {
+          "line": 17,
+          "text": "Preserve the source line, stored classification and input reason."
+        },
+        {
+          "line": 18,
+          "text": "Load the unchanged reference outcomes, four accepted and eight rejected."
+        },
+        {
+          "line": 19,
+          "text": "Complete setup only after both inserts return twelve rows and no unexpected SQL diagnostics."
+        },
+        {
+          "line": 20,
+          "text": "Keep the occurrence, transaction details and rejection cause in the output."
+        },
+        {
+          "line": 21,
+          "text": "Define the private outcome table as the source of classification and reason."
+        },
+        {
+          "line": 22,
+          "text": "Join on the unique physical occurrence key shared by the two tables."
+        },
+        {
+          "line": 23,
+          "text": "Restrict the review stream to rejected occurrences. STATUS_CODE is the leading candidate key."
+        },
+        {
+          "line": 24,
+          "text": "Return rejection evidence in original source order, regardless of the join or access method."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "DB13L03_EXPLAIN.sql",
+          "label": "Db2 EXPLAIN and PLAN_TABLE",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Use the committed private fixture without the candidate index. Keep the same connection identity and SQL settings."
+            },
+            {
+              "line": 2,
+              "text": "Select fresh plan-table tags and update the EXPLAIN statements and read-back together if necessary."
+            },
+            {
+              "line": 3,
+              "text": "Obtain the baseline access path before creating the candidate."
+            },
+            {
+              "line": 4,
+              "text": "Attach the precise explainable statement from the primary source."
+            },
+            {
+              "line": 5,
+              "text": "Keep the occurrence, transaction details and rejection cause in the output."
+            },
+            {
+              "line": 6,
+              "text": "Define the private outcome table as the source of classification and reason."
+            },
+            {
+              "line": 7,
+              "text": "Join on the unique physical occurrence key shared by the two tables."
+            },
+            {
+              "line": 8,
+              "text": "Restrict the review stream to rejected occurrences. STATUS_CODE is the leading candidate key."
+            },
+            {
+              "line": 9,
+              "text": "Return rejection evidence in original source order, regardless of the join or access method."
+            },
+            {
+              "line": 10,
+              "text": "Persist the baseline plan evidence before advancing to the index change."
+            },
+            {
+              "line": 11,
+              "text": "Create a nonunique candidate under the approved private index qualifier."
+            },
+            {
+              "line": 12,
+              "text": "Define candidate key columns in the specified leading-to-trailing order on the private copy only."
+            },
+            {
+              "line": 13,
+              "text": "Complete the private index change and verify diagnostics before explaining again."
+            },
+            {
+              "line": 14,
+              "text": "Observe the new access path for the same statement after index creation."
+            },
+            {
+              "line": 15,
+              "text": "Attach the precise explainable statement from the primary source."
+            },
+            {
+              "line": 16,
+              "text": "Keep the occurrence, transaction details and rejection cause in the output."
+            },
+            {
+              "line": 17,
+              "text": "Define the private outcome table as the source of classification and reason."
+            },
+            {
+              "line": 18,
+              "text": "Join on the unique physical occurrence key shared by the two tables."
+            },
+            {
+              "line": 19,
+              "text": "Restrict the review stream to rejected occurrences. STATUS_CODE is the leading candidate key."
+            },
+            {
+              "line": 20,
+              "text": "Return rejection evidence in original source order, regardless of the join or access method."
+            },
+            {
+              "line": 21,
+              "text": "Select the query and step identifiers, join method, and affected table."
+            },
+            {
+              "line": 22,
+              "text": "Show the selected access method, index name, matched key count and index-only indicator."
+            },
+            {
+              "line": 23,
+              "text": "Show the two ORDER BY sort indicators and retain the capture timestamp."
+            },
+            {
+              "line": 24,
+              "text": "Replace XPLAN with the approved qualifier for the personal plan table populated by these statements."
+            },
+            {
+              "line": 25,
+              "text": "Limit the observations to the query numbers reserved for this rehearsal in the personal plan table."
+            },
+            {
+              "line": 26,
+              "text": "Read each query block in plan-step order, preserving multiple rows for a join or mixed access."
+            },
+            {
+              "line": 27,
+              "text": "End the training unit of work after retaining the plan evidence."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

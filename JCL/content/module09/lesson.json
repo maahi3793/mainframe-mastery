@@ -1,0 +1,605 @@
+{
+  "module": 9,
+  "slug": "module-09-gdg.html",
+  "title": "Generation Data Groups",
+  "hero_title": [
+    "Generation",
+    "Data Groups"
+  ],
+  "subtitle": "Version related batch files, trace their catalog identity, and preserve the exact inputs a replay needs.",
+  "objectives": [
+    "Distinguish the cataloged GDG base from the individual generation data set and its payload.",
+    "Choose relative references for routine use and capture absolute DSNs for replay.",
+    "Predict positive and nonpositive requests under GDGBIAS=JOB and GDGBIAS=STEP.",
+    "Reason through active history, roll-off and physical retention independently.",
+    "Use catalog, step and output evidence together to diagnose a batch generation handoff."
+  ],
+  "sections": [
+    {
+      "id": "group-and-member",
+      "title": "Separate the group from the generation",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A generation data group, or GDG, is a catalog relationship among versions of a related non-VSAM data set. A generation data set, or GDS, is one member of that history and holds the application records. For example, put daily account control totals in one base and daily exception records in another. The names identify distinct data streams that advance independently. A base lets you ask for a position in one stream without changing the DD after every cycle."
+        },
+        {
+          "type": "p",
+          "text": "An IDCAMS DEFINE operation creates the base entry and establishes its policy. Immediately after a successful DEFINE on a fresh name, there are zero generations to read. A writer needs a separate DD and an actual write to create a usable snapshot. A base consumes a catalog entry, while disk space and record attributes belong to individual GDS allocations. Even after a successful write, determine whether the output became an active member and whether its records suit the consumer."
+        },
+        {
+          "type": "p",
+          "text": "The DSN placeholder COURSE.JCL09.JOBBASE consists of three qualifiers. The maximum length of a base is 35 characters including periods. The system can then add a period and an eight-character absolute suffix inside the ordinary 44-character DSN limit. An explicit qualifier per exercise helps track ownership and allows three independent lab submissions without sharing history."
+        }
+      ],
+      "source_ids": [
+        "concept",
+        "define",
+        "names"
+      ]
+    },
+    {
+      "id": "relative-and-absolute",
+      "title": "Read age and identity from different names",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Request",
+            "Meaning",
+            "Example when the newest active member is G0042V00"
+          ],
+          "rows": [
+            [
+              "BASE(0)",
+              "Current member at the applicable catalog mapping point",
+              "BASE.G0042V00"
+            ],
+            [
+              "BASE(-1)",
+              "Immediately prior active member",
+              "BASE.G0041V00, if it is the immediately prior active member"
+            ],
+            [
+              "BASE(+1) on a new output DD",
+              "Next generation request at the applicable mapping point",
+              "A system-assigned full DSN, typically BASE.G0043V00 in this simple sequence"
+            ],
+            [
+              "BASE.G0042V00",
+              "Specific absolute name",
+              "Targets that name as long as it can be located and accessed"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The absolute suffix has G followed by four generation digits and V followed by two version digits. It is a name, distinct from a business date or content fingerprint. Read active ordering from the group and verify which full DSN the step opened. Removing a generation can produce gaps, so a prior relative position does not imply an absolute number exactly one lower. After wraparound, the maximum observed generation suffix by itself is not an ordering rule."
+        },
+        {
+          "type": "p",
+          "text": "A relative request uses a zero or a signed integer with magnitude at most 255, even where an extended base can retain more history. Use the full DSN when selecting a recorded output for investigation or the exact input files for replay. Verify it still exists and that its recorded dates, control totals and expected contents match the run. Naming alone cannot keep data available indefinitely."
+        }
+      ],
+      "source_ids": [
+        "concept",
+        "names",
+        "absolute",
+        "retrieve"
+      ]
+    },
+    {
+      "id": "define-and-check",
+      "title": "Define a private base before the first write",
+      "blocks": [
+        {
+          "type": "code",
+          "title": "IDCAMS control records for the private JOBBIAS lab",
+          "text": "  DEFINE GENERATIONDATAGROUP -\n    (NAME(COURSE.JCL09.JOBBASE) -\n     LIMIT(3) NOEMPTY NOSCRATCH NOPURGE NOEXTENDED)"
+        },
+        {
+          "type": "p",
+          "text": "IDCAMS reads these controls on SYSIN and reports the result on SYSPRINT. The hyphens belong to IDCAMS continuation syntax. They do not continue a JCL parameter list. NAME identifies the catalog entry, LIMIT controls active capacity, and the remaining words choose explicit policies. NOEXTENDED requests the ordinary base format, for which LIMIT may be 1 through 255. EXTENDED allows an active limit up to 999. A maximum is a count of catalog associations, with no guarantees about file bytes or elapsed days."
+        },
+        {
+          "type": "p",
+          "text": "Every provided member has a distinct base and checks DEFINE.RC before executing its writer. If the name was already present, the fresh-definition condition would fail and the writer would stay gated off. Do not convert a duplicate definition into success by zeroing an IDCAMS return code. For a repeat of a standalone lab, choose a new private name and substitute it consistently in the control deck and all DDs. As part of preparing the run, check the exact name and the catalog authorization."
+        }
+      ],
+      "source_ids": [
+        "define",
+        "retention",
+        "gener"
+      ]
+    },
+    {
+      "id": "roll-off-policy",
+      "title": "Separate history limits from physical retention",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Policy",
+            "What it governs",
+            "When it matters"
+          ],
+          "rows": [
+            [
+              "LIMIT",
+              "Count of active generation associations",
+              "When adding a generation brings the active history beyond the defined count"
+            ],
+            [
+              "NOEMPTY",
+              "Roll off only the oldest active GDS",
+              "When a new eligible member enters an already full history"
+            ],
+            [
+              "EMPTY",
+              "Roll off the whole previous active set",
+              "When a new eligible member enters an already full history"
+            ],
+            [
+              "SCRATCH / NOSCRATCH",
+              "Physical handling for rolled-off DASD generations",
+              "After EMPTY or NOEMPTY determines which GDSs leave the active history"
+            ],
+            [
+              "PURGE / NOPURGE",
+              "Whether expiration dates are overridden for scratch processing",
+              "For a SCRATCH policy, subject to the applicable protection and storage rules"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Suppose a LIMIT(3) group has active members A, B and C, in order from oldest to newest. With NOEMPTY, adding D leaves B, C and D active; relative -2 now identifies B. With EMPTY, D becomes the only active member, so relative -1 no longer resolves. This is a planning example. The supplied three jobs create at most two generations per isolated base and never trigger roll-off."
+        },
+        {
+          "type": "p",
+          "text": "With NOSCRATCH, a non-SMS disk generation can remain on disk after leaving the active history, without the old relative or catalog path that found it. An SMS-managed generation can remain as a cataloged non-VSAM entry with rolled-off status, outside the active set. An active-relative lookup cannot retrieve those previous positions. A cleanup and retrieval plan needs catalog and physical evidence, storage team involvement where appropriate, and a retention decision for every required original."
+        }
+      ],
+      "source_ids": [
+        "retention",
+        "roll-in"
+      ]
+    },
+    {
+      "id": "write-next-generation",
+      "title": "Allocate and populate a new generation",
+      "blocks": [
+        {
+          "type": "code",
+          "title": "The new data set DD in J09P01",
+          "text": "//SYSUT2   DD DSN=COURSE.JCL09.JOBBASE(+1),\n//             DISP=(NEW,CATLG,DELETE),UNIT=SYSDA,\n//             SPACE=(TRK,(1,1)),\n//             DCB=(DSORG=PS,RECFM=FB,LRECL=80,BLKSIZE=800)"
+        },
+        {
+          "type": "p",
+          "text": "The base name selects the history and +1 asks the system to assign the new generation relative to the applicable mapping. Let the system assign a new absolute name. The program still needs an output DD it actually opens, enough space, and matching record attributes. For IEBGENER that output is SYSUT2. Each example uses sequential FB80 disk files. A storage class chosen by site policy may change storage handling, so confirm what attributes were actually applied. For non-SMS managed GDS creation, supply the approved disk UNIT with the other required parameters."
+        },
+        {
+          "type": "p",
+          "text": "The lab uses normal CATLG and abnormal DELETE for its newly allocated output. A nonzero return code can still accompany normal termination and trigger CATLG because these jobs do not code ABDISPCC. Conditional gating protects downstream work in the same member. Across jobs, still check the producer result and data completeness before recognizing a GDS as usable. Repeatedly reading a current relative name, even after seeing it in the catalog, cannot establish either condition."
+        }
+      ],
+      "source_ids": [
+        "new-nonsms",
+        "new-sms",
+        "disposition",
+        "abd"
+      ]
+    },
+    {
+      "id": "job-level-mapping",
+      "title": "Keep a consistent mapping with GDGBIAS=JOB",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "GDGBIAS=JOB establishes the relative-to-absolute relationship when the group is first referenced by relative number in the job. For JES2 this is at the beginning of the first step with a relative reference for that group. Once established, the mapping is consistent through the job. A catalog query can show actual catalog state while an executing job continues to use the mapping it established earlier."
+        },
+        {
+          "type": "p",
+          "text": "If this job sees A as current when first referencing the base, A is (0) in that mapping. A writer requesting (+1) creates B. A downstream read of (+1) requests B and a subsequent independent creation would use (+2) for C. The later use of (+1) is an existing read because DISP=SHR requests the member created by the earlier writer. It does not ask for another allocation with DISP=NEW."
+        },
+        {
+          "type": "p",
+          "text": "J09P01 defines the base and then lets WRITE make its first relative reference. SHOW is a later step and checks WRITE.RC. It requests (+1) using SHR. Reading (0) here would require a current member in the original job mapping; an empty starting base has none. After normal completion, a later job can normally see the new active instance as (0) if nobody has advanced the base. Record the original absolute DSN before relying on it in a later job."
+        }
+      ],
+      "source_ids": [
+        "bias",
+        "mapping",
+        "new-sms",
+        "retrieve"
+      ]
+    },
+    {
+      "id": "step-level-mapping",
+      "title": "Resolve anew with GDGBIAS=STEP",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "GDGBIAS=STEP maps relative requests when the base is first referenced in each job step. Successful catalog additions are reflected at the end of the creating step in the documented normal processing path. The next step interprets its relative numbers according to the resulting catalog state. A position can therefore refer to a different data set in different steps of the same job. The lab sets the keyword on JOB. When omitted, the job-class value applies."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Step",
+            "Relative DD",
+            "Result in J09P02"
+          ],
+          "rows": [
+            [
+              "FIRST",
+              "(+1), DISP=NEW",
+              "Create DAY ONE in an empty base."
+            ],
+            [
+              "SECOND",
+              "(+1), DISP=NEW",
+              "Create DAY TWO after the DAY ONE step has finished."
+            ],
+            [
+              "SHOW",
+              "(0), DISP=SHR",
+              "Read DAY TWO as the current GDS."
+            ],
+            [
+              "SHOW",
+              "(-1), DISP=SHR",
+              "Read DAY ONE as the prior GDS in the same input stream."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The lookup scope is a whole step, so a read side and a write side in one step both have to be planned against that step's starting information. The separate writer steps here deliberately make the next history visible on the next step. The experiment assumes that the private base is untouched by other writers or deletion. On a shared production stream, map at the run boundary and record the actual consumed and produced DSNs."
+        }
+      ],
+      "source_ids": [
+        "bias",
+        "new-sms",
+        "new-nonsms"
+      ]
+    },
+    {
+      "id": "read-history",
+      "title": "Read selected snapshots or the whole history",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "For an exact pair of generations, J09P02 builds an explicit IEBGENER SYSUT1 concatenation. The first DD sets the logical input name, and the next unnamed DD extends it. The requested sequence is (0) then (-1), so the current snapshot prints first. Both are FB80 sequential files with the same blocking. A utility copy does not add separators or deduplicate rows. An unavailable relative member or incompatible format can prevent the whole logical input from being read."
+        },
+        {
+          "type": "code",
+          "title": "Whole-active-history request for a separate read-only job",
+          "text": "//SYSUT1   DD DSN=COURSE.JCL09.STEPBASE,DISP=SHR,GDGORDER=FIFO"
+        },
+        {
+          "type": "p",
+          "text": "A bare base name on a read DD is a GDG ALL request. It concatenates the applicable active generations as a logical stream. They need identical organization and DCB attributes for this use. Without an order override, the catalog base policy controls the sequence, with LIFO as the normal default. GDGORDER=FIFO puts the oldest member first. An explicit pair is usually easier to audit when the workflow needs exactly two named inputs in documented order."
+        },
+        {
+          "type": "p",
+          "text": "Version the accepted layout along with the data stream. A base can hold files from different formats, so a migration from FB80 to another record contract can invalidate a whole-history read. Keep access to the individual before-and-after generations and decide how the consuming utility or adapter will handle the change. A verified count and layout for each captured GDS gives the reader stronger evidence than knowing only how many generations are active."
+        }
+      ],
+      "source_ids": [
+        "all",
+        "retrieve",
+        "gener"
+      ]
+    },
+    {
+      "id": "catalog-evidence",
+      "title": "Connect copy, allocation and catalog evidence",
+      "blocks": [
+        {
+          "type": "code",
+          "title": "Read-only IDCAMS inquiry after the job ends",
+          "text": "  LISTCAT ENTRIES(COURSE.JCL09.JOBBASE) ALL"
+        },
+        {
+          "type": "p",
+          "text": "Use your site's IDCAMS facility or its read-only catalog browser for the exact private name. IBM's LISTCAT example uses ENTRIES and ALL to show a GDG and its associated data-set entries. Keep the literal base, GDG attributes, full generation names and status with the job ID. A catalog report can contain site-specific dates, volumes and other metadata. The lesson's expected-text files instead contain just the deterministic SYSUT2 payloads. Compare those against the named readback step's spool DD."
+        },
+        {
+          "type": "p",
+          "text": "Start with the first unexpected step outcome. A failed DEFINE may leave no writer to examine. A missing GDS or bad name can fail DD allocation before IEBGENER starts. An OPEN or read failure occurs later and needs the utility diagnostics. Finally, use payload counts and contents to assess correctness independently of allocation and completion. An unrelated job's successful run on a similar base provides no evidence for this submission."
+        },
+        {
+          "type": "p",
+          "text": "If allocation reports IEF286I on a relative DD, record the step, DD and original request. Verify that the base has enough active members for a read and that a new output really uses the appropriate next-generation request. IBM also documents the message for a relative reference to a cataloged GDS that has not rolled in. The same message can describe different cases, so match the catalog status and the producer's actual completion to the intended operation."
+        },
+        {
+          "type": "p",
+          "text": "For authorized lab cleanup, inventory the literal private base and full GDS names using the submitted job ID before making changes. Follow the site's cleanup procedure only for objects created by your own lab run after confirming that no consumers need them. The examples contain no commands that remove an existing base or its active history. Confirm the resulting catalog state after any authorized cleanup."
+        }
+      ],
+      "source_ids": [
+        "listcat",
+        "roll-in",
+        "gener",
+        "allocation-message"
+      ]
+    },
+    {
+      "id": "deferred-and-rolled-off",
+      "title": "Recognize active, deferred and rolled-off states",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "An active GDS takes part in the base's current and previous relative positions. An SMS-managed output can initially be cataloged in a deferred roll-in state. In the normal flow it enters the active group during end-of-step processing, subject to the applicable controls. A system interruption or a relevant disposition can leave a deferred entry, so a cataloged absolute name alone does not prove that the GDS participates in (0), (-1) or GDG ALL."
+        },
+        {
+          "type": "p",
+          "text": "A rolled-off GDS has left the active set after capacity processing. Its absolute availability depends on storage management, expiration and the base policy. Use the job log plus LISTCAT to distinguish deferred from active or rolled-off status. If an investigation finds deferred or rolled-off data, capture the exact name and verify the data and the current state before taking any site-directed catalog action. A roll-in changes history and may displace existing active members."
+        },
+        {
+          "type": "p",
+          "text": "A relative command in a new job may miss a deferred GDS. The documented retrieval path for such a data set in another job is its absolute name if the data set remains accessible. A recorded full DSN helps locate that object. It cannot prove the material was written to completion. An empty or partial file that remains after a failure should remain unavailable to a downstream workflow until recovery establishes a valid input."
+        }
+      ],
+      "source_ids": [
+        "roll-in",
+        "retention",
+        "retrieve"
+      ]
+    },
+    {
+      "id": "concurrent-production",
+      "title": "Preserve the mapping under concurrent scheduling",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A writer that publishes to a shared base can change what (0) means for a reader in another job. Suppose the consumer needs snapshot A for a specific business cycle. If B completes first, a new job reading (0) can correctly resolve to B and still violate its business contract. With independent writers on shared DASD there can also be contention or JCL errors when two jobs try to create new generations on separate systems. JOB bias preserves one job's mapping and leaves these cross-job concerns to scheduling and resources."
+        },
+        {
+          "type": "p",
+          "text": "Choose a named owner for each producing stream and record exactly which job run owns a generation. Publish the tested absolute DSN and effective cycle identifier after the completion checks. Consumers using current are appropriate where the contract truly is the latest eligible input at allocation. Consumers of one fixed business window need a stable handoff record and exact content evidence where the site's controls require it. Retention must give delayed readers time to finish."
+        },
+        {
+          "type": "p",
+          "text": "When sizing a history, use minimum recoverable time and maximum expected write frequency together. Ten active slots may cover ten normal cycles on a daily base. If two repair submissions also write new GDSs under NOEMPTY, two older cycles can be displaced earlier than that schedule suggests. Inventory outstanding replays and preserve required versions according to the application and storage procedures."
+        }
+      ],
+      "source_ids": [
+        "mapping",
+        "bias",
+        "retrieve",
+        "retention"
+      ]
+    },
+    {
+      "id": "restart-and-replay",
+      "title": "Use an absolute name for a deliberate replay",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A deferred step restart runs a submission with a new context. Under JOB bias, a generation created as (+1) in a preceding step of the original run cannot be read afterward by retaining that original creation-relative expression in the restart step. An active generation may now be (0) if it remains latest, or (-1) after another creation. Under STEP bias the same relative code might still work when the current catalog is unchanged, but other jobs can move the reference. Resolve the original output's full name and confirm it remains available before replay."
+        },
+        {
+          "type": "p",
+          "text": "J09P01's SHOW also depends on a prior WRITE.RC test. A restarted step cannot assume the original execution still provides that value. Verify permitted restart entry, the inputs and the desired retention of earlier output. For a read-only replay exercise, build a separate one-step IEBGENER member with the actual full DSN on SYSUT1, DISP=SHR, SYSUT2 to spool, and SYSIN DD DUMMY. This opens one known object without writing a new GDS or changing its position."
+        },
+        {
+          "type": "p",
+          "text": "Before repeating ARCHIVE or any real writer, determine whether its previous output was never allocated, remains deferred, is active, or was written but has not passed independent validation. A blind new (+1) can create a second proposal for the same cycle, advance retention, and confuse automation. Record the intended input history, an output identity and disposition for the rerun, validation evidence, and any application idempotency controls."
+        }
+      ],
+      "source_ids": [
+        "restart",
+        "bias",
+        "retrieve"
+      ]
+    },
+    {
+      "id": "worked-traces",
+      "title": "Predict and compare all three job traces",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Job",
+            "Expected step path",
+            "Evidence to record"
+          ],
+          "rows": [
+            [
+              "J09P01",
+              "DEFINE → WRITE (+1) → SHOW (+1)",
+              "One absolute GDS and three visible records while job bias is in effect."
+            ],
+            [
+              "J09P02",
+              "DEFINE → FIRST (+1) → SECOND (+1) → SHOW (0), (-1)",
+              "Two distinct absolute GDSs and four visible records in newest-first order."
+            ],
+            [
+              "J09C01",
+              "DEFINE → PREP &&BANKM09 → ARCHIVE (+1) → REVIEW (+1)",
+              "Temporary work is separate from the one persistent manifest generation and its six rows."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Before submitting, annotate every source data route with producer, consuming DD, layout, lifetime and condition. Identify the host-specific JOB fields and disk allocation rule. On a normal run compare each expected file to the proper output DD rather than to SYSPRINT. Spool readers can hide right padding and any format decoration. All disk copies in these jobs use 80-byte logical records, even where the comparison shows only short visible text."
+        },
+        {
+          "type": "p",
+          "text": "After comparing the records, verify the number and status of active GDSs with a read-only catalog inquiry. Check that WRITE and SHOW map to the same full name in J09P01, and that FIRST and SECOND exhibit the different absolute names predicted under STEP in J09P02. Each job requires a new base. To demonstrate a second submission's changing current position on paper, draw the catalog history and insert a second entry, preserving the first recorded full DSN."
+        }
+      ],
+      "source_ids": [
+        "bias",
+        "gener",
+        "listcat"
+      ]
+    },
+    {
+      "id": "banking-replay",
+      "title": "Version evidence for the banking capstone",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "J09C01 shows how to move job-local review text into a versioned archive using IEBGENER. The source describes the existing COBOL Module 15 banking sample: 34-character account and 28-character transaction layouts, three accounts, and twelve transactions. Four transactions are accepted and eight rejected in the expected sample outcome. The COBOL fixture returns application code 4 and represents a held proposal. The utility return codes here describe copying a manifest of that contract."
+        },
+        {
+          "type": "p",
+          "text": "For JCL Module 17, version the original account and transaction inputs according to their separate contracts. Capture a durable run manifest that pairs their two exact identities with the same processing cycle, records the target program build, and identifies the isolated proposed master, rejects, report and audit. Two unrelated relative lookups of (0) can point to mismatched business dates even if both resolve. Match cycle, record counts, effective record contracts and hashes or equivalent integrity evidence required by the design."
+        },
+        {
+          "type": "p",
+          "text": "Preserve reconciliation evidence with the proposed output. The original count must equal accepted plus rejected, and opening totals plus deposits minus withdrawals must agree with proposed closing totals, with transfers netting to zero across the population. Capture rejects and duplicate handling evidence under the original COBOL rules. A held proposal stays separate from any published ledger, and the release decision belongs to a separate verified path after application and reconciliation checks."
+        }
+      ],
+      "source_ids": [
+        "concept",
+        "restart",
+        "gener"
+      ]
+    }
+  ],
+  "preparation": [
+    "Use an authorized z/OS training environment and choose a fresh private base name for each job submission. Substitute it consistently in IDCAMS NAME and every affected DD.",
+    "Verify the exact scratch name and its catalog alias, the site's approved accounting and spool class, the disk allocation requirements and availability of IDCAMS and IEBGENER.",
+    "Transfer with the site's approved code page and preserve fixed record boundaries, including IDCAMS continuation hyphens and in-stream delimiters. Keep source at most 71 columns.",
+    "Review which output will persist for separate post-job read-only inspection and record the cleanup responsibility for the lab-created base and generations."
+  ],
+  "run_steps": [
+    "Submit J09P01_JOBBIAS.jcl on its fresh base. Check DEFINE, WRITE and SHOW, compare the three rows of SHOW SYSUT2, and record the absolute GDS.",
+    "Submit J09P02_STEPBIAS.jcl on a different fresh base. Record both absolute writer identities and compare four SHOW rows in current-then-prior order.",
+    "Submit J09C01_ARCHIVE.jcl on a third fresh base. Trace the temporary handoff, compare the six REVIEW rows, and identify its archived manifest.",
+    "After each job, inspect only its exact base and GDS entries using a site-approved read-only catalog inquiry. Record job ID, step results, observed allocation names, catalog states and actual SYSUT2 observations."
+  ],
+  "notes": [
+    "The supplied comparison files contain source-derived visible records. Catalog listings are separate observations and vary by target.",
+    "Normal return codes, allocation, active catalog status and output acceptance are independent facts. Record the evidence for each before using that generation in another job.",
+    "Any authorized cleanup applies only to the verified objects made by the lab and follows the site's retained-data procedure. Each rerun uses a fresh private base."
+  ],
+  "recap": [
+    "Explain why a base is allocated in the catalog and a GDS is allocated to hold records.",
+    "Compute current, previous and next requests in both JOB and STEP contexts.",
+    "Describe NOEMPTY, EMPTY, SCRATCH and NOSCRATCH using separate active and physical state checks.",
+    "Use GDG ALL or explicit concatenation where the input contract and ordering are understood.",
+    "Capture full names and durable data evidence to replay the same inputs after catalog and scheduling changes."
+  ],
+  "limitations": [
+    "The jobs use non-VSAM sequential disk generations. Tape, mixed organization, installation retention policy and individual restart modes have additional behavior.",
+    "The lessons assume isolated fresh training bases. They do not trigger retention roll-off or supply a captured host run.",
+    "The banking job archives descriptive text from the local training contract. The proposed Module 17 adaptation and release controls are separate."
+  ],
+  "sources": [
+    {
+      "id": "concept",
+      "title": "IBM — What is a generation data group?",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=vtoc-what-is-generation-data-group",
+      "context": "Base, individual generations and the purpose of relative names."
+    },
+    {
+      "id": "names",
+      "title": "IBM — Data set and UNIX file naming conventions",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=pages-zos-data-set-unix-file-naming-conventions",
+      "context": "Qualifier syntax and the length and range limits for relative requests."
+    },
+    {
+      "id": "absolute",
+      "title": "IBM — z/OS system programming guide, generation and version numbers",
+      "url": "https://www.redbooks.ibm.com/redbooks/pdfs/sg246983.pdf#page=61",
+      "context": "Absolute format, generation numbers and version numbers."
+    },
+    {
+      "id": "define",
+      "title": "IBM — DEFINE GENERATIONDATAGROUP required parameters",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_2.4.0/pdf/idai200_v2r4.pdf#page=211",
+      "context": "Command syntax, NAME, LIMIT and eligibility of non-VSAM data."
+    },
+    {
+      "id": "retention",
+      "title": "IBM — DEFINE GENERATIONDATAGROUP optional parameters",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=dgp-optional-parameters",
+      "context": "Roll-off, SMS and non-SMS NOSCRATCH, expiration, order and defaults."
+    },
+    {
+      "id": "bias",
+      "title": "IBM — MVS JCL Reference, JOB GDGBIAS",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/ieab600_v3r1.pdf#page=450",
+      "context": "The JOB and STEP alternatives and the job-class default."
+    },
+    {
+      "id": "new-sms",
+      "title": "IBM — MVS JCL User's Guide, creating an SMS-managed generation",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_2.4.0/pdf/ieab500_v2r4.pdf#page=256",
+      "context": "Creation parameters, same-job reuse with JOB bias and the catalog update with STEP bias."
+    },
+    {
+      "id": "new-nonsms",
+      "title": "IBM — Creating a non-SMS-managed generation data set",
+      "url": "https://www.ibm.com/docs/en/zos/2.5.0?topic=sets-creating-non-sms-managed-generation-data-set",
+      "context": "Required non-SMS allocation fields and numbering around end-of-step processing."
+    },
+    {
+      "id": "mapping",
+      "title": "IBM — MVS JCL User's Guide, generation data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=guide-generation-data-sets",
+      "context": "The mapping point and concurrent job considerations."
+    },
+    {
+      "id": "retrieve",
+      "title": "IBM — Retrieving a generation data set",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=sets-retrieving-generation-data-set",
+      "context": "Relative input, full generation identity and deferred roll-in access."
+    },
+    {
+      "id": "roll-in",
+      "title": "IBM — Rolling In a Generation Data Set",
+      "url": "https://www.ibm.com/docs/en/zos/2.5.0?topic=generation-rolling-in-data-set",
+      "context": "SMS deferred roll-in and active history."
+    },
+    {
+      "id": "all",
+      "title": "IBM — MVS JCL User's Guide, retrieving all generation data sets",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_2.4.0/pdf/ieab500_v2r4.pdf#page=260",
+      "context": "GDG ALL, like formats and selection of concatenation order."
+    },
+    {
+      "id": "listcat",
+      "title": "IBM — Access Method Services, List GDG Catalog Entries example",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_2.4.0/pdf/idai200_v2r4.pdf#page=319",
+      "context": "Read-only LISTCAT reporting for a named GDG."
+    },
+    {
+      "id": "restart",
+      "title": "IBM — Deferred step restart requirements",
+      "url": "https://www.ibm.com/docs/en/zos/2.5.0?topic=restart-jcl-requirements-restrictions-deferred-step",
+      "context": "Revised relative mapping after restart and prerequisites from earlier steps."
+    },
+    {
+      "id": "allocation-message",
+      "title": "IBM — IEF286I allocation message",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=messages-ief286i",
+      "context": "Distinguishing invalid relative requests, duplicate allocations and deferred roll-in."
+    },
+    {
+      "id": "gener",
+      "title": "IBM — IEBGENER sequential copy utility",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set",
+      "context": "Copy utility DD mapping and output evidence."
+    },
+    {
+      "id": "disposition",
+      "title": "IBM — MVS JCL Reference, normal termination disposition subparameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=definition-normal-termination-disposition-subparameter",
+      "context": "CATLG and the distinction between normal disposition and data acceptance."
+    },
+    {
+      "id": "abd",
+      "title": "IBM — MVS JCL Reference, ABDISPCC parameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statement-abdispcc-parameter",
+      "context": "Explicit selection of abnormal disposition based on normal step completion code."
+    }
+  ],
+  "capstone_connection": "J09C01 versions a six-record training manifest and confirms it can be reread as one recorded object. COBOL Module 15 defines the two original banking inputs and the code-4 held proposal. JCL Module 17 will need an exact pair of input identities, the target program build, independently verified proposal and reconciliation evidence, and a separate release decision."
+}
