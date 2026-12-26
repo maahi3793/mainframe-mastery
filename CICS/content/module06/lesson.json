@@ -1,0 +1,440 @@
+{
+  "module": 6,
+  "slug": "module-06-command-errors.html",
+  "title": "Command and Error Handling",
+  "hero_title": [
+    "Command and",
+    "Error Handling"
+  ],
+  "subtitle": "Turn banking inputs and CICS responses into distinct actions, keep diagnostic evidence and prove that a failed dependency check leaves the next inquiry usable.",
+  "objectives": [
+    "Separate terminal, validation, lookup and technical outcomes on the account screen.",
+    "Compare HANDLE CONDITION, IGNORE CONDITION, NOHANDLE and inline RESP handling in an existing program.",
+    "Build BNKQ06 and capture a file command's fullword responses before a subsequent command overwrites them.",
+    "Exercise a controlled dependency failure in a private region and verify the subsequent terminal turns and clean exit."
+  ],
+  "preparation": [
+    "Confirm a known-good BQ05, the matched B04SET release and the Module 05 copy libraries. Reserve BQ06, BNKQ06 and BNKD06 for the diagnostic build.",
+    "Agree with the region owner on the deliberately absent BQ6MISS test definition and the authorized diagnostic destination. Use the supplied offline trace when a live incident exercise is unavailable."
+  ],
+  "sections": [
+    {
+      "id": "four-results",
+      "title": "Read the symptom before choosing a remedy",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "One tester reports that the bank screen fails to return a balance. Ask for the last key pressed, whether a field was modified, the region, the transaction ID and the first unexpected message. Pressing Enter without editing, typing a malformed account, searching for a missing account and losing a required service can all leave the result fields empty. Each calls for a different decision."
+        },
+        {
+          "type": "p",
+          "text": "Start the lab with the accepted BQ05. It already knows how to handle ordinary input. In the new release you will keep those successful decisions and add a private diagnostic branch. The teller still sees a short, useful screen. An authorized analyst can check which EXEC CICS operation returned a condition and what happened immediately afterward."
+        }
+      ],
+      "source_ids": [
+        "resp",
+        "receive"
+      ]
+    },
+    {
+      "id": "response-fields",
+      "title": "Read the command, RESP and RESP2 together",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Allocate a signed fullword binary item for each response. `RESP` supplies the primary result. `RESP2` can provide command-specific secondary detail. The program compares RESP with `DFHRESP(NORMAL)` or a named condition appropriate to the command. The translator resolves that name, and the source keeps its meaning when someone reads it under incident pressure."
+        },
+        {
+          "type": "p",
+          "text": "A secondary number has meaning within a specific command and primary response. For a local READ naming a missing FILE definition, 12 and 1 support a precise conclusion about the name. The same secondary number on a different operation calls for that operation's own reference. Save a value from an undocumented combination as observed evidence with its context. Give it an interpretation only when the command reference defines one."
+        }
+      ],
+      "source_ids": [
+        "resp",
+        "inline"
+      ]
+    },
+    {
+      "id": "local-branches",
+      "title": "Choose a response-handling style for the change",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Older programs can use `HANDLE CONDITION` to transfer control to a named paragraph on a particular condition. That decision can affect subsequent commands at the same logical level. Trace the point of establishment, intervening changes and exits from the label. A clear branch target can be useful in an established program whose maintainers expect that convention."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Choice",
+            "Where the handling lives",
+            "Review question"
+          ],
+          "rows": [
+            [
+              "RESP and optional RESP2",
+              "Immediately after that command",
+              "Which branch consumes each possible primary result?"
+            ],
+            [
+              "NOHANDLE",
+              "Local inspection of EIB status",
+              "Is that evidence saved before the next call?"
+            ],
+            [
+              "HANDLE CONDITION",
+              "A target label in the current program level",
+              "Where is the action established and cancelled?"
+            ],
+            [
+              "IGNORE CONDITION",
+              "Subsequent occurrences of a named condition at this level",
+              "How will the application establish a valid outcome?"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Review A and B in the Lab 1 listing sheet. An inline RESP requests the local return path and implies NOHANDLE for that command. It also changes how installed attention-key handlers apply to this input operation. An inherited handler elsewhere in the program deserves a separate review. The current release makes its own decision from the response and EIBAID."
+        }
+      ],
+      "source_ids": [
+        "errors",
+        "inline",
+        "aidscope"
+      ]
+    },
+    {
+      "id": "mapfail-is-context",
+      "title": "Interpret missing input with the AID",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A full screen refresh can leave every field unmodified. An empty Enter can reach RECEIVE as MAPFAIL. On this one-field screen the corrective action is to ask for an account ID. A no-data PF3 has a different meaning. A program that always demands data before checking the attention identifier will frustrate somebody trying to leave."
+        },
+        {
+          "type": "p",
+          "text": "Read the EVALUATE in the order written. An unexpected primary result takes the input failure path. With NORMAL or MAPFAIL, PF3 can finish, Clear can restore the screen, and PF5 can run the authorized drill. Evaluate the empty-Enter prompt after those decisions. The final valid-key branch is the only route that consults the account fixture."
+        }
+      ],
+      "source_ids": [
+        "receive",
+        "aidscope"
+      ]
+    },
+    {
+      "id": "business-outcomes",
+      "title": "Give the operator a usable next action",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "An ID of 12A45 fits all five positions and fails the numeric test. Tell the operator to use five digits. An ID of 99999 passes those checks before the table search misses. Report ACCOUNT NOT FOUND, leave the current result empty and preserve the last good key. That search runs over BKSEED and issues no file control command."
+        },
+        {
+          "type": "p",
+          "text": "Now enter 30003. Ada Lovelace has zero cents. The output contains the account details and the edited 0.00, with a last-good key of 30003. This successful case catches implementations that mistake a numerical zero for missing data. State each expected outcome in the ticket before a developer looks at abnormal terminations or considers rebuilding anything."
+        }
+      ],
+      "source_ids": [
+        "receive",
+        "send"
+      ]
+    },
+    {
+      "id": "early-snapshot",
+      "title": "Capture the failing operation before the next command",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "BNKQ06 gives each checked operation a short label. The READ branch records its step label, WS-RC and WS-R2 before attempting a new screen send. The next SEND reuses the same response fields. If it succeeds, a later dump of just WS-RC might show a normal result even though the file probe failed. The snapshot explains the earlier branch choice."
+        },
+        {
+          "type": "p",
+          "text": "The two saved numeric fields are edited for a readable DISPLAY. The region's approved Language Environment message destination, often the CESE transient data queue, determines where the support team can obtain the line. Confirm the destination with the owner before the drill. The reference in the status line identifies an outcome class. Add a sanitized region, time and task identifier when correlating concurrent training tests."
+        }
+      ],
+      "source_ids": [
+        "resp",
+        "inline"
+      ]
+    },
+    {
+      "id": "control-probe",
+      "title": "Prepare an isolated file-control example",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The owner reserves `BQ6MISS` as an undefined local FILE name in this isolated training environment. The instructor confirms command access, the absence of an installed or routed definition and the agreed session. A learner lacking that environment can use the supplied evidence worksheet and the offline replay. The drill's purpose is to make an exceptional response predictable without changing a resource or damaging an account."
+        },
+        {
+          "type": "p",
+          "text": "PF5 performs one READ with a fixed five-byte training key of 10001 and a 34-byte receiving area. The program resets the halfword buffer size before the command and never requests UPDATE. The normal opening inquiries still use the three-row snapshot. This one diagnostic branch teaches the file-control response ahead of Module 07's real private KSDS work."
+        }
+      ],
+      "source_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "read-decision",
+      "title": "Distinguish a missing definition from a missing record",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A local READ with no definition can yield `FILENOTFOUND`, primary 12 and secondary 1. That combination directs the owner to compare the FILE name and installed region resources. With a known, accessible resource, the requested key could instead be absent, yielding NOTFND. Other problems involve security, resource status or I/O. Resolve each by the command's own condition details."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Evidence",
+            "Interpretation in this lab",
+            "Decision"
+          ],
+          "rows": [
+            [
+              "READ with FILENOTFOUND and 1",
+              "The isolated test resource is absent",
+              "Record the command pair and display BQ06F"
+            ],
+            [
+              "Other READ exception",
+              "The approved precondition or technical path differs",
+              "Record both responses, display BQ06X and pause the drill"
+            ],
+            [
+              "READ returned NORMAL",
+              "The reserved name resolved to data",
+              "Discard the buffer and ask the owner to review the environment"
+            ],
+            [
+              "Fixture lookup misses",
+              "Five digits were valid but no row matched",
+              "Report ACCOUNT NOT FOUND and accept a fresh request"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Never include an unexpected record, account name or raw terminal bytes in the support event. The probe deliberately discards a successful read. After either unexpected outcome, end the exercise and let the instructor verify the environment before continuing."
+        }
+      ],
+      "source_ids": [
+        "read",
+        "resp"
+      ]
+    },
+    {
+      "id": "output-errors",
+      "title": "Stop safely if the terminal cannot receive an answer",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "For a recoverable request the driver paints a fresh map. After SEND it checks the response immediately. A failure at that point means even the attempt to report an outcome may be unreliable. The program stores the evidence, then stops with the training code B6SN. A second send on that same failed route could obscure the first operation and create a loop."
+        },
+        {
+          "type": "p",
+          "text": "The final text path has a separate step label and B6EX code. Each abend uses NODUMP under the exercise's private diagnostic convention. The region owner decides whether it needs another capture under the installation's dump settings. Reproduce the output-failure decision through the local test harness or a trainer-provided trace. A student can demonstrate the behavior while the development terminal remains available."
+        }
+      ],
+      "source_ids": [
+        "send",
+        "abend",
+        "sendtext"
+      ]
+    },
+    {
+      "id": "return-errors",
+      "title": "Understand the last command reached by a task",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A successful top-level RETURN TRANSID with a COMMAREA completes the task. The program has no successful continuation within that same task. When the request fails and RESP is in use, the following statements have a well-defined job. Save the RETURN condition, then terminate through the approved B6RT code. This protects the application from presenting an armed conversation without proof."
+        },
+        {
+          "type": "p",
+          "text": "A support incident might show an apparently correct screen followed by a broken next turn. Start with the SEND result, then ask whether the subsequent RETURN succeeded and which successor was active. A screen capture alone cannot establish that the next transaction request exists. On PF3 the program deliberately takes the simple terminal exit and issues a plain final RETURN."
+        }
+      ],
+      "source_ids": [
+        "ret",
+        "abend"
+      ]
+    },
+    {
+      "id": "release",
+      "title": "Release BQ06 using the existing screen contract",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The change introduces program BNKQ06, group BNKD06 and transaction BQ06. Confirm the shared physical B04SET, the same generated structure, BKSEED and BQSTATE, and the correct CICS DFHAID level. The version stamp changes to 06 and the new program supplies a PF5 instruction. The same length of seven bytes remains valid for the contract."
+        },
+        {
+          "type": "p",
+          "text": "Use a change ID to collect the source and COPY revisions, submission ID, listing evidence, promoted executable name and active region. Have the authorized owner install the isolated group and confirm the route. Observe a fresh BQ06 heading and an inquiry for Ada before invoking the controlled probe. An older BQ05 still works under its own ID and is a useful independent comparison when the region team assesses a backout."
+        }
+      ],
+      "source_ids": [
+        "build",
+        "group",
+        "prog"
+      ]
+    },
+    {
+      "id": "operator-view",
+      "title": "Separate the operator view from support evidence",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Begin from a successful inquiry for Grace. Press the actual emulator PF5 on the empty input field. Receiving an AID without any mapped characters can trigger MAPFAIL. Since the AID is PF5, the program reaches TEST-FILE. The file check then has its own primary and secondary return fields. Distinguish these two operations when explaining why the terminal displays the service message."
+        },
+        {
+          "type": "p",
+          "text": "For the approved absence, the operator sees SERVICE UNAVAILABLE - REF BQ06F, blank result details and LAST GOOD 10001. The diagnostic record shows a READ, primary 12 and secondary 1. Preserve the earliest failing command under the authorized logging policy. Use the transaction, terminal, time window, task and region to disambiguate repeated BQ06F messages. The saved fields are task-local and the next COMMAREA contains only the dialogue information."
+        }
+      ],
+      "source_ids": [
+        "output",
+        "read"
+      ]
+    },
+    {
+      "id": "recovery-proof",
+      "title": "Prove the surviving function after a service failure",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "After the controlled BQ06F response, enter 20002. A new task should display Alan Turing's 500.00 and remember 20002. Next try an empty Enter, a five-digit miss and account 30003. The known zero result proves that the output and account formatting paths continue to work after the probe. PF3 proves the inquiry can still end cleanly."
+        },
+        {
+          "type": "p",
+          "text": "Write the conclusion narrowly. The account table still works, a screen was sent and the terminal successfully started another task. The reserved missing FILE is deliberately absent. A real service restoration needs an approved resource state, an independent service-level test and owner sign-off. In the next module the normal inquiry will use actual file access so you will test file health with its own known records."
+        }
+      ],
+      "source_ids": [
+        "read",
+        "ret"
+      ]
+    },
+    {
+      "id": "incident-note",
+      "title": "Hand off a reproducible failure and a release decision",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Write a brief ticket using the command name, primary and secondary values, test precondition, visible result and next verified outcome. An example is a bank inquiry in a private development region, PF5 after the successful Grace account, READ for the reserved undefined name, response pair 12 and 1, user reference BQ06F and a successful next-turn Alan snapshot. Add the actual region ID, private release and evidence times from your own run."
+        },
+        {
+          "type": "p",
+          "text": "A code owner can now distinguish a failed terminal operation from a controlled dependency outcome. A region owner can compare the FILE mapping against the assignment. The tester can repeat the same keys and validate result fields, exit behavior and release caption. Stop rollout for any data exposure, unexpected real resource resolution or failure to recover the documented inquiry. Request backout through the same promotion process and attach the successful rerun of the earlier known-good transaction."
+        }
+      ],
+      "source_ids": [
+        "errors",
+        "resp",
+        "read"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Classify the existing BQ05 screen outcomes on the authorized 3270 and review the handler alternatives.",
+    "Compile and link-edit BNKQ06, promote the accepted member and install BQ06 through the owner. Prove a normal bank inquiry and exit.",
+    "Use the approved PF5 drill or the reference trace. Correlate the saved READ condition with the terminal response and check the next account request."
+  ],
+  "notes": [
+    "The negative test uses an undefined resource in an isolated training region. The normal account path continues to use BKSEED."
+  ],
+  "recap": [
+    "Test responses in the context of specific commands and record secondary details where they are defined.",
+    "Keep input repair, business decisions and region faults on separate paths.",
+    "Capture a controlled failure with an operator-safe reference and a clear next-turn smoke test."
+  ],
+  "limitations": [
+    "Host step names, authorized diagnostics, queue destinations and access decisions are installation-specific. The test evidence is a prepared exercise reference."
+  ],
+  "sources": [
+    {
+      "id": "resp",
+      "title": "IBM · RESP and RESP2 options",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options",
+      "context": "Read a command's primary and optional secondary condition information in fullword fields."
+    },
+    {
+      "id": "receive",
+      "title": "IBM · EXEC CICS RECEIVE MAP",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map",
+      "context": "Check mapped input, field length and the MAPFAIL condition."
+    },
+    {
+      "id": "inline",
+      "title": "IBM · Handling exception conditions by inline code",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-handling-exception-by-inline-code",
+      "context": "Compare inline checks with the default command exception action."
+    },
+    {
+      "id": "errors",
+      "title": "IBM · CICS error-handling commands",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-cics-error-handling-commands",
+      "context": "Distinguish local response testing, scoped handlers and suppression of handling."
+    },
+    {
+      "id": "aidscope",
+      "title": "IBM · Using the HANDLE AID command",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=identifier-using-handle-aid-command",
+      "context": "Recognize how AID handling interacts with response options on terminal input."
+    },
+    {
+      "id": "send",
+      "title": "IBM · EXEC CICS SEND MAP",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-map",
+      "context": "Check complete output, erase behavior, keyboard release, field tags and exception conditions."
+    },
+    {
+      "id": "read",
+      "title": "IBM · EXEC CICS READ",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read",
+      "context": "Identify the command-specific distinction between an undefined file, an unmatched key and other exceptional responses."
+    },
+    {
+      "id": "abend",
+      "title": "IBM · EXEC CICS ABEND",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-abend",
+      "context": "Choose an application abend code and understand the scope of the dump option."
+    },
+    {
+      "id": "sendtext",
+      "title": "IBM · EXEC CICS SEND TEXT",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-text",
+      "context": "Check the plain closing message, terminal behavior and halfword length."
+    },
+    {
+      "id": "ret",
+      "title": "IBM · EXEC CICS RETURN",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return",
+      "context": "Review the top-level TRANSID, COMMAREA and LENGTH options and their conditions."
+    },
+    {
+      "id": "build",
+      "title": "IBM · Sample JCL to install COBOL application programs",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application",
+      "context": "Match the integrated CICS compiler procedure, source override and binder controls to the local job."
+    },
+    {
+      "id": "group",
+      "title": "IBM · The CEDA INSTALL command",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install",
+      "context": "Check which definitions become active on a group install."
+    },
+    {
+      "id": "prog",
+      "title": "IBM · Installing application programs",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-installing-application-programs",
+      "context": "Connect the accepted executable, active CICS region and program definition."
+    },
+    {
+      "id": "output",
+      "title": "IBM · Displaying values on a screen or in a file",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=data-displaying-values-screen-in-file-display",
+      "context": "Locate COBOL DISPLAY output under CICS with the installation's Language Environment configuration."
+    }
+  ],
+  "capstone_connection": "BQ06 distinguishes the original account fixture from a dependency response. This is the first step toward Module 07, where file access and an actual missing account become separate support decisions. Future transfer work will also require verifiable recovery boundaries."
+}

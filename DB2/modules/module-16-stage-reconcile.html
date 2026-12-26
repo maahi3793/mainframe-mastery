@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Db2 Module 16 · Banking Capstone I · Stage &amp; Reconcile · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · Db2</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All Db2 Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">Db2 Module 16</div>
+  <h1 class="main-title">Banking Capstone I<br>Stage &amp; Reconcile</h1>
+  <p class="subtitle">Turn the original COBOL and JCL banking runs into a checked Db2 handoff with preserved records, decisions and balances.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#three-tracks">Follow the banking case across the three tracks</a><a href="#clean-origin">Prove that the clean feed was independently supplied</a><a href="#outcome-contract">Separate outcome evidence from SQL diagnostics</a><a href="#signed-effects">Build the proposal from accepted signed money effects</a><a href="#capstone-handoff">Keep the verified tables available for Module 17</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Training setup</strong>
+    <p>Use the shared banking fixture before running any SQL in the lab. The supplied tables show the expected logical results.</p>
+    <a href="../Practice/bank-fixture/README.md">Banking fixture guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Trace the original COBOL and JCL evidence by feed, physical record and actual job.</li><li>Stage exact held and clean occurrences while preserving duplicate IDs and malformed raw values.</li><li>Prove the clean lineage in both directions and keep HOLD and CANDIDATE decisions distinct.</li><li>Compare exact proposed balances by account and for the portfolio.</li><li>Preserve the committed case evidence for the Module 17 posting rehearsal.</li></ul></section>
+<section id="three-tracks"><h2>Follow the banking case across the three tracks</h2><p>COBOL Module 15 reads the original master and held transaction input. It checks each occurrence, orders valid work for the posting proposal and produces a proposed master, a report, rejects and an accepted audit. JCL Module 17 runs that same banking logic with controlled inputs, explicit output DDs and separate held and clean review routes. This Db2 module consumes those fixture records and outcomes as evidence. Carry the evidence from each layer into the next so you can trace every control number back to a source.</p><p>Give the two feeds names before comparing them. HELD contains the twelve delivered cards, of which four are accepted and eight are rejected. CLEAN contains a separately supplied four-card file, each card corresponding to one of those accepted occurrences. Both begin with the same three opening balances. It makes sense for their accepted amounts and proposal rows to agree while their review decisions differ.</p><p>The three labs form one sequence within a private schema. Stage both feeds with physical identifiers, resolve the controls against the original evidence, and reconcile each proposed account. Retain the four committed M16 tables for the guarded posting exercise in Module 17. This workflow preserves the COBOL adjudication as an input and confines any later posting rehearsal to its own working tables.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Track</th><th>Artifact to compare</th></tr></thead><tbody><tr><td>COBOL 15</td><td>Raw inputs, accepted audit, rejects and proposed master</td></tr><tr><td>JCL 17</td><td>Each PAY return code and ACCTOUT, REPORT, REJECTS, AUDIT</td></tr><tr><td>Db2 16</td><td>Staged occurrences, feed controls and per-account proposal</td></tr></tbody></table></div></section>
+<section id="record-shapes"><h2>Preserve the source record through conversion</h2><p>The opening master has 34 logical characters per record. Its fixed fields hold the account identifier, display name and opening amount in cents. The transaction card has 28 characters with an eight-character transaction ID, one operation, two five-character account fields and nine amount characters. JCL Module 17 places those logical lengths in the staged sequential files. Retain the logical positions when exporting and decoding the data from the training system.</p><p>Treat leading zeros as part of an identifier. The accepted deposit at held line 2 carries transaction ID 00000001, and the account field 10001 has the shape of a character key. A decimal becomes money after the amount characters have been parsed against their input contract. A zero numeric amount remains 0.00, whereas the malformed amount at held line 12 produces a NULL parsed amount. Its RAW_RECORD still preserves the character that caused parsing to fail.</p><p>Use exact scale for comparisons with the fixed-width expected master. Convert EBCDIC evidence through the site-approved record export and compare the decoded 28-character logical cards including significant spaces. Keep transport padding and line terminators outside the logical comparison according to the original record contract. Record the original data set, output DD and copy identity with the export so that an overlooked transfer transformation can be investigated later.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS 13 · CREATE TABLE statement</a></p></section>
+<section id="occurrence-keys"><h2>Model an occurrence before modeling a transaction</h2><p>M16_STAGE uses RUN_ID and SOURCE_LINE as its primary key. SOURCE_LINE measures the arrival order within the feed you actually received. HELD_LINE points to the occurrence in the original full input, and the secondary uniqueness constraint allows each held occurrence at most once per run. Those keys answer distinct questions. Show both positions in the output so a reviewer can reconcile an independently delivered file against its parent input.</p><p>The repeated transaction ID 00000008 appears at held lines 8 and 9. One is a deposit and one is a withdrawal. Both were rejected by the original application. A stage keyed by TXN_ID would lose one of the occurrences or fail the load before the second is retained. A raw-card comparison without identity can also conceal indistinguishable repeated copies when an input has exact duplicates. A lineage key tells you which occurrence needs an explanation.</p><p>Link the input to BANK_OUTCOME using the original held position. Store STATUS, REASON, the raw card and the parsed fields together in the stage. In this exercise the master and both original evidence tables remain available for independent comparisons. A missing match changes the actual insert count, and an exact row-level review shows which cards disappeared. Record the case prefix with both key columns in any downstream evidence shared with another team.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS 13 · CREATE TABLE statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count">IBM Db2 for z/OS 13 · COUNT aggregate function</a></p></section>
+<section id="clean-origin"><h2>Prove that the clean feed was independently supplied</h2><p>BANK_CLEAN_INPUT comes from the separate clean JCL input file. Its fourth card has feed position 4 and original held position 11. Both positions 1 through 3 happen to share the same number in the two feeds. That agreement is a fact about this fixture. It is possible for a filtering or delivery process to renumber several rows, so a coincidental alignment cannot define a general join.</p><p>The clean insert follows the independent feed. Db2 finds a held occurrence with the same held position and exact RAW_RECORD and then reads the parsed fields and reference outcome from that original occurrence. The equal-card requirement catches a byte-level substitution at the same position. The stage predicts four inserts because each clean card should match a unique input and outcome. A successful SQL statement with three inserts would signal a missing match that requires investigation.</p><p>Generating CLEAN by selecting every accepted HELD row would make the intended equality true by construction. Reading both inputs independently gives reconciliation its value. In a real handoff, preserve the clean delivery record and its transport provenance before attaching its lineage. A review can then verify the match even if the incoming rows were reordered or replaced. Keep the original held input available so each insertion can be checked without asking the candidate copy to prove itself.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Clean feed position</th><th>Original held position</th><th>Transaction ID</th></tr></thead><tbody><tr><td>1</td><td>1</td><td>00000003</td></tr><tr><td>2</td><td>2</td><td>00000001</td></tr><tr><td>3</td><td>3</td><td>00000002</td></tr><tr><td>4</td><td>11</td><td>00000010</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-insert">IBM Db2 for z/OS 13 · INSERT statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=predicates-exists-predicate">IBM Db2 for z/OS 13 · EXISTS predicate</a></p></section>
+<section id="private-run"><h2>Prepare one private schema and control every commit</h2><p>Start with an approved private schema containing the shared original fixture and its clean-input supplement. Use one manual-commit connection for Labs 1 through 3. Confirm where the unqualified names resolve before you issue CREATE TABLE. Use the approved execution authorization that can read the reference fixture and create the stated training objects. After creation the M16 names identify the same copies throughout the sequence. Save the schema and job or client identity with the first result.</p><p>The statement lists are full scripts for the normal passing sequence. At the host, execute each statement separately and inspect its diagnostics. A successful gate requires the expected SQL condition and affected-row count. When either differs, stop and roll back the uncommitted unit. The next lab assumes the previous commit completed successfully and expects its exact durable rows. If an earlier unit already committed, investigate in that unit without trying to erase the retained evidence by replaying CREATE and INSERT.</p><p>A fresh practice attempt belongs in a new authorized scratch schema with the same fixture. Choose a distinct identity for that run and preserve the failed one for comparison. The original source files and BANK tables are treated as read-only reference inputs throughout. This discipline mirrors the host capstone practice of retaining separate run artifacts by job and build identity instead of overwriting a known result.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_introbook.pdf#page=61">IBM Db2 for z/OS 13 · Unit of work</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit">IBM Db2 for z/OS 13 · COMMIT statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS 13 · CREATE TABLE statement</a></p></section>
+<section id="load-and-check"><h2>Read the affected counts and the detailed load evidence</h2><p>Lab 1 copies three opening accounts first. It inserts twelve held occurrences against their outcomes and independently stages four clean occurrences. The final query shows sixteen rows because it includes both case populations. The stable order is held first, then clean, with SOURCE_LINE ascending inside each case. A count of sixteen with four records attributed to the wrong feed would still be wrong. Compare the three write gates and their visible row evidence.</p><p>Use the client’s statement row count or the corresponding application diagnostic immediately after each write. In an embedded application, GET DIAGNOSTICS can collect ROW_COUNT for the preceding statement. A later query would describe its own results and could hide the earlier affected count. Preserve the first unexpected SQLCODE and SQLSTATE and the applied parameters, then check the input, output and table keys before taking a recovery decision.</p><p>Review the lines that are easy to lose in a simplified loader. Held lines 8 and 9 must both be present with the same TXN_ID and distinct RAW_RECORD values. Line 12 must still end in the original X in the raw card. The fourth clean occurrence keeps its own ordinal and the mapping to held line 11. Compare all of these against the retained exports before relying on the control table.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics">IBM Db2 for z/OS 13 · GET DIAGNOSTICS statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-insert">IBM Db2 for z/OS 13 · INSERT statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=subselect-order-by-clause">IBM Db2 for z/OS 13 · ORDER BY clause</a></p></section>
+<section id="outcome-contract"><h2>Separate outcome evidence from SQL diagnostics</h2><p>An accepted row in M16_STAGE carries an outcome from the original COBOL adjudication. A rejected row has its original reason. These statuses say what happened to an input occurrence under the file application’s rules. A successful stage insert merely says that the evidence was stored. SQLCODE describes the database statement, and the PAY return code describes the outcome of the COBOL step according to that program’s contract.</p><p>Held line 4 was rejected for insufficient funds. Held line 5 refers to a missing destination, and line 6 tries to transfer to its own account. The zero amount at line 7 is numeric and violates the business rule. Lines 8 and 9 share a transaction ID, line 10 has an unknown operation and line 12 has invalid amount characters. Together these explain eight failures with very different causes. They remain visible as even the accepted rows produce a familiar closing total.</p><p>A bad insert caused by a duplicate relational key would be a loader problem to diagnose at the statement level. The original duplicate-ID rejection is a different event with its own source position and accepted-file rules. Keep a column for each layer in your worksheet. Reviewers can then distinguish a successful SQL load of a rejected record, a failed SQL statement, and a nonzero application or job completion.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics">IBM Db2 for z/OS 13 · GET DIAGNOSTICS statement</a></p></section>
+<section id="control-rows"><h2>Start from CHECK and resolve each case at its own gate</h2><p>Lab 2 seeds two explicit M16_CONTROL rows in CHECK before calculating counts. This means a missing feed still has a place to show zero results. COUNT(*) measures occurrences inside each correlated stage filter and never uses distinct transaction ID as a surrogate. The held row has twelve inputs, four accepted and eight rejected. The clean row has four inputs, four accepted and zero rejected. Those are the same closure equations as the earlier reports.</p><p>Treat the held counts as a prerequisite for HOLD. Substituting a row at an existing key could keep twelve rows unchanged, so the update also matches those rows against the original held position and full card and verifies the recorded outcome. This fixture expects a hold after a successful reconciliation because it has genuine rejects. When counts or original held evidence differ, the update affects zero rows and the manual gate calls for rollback and investigation.</p><p>CANDIDATE requires its own four accepted rows, zero rejects and the independent detail checks. The held control must already have reached HOLD. This verifies that the known parent case was reconciled before the derived case was considered. Check every update count and compare the final two labels with the original PAY routes. Keep CHECK meaningful as an unresolved decision that cannot be used by Module 17.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count">IBM Db2 for z/OS 13 · COUNT aggregate function</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-update">IBM Db2 for z/OS 13 · UPDATE statement</a></p></section>
+<section id="lineage-proof"><h2>Use both directions to detect a same-count replacement</h2><p>The first clean test starts at each staged clean row. Its LEFT JOINs require an independent clean-source match and a known accepted held counterpart. Each joined row uses full RAW_RECORD equality along with the correct position. The nullable columns used as failure signals here are nonnull keys from the comparison sources. A NULL in such a key marks a missing counterpart after the outer join, regardless of whether a transaction amount is nullable.</p><p>The second clean test starts with the accepted held population. It uses a nested NOT EXISTS to find any held accepted occurrence without a matching clean case row. Counting four matches in each report gives you totals and helps narrow the issue. Testing both directions and enforcing the occurrence keys tell you whether the two sets contain the same identities and payloads. The same pair of anti-matching queries can be turned into a discrepancy report that names the specific ordinal you must investigate.</p><p>Try predicting the result of replacing the raw card on a copy of clean line 4 with a card from another position while leaving all four staged statuses accepted. The plain accepted count remains four. The clean-source side of the comparison fails for line 4, and the accepted-held side exposes the original line 11 without a match. Keep both descriptions with the evidence so that a later comparison can resolve replacement and omission as distinct observations.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=predicates-exists-predicate">IBM Db2 for z/OS 13 · EXISTS predicate</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=queries-fullselect">IBM Db2 for z/OS 13 · fullselect</a></p></section>
+<section id="signed-effects"><h2>Build the proposal from accepted signed money effects</h2><p>Lab 3 starts from the already checked outcomes. An accepted deposit adds to its account, an accepted withdrawal reduces its account, and a transfer creates two entries. The sender contributes the negative of the accepted amount. The receiver contributes the positive value. In the original accepted transfer 00000003, those effects are minus 200.00 for 10001 and plus 200.00 for 20002 in each case.</p><p>UNION ALL keeps both movement streams without removing observations that happen to have identical projected values. Deduplication of accepted business events belongs at the event identity boundary, where the original evidence and outcome are available. Signed amount projection happens after that decision. Keep RUN_ID and ACCOUNT_ID on the effect so a repeated event in the separate clean case cannot enter the held-case sum, and the transfer sides reach the correct accounts.</p><p>Build both complete account sets from the master. A CROSS JOIN creates every expected case-account combination, and the LEFT JOIN preserves a master row with no matching effects. Use COALESCE to substitute zero only for an absent aggregate in that account-level calculation. Earlier staging keeps actual NULL amounts untouched. This SQL sums evidence from transactions already accepted in the prior program. COBOL still owns the original order-dependent checks and the actual before and after audit values.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-sum">IBM Db2 for z/OS 13 · SUM aggregate function</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=queries-fullselect">IBM Db2 for z/OS 13 · fullselect</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=modeling-entity-attributes">IBM Db2 for z/OS 13 · Numeric data types</a></p></section>
+<section id="reconcile-master"><h2>Compare the proposal at account and portfolio level</h2><p>Account 10001 opens at 1000.00. Its accepted deposit adds 100.00 and the transfer subtracts 200.00, giving 900.00. Account 20002 opens at 500.00. Its accepted withdrawal subtracts 50.00 and the transfer adds 200.00, giving 650.00. Account 30003 opens at 0.00 and the accepted deposit adds 123.45. Verify these balances by account ID against the expected COBOL proposed master and the earlier JCL ACCTOUT evidence for both cases.</p><p>The whole portfolio opens at 1500.00. Accepted deposits total 223.45, the accepted withdrawal is 50.00, and the transfer’s debit and credit net to zero across the portfolio. Both cases close at 1673.45. The file report still gives the transfer amount as 200.00 because gross movement is useful evidence. Retain both figures and compare them at their intended grain.</p><p>An aggregate can agree while two account rows are wrong in opposite directions. An account-level comparison catches an amount sent to the wrong member of the same portfolio. Conversely, check each case has the expected set of three accounts before comparing the total. The output includes both opening and proposed values plus a per-case total so these checks can be traced independently. Keep the original expected text files with the signed movement explanation.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Account</th><th>Opening</th><th>Proposed in both cases</th></tr></thead><tbody><tr><td>10001</td><td>1000.00</td><td>900.00</td></tr><tr><td>20002</td><td>500.00</td><td>650.00</td></tr><tr><td>30003</td><td>0.00</td><td>123.45</td></tr><tr><td>Portfolio</td><td>1500.00</td><td>1673.45</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=modeling-entity-attributes">IBM Db2 for z/OS 13 · Numeric data types</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-sum">IBM Db2 for z/OS 13 · SUM aggregate function</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=subselect-order-by-clause">IBM Db2 for z/OS 13 · ORDER BY clause</a></p></section>
+<section id="delivered-job-evidence"><h2>Associate the four JCL outputs with their actual job</h2><p>JCL Module 17 puts the four application results on the PAY step’s ACCTOUT, REPORT, REJECTS and AUDIT DDs. Use the job ID, build ID, step name, source revision and input identifiers to tie those outputs together before comparing them with Db2. Site spool retention affects whether you can reproduce the former listing after the job has finished. Save the relevant exports during the review and record their logical record definitions.</p><p>The held example has a normal PAY RC 4 and a HOLD notice. Its reject DD contains twelve minus four, or eight, evidence records. The separate clean example has a normal PAY RC 0 and a CANDIDAT notice. Its reject stream has zero logical output records. The SQL label CANDIDATE describes that same eligibility for review. Capture the actual return code and notice separately instead of replacing missing runtime evidence with these expected fixture labels.</p><p>The accepted audit reports work in the application’s sorted order by transaction ID. Its held positions are 2, 3, 1 and 11. The stage report orders by feed arrival. A transfer appearing first in the input can therefore appear after the deposit and withdrawal in the audit. Match identities and raw evidence before comparing outcomes across those two orders. A failed build, missing application DD or unexpected return belongs in the incident record before promotion review.</p></section>
+<section id="capstone-handoff"><h2>Keep the verified tables available for Module 17</h2><p>After Lab 3 retain M16_ACCOUNT, M16_STAGE, M16_CONTROL and M16_PROPOSAL in the same authorized training schema. The first gives the opening balances, the second the occurrence identities and outcomes, the third the two review decisions, and the fourth the reconciled proposed balances. Module 17 checks the clean handoff against those committed rows while using its own private tables for the posting and recovery rehearsal.</p><p>Review each input population as a separate unit. A matching proposal cannot override HOLD for the full input. HELD remains evidence for investigation, and CLEAN is eligible only after its independent lineage and counts have passed. A reviewer should have exact stage rows, expected and actual control counts, a proposed master for each case and the prior JCL and COBOL source identities. Save the SQL statements and successful commit evidence with the run record.</p><p>The practice uses a fixed fixture and one operator. Future input versions need their own stable identity and exact comparison against any durable receipts. If the stage, controls, proposal or archived source was altered after approval, stop before using it downstream. Reestablish the evidence with a new controlled practice run. A passed local SQLite comparison checks the relational results; use the authorized Db2 host to collect its own SQL and commit diagnostics.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit">IBM Db2 for z/OS 13 · COMMIT statement</a> · <a href="https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_introbook.pdf#page=61">IBM Db2 for z/OS 13 · Unit of work</a></p></section>
+<section id="review-and-rebuild"><h2>Diagnose a mismatch before starting a fresh attempt</h2><p>Move from the narrowest failing observation to the earliest evidence that can explain it. An insert count below four in the clean copy can mean a stale held position, a card changed by export, or a missing outcome. Record the expected and observed count, and inspect the independent feed ordinal and raw record side by side. Preserve the offending record and its actual source trace. A changed numeric result after an equal row count requires the account and signed contribution checks.</p><p>If the failure occurs within the current unit of work, record diagnostics and roll that unit back. Check visibility of previously committed rows before deciding what remains available. Refiling a whole multi-lab sequence into the same private schema would collide with the committed tables and their retained evidence. A new complete exercise should use a fresh schema or a site-approved controlled reset outside the supplied lab scripts.</p><p>Finish your handoff by answering three concrete questions. Which actual held and clean records were compared, which account outputs and portfolio totals agree, and which disposition remains attached to each case? Make the answers reproducible from the originals and the committed capstone SQL outputs. An unresolved answer keeps the next training unit on hold. A complete checked handoff provides independent data and control evidence for the Module 17 failure, commit and rerun experiments.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics">IBM Db2 for z/OS 13 · GET DIAGNOSTICS statement</a> · <a href="https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_introbook.pdf#page=61">IBM Db2 for z/OS 13 · Unit of work</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=predicates-exists-predicate">IBM Db2 for z/OS 13 · EXISTS predicate</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <p>Predict the result, then trace the source and compare each row. The first two labs isolate concepts and the third brings them together.</p>
+  <p>Use the same private training schema for all six capstone labs, in order. Keep completed staging tables for Module 17. Run each statement with autocommit off and check affected rows before each commit.</p>
+  <div class="download-row">
+    <a href="../Practice/module16/README.md">Module practice guide</a>
+    <a download href="../Practice/bank-fixture/setup.sql">Download shared setup SQL</a>
+    <a href="../Practice/bank-capstone/README.md">COBOL, JCL and Db2 evidence guide</a>
+    <a href="../Practice/bank-capstone/clean-input.sql">Clean JCL input setup</a>
+  </div>
+  <article class="job-section" id="DB16L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Stage both feeds and preserve source identity</h3>
+  <p class="job-goal">Take a private opening-account snapshot and load the held and clean occurrences using their independent input positions and the original outcome evidence.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use an approved private schema with the shared BANK fixture and BANK_CLEAN_INPUT installed. Use one manual-commit connection for the worked sequence.</li><li>Confirm the held 12-card input, the independently delivered clean four-card input, and the accepted and rejected source evidence before staging.</li><li>Execute one statement at a time. Keep both created tables for Labs 2 and 3.</li></ul>
+  <div class="download-row"><a download href="../labs/module16/DB16L01_STAGE.sql">Download DB16L01_STAGE.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB16L01_STAGE.sql</span></div>
+  <pre data-source="DB16L01_STAGE.sql">-- Run with manual commit in an approved private training schema.
+CREATE TABLE M16_ACCOUNT (
+    ACCOUNT_ID CHAR(5) NOT NULL PRIMARY KEY,
+    ACCOUNT_NAME VARCHAR(20) NOT NULL,
+    OPENING_BALANCE DECIMAL(9,2) NOT NULL
+);
+CREATE TABLE M16_STAGE (
+    RUN_ID VARCHAR(5) NOT NULL,
+    SOURCE_LINE INTEGER NOT NULL,
+    HELD_LINE INTEGER NOT NULL,
+    RAW_RECORD CHAR(28) NOT NULL,
+    TXN_ID CHAR(8) NOT NULL,
+    OPERATION CHAR(1) NOT NULL,
+    FROM_ACCOUNT CHAR(5) NOT NULL,
+    TO_ACCOUNT CHAR(5),
+    AMOUNT DECIMAL(9,2),
+    STATUS CHAR(1) NOT NULL CHECK (STATUS IN (&#x27;A&#x27;, &#x27;R&#x27;)),
+    REASON VARCHAR(80),
+    PRIMARY KEY (RUN_ID, SOURCE_LINE),
+    UNIQUE (RUN_ID, HELD_LINE)
+);
+INSERT INTO M16_ACCOUNT (ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE)
+SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE FROM BANK_ACCOUNT;
+INSERT INTO M16_STAGE
+    (RUN_ID, SOURCE_LINE, HELD_LINE, RAW_RECORD, TXN_ID, OPERATION,
+     FROM_ACCOUNT, TO_ACCOUNT, AMOUNT, STATUS, REASON)
+SELECT &#x27;HELD&#x27;, T.SOURCE_LINE, T.SOURCE_LINE, T.RAW_RECORD,
+       T.TXN_ID, T.OPERATION, T.FROM_ACCOUNT, T.TO_ACCOUNT,
+       T.AMOUNT, O.STATUS, O.REASON
+FROM BANK_TXN AS T
+JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE;
+INSERT INTO M16_STAGE
+    (RUN_ID, SOURCE_LINE, HELD_LINE, RAW_RECORD, TXN_ID, OPERATION,
+     FROM_ACCOUNT, TO_ACCOUNT, AMOUNT, STATUS, REASON)
+SELECT &#x27;CLEAN&#x27;, C.FEED_LINE, C.HELD_LINE, C.RAW_RECORD,
+       T.TXN_ID, T.OPERATION, T.FROM_ACCOUNT, T.TO_ACCOUNT,
+       T.AMOUNT, O.STATUS, O.REASON
+FROM BANK_CLEAN_INPUT AS C
+JOIN BANK_TXN AS T ON T.SOURCE_LINE = C.HELD_LINE
+    AND T.RAW_RECORD = C.RAW_RECORD
+JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE;
+-- Expect 3 account, 12 held and 4 clean inserts. Stop on mismatch.
+COMMIT;
+SELECT RUN_ID, SOURCE_LINE, HELD_LINE, TXN_ID, STATUS, RAW_RECORD
+FROM M16_STAGE
+ORDER BY RUN_ID DESC, SOURCE_LINE;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB16L01_STAGE.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Run with manual commit in an approved private training schema.</td><td>Establish the schema and transaction boundary for the whole capstone sequence.</td></tr><tr><td>2</td><td class="source-line">CREATE TABLE M16_ACCOUNT (</td><td>Keep a private snapshot of the opening master for both case proposals.</td></tr><tr><td>3</td><td class="source-line">    ACCOUNT_ID CHAR(5) NOT NULL PRIMARY KEY,</td><td>Use the same five-character account identifier as the COBOL master.</td></tr><tr><td>4</td><td class="source-line">    ACCOUNT_NAME VARCHAR(20) NOT NULL,</td><td>Preserve the original display name at the same variable width.</td></tr><tr><td>5</td><td class="source-line">    OPENING_BALANCE DECIMAL(9,2) NOT NULL</td><td>Store the exact two-place opening amount.</td></tr><tr><td>6</td><td class="source-line">);</td><td>Finish the private account definition.</td></tr><tr><td>7</td><td class="source-line">CREATE TABLE M16_STAGE (</td><td>Define the shared evidence table that persists through Module 17.</td></tr><tr><td>8</td><td class="source-line">    RUN_ID VARCHAR(5) NOT NULL,</td><td>Separate the held and clean feeds without padding short case labels.</td></tr><tr><td>9</td><td class="source-line">    SOURCE_LINE INTEGER NOT NULL,</td><td>Number each occurrence within the input that delivered it.</td></tr><tr><td>10</td><td class="source-line">    HELD_LINE INTEGER NOT NULL,</td><td>Retain the corresponding occurrence in the full held input.</td></tr><tr><td>11</td><td class="source-line">    RAW_RECORD CHAR(28) NOT NULL,</td><td>Preserve the exact fixed-format input card for evidence comparison.</td></tr><tr><td>12</td><td class="source-line">    TXN_ID CHAR(8) NOT NULL,</td><td>Keep eight-character transaction IDs with leading zeros.</td></tr><tr><td>13</td><td class="source-line">    OPERATION CHAR(1) NOT NULL,</td><td>Retain the original operation code, including an invalid code.</td></tr><tr><td>14</td><td class="source-line">    FROM_ACCOUNT CHAR(5) NOT NULL,</td><td>Preserve the sending account or the deposit or withdrawal account.</td></tr><tr><td>15</td><td class="source-line">    TO_ACCOUNT CHAR(5),</td><td>Allow a missing transfer destination value on one-account inputs.</td></tr><tr><td>16</td><td class="source-line">    AMOUNT DECIMAL(9,2),</td><td>Represent an unparseable raw amount with SQL NULL.</td></tr><tr><td>17</td><td class="source-line">    STATUS CHAR(1) NOT NULL CHECK (STATUS IN (&#x27;A&#x27;, &#x27;R&#x27;)),</td><td>Carry the stored acceptance or rejection classification.</td></tr><tr><td>18</td><td class="source-line">    REASON VARCHAR(80),</td><td>Retain the source rejection text when supplied.</td></tr><tr><td>19</td><td class="source-line">    PRIMARY KEY (RUN_ID, SOURCE_LINE),</td><td>Uniquely identify an input occurrence, even when the transaction ID repeats.</td></tr><tr><td>20</td><td class="source-line">    UNIQUE (RUN_ID, HELD_LINE)</td><td>For this fixture, permit only one mapping per held occurrence in each feed.</td></tr><tr><td>21</td><td class="source-line">);</td><td>Finish the stage definition before copying any reference data.</td></tr><tr><td>22</td><td class="source-line">INSERT INTO M16_ACCOUNT (ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE)</td><td>Target the three fields of the private opening snapshot.</td></tr><tr><td>23</td><td class="source-line">SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE FROM BANK_ACCOUNT;</td><td>Copy all three accounts from the read-only master.</td></tr><tr><td>24</td><td class="source-line">INSERT INTO M16_STAGE</td><td>Begin the held-input copy.</td></tr><tr><td>25</td><td class="source-line">    (RUN_ID, SOURCE_LINE, HELD_LINE, RAW_RECORD, TXN_ID, OPERATION,</td><td>Align the identity and raw-evidence columns.</td></tr><tr><td>26</td><td class="source-line">     FROM_ACCOUNT, TO_ACCOUNT, AMOUNT, STATUS, REASON)</td><td>Align the parsed values and known outcome columns.</td></tr><tr><td>27</td><td class="source-line">SELECT &#x27;HELD&#x27;, T.SOURCE_LINE, T.SOURCE_LINE, T.RAW_RECORD,</td><td>The held feed ordinal and original held ordinal are equal for this input.</td></tr><tr><td>28</td><td class="source-line">       T.TXN_ID, T.OPERATION, T.FROM_ACCOUNT, T.TO_ACCOUNT,</td><td>Copy the reference parser&#x27;s identifiers and operation.</td></tr><tr><td>29</td><td class="source-line">       T.AMOUNT, O.STATUS, O.REASON</td><td>Copy the parsed money and its adjudicated outcome.</td></tr><tr><td>30</td><td class="source-line">FROM BANK_TXN AS T</td><td>Start from all original held occurrences, including rejects.</td></tr><tr><td>31</td><td class="source-line">JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE;</td><td>Attach the known outcome by source position, preserving duplicate IDs.</td></tr><tr><td>32</td><td class="source-line">INSERT INTO M16_STAGE</td><td>Begin the independently selected clean-input copy.</td></tr><tr><td>33</td><td class="source-line">    (RUN_ID, SOURCE_LINE, HELD_LINE, RAW_RECORD, TXN_ID, OPERATION,</td><td>Use the same shaped target for the second feed.</td></tr><tr><td>34</td><td class="source-line">     FROM_ACCOUNT, TO_ACCOUNT, AMOUNT, STATUS, REASON)</td><td>Keep parsed and outcome fields aligned with the held target.</td></tr><tr><td>35</td><td class="source-line">SELECT &#x27;CLEAN&#x27;, C.FEED_LINE, C.HELD_LINE, C.RAW_RECORD,</td><td>Keep both the clean ordinal and its original held lineage.</td></tr><tr><td>36</td><td class="source-line">       T.TXN_ID, T.OPERATION, T.FROM_ACCOUNT, T.TO_ACCOUNT,</td><td>Read the parsed attributes from the matching held occurrence.</td></tr><tr><td>37</td><td class="source-line">       T.AMOUNT, O.STATUS, O.REASON</td><td>Attach the outcome as reference evidence after matching the card.</td></tr><tr><td>38</td><td class="source-line">FROM BANK_CLEAN_INPUT AS C</td><td>Drive the copy from the independently supplied JCL clean fixture.</td></tr><tr><td>39</td><td class="source-line">JOIN BANK_TXN AS T ON T.SOURCE_LINE = C.HELD_LINE</td><td>Find the claimed original occurrence by its held ordinal.</td></tr><tr><td>40</td><td class="source-line">    AND T.RAW_RECORD = C.RAW_RECORD</td><td>Require an exact full-card match before using the held parsed fields.</td></tr><tr><td>41</td><td class="source-line">JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE;</td><td>Attach the matching adjudication by original ordinal.</td></tr><tr><td>42</td><td class="source-line">-- Expect 3 account, 12 held and 4 clean inserts. Stop on mismatch.</td><td>Check every write count and roll back this unit on a mismatch.</td></tr><tr><td>43</td><td class="source-line">COMMIT;</td><td>Make both private snapshots durable for the rest of the worked sequence.</td></tr><tr><td>44</td><td class="source-line">SELECT RUN_ID, SOURCE_LINE, HELD_LINE, TXN_ID, STATUS, RAW_RECORD</td><td>Display the case, both ordinals and the preserved card and outcome.</td></tr><tr><td>45</td><td class="source-line">FROM M16_STAGE</td><td>Read the committed staging table.</td></tr><tr><td>46</td><td class="source-line">ORDER BY RUN_ID DESC, SOURCE_LINE;</td><td>Put the held feed first and reconstruct arrival order in each case.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The result has 16 rows across the two feeds. HELD retains all 12 inputs, including both instances of 00000008 and the malformed line 12. CLEAN lines 1 through 4 map to held lines 1, 2, 3 and 11.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-stage.txt</span></div>
+  <pre data-expected="expected-stage.txt">RUN_ID|SOURCE_LINE|HELD_LINE|TXN_ID|STATUS|RAW_RECORD
+HELD|1|1|00000003|A|00000003T1000120002000020000
+HELD|2|2|00000001|A|00000001D1000100000000010000
+HELD|3|3|00000002|A|00000002W2000200000000005000
+HELD|4|4|00000004|R|00000004W3000300000000000100
+HELD|5|5|00000005|R|00000005T1000199999000000100
+HELD|6|6|00000006|R|00000006T1000110001000000100
+HELD|7|7|00000007|R|00000007D1000100000000000000
+HELD|8|8|00000008|R|00000008D1000100000000000100
+HELD|9|9|00000008|R|00000008W1000100000000000100
+HELD|10|10|00000009|R|00000009X1000100000000000100
+HELD|11|11|00000010|A|00000010D3000300000000012345
+HELD|12|12|00000011|R|00000011D100010000000000010X
+CLEAN|1|1|00000003|A|00000003T1000120002000020000
+CLEAN|2|2|00000001|A|00000001D1000100000000010000
+CLEAN|3|3|00000002|A|00000002W2000200000000005000
+CLEAN|4|11|00000010|A|00000010D3000300000000012345
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module16/expected-stage.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Expect three account inserts, twelve held detail inserts, and four clean detail inserts. Roll back and stop on any mismatch or unexpected diagnostic before COMMIT.</li><li>Compare both source ordinals, status and the preserved raw input. The malformed raw amount stays in line 12 even though AMOUNT is NULL.</li><li>The clean stage acquires status from the original adjudication evidence after an exact card match. The load does not recalculate acceptance.</li></ul>
+</article>
+<article class="job-section" id="DB16L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Reconcile the two feed dispositions</h3>
+  <p class="job-goal">Check counts and independently match the clean input to the accepted held occurrences. Keep both release classifications in a durable control table.</p>
+  <h4>Before you run</h4>
+  <ul><li>Reuse the two committed Lab 1 tables and the two original input references. Start with no M16_CONTROL in the same private schema.</li><li>Use one manual-commit connection and retain all statement diagnostics. Compare the expected fixture counts to the captured COBOL and JCL reports.</li></ul>
+  <div class="download-row"><a download href="../labs/module16/DB16L02_CONTROL.sql">Download DB16L02_CONTROL.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB16L02_CONTROL.sql</span></div>
+  <pre data-source="DB16L02_CONTROL.sql">-- Reuse the committed M16 tables from Lab 1.
+CREATE TABLE M16_CONTROL (
+    RUN_ID VARCHAR(5) NOT NULL PRIMARY KEY,
+    INPUT_ROWS INTEGER NOT NULL,
+    ACCEPTED_ROWS INTEGER NOT NULL,
+    REJECTED_ROWS INTEGER NOT NULL,
+    DECISION VARCHAR(9) NOT NULL
+        CHECK (DECISION IN (&#x27;CHECK&#x27;, &#x27;HOLD&#x27;, &#x27;CANDIDATE&#x27;))
+);
+INSERT INTO M16_CONTROL VALUES (&#x27;HELD&#x27;, 0, 0, 0, &#x27;CHECK&#x27;);
+INSERT INTO M16_CONTROL VALUES (&#x27;CLEAN&#x27;, 0, 0, 0, &#x27;CHECK&#x27;);
+UPDATE M16_CONTROL
+SET INPUT_ROWS = (
+    SELECT COUNT(*) FROM M16_STAGE AS S
+    WHERE S.RUN_ID = M16_CONTROL.RUN_ID
+), ACCEPTED_ROWS = (
+    SELECT COUNT(*) FROM M16_STAGE AS S
+    WHERE S.RUN_ID = M16_CONTROL.RUN_ID AND S.STATUS = &#x27;A&#x27;
+), REJECTED_ROWS = (
+    SELECT COUNT(*) FROM M16_STAGE AS S
+    WHERE S.RUN_ID = M16_CONTROL.RUN_ID AND S.STATUS = &#x27;R&#x27;
+);
+UPDATE M16_CONTROL
+SET DECISION = &#x27;HOLD&#x27;
+WHERE RUN_ID = &#x27;HELD&#x27; AND DECISION = &#x27;CHECK&#x27;
+  AND INPUT_ROWS = 12 AND ACCEPTED_ROWS = 4 AND REJECTED_ROWS = 8
+  AND NOT EXISTS (
+      SELECT 1 FROM M16_STAGE AS S
+      LEFT JOIN BANK_TXN AS T ON T.SOURCE_LINE = S.SOURCE_LINE
+          AND T.SOURCE_LINE = S.HELD_LINE
+          AND T.RAW_RECORD = S.RAW_RECORD
+      LEFT JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE
+      WHERE S.RUN_ID = &#x27;HELD&#x27;
+        AND (T.SOURCE_LINE IS NULL OR O.SOURCE_LINE IS NULL
+             OR O.STATUS &lt;&gt; S.STATUS)
+  );
+UPDATE M16_CONTROL
+SET DECISION = &#x27;CANDIDATE&#x27;
+WHERE RUN_ID = &#x27;CLEAN&#x27; AND DECISION = &#x27;CHECK&#x27;
+  AND INPUT_ROWS = 4 AND ACCEPTED_ROWS = 4 AND REJECTED_ROWS = 0
+  AND EXISTS (
+      SELECT 1 FROM M16_CONTROL AS H
+      WHERE H.RUN_ID = &#x27;HELD&#x27; AND H.DECISION = &#x27;HOLD&#x27;
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM M16_STAGE AS C
+      LEFT JOIN BANK_CLEAN_INPUT AS F ON F.FEED_LINE = C.SOURCE_LINE
+          AND F.HELD_LINE = C.HELD_LINE AND F.RAW_RECORD = C.RAW_RECORD
+      LEFT JOIN M16_STAGE AS H ON H.RUN_ID = &#x27;HELD&#x27; AND H.STATUS = &#x27;A&#x27;
+          AND H.HELD_LINE = C.HELD_LINE AND H.RAW_RECORD = C.RAW_RECORD
+      WHERE C.RUN_ID = &#x27;CLEAN&#x27;
+        AND (F.FEED_LINE IS NULL OR H.SOURCE_LINE IS NULL)
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM M16_STAGE AS H
+      WHERE H.RUN_ID = &#x27;HELD&#x27; AND H.STATUS = &#x27;A&#x27;
+        AND NOT EXISTS (
+            SELECT 1 FROM M16_STAGE AS C
+            WHERE C.RUN_ID = &#x27;CLEAN&#x27; AND C.STATUS = &#x27;A&#x27;
+              AND C.HELD_LINE = H.HELD_LINE
+              AND C.RAW_RECORD = H.RAW_RECORD
+        )
+  );
+-- Expect 2 counts and one update per decision. Stop on mismatch.
+COMMIT;
+SELECT RUN_ID, INPUT_ROWS, ACCEPTED_ROWS, REJECTED_ROWS, DECISION
+FROM M16_CONTROL
+ORDER BY RUN_ID DESC;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB16L02_CONTROL.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Reuse the committed M16 tables from Lab 1.</td><td>Continue the same schema and preserve the original staged evidence.</td></tr><tr><td>2</td><td class="source-line">CREATE TABLE M16_CONTROL (</td><td>Store one durable disposition decision per input feed.</td></tr><tr><td>3</td><td class="source-line">    RUN_ID VARCHAR(5) NOT NULL PRIMARY KEY,</td><td>Use the feed label as the control-row identity.</td></tr><tr><td>4</td><td class="source-line">    INPUT_ROWS INTEGER NOT NULL,</td><td>Store the number of staged occurrences for the feed.</td></tr><tr><td>5</td><td class="source-line">    ACCEPTED_ROWS INTEGER NOT NULL,</td><td>Store the number carrying the adjudicated accepted status.</td></tr><tr><td>6</td><td class="source-line">    REJECTED_ROWS INTEGER NOT NULL,</td><td>Store the number carrying the adjudicated rejected status.</td></tr><tr><td>7</td><td class="source-line">    DECISION VARCHAR(9) NOT NULL</td><td>Size the field for CANDIDATE as well as the shorter labels.</td></tr><tr><td>8</td><td class="source-line">        CHECK (DECISION IN (&#x27;CHECK&#x27;, &#x27;HOLD&#x27;, &#x27;CANDIDATE&#x27;))</td><td>Restrict the decision to known training labels.</td></tr><tr><td>9</td><td class="source-line">);</td><td>Finish the control-table definition.</td></tr><tr><td>10</td><td class="source-line">INSERT INTO M16_CONTROL VALUES (&#x27;HELD&#x27;, 0, 0, 0, &#x27;CHECK&#x27;);</td><td>Start with an explicit review row for the held feed.</td></tr><tr><td>11</td><td class="source-line">INSERT INTO M16_CONTROL VALUES (&#x27;CLEAN&#x27;, 0, 0, 0, &#x27;CHECK&#x27;);</td><td>Keep a review row even if the clean detail is empty.</td></tr><tr><td>12</td><td class="source-line">UPDATE M16_CONTROL</td><td>Assign the observed counts independently for each feed.</td></tr><tr><td>13</td><td class="source-line">SET INPUT_ROWS = (</td><td>Count all staged occurrences by feed.</td></tr><tr><td>14</td><td class="source-line">    SELECT COUNT(*) FROM M16_STAGE AS S</td><td>Count rows without suppressing repeated transaction IDs.</td></tr><tr><td>15</td><td class="source-line">    WHERE S.RUN_ID = M16_CONTROL.RUN_ID</td><td>Correlate the detail feed to its control row.</td></tr><tr><td>16</td><td class="source-line">), ACCEPTED_ROWS = (</td><td>Assign the admitted-occurrence count.</td></tr><tr><td>17</td><td class="source-line">    SELECT COUNT(*) FROM M16_STAGE AS S</td><td>Count occurrences with the accepted evidence classification.</td></tr><tr><td>18</td><td class="source-line">    WHERE S.RUN_ID = M16_CONTROL.RUN_ID AND S.STATUS = &#x27;A&#x27;</td><td>Restrict the count to this feed and status A.</td></tr><tr><td>19</td><td class="source-line">), REJECTED_ROWS = (</td><td>Assign the rejected-occurrence count.</td></tr><tr><td>20</td><td class="source-line">    SELECT COUNT(*) FROM M16_STAGE AS S</td><td>Count all rejected occurrences, including repeated IDs.</td></tr><tr><td>21</td><td class="source-line">    WHERE S.RUN_ID = M16_CONTROL.RUN_ID AND S.STATUS = &#x27;R&#x27;</td><td>Restrict the count to this feed and status R.</td></tr><tr><td>22</td><td class="source-line">);</td><td>End the count check. Expect updates to both control rows.</td></tr><tr><td>23</td><td class="source-line">UPDATE M16_CONTROL</td><td>Resolve the disposition for the full held feed.</td></tr><tr><td>24</td><td class="source-line">SET DECISION = &#x27;HOLD&#x27;</td><td>Preserve the business hold required by the eight rejects.</td></tr><tr><td>25</td><td class="source-line">WHERE RUN_ID = &#x27;HELD&#x27; AND DECISION = &#x27;CHECK&#x27;</td><td>Target only the pending held control row.</td></tr><tr><td>26</td><td class="source-line">  AND INPUT_ROWS = 12 AND ACCEPTED_ROWS = 4 AND REJECTED_ROWS = 8</td><td>Require the original held control totals.</td></tr><tr><td>27</td><td class="source-line">  AND NOT EXISTS (</td><td>Block the change if any staged held row differs in identity or status.</td></tr><tr><td>28</td><td class="source-line">      SELECT 1 FROM M16_STAGE AS S</td><td>Compare each staged held occurrence with the original evidence.</td></tr><tr><td>29</td><td class="source-line">      LEFT JOIN BANK_TXN AS T ON T.SOURCE_LINE = S.SOURCE_LINE</td><td>Look up the original position while keeping an evidence gap visible.</td></tr><tr><td>30</td><td class="source-line">          AND T.SOURCE_LINE = S.HELD_LINE</td><td>Require the original held position to agree with the staged lineage.</td></tr><tr><td>31</td><td class="source-line">          AND T.RAW_RECORD = S.RAW_RECORD</td><td>Detect replacement of the raw card at an existing position.</td></tr><tr><td>32</td><td class="source-line">      LEFT JOIN BANK_OUTCOME AS O ON O.SOURCE_LINE = T.SOURCE_LINE</td><td>Recover its independently recorded outcome.</td></tr><tr><td>33</td><td class="source-line">      WHERE S.RUN_ID = &#x27;HELD&#x27;</td><td>Examine only the held stage.</td></tr><tr><td>34</td><td class="source-line">        AND (T.SOURCE_LINE IS NULL OR O.SOURCE_LINE IS NULL</td><td>Identify missing original input or outcome evidence.</td></tr><tr><td>35</td><td class="source-line">             OR O.STATUS &lt;&gt; S.STATUS)</td><td>Identify a status that differs from the original outcome.</td></tr><tr><td>36</td><td class="source-line">  );</td><td>A passing held decision update affects exactly one control row.</td></tr><tr><td>37</td><td class="source-line">UPDATE M16_CONTROL</td><td>Resolve the disposition for the independently delivered clean feed.</td></tr><tr><td>38</td><td class="source-line">SET DECISION = &#x27;CANDIDATE&#x27;</td><td>Mark it eligible for review under the training contract.</td></tr><tr><td>39</td><td class="source-line">WHERE RUN_ID = &#x27;CLEAN&#x27; AND DECISION = &#x27;CHECK&#x27;</td><td>Target only the pending clean control row.</td></tr><tr><td>40</td><td class="source-line">  AND INPUT_ROWS = 4 AND ACCEPTED_ROWS = 4 AND REJECTED_ROWS = 0</td><td>Require every clean occurrence to be accepted.</td></tr><tr><td>41</td><td class="source-line">  AND EXISTS (</td><td>Require the independently checked held control to have succeeded first.</td></tr><tr><td>42</td><td class="source-line">      SELECT 1 FROM M16_CONTROL AS H</td><td>Look at the held control decision established by the previous update.</td></tr><tr><td>43</td><td class="source-line">      WHERE H.RUN_ID = &#x27;HELD&#x27; AND H.DECISION = &#x27;HOLD&#x27;</td><td>Keep the clean decision blocked if held evidence remains unresolved.</td></tr><tr><td>44</td><td class="source-line">  )</td><td>End the held-control gate.</td></tr><tr><td>45</td><td class="source-line">  AND NOT EXISTS (</td><td>Reject any clean row without both of its required evidence matches.</td></tr><tr><td>46</td><td class="source-line">      SELECT 1 FROM M16_STAGE AS C</td><td>Examine each staged clean occurrence.</td></tr><tr><td>47</td><td class="source-line">      LEFT JOIN BANK_CLEAN_INPUT AS F ON F.FEED_LINE = C.SOURCE_LINE</td><td>Match the independent clean-file ordinal.</td></tr><tr><td>48</td><td class="source-line">          AND F.HELD_LINE = C.HELD_LINE AND F.RAW_RECORD = C.RAW_RECORD</td><td>Verify the preserved lineage and full card.</td></tr><tr><td>49</td><td class="source-line">      LEFT JOIN M16_STAGE AS H ON H.RUN_ID = &#x27;HELD&#x27; AND H.STATUS = &#x27;A&#x27;</td><td>Limit the stage cross-check to accepted held rows.</td></tr><tr><td>50</td><td class="source-line">          AND H.HELD_LINE = C.HELD_LINE AND H.RAW_RECORD = C.RAW_RECORD</td><td>Require the same original held occurrence and card.</td></tr><tr><td>51</td><td class="source-line">      WHERE C.RUN_ID = &#x27;CLEAN&#x27;</td><td>Examine the clean side of the match.</td></tr><tr><td>52</td><td class="source-line">        AND (F.FEED_LINE IS NULL OR H.SOURCE_LINE IS NULL)</td><td>Report a missing feed or accepted-held counterpart.</td></tr><tr><td>53</td><td class="source-line">  )</td><td>End the clean-to-held and clean-to-feed gate.</td></tr><tr><td>54</td><td class="source-line">  AND NOT EXISTS (</td><td>Also reject a held accepted occurrence absent from the clean stage.</td></tr><tr><td>55</td><td class="source-line">      SELECT 1 FROM M16_STAGE AS H</td><td>Start from the set of staged held occurrences.</td></tr><tr><td>56</td><td class="source-line">      WHERE H.RUN_ID = &#x27;HELD&#x27; AND H.STATUS = &#x27;A&#x27;</td><td>Expect a clean match for each accepted one.</td></tr><tr><td>57</td><td class="source-line">        AND NOT EXISTS (</td><td>Test for its exact counterpart by stable lineage and raw bytes.</td></tr><tr><td>58</td><td class="source-line">            SELECT 1 FROM M16_STAGE AS C</td><td>Inspect the clean detail.</td></tr><tr><td>59</td><td class="source-line">            WHERE C.RUN_ID = &#x27;CLEAN&#x27; AND C.STATUS = &#x27;A&#x27;</td><td>Require accepted clean evidence for the counterpart.</td></tr><tr><td>60</td><td class="source-line">              AND C.HELD_LINE = H.HELD_LINE</td><td>Match the original held occurrence.</td></tr><tr><td>61</td><td class="source-line">              AND C.RAW_RECORD = H.RAW_RECORD</td><td>Confirm the card content through the case transition.</td></tr><tr><td>62</td><td class="source-line">        )</td><td>Close the counterpart search.</td></tr><tr><td>63</td><td class="source-line">  );</td><td>A passing clean decision update affects exactly one control row.</td></tr><tr><td>64</td><td class="source-line">-- Expect 2 counts and one update per decision. Stop on mismatch.</td><td>Roll back this unit and diagnose any count or control discrepancy.</td></tr><tr><td>65</td><td class="source-line">COMMIT;</td><td>Preserve the reconciled decisions for the proposal and posting labs.</td></tr><tr><td>66</td><td class="source-line">SELECT RUN_ID, INPUT_ROWS, ACCEPTED_ROWS, REJECTED_ROWS, DECISION</td><td>Return the independently checked counts and disposition for both cases.</td></tr><tr><td>67</td><td class="source-line">FROM M16_CONTROL</td><td>Read the committed handoff rather than recalculating a decision.</td></tr><tr><td>68</td><td class="source-line">ORDER BY RUN_ID DESC;</td><td>List the full held case before its clean counterpart.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>HELD returns 12 input, 4 accepted and 8 rejected with HOLD. CLEAN returns 4 input, 4 accepted and 0 rejected with CANDIDATE.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-control.txt</span></div>
+  <pre data-expected="expected-control.txt">RUN_ID|INPUT_ROWS|ACCEPTED_ROWS|REJECTED_ROWS|DECISION
+HELD|12|4|8|HOLD
+CLEAN|4|4|0|CANDIDATE
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module16/expected-control.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>The two inserts create explicit default CHECK rows. The count update must affect two rows and each decision update must affect exactly one.</li><li>Check both legs of the clean-versus-held set comparison. Equal counts alone cannot detect a different card or a missing accepted ordinal.</li><li>A clean candidate still needs review. Preserve the hold on the original input even if the two proposed masters match.</li></ul>
+</article>
+<article class="job-section" id="DB16L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Reconcile both balance proposals against the master</h3>
+  <p class="job-goal">Use the accepted occurrence evidence to derive signed account movements, compare both proposed masters, and pass the results and original dispositions to Module 17.</p>
+  <h4>Before you run</h4>
+  <ul><li>Reuse the verified tables from Labs 1 and 2 in the same private schema. Retain M16_ACCOUNT, M16_STAGE, M16_CONTROL and the new M16_PROPOSAL for Module 17.</li><li>Have both COBOL proposed-master evidence and JCL held and clean account outputs available. Compare by account key using exact decimals.</li><li>The SQL summarizes already-adjudicated accepted movements. It does not evaluate COBOL’s transaction-time funds and ordering rules.</li></ul>
+  <div class="download-row"><a download href="../labs/module16/DB16L03_PROPOSE.sql">Download DB16L03_PROPOSE.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB16L03_PROPOSE.sql</span></div>
+  <pre data-source="DB16L03_PROPOSE.sql">-- Reuse the checked stage and control rows from Labs 1 and 2.
+CREATE TABLE M16_PROPOSAL (
+    RUN_ID VARCHAR(5) NOT NULL,
+    ACCOUNT_ID CHAR(5) NOT NULL,
+    PROPOSED_BALANCE DECIMAL(9,2) NOT NULL,
+    PRIMARY KEY (RUN_ID, ACCOUNT_ID)
+);
+INSERT INTO M16_PROPOSAL (RUN_ID, ACCOUNT_ID, PROPOSED_BALANCE)
+SELECT C.RUN_ID, A.ACCOUNT_ID,
+       A.OPENING_BALANCE + COALESCE(SUM(L.DELTA), 0.00)
+FROM M16_CONTROL AS C
+CROSS JOIN M16_ACCOUNT AS A
+LEFT JOIN (
+    SELECT RUN_ID, FROM_ACCOUNT AS ACCOUNT_ID,
+           CASE WHEN OPERATION = &#x27;D&#x27; THEN AMOUNT ELSE -AMOUNT END
+           AS DELTA
+    FROM M16_STAGE
+    WHERE STATUS = &#x27;A&#x27; AND OPERATION IN (&#x27;D&#x27;, &#x27;W&#x27;, &#x27;T&#x27;)
+    UNION ALL
+    SELECT RUN_ID, TO_ACCOUNT, AMOUNT
+    FROM M16_STAGE
+    WHERE STATUS = &#x27;A&#x27; AND OPERATION = &#x27;T&#x27;
+) AS L ON L.RUN_ID = C.RUN_ID AND L.ACCOUNT_ID = A.ACCOUNT_ID
+WHERE (C.RUN_ID = &#x27;HELD&#x27; AND C.DECISION = &#x27;HOLD&#x27;)
+   OR (C.RUN_ID = &#x27;CLEAN&#x27; AND C.DECISION = &#x27;CANDIDATE&#x27;)
+GROUP BY C.RUN_ID, A.ACCOUNT_ID, A.OPENING_BALANCE;
+-- Expect six proposal rows. Stop and roll back on a mismatch.
+COMMIT;
+SELECT P.RUN_ID, C.DECISION, P.ACCOUNT_ID, A.OPENING_BALANCE,
+       P.PROPOSED_BALANCE,
+       (SELECT SUM(T.PROPOSED_BALANCE) FROM M16_PROPOSAL AS T
+        WHERE T.RUN_ID = P.RUN_ID) AS PROPOSED_TOTAL
+FROM M16_PROPOSAL AS P
+JOIN M16_CONTROL AS C ON C.RUN_ID = P.RUN_ID
+JOIN M16_ACCOUNT AS A ON A.ACCOUNT_ID = P.ACCOUNT_ID
+ORDER BY P.RUN_ID DESC, P.ACCOUNT_ID;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB16L03_PROPOSE.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Reuse the checked stage and control rows from Labs 1 and 2.</td><td>Preserve the same stage identity and capstone case evidence.</td></tr><tr><td>2</td><td class="source-line">CREATE TABLE M16_PROPOSAL (</td><td>Establish a separate output with a row per case and account.</td></tr><tr><td>3</td><td class="source-line">    RUN_ID VARCHAR(5) NOT NULL,</td><td>Preserve the feed case on the materialized proposal.</td></tr><tr><td>4</td><td class="source-line">    ACCOUNT_ID CHAR(5) NOT NULL,</td><td>Match the private master account identifier.</td></tr><tr><td>5</td><td class="source-line">    PROPOSED_BALANCE DECIMAL(9,2) NOT NULL,</td><td>Preserve the expected cent scale for reconciliation.</td></tr><tr><td>6</td><td class="source-line">    PRIMARY KEY (RUN_ID, ACCOUNT_ID)</td><td>Ensure one proposed balance per account per case.</td></tr><tr><td>7</td><td class="source-line">);</td><td>Finish the proposed-master definition.</td></tr><tr><td>8</td><td class="source-line">INSERT INTO M16_PROPOSAL (RUN_ID, ACCOUNT_ID, PROPOSED_BALANCE)</td><td>Materialize the comparison without updating the opening master.</td></tr><tr><td>9</td><td class="source-line">SELECT C.RUN_ID, A.ACCOUNT_ID,</td><td>Carry the case and the full original account coverage.</td></tr><tr><td>10</td><td class="source-line">       A.OPENING_BALANCE + COALESCE(SUM(L.DELTA), 0.00)</td><td>Add the account&#x27;s signed effects; use zero if no effect matched.</td></tr><tr><td>11</td><td class="source-line">FROM M16_CONTROL AS C</td><td>Use the preserved held and clean decision rows as case keys.</td></tr><tr><td>12</td><td class="source-line">CROSS JOIN M16_ACCOUNT AS A</td><td>Include all original accounts in each comparison, even if they have no accepted effects.</td></tr><tr><td>13</td><td class="source-line">LEFT JOIN (</td><td>Match the accepted movement rows while keeping all case and master rows.</td></tr><tr><td>14</td><td class="source-line">    SELECT RUN_ID, FROM_ACCOUNT AS ACCOUNT_ID,</td><td>Assign each origin-side effect to its own case and account.</td></tr><tr><td>15</td><td class="source-line">           CASE WHEN OPERATION = &#x27;D&#x27; THEN AMOUNT ELSE -AMOUNT END</td><td>Credit deposit amounts; debit the withdrawal or transfer origin.</td></tr><tr><td>16</td><td class="source-line">           AS DELTA</td><td>Name the signed amount that will be summed by account.</td></tr><tr><td>17</td><td class="source-line">    FROM M16_STAGE</td><td>Use the staged evidence for each input case.</td></tr><tr><td>18</td><td class="source-line">    WHERE STATUS = &#x27;A&#x27; AND OPERATION IN (&#x27;D&#x27;, &#x27;W&#x27;, &#x27;T&#x27;)</td><td>Include only reference-accepted rows with a known operation.</td></tr><tr><td>19</td><td class="source-line">    UNION ALL</td><td>Keep each movement and each transfer leg as an independent contribution.</td></tr><tr><td>20</td><td class="source-line">    SELECT RUN_ID, TO_ACCOUNT, AMOUNT</td><td>Credit the receiving account for each accepted transfer.</td></tr><tr><td>21</td><td class="source-line">    FROM M16_STAGE</td><td>Use the same stage population for the second leg.</td></tr><tr><td>22</td><td class="source-line">    WHERE STATUS = &#x27;A&#x27; AND OPERATION = &#x27;T&#x27;</td><td>Create a second leg only where the accepted operation is a transfer.</td></tr><tr><td>23</td><td class="source-line">) AS L ON L.RUN_ID = C.RUN_ID AND L.ACCOUNT_ID = A.ACCOUNT_ID</td><td>Prevent effects from one feed from entering the other&#x27;s proposal.</td></tr><tr><td>24</td><td class="source-line">WHERE (C.RUN_ID = &#x27;HELD&#x27; AND C.DECISION = &#x27;HOLD&#x27;)</td><td>Retain the full held output for reconciliation and review.</td></tr><tr><td>25</td><td class="source-line">   OR (C.RUN_ID = &#x27;CLEAN&#x27; AND C.DECISION = &#x27;CANDIDATE&#x27;)</td><td>Materialize the clean output only after the expected comparison gate.</td></tr><tr><td>26</td><td class="source-line">GROUP BY C.RUN_ID, A.ACCOUNT_ID, A.OPENING_BALANCE;</td><td>Aggregate the signed effects separately for each case and original account.</td></tr><tr><td>27</td><td class="source-line">-- Expect six proposal rows. Stop and roll back on a mismatch.</td><td>Require complete coverage before publishing the private proposal to Module 17.</td></tr><tr><td>28</td><td class="source-line">COMMIT;</td><td>Make the proposed rows durable while preserving the stage and controls.</td></tr><tr><td>29</td><td class="source-line">SELECT P.RUN_ID, C.DECISION, P.ACCOUNT_ID, A.OPENING_BALANCE,</td><td>Show the case decision alongside its baseline value.</td></tr><tr><td>30</td><td class="source-line">       P.PROPOSED_BALANCE,</td><td>Show the independent account-level output to compare with COBOL and JCL.</td></tr><tr><td>31</td><td class="source-line">       (SELECT SUM(T.PROPOSED_BALANCE) FROM M16_PROPOSAL AS T</td><td>Calculate the proposal&#x27;s portfolio total.</td></tr><tr><td>32</td><td class="source-line">        WHERE T.RUN_ID = P.RUN_ID) AS PROPOSED_TOTAL</td><td>Keep the portfolio calculation inside the current feed case.</td></tr><tr><td>33</td><td class="source-line">FROM M16_PROPOSAL AS P</td><td>Read the new durable proposal.</td></tr><tr><td>34</td><td class="source-line">JOIN M16_CONTROL AS C ON C.RUN_ID = P.RUN_ID</td><td>Recover the corresponding business decision.</td></tr><tr><td>35</td><td class="source-line">JOIN M16_ACCOUNT AS A ON A.ACCOUNT_ID = P.ACCOUNT_ID</td><td>Report the original opening value next to the proposal.</td></tr><tr><td>36</td><td class="source-line">ORDER BY P.RUN_ID DESC, P.ACCOUNT_ID;</td><td>Order by case and account key for exact comparison.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Both proposals show 10001 = 900.00, 20002 = 650.00, and 30003 = 123.45 for a combined balance of 1673.45 per run. The decisions remain HELD/HOLD and CLEAN/CANDIDATE.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-proposal.txt</span></div>
+  <pre data-expected="expected-proposal.txt">RUN_ID|DECISION|ACCOUNT_ID|OPENING_BALANCE|PROPOSED_BALANCE|PROPOSED_TOTAL
+HELD|HOLD|10001|1000.00|900.00|1673.45
+HELD|HOLD|20002|500.00|650.00|1673.45
+HELD|HOLD|30003|0.00|123.45|1673.45
+CLEAN|CANDIDATE|10001|1000.00|900.00|1673.45
+CLEAN|CANDIDATE|20002|500.00|650.00|1673.45
+CLEAN|CANDIDATE|30003|0.00|123.45|1673.45
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module16/expected-proposal.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Expect six inserted proposal rows, representing three accounts for each case. Check accepted source account, transfer destination, and amount on the four reference accepted occurrences.</li><li>For each case, compare external deposits 223.45, withdrawal 50.00, and the internal transfer 200.00. Its signed legs cancel in the portfolio.</li><li>The held balance proposal is retained as evidence for review. Only the clean candidate can enter the separate guarded training handoff.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Try each task with the banking fixture or on paper before opening its self-check.</p>
+  <article class="practice-item" id="exercise-01">
+  <h3>1. Trace a single card across all three tracks</h3>
+  <p>Start with transaction 00000010. Identify its original arrival position, its clean-file position, the accepted audit evidence, and the row identity you would report from each Db2 stage case.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The original held position is 11 and the clean-file position is 4. Use the accepted audit from the matching PAY run and compare the exact card from each input. In Db2 the held key is (HELD, 11) and the clean key is (CLEAN, 4). Both rows retain HELD_LINE 11, status A and the same RAW_RECORD.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-02">
+  <h3>2. Decode an original card without changing its identity</h3>
+  <p>For 00000003T1000120002000020000 record the transaction ID, operation, account fields and decimal amount. State which fields would be lost if the ID was converted to a plain integer and the raw card was discarded.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The ID is 00000003, operation T, origin 10001, destination 20002. The nine amount characters 000020000 mean 200.00. An integer ID display loses leading zeros. Keeping RAW_RECORD supports exact comparison, including the original textual representation.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-03">
+  <h3>3. Design the stage key around a repeated transaction ID</h3>
+  <p>Show the stage keys of both held occurrences of transaction 00000008. Explain the effect of using TXN_ID alone as a primary key or using a distinct transaction count for the held input.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Keep (HELD, 8) and (HELD, 9) with held positions 8 and 9 and their distinct raw cards. TXN_ID alone would prevent storing the second occurrence. Counting distinct IDs yields 11 rather than 12 original occurrences. Both duplicate-ID rows belong in the held reject evidence.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-04">
+  <h3>4. Reconstruct the clean feed in arrival order</h3>
+  <p>Write the four mappings clean position to held position with their transaction IDs. Compare that order to the accepted audit records from the original COBOL flow.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The mappings are 1→1 for 00000003, 2→2 for 00000001, 3→3 for 00000002 and 4→11 for 00000010. The COBOL audit is in transaction-ID order, giving held positions 2, 3, 1 and 11. Compare identities and payloads, then evaluate row order under each output contract.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-05">
+  <h3>5. Keep malformed money visible next to numeric zero</h3>
+  <p>Inspect original held lines 7 and 12. Predict the values of AMOUNT, RAW_RECORD and STATUS before reviewing the rejection reasons.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Line 7 has numeric AMOUNT 0.00 and status R because the amount must be positive. Line 12 has a NULL AMOUNT and status R because its amount field contains a nonnumeric character. Keep both raw cards, including the trailing X at line 12. Neither row contributes signed money to a proposal.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-06">
+  <h3>6. Decide what to do with an incomplete stage copy</h3>
+  <p>Assume the Lab 1 account and held inserts return 3 and 12 and the clean insert returns 3 instead of 4. The SQLCODE is zero. Explain the exact action at the COMMIT gate and which evidence to inspect.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Do not issue COMMIT for that uncommitted stage unit. Save statement diagnostics and roll back. Compare each BANK_CLEAN_INPUT feed position and held position with the original held card and outcome. A successful insert can produce too few rows when an inner join removes a mismatch.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-07">
+  <h3>7. Separate three diagnostic layers</h3>
+  <p>The reference held job has PAY RC 4. Its line 8 contains a duplicate-ID rejection, and the Db2 stage insert still succeeds. Classify all three observations and say what they tell you about release.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>PAY RC 4 is the original application hold result. The duplicate-ID record is a business outcome tied to held line 8. The successful Db2 INSERT is SQL execution evidence that the held or rejected occurrence was stored. The successful SQL operation supplies no reason to lift the business hold.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-08">
+  <h3>8. Predict both control rows</h3>
+  <p>List the expected input, acceptance and rejection totals and SQL decision for HELD and CLEAN. Explain what a zero-row decision update means in either case.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>HELD is 12, 4, 8, HOLD. CLEAN is 4, 4, 0, CANDIDATE. Each decision update must affect one intended CHECK row. A zero count leaves the gate unresolved. Capture the first discrepancy and test counts and the lineage predicates before a new authorized attempt.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-09">
+  <h3>9. Detect a same-count substitution</h3>
+  <p>In an isolated rehearsal, suppose the raw card on clean line 4 changes while the four accepted statuses and line count remain. Identify the two directions of verification most useful for tracing the error.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The clean row must match the independent clean input by its feed and held positions and raw card, and it must match an accepted held occurrence by held position and raw card. The reverse query will also find the accepted held line 11 without its original clean counterpart. Ordinary accepted counts alone still show four.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-10">
+  <h3>10. Split the accepted transfer into signed legs</h3>
+  <p>For accepted event 00000003 write the two ledger effects for each proposal case, identify the gross transfer value and show the net portfolio effect.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>For one case the origin leg is 10001 −200.00 and the receiver leg is 20002 +200.00. Gross transfer is 200.00, net portfolio movement from the transfer is 0.00. Generate the two legs independently inside each case. They may contribute to a held-for-review proposal and the separately identified clean candidate.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-11">
+  <h3>11. Prove the proposal in two ways</h3>
+  <p>Compute the three balances and the portfolio total. Give an example of a wrong result that would still pass a portfolio-only check.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>10001 becomes 900.00, 20002 becomes 650.00 and 30003 becomes 123.45. The portfolio is 1500.00 + 223.45 − 50.00 = 1673.45. If a mistake gives 910.00 to 10001 and 640.00 to 20002, the same total masks two wrong account rows. Compare by account key as well.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-12">
+  <h3>12. Review the actual JCL evidence before signing off</h3>
+  <p>Name the four application DD outputs to retain from each PAY run. Give the expected normal return code and notice for each case, and say how to document the zero-reject case.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Keep ACCTOUT, REPORT, REJECTS and AUDIT tied to the actual job, build and PAY step. HELD expects RC 4 and HOLD. CLEAN expects RC 0 and CANDIDAT, eligible for review. Verify zero logical REJECTS records before representing the clean stream as empty. Save actual messages separately from supplied expected results.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-13">
+  <h3>13. Recover from a blocked control phase</h3>
+  <p>Lab 1 reached a confirmed commit. Lab 2 records an unexpected decision-update count before its COMMIT. Describe what you can roll back, what remains durable and how to resume analysis.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Capture the diagnostic and count, then roll back Lab 2’s current unit. The previously committed M16_ACCOUNT and M16_STAGE remain durable. Verify what actually exists in the same schema and investigate the count and raw identity evidence. Use a fresh authorized scratch instance for a full new run if needed.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-14">
+  <h3>14. Assemble the module handoff</h3>
+  <p>List the four M16 tables and the held/clean evidence that must accompany them. A colleague says matching the six account proposal rows should authorize both cases for posting. Give the correct handoff description.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Retain M16_ACCOUNT, M16_STAGE, M16_CONTROL and M16_PROPOSAL along with both input identities and original PAY and COBOL output evidence. HELD stays HOLD despite agreeing balances. CLEAN is a verified candidate for Module 17, which rehearses release and posting in separate private tables under its own gates.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module16/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module16/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>The twelve input records, the four-record clean feed, the accepted and rejected occurrence evidence, and the proposed master are carried forward from COBOL Module 15 and JCL Module 17. This module keeps the original HOLD disposition and reconciles the clean candidate against the same account-level balances. Module 17 consumes the verified case decision and proposal when it rehearses posting and recovery in a separate set of tables.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Match clean positions 1 through 4 to held positions 1, 2, 3 and 11.</li><li>Explain exactly why the two projections match while the reference dispositions differ.</li><li>Trace the six proposal rows and prove the 1673.45 total independently for both cases.</li><li>Identify the four committed M16 tables required by the next module.</li></ul><h3>Boundaries to remember</h3><ul><li>The signed-effects totals use COBOL’s already-adjudicated outcomes. The SQL here does not implement the original transaction-by-transaction validation routine.</li><li>The stage and control sequence assumes stable inputs, one operator and a private schema. Native Db2 privileges, DDL states, SQL diagnostics and host commits require an approved installation.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Defines targets, nullability and key constraints for the private staging and proposal tables. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-create-table">IBM Db2 for z/OS 13 · CREATE TABLE statement</a></li><li>Describes insertion of a result table into named target columns. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-insert">IBM Db2 for z/OS 13 · INSERT statement</a></li><li>Defines matches and empty-result testing for the lineage comparisons. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=predicates-exists-predicate">IBM Db2 for z/OS 13 · EXISTS predicate</a></li><li>Defines completion of a recovery unit and when its changes become committed. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit">IBM Db2 for z/OS 13 · COMMIT statement</a></li><li>Explains work boundaries, visibility and recovery under commit and full rollback. <a href="https://www.ibm.com/docs/en/SSEPEK_13.0.0/pdf/db2z_13_introbook.pdf#page=61">IBM Db2 for z/OS 13 · Unit of work</a></li><li>Explains diagnostic information and affected ROW_COUNT for the previous statement. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-get-diagnostics">IBM Db2 for z/OS 13 · GET DIAGNOSTICS statement</a></li><li>Defines counting of rows, values and distinct values. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-count">IBM Db2 for z/OS 13 · COUNT aggregate function</a></li><li>Defines ordering of the reported rows. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=subselect-order-by-clause">IBM Db2 for z/OS 13 · ORDER BY clause</a></li><li>Defines searched updates and the predicates that choose target rows. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-update">IBM Db2 for z/OS 13 · UPDATE statement</a></li><li>Documents set operators and the row-preserving UNION ALL expression. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=queries-fullselect">IBM Db2 for z/OS 13 · fullselect</a></li><li>Explains exact numeric aggregation and the result for an empty input. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=functions-sum">IBM Db2 for z/OS 13 · SUM aggregate function</a></li><li>Documents decimal precision and scale for money comparisons. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=modeling-entity-attributes">IBM Db2 for z/OS 13 · Numeric data types</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-15-deployment.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 15 · Deployment &amp; Production Changes</span></a><a class="next" href="module-17-post-recover.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 17 · Banking Capstone II · Post &amp; Recover</span></a></nav>
+<footer><p>Mainframe Mastery · Db2 Module 16 · Banking Capstone I · Stage &amp; Reconcile</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

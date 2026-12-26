@@ -1,0 +1,489 @@
+{
+  "module": 17,
+  "slug": "module-17-post-recover.html",
+  "title": "Banking Capstone II · Post & Recover",
+  "hero_title": [
+    "Banking Capstone II",
+    "Post & Recover"
+  ],
+  "subtitle": "Gate the clean banking run, prove a complete rollback and commit exactly one private posting.",
+  "objectives": [
+    "Require the complete independent clean input and keep the mixed run denied.",
+    "Bind posting to exact source positions, payloads, accepted disposition and proposal balances.",
+    "Preserve both transfer legs and commit receipts, effects and the marker as one unit of work.",
+    "Verify rollback and resume only from a durable state.",
+    "Prove an exact replay changes zero financial rows and reconcile every account against both capstone proposals."
+  ],
+  "preparation": [
+    "Complete all three Module 16 labs first and preserve their private durable handoff.",
+    "Use the same authorized training schema, one writer and a manual-commit connection with statement diagnostics.",
+    "Keep the M16 evidence frozen throughout the rehearsal. Ensure the M17 tables do not exist before the first lab.",
+    "Record the original clean and held input identities, expected route and planned account balances."
+  ],
+  "sections": [
+    {
+      "id": "handoff",
+      "title": "Start from the banking handoff",
+      "source_ids": [],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Begin with the durable results of Module 16. The opening account snapshot carries the same three account keys and balances as COBOL Module 15. The stage carries both input populations, their fixed-width transaction records and the recorded validation outcomes. The control and proposal tables give Db2 a compact place to verify those results before writing any private balance. Keep the stage and proposal frozen while this lesson runs."
+        },
+        {
+          "type": "p",
+          "text": "The COBOL program built the proposed balances and produced separate audit and reject evidence. JCL Module 17 ran the mixed fixture through a held path and the independent clean fixture through a candidate path. Use those output contracts to compare the training result. The Db2 rehearsal consumes the verified outcomes. Its signed-leg calculation rests on accepted transactions that the earlier capstone already adjudicated."
+        },
+        {
+          "type": "p",
+          "text": "Keep the identities of the source runs in the execution record. HELD contains twelve rows and eight rejects. CLEAN contains four separately supplied input rows. Its four transactions match the held run's accepted subset at held ordinals 1, 2, 3 and 11. The proposed balances happen to match across both runs, which creates a useful test of whether the release gate uses the disposition instead of only the total."
+        }
+      ]
+    },
+    {
+      "id": "classification",
+      "title": "Give eligibility its own gate",
+      "source_ids": [],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The Module 16 decision, the private permission to rehearse, and the completed-posting marker answer different questions. HOLD keeps the mixed input from posting. CANDIDATE says the clean evidence passed the Module 16 checks and warrants review. In Module 17, verify the clean population, positive accepted amounts, the independently reconciled proposal and all movement targets. A single training operator may then approve creation of the durable READY marker."
+        },
+        {
+          "type": "p",
+          "text": "Lab 1 saves both decisions in the gate table. The eligible condition explicitly selects CLEAN with four input rows, four accepted, zero rejected and a three-account proposal. Certify that the four staged rows and their source identity match the documented clean file. Preserve the eight held rejects and compare the historical record alongside the expected clean outcomes. This makes a mistaken switch to the held run visible before the training account table changes."
+        },
+        {
+          "type": "p",
+          "text": "A job return code summarizes a prior step. Consult the JCL application output, reject stream, audit rows and proposal before giving its candidate status any operational meaning. Training permission is limited to the M17 objects and the single approved run. For a live release the authorized business decision and normal deployment process would be additional prerequisites."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Run",
+            "Input / accepted / rejected",
+            "Module 16",
+            "Module 17"
+          ],
+          "rows": [
+            [
+              "HELD",
+              "12 / 4 / 8",
+              "HOLD",
+              "Denied"
+            ],
+            [
+              "CLEAN",
+              "4 / 4 / 0",
+              "CANDIDATE",
+              "One separately approved READY marker"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "identity",
+      "title": "Bind the write to the exact input",
+      "source_ids": [],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A clean feed line number is a position in the four-row file. The held position points into the twelve-row source. Store both in the working snapshot and receipt. Hold on to the raw record and its parsed values so that a repeated key can be compared with the original content. The guard for the pending posting unit checks the current accepted stage against the durable input snapshot before granting APPLYING."
+        },
+        {
+          "type": "p",
+          "text": "A repeated filename or identical row count gives weak evidence of identity. A different transaction can replace a record at the same ordinal while the file still contains four rows. A changed outcome can also appear while the fixed source bytes remain unchanged. A good retry check looks for missing rows in both directions, and compares the original lineage, payload and outcome for matched positions."
+        },
+        {
+          "type": "p",
+          "text": "Each reload of the stage needs a decision about whether the preserved identity still describes that input. Production ledgers commonly need a durable composite identity covering feed version, business scope and source item. M17_RECEIPT uses SOURCE_LINE because this private rehearsal authorizes precisely one clean input and keeps a single CLEAN marker. Never reuse these private receipt keys for another release or file."
+        }
+      ]
+    },
+    {
+      "id": "setup",
+      "title": "Prepare the private posting area",
+      "source_ids": [],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Run Lab 1 after all three Module 16 labs are complete. Use the same private training schema, keep autocommit disabled and use one operator. The preflight builds the gate, opening balance copy, immutable input snapshot, intended movements, batch marker, receipts, posted movements and rollback observation table. Only the M17 tables are writable in this exercise. Preserve the opening account identifiers and all resulting source mappings."
+        },
+        {
+          "type": "p",
+          "text": "At the first gate, observe two copied route decisions, three balances, four clean inputs and five intended movements. The one READY marker belongs to CLEAN. Both receipts and posted movements are still empty. If a required object already exists, confirm its state and keep its evidence. Set up a different fresh private schema for a new end-to-end exercise rather than resetting an existing posted training area."
+        },
+        {
+          "type": "p",
+          "text": "Check every affected-row count before the setup commit. In addition to count, verify the account destination for every intended movement and the 200.00 credit expected on the destination of the transfer. The marker creation checks every movement target. A missing account would leave the run uninitialized even if the candidate decision survived the upstream checks. A real operator investigates that difference before any payment effects."
+        }
+      ]
+    },
+    {
+      "id": "amounts",
+      "title": "Expand events into signed movements",
+      "source_ids": [],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Four accepted events produce five balance movements. Source line 1 of CLEAN is the 200.00 transfer from account 10001 to account 20002. Its first leg subtracts 200.00 from the origin. Its second leg adds 200.00 to the destination. Use two explicit rows so that an incomplete transfer can be found by leg count and by comparing account balances."
+        },
+        {
+          "type": "p",
+          "text": "The two deposits contribute 223.45 in total, and the withdrawal removes 50.00. The transfer contributes zero to the portfolio. Adding 173.45 of net movement to 1500.00 in opening funds gives 1673.45. Check the account-level results as well because two wrong amounts could cancel each other in the portfolio total. The expected balances are 900.00, 650.00 and 123.45."
+        },
+        {
+          "type": "p",
+          "text": "The rehearsal uses a set-based calculation after the COBOL program has validated the input. The COBOL audit reflects processing in transaction ID order. CLEAN source order reflects the actual four-line file. Keep those two interpretations in the execution record. This exercise compares accepted movement and final totals. Eligibility decisions that depend on order, such as an insufficient-funds rule, were already made by the original program."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Clean / held line",
+            "Operation",
+            "Signed legs"
+          ],
+          "rows": [
+            [
+              "1 / 1",
+              "Transfer",
+              "10001 −200.00 and 20002 +200.00"
+            ],
+            [
+              "2 / 2",
+              "Deposit",
+              "10001 +100.00"
+            ],
+            [
+              "3 / 3",
+              "Withdrawal",
+              "20002 −50.00"
+            ],
+            [
+              "4 / 11",
+              "Deposit",
+              "30003 +123.45"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "uow",
+      "title": "Keep every posting effect in one unit",
+      "source_ids": [
+        "uow",
+        "commit",
+        "diagnostics"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Claim the batch in READY before lowering the guard on any write. The pending APPLYING marker authorizes writing receipts, writing the leg rows, updating account balances and advancing the marker to POSTED. Run these statements using a single manual-commit connection. The allowed connection owns every write in this controlled exercise, so the marker and the dependent row sets can be checked in one unit."
+        },
+        {
+          "type": "p",
+          "text": "Verify one claim, four receipts, five legs, three balances and one completion marker. Capture the statement's diagnostic and affected count before running the next statement. Db2 for z/OS supports SQL diagnostics and affected-row evidence in the application context. A successful statement at the wrong count can still indicate that this business unit is incomplete. Stop and roll back the pending unit in that case."
+        },
+        {
+          "type": "p",
+          "text": "The balance statement is guarded by the same APPLYING phase as the receipts. A unique receipt key by itself would leave a separate additive update able to write again. The training script computes an absolute balance from the preserved opening plus the signed ledger sum and still requires the pending claim. That gives a clear way to trace both financial and state effects as one commit."
+        }
+      ]
+    },
+    {
+      "id": "precommit",
+      "title": "Observe the failure before a commit",
+      "source_ids": [
+        "rollback",
+        "uow"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Lab 2 deliberately abandons a fully prepared posting attempt before committing it. The first attempt can move the marker to POSTED within the current unit, but another unit should rely on previously committed state when assessing recovery. Record its completion statement and expected pending counts separately from the later ROLLBACK. That distinction gives the operator an accurate description of the failure point."
+        },
+        {
+          "type": "p",
+          "text": "The supplied rehearsal uses an explicit ROLLBACK for observability. It ends the pending unit and returns the private balances and marker to their durable opening state. Verify the returned diagnostic and perform the readback before resuming. The rollback probe stores READY, zero receipts, zero legs and zero balance differences. It is committed in its own short evidence unit after the failed attempt is gone."
+        },
+        {
+          "type": "p",
+          "text": "Any missing proof stops the retry. A surviving receipt might point to an early commit or a different prior run. A balance outside its opening value could indicate that a change escaped the transaction or someone wrote to the private target. Diagnose the actual evidence and recover through the authorized process before continuing. An exact zero receipt count alone gives limited assurance if the marker or balances disagree."
+        }
+      ]
+    },
+    {
+      "id": "retry",
+      "title": "Retry once from the restored checkpoint",
+      "source_ids": [
+        "diagnostics",
+        "commit"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use the same statements and the same source identities for the retry. Reconfirm CLEAN was eligible, the private input still matches the staged input and the current control still records the four accepted clean transactions. The durable phase remains READY, so the single pending claim can be granted again. The rollback probe comes from the previous evidence unit and remains visible throughout the new attempt."
+        },
+        {
+          "type": "p",
+          "text": "The first write changes one READY row. Four receipts under the original clean ordinals then permit five leg rows. The balance update touches all three account IDs. The final guarded marker update requires the receipt count, leg count and exact match to each Module 16 clean proposal. Check each count and diagnostic manually. A zero marker update with otherwise unexpected write counts is a stop condition."
+        },
+        {
+          "type": "p",
+          "text": "Allow a single posting COMMIT only after the retry has matched all expectations. Read the committed result in a fresh unit and record the unit boundary and evidence. The single table supplied for the lab gives the final balance for each named account. It also includes the saved rollback state to demonstrate that the earlier failed attempt did not create a second committed receipt, movement or posting marker."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Write",
+            "First attempt and retry",
+            "POSTED repeat"
+          ],
+          "rows": [
+            [
+              "Claim",
+              "1",
+              "0"
+            ],
+            [
+              "Receipts",
+              "4",
+              "0"
+            ],
+            [
+              "Legs",
+              "5",
+              "0"
+            ],
+            [
+              "Balances",
+              "3",
+              "0"
+            ],
+            [
+              "Completion marker",
+              "1",
+              "0"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "replay",
+      "title": "Rehearse a clean repeat after commit",
+      "source_ids": [
+        "rollback",
+        "diagnostics"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Lab 3 executes the same five candidate posting statements after POSTED is durable. The initial claim predicate requires READY, so it affects zero rows. Each dependent write requires APPLYING, so all four of those statements also affect zero rows. Record those five values before the concluding ROLLBACK ends the empty retry unit. The verified posting committed in the earlier lab remains durable."
+        },
+        {
+          "type": "p",
+          "text": "Zero affects is an ambiguous observation in isolation. The input could have changed, a prerequisite could be missing, or the marker could be wrong. Compare the current stage against the saved receipt positions and payloads in both directions and verify that every matched input is still accepted. Check the current clean decision and the saved held eligibility separately. If the repeated file is changed, preserve the conflicting evidence and suspend the rerun."
+        },
+        {
+          "type": "p",
+          "text": "Review the full table after the repeat. Posted amounts still agree with both Module 16 proposals on all three accounts. The identical held amounts remain non-authorizing because the recorded held route has eight rejects. Confirm the marker, counts and identity mismatches as well as the values. A duplicate check that sees four receipts for three delivered records can now report the missing source identity even when the repeated statements wrote nothing."
+        }
+      ]
+    },
+    {
+      "id": "uncertainty",
+      "title": "Handle a lost commit response",
+      "source_ids": [
+        "uow",
+        "commit"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A connection can fail after the application sends COMMIT and before it receives a result. Treat the outcome as unknown until committed evidence is read from a suitable session. Preserve the connection identity, the batch key and the last diagnostic. Avoid restarting the SQL from the top or replacing the original marker while the prior unit is still in doubt."
+        },
+        {
+          "type": "p",
+          "text": "If a fresh check shows a consistent POSTED marker, all four exact receipts, five complete legs and matching balances, use the replay route for verification. If the state is READY and has no effects, the controlled retry route can be considered after confirming that no earlier unit is active or recovering. A mixed or unavailable result has a different meaning. Escalate with the actual evidence and use the site's resolution process first."
+        },
+        {
+          "type": "p",
+          "text": "The training module models two clear durable states and one transient state. A production design can require reconciliation with network, scheduler and transaction-coordinator evidence. Outstanding commit resolution can need specialized support. Keep the incoming file reference and the output publication status alongside database evidence, because a downstream copy could have been created outside this transaction and survive even when the database unit was rolled back."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Committed readback",
+            "Next decision"
+          ],
+          "rows": [
+            [
+              "READY and exact opening values with no effects",
+              "Confirm resolution and use the controlled retry route"
+            ],
+            [
+              "POSTED and every expected effect agrees",
+              "Verify the no-change replay route"
+            ],
+            [
+              "Unavailable, APPLYING or partial/inconsistent effects",
+              "Hold further writes and investigate"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "order",
+      "title": "Connect scheduler restart to database restart",
+      "source_ids": [
+        "restart"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "JCL can decide whether a job step is allowed to start and can select a restart point for a later submission. The database unit controls what Db2 committed before the failure. Mark these independently in a restart worksheet. Starting at a posting step with the wrong input version or an unknown previous commit outcome can threaten an otherwise correct balance algorithm."
+        },
+        {
+          "type": "p",
+          "text": "Use the original JCL held and clean paths as examples. Capture which job output shows the eight rejects or the clean acceptance population. Record the exact clean input identifier and the record count used to prepare M16. Recreate predecessor files or data sets only under an approved recovery plan and verify their identity before allowing a training rerun. A good restart decision references both source versions and the durable batch row."
+        },
+        {
+          "type": "p",
+          "text": "The account proposals, receipts and output can follow different boundaries when a full batch also writes external data sets. Decide how that external publication will be matched to the completed database unit. Either store the approval and publish later under a controlled identifier, or establish another site-approved coordination mechanism. The examples here keep financial writes in Db2 and compare source evidence that has already been staged."
+        }
+      ]
+    },
+    {
+      "id": "committed",
+      "title": "Choose recovery based on the boundary",
+      "source_ids": [
+        "rollback",
+        "recovery"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Uncommitted work can be backed out with ROLLBACK in this Db2 training connection. A previously committed posting remains after a subsequent rollback because its work belongs to an earlier unit. If a completed payment is wrong, follow the authorized application correction process and record new compensating evidence where appropriate. Retain the original receipts so that the audit can explain both the original event and its correction."
+        },
+        {
+          "type": "p",
+          "text": "A utility recovery restores defined Db2 objects and has a separate impact on all changes within the recovery scope. Determine the target object list, copy and log prerequisites, consistency obligations and dependent data before initiating recovery under site authority. Module 14 rehearsed that workflow on a disposable table space. Here the term recover refers to proving which work survived a transactional backout, then recovering the application flow from that evidence."
+        },
+        {
+          "type": "p",
+          "text": "Keep the recovery choice attached to the actual incident. A single statement error may require a statement-specific response, while an unresolved Db2 unit needs the actual subsystem and attachment semantics. Use the reported SQL code and reason, and preserve the failure outcome before retrying any batch operation. In the supplied exercise the deliberate pre-commit ROLLBACK makes the safe recovery route specific and observable."
+        }
+      ]
+    },
+    {
+      "id": "scaling",
+      "title": "State the rehearsal assumptions",
+      "source_ids": [
+        "concurrency",
+        "uow"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The fixture is intentionally small and frozen, and the SQL is stepped by one learner in one manual-commit connection. The four payments and five movements fit into one unit. The scripts use direct statements and operator checkpoints so the state can be observed with ordinary Db2 facilities. Keep those assumptions visible when explaining why the replay protects the private business tables."
+        },
+        {
+          "type": "p",
+          "text": "A live multi-worker posting process needs an explicit concurrency design, durable claim ownership and an agreed response to contention, timeouts and incomplete attempts. Lock management, appropriate isolation and key design must align with the validated business units. Changes in batch size can also affect commit frequency, recovery time and downstream publication contracts. Test those changes in approved environments using realistic distribution and concurrent workload evidence."
+        },
+        {
+          "type": "p",
+          "text": "A write gate designed for this one clean training case does not authorize later inputs. If an attempt changes dependency order, key scope or commit boundaries, preserve the previous artifacts and rehearse interruption at each new boundary. Include the attempt before commit, after a lost response and after verified commit. Confirm that source, audit, ledger and balances continue to agree under each observed route."
+        }
+      ]
+    },
+    {
+      "id": "signoff",
+      "title": "Sign off the whole evidence chain",
+      "source_ids": [],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Build the final evidence packet from four layers. Preserve the held and clean source identities, including the original held positions. Add the Module 16 stage and route counts and both proposed masters. Add the Module 17 expected and observed statements, rollback probe, unchanged held gate and final receipt and balance checks. Keep the scope of local replay separate from a native z/OS execution record."
+        },
+        {
+          "type": "p",
+          "text": "On Db2, record the exact subsystem, qualification, connection attributes, authorized operator and commit checks. A later maintainer should be able to retrieve the decision, the approved original input version, the last durable state and the expected held reason without assuming an earlier step ended normally. If a discrepancy occurs, give the first failing statement and the related identities so the next operator can reproduce the evidence safely."
+        },
+        {
+          "type": "p",
+          "text": "An acceptable result closes the chain from three opening accounts and two source runs to four receipts, five movements and 1673.45 in private posted balances. Verify the two original duplicate occurrences remain linked to the held evidence and neither becomes a receipt in the allowed route. A successful replay preserves exactly those effects and preserves the documented denial of the mixed input."
+        }
+      ]
+    }
+  ],
+  "run_steps": [
+    "Run Lab 1, check both route rows and the actual 2, 3, 4, 5 and 1 initialization counts, and retain the READY marker.",
+    "Run each Lab 2 statement individually. Observe the first 1, 4, 5, 3, 1 counts and intentionally roll back that pending unit.",
+    "Require READY with no receipt, movement or balance difference. Preserve the proof, retry and commit only after all five retry counts match.",
+    "Run Lab 3 against POSTED. Verify the five zero affected counts, exact existing receipts and all three unchanged balances."
+  ],
+  "notes": [
+    "In local verification the scripts share the same isolated database through both capstone modules.",
+    "A rejected training route is a valid result only when the original source and recorded decisions match the expected evidence."
+  ],
+  "limitations": [
+    "Preserve the single approved clean run and single-writer training scope for these scripts.",
+    "The accepted outcomes come from the original COBOL banking evidence. The posting unit consumes those decisions and reconciles final amounts.",
+    "A native Db2 for z/OS execution requires real diagnostics, explicit qualification and an approved training schema."
+  ],
+  "recap": [
+    "The held run remains denied even though both proposals have the same three balances.",
+    "Rollback restores READY with zero posting effects. The deliberate retry durably writes four receipts, five signed legs and three balances.",
+    "The completed marker gates every repeat write. Byte, lineage and outcome checks establish the identity of the previously posted input."
+  ],
+  "sources": [
+    {
+      "id": "uow",
+      "title": "IBM Db2 13 for z/OS · Units of recovery and points of consistency",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=made-units-recovery-points-consistency",
+      "context": "Describes how a Db2 unit of recovery ends at a commit point."
+    },
+    {
+      "id": "commit",
+      "title": "IBM Db2 13 for z/OS · COMMIT statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit",
+      "context": "Documents the scope of committed changes in a unit of recovery."
+    },
+    {
+      "id": "rollback",
+      "title": "IBM Db2 13 for z/OS · ROLLBACK statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback",
+      "context": "Documents explicit transactional backout and separate savepoint behavior."
+    },
+    {
+      "id": "diagnostics",
+      "title": "IBM Db2 for z/OS · GET DIAGNOSTICS statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=statements-get-diagnostics",
+      "context": "Defines ROW_COUNT and other evidence associated with a statement."
+    },
+    {
+      "id": "recovery",
+      "title": "IBM Db2 13 for z/OS · Point-in-time recovery",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-point-in-time-recovery",
+      "context": "Explains object recovery points and index considerations."
+    },
+    {
+      "id": "restart",
+      "title": "IBM z/OS 3.2 · RESTART parameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statement-restart-parameter",
+      "context": "Describes the separate JCL restart control."
+    },
+    {
+      "id": "concurrency",
+      "title": "IBM Db2 13 for z/OS · Concurrency and locking controls",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=concurrency-controls-locking",
+      "context": "Describes Db2 controls that influence concurrency."
+    }
+  ],
+  "capstone_connection": "This final rehearsal uses the COBOL Module 15 bank program opening file and accepted evidence, the JCL Module 17 mixed and independent clean runs, and the durable Module 16 Db2 handoff. Both proposal files agree on all three balances. Only the explicitly reviewed clean candidate enters the private posting unit."
+}

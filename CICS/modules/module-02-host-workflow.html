@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CICS Module 02 · Host Tools and Project Setup · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · CICS</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All CICS Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">CICS Module 02</div>
+  <h1 class="main-title">Host Tools<br>&amp; Project Setup</h1>
+  <p class="subtitle">Prepare the banking change in ISPF, submit a real z/OS job, verify its output in SDSF, and assemble the evidence you need for your first CICS build.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#change-ticket">Start with the banking change ticket</a><a href="#account-byte-layout">Read the original account record</a><a href="#build-steps">Trace the real build before running it</a><a href="#diagnose-by-stage">Locate the failing stage before correcting the job</a><a href="#equivalent-host-tools">Map the same host work to team tooling</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Banking fixture and host setup</strong>
+    <p>Use your training account and private qualifiers. Keep the original account source available and record the JES job ID for each submission.</p>
+    <a href="../Practice/banking/README.md">Banking data and host guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Open the approved training session and find source members, control decks and the banking input in ISPF.</li><li>Read the 34-byte account layout and stage the three original opening records through a batch job.</li><li>Follow a JES job from submission to per-step return codes, utility messages and copied output data.</li><li>Set up private FB80 text libraries and a separate PDSE for binder output, then identify the controlled development-region deployment handoff.</li></ul></section>
+<section id="change-ticket"><h2>Start with the banking change ticket</h2><p>A developer ticket says to prepare a small training-region transaction. The example operator starts BQ03, which is planned to invoke COBOL program BNKQ03. The first delivery displays an introductory banking fixture result. This is how a team can prove that its build and deployment path works before connecting the program to CICS file control.</p><p>Read the ticket with five questions in mind. Which source member will change? Which job builds it? Where should the binder output go? Which region and installed resources should use it? What output lets you verify the change? The three labs prepare the evidence for these decisions. Module 03 builds the program and checks the actual terminal response.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Item in the example</th><th>How to recognize it</th></tr></thead><tbody><tr><td>C02L02 or C02L03</td><td>Batch JOB names to trace in JES and SDSF</td></tr><tr><td>SOURCE(BNKQ03)</td><td>COBOL member the learner will build</td></tr><tr><td>LOAD(BNKQ03)</td><td>Private binder target</td></tr><tr><td>BQ03 and BNKQ03</td><td>Transaction and its entry program to confirm in the development region</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=development-cics-application-workflow">IBM CICS application development workflow</a></p></section>
+<section id="two-host-contexts"><h2>Choose the right host session</h2><p>The 3270 emulator can present different host environments. In TSO/ISPF you edit data set members, allocate private libraries and submit JCL. In SDSF you work with the job&#x27;s outputs on the JES queues. In the CICS terminal session you invoke an installed transaction and observe a result from the addressed region.</p><p>Keep both contexts explicit. Write the TSO account and training data set qualifier in your work notes. Separately record the CICS APPLID or site region label and its assigned transaction. The confirmation to capture after submitting JCL is a JES job identifier. The confirmation to capture after a CICS run is the expected terminal response in the intended region.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=ispf-data-set-list-utility">IBM z/OS ISPF Data Set List utility</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=development-cics-application-workflow">IBM CICS application development workflow</a></p></section>
+<section id="dataset-and-member"><h2>Find the data set and the member</h2><p>A name like ZUSER.CICS.TRN.SOURCE has several qualifiers separated by dots. In ZUSER.CICS.TRN.SOURCE(BNKQ03), the text outside the parentheses is the data set name and BNKQ03 selects a member in the library. JCL and TSO often refer to members alongside the library name. In settings where TSO prefixes an unquoted name, use its fully qualified name with the quoting your panel or command expects.</p><p>In ISPF option 3.4, enter your data set prefix and press Enter to display the matching names. Choose Browse when you want to examine an ancestor source or sample. Choose Edit on a member you are assigned to change. Use data set information to check storage attributes when the name alone cannot tell you whether the file is text, sequential input or a binder target.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=ispf-data-set-list-utility">IBM z/OS ISPF Data Set List utility</a></p></section>
+<section id="account-byte-layout"><h2>Read the original account record</h2><p>The banking project uses three opening accounts. Grace Hopper has ID 10001 and 1000.00, Alan Turing has ID 20002 and 500.00, and Ada Lovelace has ID 30003 and 0.00. The exact row bytes matter because the program, utilities and later keyed file work will all use the same layout.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Positions</th><th>Width</th><th>Meaning</th><th>Alan&#x27;s opening row</th></tr></thead><tbody><tr><td>1–5</td><td>5</td><td>Account ID</td><td>20002</td></tr><tr><td>6–25</td><td>20</td><td>Account name, padded with blanks</td><td>Alan Turing plus nine blanks</td></tr><tr><td>26–34</td><td>9</td><td>Unsigned amount in cents, stored as digits</td><td>000050000</td></tr></tbody></table></div><p>You can browse an instructor-provided FB34 copy, use the verified sequential .CHECK from the earlier VSAM lesson, or create your own .BANKIN in Lab 2 and return to Browse. All three routes use the same original opening bytes. The private work file .BANKIN is used for preparation and JES evidence. The little display transaction in Module 03 uses fixture data without a CICS FILE dependency.</p></section>
+<section id="library-roles"><h2>Match library formats to build artifacts</h2><p>Source, copybooks and job decks are typically handled as host text members. The lab allocates FB80 PDSEs for these three purposes. A binder writes program objects to their own RECFM U PDSE. Module 03 names the exact private member that receives each executable. Keep the member roles on your notes so that later submissions resolve the intended revision and library.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Example data set</th><th>Storage</th><th>Contents and owner</th></tr></thead><tbody><tr><td>.SOURCE</td><td>PDSE, FB80</td><td>Editable COBOL source for the developer</td></tr><tr><td>.COPYLIB</td><td>PDSE, FB80</td><td>COBOL copybooks available during the build</td></tr><tr><td>.JCL</td><td>PDSE, FB80</td><td>Job deck and site build procedure overrides</td></tr><tr><td>.LOAD</td><td>PDSE, RECFM U</td><td>Private binder output for evaluation and release preparation</td></tr><tr><td>.BANKIN</td><td>Sequential FB34</td><td>Three logical account rows for the training fixture</td></tr></tbody></table></div><p>FB is fixed blocked record format. LRECL is the length of one logical record. BLKSIZE is the block length or requested block attribute. An FB80 text member gives JCL cards and fixed-format COBOL source an 80-byte storage boundary. The BANKIN data set carries the account application&#x27;s 34-byte records, even though its three input cards are stored inside an FB80 JCL member.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=jcl-allocating-system-managed-data-sets">IBM z/OS allocating system-managed data sets</a></p></section>
+<section id="edit-and-review"><h2>Edit a private copy and preserve the source shape</h2><p>Work from the source revision specified in the ticket. First browse the starting member or retrieve the approved change-management version. Then edit the private work copy. Use the team&#x27;s replace or promote path for shared libraries. Your ISPF editor history or local file name does not by itself establish the revision found by a cataloged build procedure.</p><p>Treat JCL, COBOL, and data records as different types of input to the editor. Keep JOB and DD continuations in their valid fields. In fixed-format COBOL preserve the indicator and source areas. In in-stream banking rows retain all name blanks and the leading zeroes in the amount. Check any automatic sequence-number setting before saving so it does not modify the data or a control card.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=ispf-data-set-list-utility">IBM z/OS ISPF Data Set List utility</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application">IBM CICS sample JCL to install COBOL application programs</a></p></section>
+<section id="build-steps"><h2>Trace the real build before running it</h2><p>The host build reads the source and resolves its copybooks, translates CICS commands, compiles the resulting program and link-edits it into the intended executable library. An integrated Enterprise COBOL build can translate CICS within the compile step. Some inherited procedures have a separate translator step. Find the actual cataloged procedure and its compiler options before inferring where a diagnostic is reported.</p><p>Take the path in both directions. On the input side confirm the effective COBOL SYSIN member, copybook search libraries and the job procedure version. On the output side locate the binder listing and the DD that holds the final member. For Module 03, the proposed build produces LOAD(BNKQ03) under the learner&#x27;s approved qualifier, separate from the controlled region-runtime promotion.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application">IBM CICS sample JCL to install COBOL application programs</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-installing-application-programs">IBM CICS installing application programs</a></p></section>
+<section id="submit-private-stage"><h2>Submit the small banking job first</h2><p>Lab 2 makes submission and read-back observable without a CICS dependency. Adapt the JOB card for your site, check the target is fresh, and submit the deck from the approved JCL member or equivalent host submission route. Record the JES job ID from the submission message. Job names can be repeated across submissions, so keep the identifier associated with the exact job you need to review.</p><p>DFSORT receives three in-stream records and copies them in arrival order. OUTREC BUILD=(1,34) keeps only the 34-byte record image from each input card. SORTOUT names the FB34 .BANKIN target. After a zero STAGE return code, VIEWACCT copies the logical records to its SYSUT2 spool output. You can reconcile the count, order, names and cents values against the course&#x27;s three-row reference.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/iceg200_v3r1.pdf#page=57">IBM z/OS DFSORT Getting Started · reformatting fixed fields</a> · <a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set">IBM z/OS IEBGENER sequential copy utility</a></p></section>
+<section id="sdsf-outputs"><h2>Read SDSF by job, step and DD</h2><p>Open SDSF through your site menu and find the submitted job, using the status panel or appropriate held-output panel and the exact job ID. Status filters and authorization affect the jobs you can see. If a completed job is missing, confirm the owner filter and retained output policy before deciding that submission failed.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Output to locate</th><th>What to check</th></tr></thead><tbody><tr><td>JESMSGLG</td><td>The job log, including its processing timeline and JES messages</td></tr><tr><td>JESJCL</td><td>The JCL as processed, including effective JCL and procedure context when listed</td></tr><tr><td>JESYSMSG</td><td>System allocation, execution and disposition messages</td></tr><tr><td>STAGE SYSOUT</td><td>DFSORT messages and record processing counts</td></tr><tr><td>VIEWACCT SYSUT2</td><td>The three 34-byte copied payloads from this specific job</td></tr></tbody></table></div><p>The utility messages and the payload can be in different spool files. Open the job&#x27;s data set list to find a DD by name and step. When learning to build CICS programs, use that same approach to identify the compiler listing and binder output, then tie each outcome to the executable member that was actually produced.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=sdsf-what-is-system-display-search-facility">IBM z/OS SDSF overview</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sp-status-panel-st">IBM z/OS SDSF Status panel</a> · <a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=punches-jes2-system-data-sets">IBM z/OS JES2 system data sets</a></p></section>
+<section id="diagnose-by-stage"><h2>Locate the failing stage before correcting the job</h2><p>Four different checks can fail. JES can reject the job during JCL processing. A step can fail to allocate one of its data sets. A utility can run and report a nonzero result. A zero-return-code job can produce the wrong business records when it receives the wrong input. Check the first relevant message and match it to the resolved DD or utility control before changing anything.</p><p>For instance, an existing .BANKIN causes a new-allocation conflict. Examine the step and resolved DD, then check the catalog and reserve a fresh target. Change both SORTOUT under STAGE and SYSUT1 under VIEWACCT to the new name. Save the original diagnostic and the successful job results together to demonstrate the correction. A catalog entry alone does not prove the rows were produced correctly.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=sdsf-what-is-system-display-search-facility">IBM z/OS SDSF overview</a> · <a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=sample-reusable-jcl-creating-data-set">IBM z/OS reusable JCL for data set creation</a></p></section>
+<section id="allocate-and-verify"><h2>Allocate private libraries and verify their characteristics</h2><p>Lab 3 uses IEFBR14 as a minimal program so that z/OS performs the library allocations named on the DD statements. Use the SMS policy and class requirements your site provides. If your site supplies the four libraries for training, work with those assignments and use ISPF data set information to check each one. Keep the resolved catalog names in your build handoff.</p><p>Inspect step completion and the catalog check. Then verify PDSE type, record format and record length in the data set information panel. A catalog query names the entries, while the data set display lets you verify the concrete text and binder attributes. If any allocation failed, record what was created before restarting the setup and use the site&#x27;s permitted missing-library recovery or a fresh private qualifier.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=jcl-allocating-system-managed-data-sets">IBM z/OS allocating system-managed data sets</a> · <a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=sample-reusable-jcl-creating-data-set">IBM z/OS reusable JCL for data set creation</a> · <a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=ispf-data-set-list-utility">IBM z/OS ISPF Data Set List utility</a></p></section>
+<section id="resolve-runtime-install"><h2>Identify the controlled handoff into CICS</h2><p>The binder step gives you an executable and its destination name. CICS then needs access to that program through the region&#x27;s approved load-library configuration and an installed program definition. The transaction definition selects the entry program. Site procedures often separate learner or developer build storage from a region&#x27;s DFHRPL or dynamic LIBRARY concatenation.</p><p>Use the region&#x27;s approved promo or deployment procedure and confirm who installs the resources. Some training regions allow a learner to install a named private group. Other teams delegate installations to an operator or deploy bundle. Record the intended CICS region, the deployed artifact, the installed program and transaction IDs, and the expected live result. Module 03 takes this handoff through a first verified run.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-installing-application-programs">IBM CICS installing application programs</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=resources-how-you-can-define-cics">IBM CICS resource definition options</a></p></section>
+<section id="equivalent-host-tools"><h2>Map the same host work to team tooling</h2><p>Teams may edit members with ISPF or work through a configured IBM Developer for z/OS project. A VS Code workflow might use IBM Z Open Editor for COBOL and Zowe Explorer to access approved remote data sets, submit jobs and inspect spool output. Use the training site&#x27;s approved connection profile and target. A remote job still has the same JES identity, input members, job steps and final executable destination.</p><p>Source promotion may run through an enterprise change-management package such as Endevor or ChangeMan, or a Git-backed pipeline using a host build tool such as IBM Dependency Based Build. Learn the change package or commit identity, where approval is recorded, and how the same job or equivalent build stages run on the host. Practice with the classic host interface so you can interpret messages when the graphical client or pipeline reports an error.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/developer-for-zos/17.0.x?topic=jcl-generating-submitting-tracking-viewing-output">IBM Developer for z/OS track a submitted JCL job</a> · <a href="https://ibm.github.io/zopeneditor-about/Docs/zowe_submitjcl.html">IBM Z Open Editor and Zowe submit JCL</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=development-cics-application-workflow">IBM CICS application development workflow</a> · <a href="https://www.ibm.com/products/dependency-based-build">IBM Dependency Based Build</a></p></section>
+<section id="handoff-checklist"><h2>Hand over evidence another developer can reproduce</h2><p>Record the change identifier, authoring revision, exact source and JCL members, assigned region, and work-library names. For each successful run keep the JES ID, step and DD names, key completion or diagnostic messages, and the validated output or member. When the online environment is ready, record the target region and actual displayed output as a separate verification.</p><p>Your handoff to Module 03 should identify the three verified opening rows, confirm the private text and program storage, and give the learner a clear approved place to submit the job. For an offline rehearsal use the supplied reference outputs as predictions. Keep the host evidence fields open until you have actual SDSF, data set or terminal observations.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=sdsf-what-is-system-display-search-facility">IBM z/OS SDSF overview</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=development-cics-application-workflow">IBM CICS application development workflow</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <div class="download-row"><a href="../Practice/module02/README.md">Module practice guide</a></div>
+  <article class="job-section" id="C02L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Find the opening accounts and read the change ticket</h3>
+  <p class="job-goal">Use the ISPF data set list and Browse to identify the input for an online account inquiry. Record the private work libraries and the future transaction mapping.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use a TSO/ISPF login for the authorized training system. Substitute the actual qualifier of your verified sequential VSAM Module 01 .CHECK file or an approved FB34 training copy.</li><li>If the input is unavailable, run Lab 2 first and browse the resulting .BANKIN. Use the expected output for an offline read-through. The action prefixes are instructions to perform one at a time.</li></ul>
+  <div class="download-row"><a download href="../labs/module02/C02L01_ISPF.txt">Download C02L01_ISPF.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C02L01_ISPF.txt</span></div>
+  <pre data-source="C02L01_ISPF.txt">ACTION  Sign on to the approved TSO/ISPF training session.
+CHECK   Record the environment and your assigned training qualifier.
+ENTER   =3.4 at the ISPF primary command line.
+FIELD   Dsname Level = ZUSER.VS01.V001
+ENTER   Press Enter to list names.
+SELECT  Put B next to the sequential .CHECK result and press Enter.
+ENTER   FIND &#x27;20002&#x27; in the Browse command field.
+READ    Record bytes 1-5, 6-25 and 26-34 of the matching row.
+CHECK   Decode the stored balance as cents.
+ACTION  Leave Browse using its END/PF3 action.
+RECORD  List the planned .SOURCE, .COPYLIB, .JCL and .LOAD roles.
+RECORD  Ticket BQ03 points to BNKQ03 in the training CICS region.
+ACTION  Set =3.4 to your actual training qualifier for later editing.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C02L01_ISPF.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">ACTION  Sign on to the approved TSO/ISPF training session.</td><td>Open the host editing and job-management environment. A separate profile or session may be required for the CICS terminal.</td></tr><tr><td>2</td><td class="source-line">CHECK   Record the environment and your assigned training qualifier.</td><td>Capture the system identity and the private namespace the instructor or site assigned to you.</td></tr><tr><td>3</td><td class="source-line">ENTER   =3.4 at the ISPF primary command line.</td><td>Open ISPF Utilities option 3.4, also called DSLIST.</td></tr><tr><td>4</td><td class="source-line">FIELD   Dsname Level = ZUSER.VS01.V001</td><td>Filter by the VSAM verification qualifier. Use the actual prefix if you chose different names in the earlier lesson.</td></tr><tr><td>5</td><td class="source-line">ENTER   Press Enter to list names.</td><td>Request the matching cataloged data sets on the data set list.</td></tr><tr><td>6</td><td class="source-line">SELECT  Put B next to the sequential .CHECK result and press Enter.</td><td>Use the Browse line action on the sequential verified read-back. Locate the full name ending in .CHECK. If using the Lab 2 fallback, browse .BANKIN under the private qualifier.</td></tr><tr><td>7</td><td class="source-line">ENTER   FIND &#x27;20002&#x27; in the Browse command field.</td><td>Find Alan Turing&#x27;s opening account by its five-digit ID.</td></tr><tr><td>8</td><td class="source-line">READ    Record bytes 1-5, 6-25 and 26-34 of the matching row.</td><td>Read the 5-byte key, 20-byte padded name and 9-byte cents field at their actual offsets.</td></tr><tr><td>9</td><td class="source-line">CHECK   Decode the stored balance as cents.</td><td>Convert 50,000 stored cents to 500.00 without changing the source bytes.</td></tr><tr><td>10</td><td class="source-line">ACTION  Leave Browse using its END/PF3 action.</td><td>Leave the read-only view. Return to the host data set list.</td></tr><tr><td>11</td><td class="source-line">RECORD  List the planned .SOURCE, .COPYLIB, .JCL and .LOAD roles.</td><td>Identify where COBOL source, copybooks, job decks and bound program objects will reside. Allocation happens in Lab 3.</td></tr><tr><td>12</td><td class="source-line">RECORD  Ticket BQ03 points to BNKQ03 in the training CICS region.</td><td>Record the planned online entry point and program name from the change ticket. Use your site-assigned names in Module 03.</td></tr><tr><td>13</td><td class="source-line">ACTION  Set =3.4 to your actual training qualifier for later editing.</td><td>Set up a filter for your private work namespace. While the libraries are unallocated, the list can be empty.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Browse finds account 20002 in the three-row opening fixture. It shows Alan Turing and the nine-digit cents value 000050000. The change ticket records BQ03 as the transaction and BNKQ03 as its entry program.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-ispf.txt</span></div>
+  <pre data-expected="expected-ispf.txt">C02L01 | EXPECTED OBSERVATIONS
+Host context | Authorized TSO/ISPF training session
+Browse input | ZUSER.VS01.V001.CHECK or approved FB34 fixture
+Find target  | 20002
+Record image | 20002Alan Turing         000050000
+Bytes 01-05  | 20002
+Bytes 06-25  | Alan Turing with nine trailing blanks
+Bytes 26-34  | 000050000
+Balance      | 500.00
+Work context | ZUSER.CICS.TRN or assigned learner qualifier
+Online ticket| BQ03 -&gt; BNKQ03 in the training CICS region
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module02/expected-ispf.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Check the fully qualified input name and record attributes in ISPF. The original KSDS cluster and the sequential read-back are distinct data sets.</li><li>Observe all three original IDs in Browse and compare the entire found row. Keep the nine trailing name blanks distinct from the digits.</li><li>In the ticket record the terminal region, transaction and program independently of the TSO login and working qualifier.</li></ul>
+</article>
+<article class="job-section" id="C02L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Submit the banking fixture job and inspect JES evidence</h3>
+  <p class="job-goal">Stage a private copy of the same opening account records using DFSORT, put them into an FB34 data set, and confirm each job step and payload in SDSF.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use an existing authorized JCL member or the site&#x27;s approved submission method. Lab 3 allocates a dedicated JCL library if you need one first. Adapt JOB accounting, classes, storage and the ZUSER.CICS.TRN training qualifier. Use a fresh BANKIN target.</li><li>Keep the three input records identical to the original banking fixture. In the editor, preserve embedded blanks and avoid a sequence-number mode that changes input data.</li></ul>
+  <div class="download-row"><a download href="../labs/module02/C02L02_STAGE.jcl">Download C02L02_STAGE.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C02L02_STAGE.jcl</span></div>
+  <pre data-source="C02L02_STAGE.jcl">//C02L02   JOB (ACCT),&#x27;CICS BANK FIXTURE&#x27;,CLASS=A,MSGCLASS=X
+//* REPLACE JOB PARAMETERS AND USE A FRESH PRIVATE BANKIN NAME.
+//STAGE    EXEC PGM=SORT
+//SYSOUT   DD SYSOUT=*
+//SORTIN   DD *
+10001Grace Hopper        000100000
+20002Alan Turing         000050000
+30003Ada Lovelace        000000000
+/*
+//SORTOUT  DD DSN=ZUSER.CICS.TRN.BANKIN,
+//            DISP=(NEW,CATLG,DELETE),UNIT=SYSDA,
+//            SPACE=(TRK,(1,1)),
+//            DCB=(RECFM=FB,LRECL=34,BLKSIZE=0)
+//SYSIN    DD *
+  SORT FIELDS=COPY
+  OUTREC BUILD=(1,34)
+/*
+//STGOK    IF (STAGE.RC = 0) THEN
+//VIEWACCT EXEC PGM=IEBGENER
+//SYSPRINT DD SYSOUT=*
+//SYSUT1   DD DSN=ZUSER.CICS.TRN.BANKIN,DISP=SHR
+//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=34,BLKSIZE=0)
+//SYSIN    DD DUMMY
+//         ENDIF
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C02L02_STAGE.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C02L02   JOB (ACCT),&#x27;CICS BANK FIXTURE&#x27;,CLASS=A,MSGCLASS=X</td><td>Name the batch job and supply the site&#x27;s approved accounting, execution and held spool classes.</td></tr><tr><td>2</td><td class="source-line">//* REPLACE JOB PARAMETERS AND USE A FRESH PRIVATE BANKIN NAME.</td><td>Document the required site overrides and fresh private output.</td></tr><tr><td>3</td><td class="source-line">//STAGE    EXEC PGM=SORT</td><td>Start the DFSORT step. Its controls request a record copy.</td></tr><tr><td>4</td><td class="source-line">//SYSOUT   DD SYSOUT=*</td><td>Send DFSORT control and count diagnostics to the job spool.</td></tr><tr><td>5</td><td class="source-line">//SORTIN   DD *</td><td>Supply the original training records from a JES in-stream data set.</td></tr><tr><td>6</td><td class="source-line">10001Grace Hopper        000100000</td><td>Preserve account 10001, the 20-byte padded Grace Hopper name and the opening 100,000 cents.</td></tr><tr><td>7</td><td class="source-line">20002Alan Turing         000050000</td><td>Preserve account 20002, the padded Alan Turing name and the opening 50,000 cents.</td></tr><tr><td>8</td><td class="source-line">30003Ada Lovelace        000000000</td><td>Preserve account 30003, the padded Ada Lovelace name and the opening zero cents.</td></tr><tr><td>9</td><td class="source-line">/*</td><td>Close the in-stream input data.</td></tr><tr><td>10</td><td class="source-line">//SORTOUT  DD DSN=ZUSER.CICS.TRN.BANKIN,</td><td>Name the new fixed-length sequential work file under the approved private qualifier.</td></tr><tr><td>11</td><td class="source-line">//            DISP=(NEW,CATLG,DELETE),UNIT=SYSDA,</td><td>Ask for new allocation, catalog on normal termination and delete on abnormal termination. Use SYSDA or the installation&#x27;s equivalent storage policy.</td></tr><tr><td>12</td><td class="source-line">//            SPACE=(TRK,(1,1)),</td><td>Allocate small primary and secondary amounts in tracks.</td></tr><tr><td>13</td><td class="source-line">//            DCB=(RECFM=FB,LRECL=34,BLKSIZE=0)</td><td>Request fixed blocked records with a logical length of 34 bytes. Leave the block size to the system.</td></tr><tr><td>14</td><td class="source-line">//SYSIN    DD *</td><td>Begin the separate DFSORT control input.</td></tr><tr><td>15</td><td class="source-line">  SORT FIELDS=COPY</td><td>Copy records without reordering them.</td></tr><tr><td>16</td><td class="source-line">  OUTREC BUILD=(1,34)</td><td>Build each output row from columns 1 through 34, dropping input card padding after the amount.</td></tr><tr><td>17</td><td class="source-line">/*</td><td>Close the DFSORT control cards.</td></tr><tr><td>18</td><td class="source-line">//STGOK    IF (STAGE.RC = 0) THEN</td><td>Allow the read-back step only if STAGE completes with zero.</td></tr><tr><td>19</td><td class="source-line">//VIEWACCT EXEC PGM=IEBGENER</td><td>Start IEBGENER to copy the staged payloads to spool for inspection.</td></tr><tr><td>20</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Send IEBGENER messages separately from the copied data.</td></tr><tr><td>21</td><td class="source-line">//SYSUT1   DD DSN=ZUSER.CICS.TRN.BANKIN,DISP=SHR</td><td>Open the staged sequential input with shared allocation.</td></tr><tr><td>22</td><td class="source-line">//SYSUT2   DD SYSOUT=*,DCB=(RECFM=FB,LRECL=34,BLKSIZE=0)</td><td>Send the logical FB34 payloads to the spool DD SYSUT2.</td></tr><tr><td>23</td><td class="source-line">//SYSIN    DD DUMMY</td><td>Provide no IEBGENER controls because the step is a straight copy.</td></tr><tr><td>24</td><td class="source-line">//         ENDIF</td><td>Close the successful-stage branch.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>STAGE and VIEWACCT each finish at CC 0000. The new BANKIN is FB34 and holds the three opening rows exactly as shown in the expected file. VIEWACCT SYSUT2 holds the same record payloads.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-stage.txt</span></div>
+  <pre data-expected="expected-stage.txt">C02L02 | EXPECTED EVIDENCE
+STAGE | CC 0000
+VIEWACCT | CC 0000
+ZUSER.CICS.TRN.BANKIN | 3 logical records | FB 34
+VIEWACCT SYSUT2 | 34-byte record payloads in input order
+10001Grace Hopper        000100000
+20002Alan Turing         000050000
+30003Ada Lovelace        000000000
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module02/expected-stage.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>In SDSF find the submitted job by exact JES job ID, then open its DD list and identify JESJCL, JESMSGLG and JESYSMSG. Find STAGE SYSOUT and VIEWACCT SYSUT2 by step and DD rather than by row position.</li><li>Capture counts and per-step completion. If STAGE fails, collect the first relevant JES allocation or DFSORT control message. VIEWACCT is gated. Use a new target after checking what was cataloged.</li><li>Compare all 34 bytes and row order. A job&#x27;s receipt, successful job code and expected record bytes are separate pieces of evidence.</li></ul>
+</article>
+<article class="job-section" id="C02L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Allocate the private CICS development libraries</h3>
+  <p class="job-goal">Create separate source, copybook, JCL and binder output libraries. Verify the properties that Module 03 will rely on.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use the approved SMS-managed private qualifier. Substitute the site job card and storage values. All four target names must be fresh. If your team already provisions development libraries, inspect and record its assigned names and characteristics instead of allocating duplicates.</li><li>Submit from an existing authorized JCL library or through the approved local-to-host job submission tool. Your personal .LOAD is a binder staging library. The runtime library is identified separately by the region owner.</li></ul>
+  <div class="download-row"><a download href="../labs/module02/C02L03_ALLOC.jcl">Download C02L03_ALLOC.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C02L03_ALLOC.jcl</span></div>
+  <pre data-source="C02L03_ALLOC.jcl">//C02L03   JOB (ACCT),&#x27;CICS DEV LIBS&#x27;,CLASS=A,MSGCLASS=X
+//* USE FRESH PRIVATE SMS-MANAGED NAMES FOR ALL FOUR LIBRARIES.
+//ALLOCLIB EXEC PGM=IEFBR14
+//SRC      DD DSN=ZUSER.CICS.TRN.SOURCE,
+//            DISP=(NEW,CATLG,DELETE),DSNTYPE=LIBRARY,
+//            SPACE=(TRK,(2,1)),
+//            DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=0)
+//CPY      DD DSN=ZUSER.CICS.TRN.COPYLIB,
+//            DISP=(NEW,CATLG,DELETE),DSNTYPE=LIBRARY,
+//            SPACE=(TRK,(2,1)),
+//            DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=0)
+//CNTL     DD DSN=ZUSER.CICS.TRN.JCL,
+//            DISP=(NEW,CATLG,DELETE),DSNTYPE=LIBRARY,
+//            SPACE=(TRK,(2,1)),
+//            DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=0)
+//OBJ      DD DSN=ZUSER.CICS.TRN.LOAD,
+//            DISP=(NEW,CATLG,DELETE),DSNTYPE=LIBRARY,
+//            SPACE=(TRK,(5,2)),
+//            DCB=(DSORG=PO,RECFM=U,LRECL=0,BLKSIZE=32760)
+//ALLCOK   IF (ALLOCLIB.RC = 0) THEN
+//CATCHECK EXEC PGM=IDCAMS
+//SYSPRINT DD SYSOUT=*
+//SYSIN    DD *
+  LISTCAT ENTRIES(ZUSER.CICS.TRN.SOURCE -
+                  ZUSER.CICS.TRN.COPYLIB -
+                  ZUSER.CICS.TRN.JCL -
+                  ZUSER.CICS.TRN.LOAD) ALL
+/*
+//         ENDIF
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C02L03_ALLOC.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C02L03   JOB (ACCT),&#x27;CICS DEV LIBS&#x27;,CLASS=A,MSGCLASS=X</td><td>Name the private library allocation job and apply the site accounting and spool conventions.</td></tr><tr><td>2</td><td class="source-line">//* USE FRESH PRIVATE SMS-MANAGED NAMES FOR ALL FOUR LIBRARIES.</td><td>Document that all requested names must be unused in the approved SMS-managed namespace.</td></tr><tr><td>3</td><td class="source-line">//ALLOCLIB EXEC PGM=IEFBR14</td><td>Run IEFBR14. z/OS performs the requested allocation and disposition around the utility.</td></tr><tr><td>4</td><td class="source-line">//SRC      DD DSN=ZUSER.CICS.TRN.SOURCE,</td><td>Name the partitioned COBOL source library.</td></tr><tr><td>5</td><td class="source-line">//            DISP=(NEW,CATLG,DELETE),DSNTYPE=LIBRARY,</td><td>Request a fresh allocation with normal catalog and abnormal delete disposition. DSNTYPE LIBRARY requests PDSE.</td></tr><tr><td>6</td><td class="source-line">//            SPACE=(TRK,(2,1)),</td><td>Give the source library small primary and secondary track allocations.</td></tr><tr><td>7</td><td class="source-line">//            DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=0)</td><td>Declare a partitioned fixed-blocked library with 80-byte source records.</td></tr><tr><td>8</td><td class="source-line">//CPY      DD DSN=ZUSER.CICS.TRN.COPYLIB,</td><td>Name the separate copybook library for COBOL COPY inputs.</td></tr><tr><td>9</td><td class="source-line">//            DISP=(NEW,CATLG,DELETE),DSNTYPE=LIBRARY,</td><td>Apply fresh allocation and PDSE attributes to the copybook library.</td></tr><tr><td>10</td><td class="source-line">//            SPACE=(TRK,(2,1)),</td><td>Allocate a small amount of private storage for shared source fragments.</td></tr><tr><td>11</td><td class="source-line">//            DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=0)</td><td>Use the same FB80 text layout for copybooks.</td></tr><tr><td>12</td><td class="source-line">//CNTL     DD DSN=ZUSER.CICS.TRN.JCL,</td><td>Name the text library for job decks.</td></tr><tr><td>13</td><td class="source-line">//            DISP=(NEW,CATLG,DELETE),DSNTYPE=LIBRARY,</td><td>Allocate and catalog the new PDSE on normal termination.</td></tr><tr><td>14</td><td class="source-line">//            SPACE=(TRK,(2,1)),</td><td>Reserve private space for JCL members.</td></tr><tr><td>15</td><td class="source-line">//            DCB=(DSORG=PO,RECFM=FB,LRECL=80,BLKSIZE=0)</td><td>Use fixed 80-byte records for the JCL source and in-stream cards stored in its members.</td></tr><tr><td>16</td><td class="source-line">//OBJ      DD DSN=ZUSER.CICS.TRN.LOAD,</td><td>Name the private binder target for program objects.</td></tr><tr><td>17</td><td class="source-line">//            DISP=(NEW,CATLG,DELETE),DSNTYPE=LIBRARY,</td><td>Request a separate fresh PDSE for the executable build artifact.</td></tr><tr><td>18</td><td class="source-line">//            SPACE=(TRK,(5,2)),</td><td>Reserve a small program staging allocation. Adjust to the storage team&#x27;s defaults if required.</td></tr><tr><td>19</td><td class="source-line">//            DCB=(DSORG=PO,RECFM=U,LRECL=0,BLKSIZE=32760)</td><td>Use a partitioned program-library DCB with undefined record format and zero logical record length. This library receives binder output.</td></tr><tr><td>20</td><td class="source-line">//ALLCOK   IF (ALLOCLIB.RC = 0) THEN</td><td>Gate the independent catalog check on a successful allocation step.</td></tr><tr><td>21</td><td class="source-line">//CATCHECK EXEC PGM=IDCAMS</td><td>Invoke the access method services utility for a catalog inquiry.</td></tr><tr><td>22</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Write the catalog entries and diagnostics to SYSPRINT.</td></tr><tr><td>23</td><td class="source-line">//SYSIN    DD *</td><td>Begin the control cards passed to IDCAMS.</td></tr><tr><td>24</td><td class="source-line">  LISTCAT ENTRIES(ZUSER.CICS.TRN.SOURCE -</td><td>Start the exact entry list with the COBOL source name and continue the command.</td></tr><tr><td>25</td><td class="source-line">                  ZUSER.CICS.TRN.COPYLIB -</td><td>Include the copybook name in the same catalog query.</td></tr><tr><td>26</td><td class="source-line">                  ZUSER.CICS.TRN.JCL -</td><td>Include the JCL library name.</td></tr><tr><td>27</td><td class="source-line">                  ZUSER.CICS.TRN.LOAD) ALL</td><td>Add the binder target and request full catalog information.</td></tr><tr><td>28</td><td class="source-line">/*</td><td>End the in-stream IDCAMS command cards.</td></tr><tr><td>29</td><td class="source-line">//         ENDIF</td><td>Close the successful-allocation branch.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>ALLOCLIB and CATCHECK each complete at CC 0000. The catalog contains the four requested PDSEs. ISPF data set information shows FB80 for SOURCE, COPYLIB and JCL, and RECFM U for LOAD.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-alloc.txt</span></div>
+  <pre data-expected="expected-alloc.txt">C02L03 | EXPECTED EVIDENCE
+ALLOCLIB | CC 0000
+CATCHECK | CC 0000
+ZUSER.CICS.TRN.SOURCE  | PDSE | FB | LRECL 80 | COBOL text
+ZUSER.CICS.TRN.COPYLIB | PDSE | FB | LRECL 80 | Copybooks
+ZUSER.CICS.TRN.JCL     | PDSE | FB | LRECL 80 | Job decks
+ZUSER.CICS.TRN.LOAD    | PDSE | U  | LRECL 0  | Binder target
+CATCHECK SYSPRINT | All four catalog entries present
+ISPF information | Confirm each data set&#x27;s type and DCB attributes
+Initial libraries | Empty before adding source or binding a program
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module02/expected-alloc.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Use the CATCHECK SYSPRINT to find four exact catalog entries. Use ISPF data set information to check the data set name type and DCB characteristics. This is stronger evidence than the IEFBR14 step RC alone.</li><li>Keep the three FB80 text libraries distinct from the RECFM U program library. For the next lab record the source as SOURCE(BNKQ03) and the binder destination as LOAD(BNKQ03) using your actual names.</li><li>Do not rerun unchanged against any names created by a partly completed job. Record the first diagnostic, inventory the entries and use fresh names or the preauthorized per-library correction.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Predict the evidence you will see, then check your reasoning against the worked self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Choose the right host session</h3>
+  <p>Your task has two actions. Open the COBOL source to inspect a change and then run BQ03. Decide which environment you need for each and what identity you will record before acting.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Use the approved TSO/ISPF session and authorized source library for the first action. Use the assigned CICS training region and 3270 session for BQ03. Record the library and member for the edit, and the actual region and transaction for the run.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Navigate to the verified fixture</h3>
+  <p>Use the Lab 1 instructions or its walkthrough. Explain why you put B next to the sequential .CHECK catalog entry, then locate account 20002 and record the full DSN used.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Option 3.4 lists data sets by a name filter. B opens Browse. The exercise reads the original opening records from the verified sequential read-back or its approved equivalent. Explicitly record the selected DSN and the match for 20002.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Read a complete fixed record</h3>
+  <p>Name the key, name, amount offsets and logical record length for Alan Turing&#x27;s opening row. Calculate the amount displayed as normal currency.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Positions 1 through 5 hold 20002. Positions 6 through 25 hold Alan Turing and nine blanks. Positions 26 through 34 hold 000050000. All three fields form one 34-byte record, and 50,000 cents display as 500.00.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Identify the assets in the first change ticket</h3>
+  <p>List the COBOL member, binder target, transaction and entry program in the training example. Include the environment owner you would consult for the actual runtime load library.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The example source is ZUSER.CICS.TRN.SOURCE(BNKQ03), and the binder target is ZUSER.CICS.TRN.LOAD(BNKQ03). The installed TRANSACTION BQ03 names PROGRAM BNKQ03. Ask the training region owner or the release team which library and installation path the assigned region uses.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Preserve the dataset and member identities</h3>
+  <p>Parse ZUSER.CICS.TRN.JCL(C02L02) into the data set and the member. Explain what you would check before submitting a version of that member from a different personal library.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The library is ZUSER.CICS.TRN.JCL. Its member is C02L02. Confirm the fully qualified name and revision, review site JOB values, and check that all resolved output names stay inside your private training namespace.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Predict the three staged payloads</h3>
+  <p>Trace the Stage deck from SORTIN through SYSUT2. Work out the number, lengths, order and amounts of the logical records and explain why the output uses OUTREC BUILD=(1,34).</p>
+  <details><summary>Check your work</summary><div class="solution"><p>SORTIN holds three opening rows. Copy keeps the order 10001, 20002, 30003. OUTREC takes the first 34 bytes and discards the trailing card padding. BANKIN and SYSUT2 carry the same amounts 000100000, 000050000 and 000000000, with the original padded names.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Follow one batch job from submit to content</h3>
+  <p>Write the SDSF checks that connect a submitted C02L02 to its real output. Include job identity, both step results, and the output DD that holds the expected rows.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Record the JES job ID from submission and select that exact job in SDSF. Use the job log and step messages to check STAGE and VIEWACCT each at CC 0000. Open VIEWACCT SYSUT2 and compare the three payloads and their order. Confirm the stored BANKIN attributes separately.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Find the cause of a skipped read-back</h3>
+  <p>The data set list shows an existing .BANKIN and VIEWACCT never appears. List the evidence you would consult and explain how you would make a clean rerun.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Find the correct JES job, inspect JESJCL and the allocation messages for the resolved SORTOUT name and the cause of the failed or unexecuted STAGE. The RC gate prevents the read-back step after a failed stage. Use a fresh private name in SORTOUT and SYSUT1 and submit after checking the correction.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Separate four completion signals</h3>
+  <p>Describe what each item proves by itself. A JES job ID, a successful compiler step, a bound program object in the private load library, and a matching live 3270 response.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>A JES ID identifies an accepted submission to trace. A successful compiler step supports source translation and compilation. A bound object supports executable creation in its named destination. A matching live response in the assigned region supports runtime execution. Track each transition and its own evidence.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Choose storage for build inputs and outputs</h3>
+  <p>For SOURCE, COPYLIB, JCL and LOAD, select FB80 or U and name the expected artifact. Explain why the 34-byte BANKIN fixture has a separate data set type and purpose.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>SOURCE contains editable COBOL members, COPYLIB contains copybooks and JCL contains job decks, all in FB80 text PDSEs. LOAD is the separate RECFM U binder target. BANKIN is sequential FB34 business data for preparation and evidence, rather than member-based source or binder storage.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Check a partly completed allocation</h3>
+  <p>After an allocation error, ISPF shows SOURCE and COPYLIB, while JCL and LOAD are missing. Describe the evidence first and choose how to finish preparing the workspace.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Capture the exact failing allocation and inventory the four names and actual attributes. If any exist, a full rerun of the same DISP=NEW deck is unsuitable. Use the approved procedure to allocate the missing libraries or use a fresh four-library namespace. Verify the resulting catalog and DCBs.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Translate the workflow to a graphical host client</h3>
+  <p>Map ISPF data set/member browse, JCL submission and SDSF output review onto your approved IDz or IBM Z Open Editor/Zowe workflow. Say which evidence stays required.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Find the data set and member in your approved remote project or Data Sets view. Submit the same site JCL to the remote host and find the resulting job in its Jobs or JES view. Collect the host job ID, step outcomes, effective program and library destinations, and a separate CICS invocation result.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Explain one line of a deployment handoff</h3>
+  <p>Complete this evidence note after a successful private bind but before deployment. Give the source revision, actual binder output, target region and what remains to be demonstrated in the live environment.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Identify the precise source and JCL revision and job ID, plus actual LOAD(BNKQ03) destination. Record the authorized region and controlled promotion or install route. Ask for installed resource and runtime version evidence, and capture the matching BQ03 response only after it is exercised there.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Separate a reference output from an observation</h3>
+  <p>You have the three local expected files and no host login. Write two lines for a learning note that accurately state what you can verify now and what work you still need to do.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>You can verify the static JCL flow, three original rows, record width and reference artifacts. Live verification requires authorized TSO/JES/CICS access and actual SDSF messages, inspected data set attributes, installed resource state and terminal output.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module02/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module02/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>The Lab 2 account images are the same original opening records that the COBOL and VSAM lessons use. Their five-byte IDs, padded 20-byte names and nine-byte cents values are kept byte for byte. The batch staging and recovery tracks have later account proposals. Module 03 uses the opening fixture for a small terminal build demonstration, and future CICS file-control work will use an authorized training copy of the banking master.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a> ·
+    <a href="../../VSAM/Practice/banking/README.md">Banking KSDS fixture</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Distinguish the ISPF edit session, a JES batch job and a CICS terminal transaction.</li><li>Trace the three FB34 opening rows from in-stream input through the private sequential data set and spool output.</li><li>Recognize which host libraries hold COBOL, copybooks, JCL and bound executables.</li><li>Gather the build and region evidence needed for the first Module 03 compile and deployment.</li></ul><ul><li>The work files and expected outputs document the reference outcomes. Actual catalog allocation, spool formatting, JES codes and access permissions depend on the authorized host. Live verification uses the trainee&#x27;s own host evidence.</li><li>The .BANKIN staging job prepares only a private sequential training copy. The Module 03 program display demonstration can build and run independently of that data set.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Connects source, dependencies, builds, resource definition, debugging and deployment. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=development-cics-application-workflow">IBM CICS application development workflow</a></li><li>Explains the data set list filter and actions including Browse and Edit. <a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=ispf-data-set-list-utility">IBM z/OS ISPF Data Set List utility</a></li><li>Explains PDSE allocation and the separate use of a PDSE as a program library. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=jcl-allocating-system-managed-data-sets">IBM z/OS allocating system-managed data sets</a></li><li>Demonstrates IEFBR14 and cataloging via JCL dispositions. <a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=sample-reusable-jcl-creating-data-set">IBM z/OS reusable JCL for data set creation</a></li><li>Shows COBOL build JCL for integrated and separate CICS translator paths. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application">IBM CICS sample JCL to install COBOL application programs</a></li><li>Explains how bound executables and program resources reach a CICS region. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-installing-application-programs">IBM CICS installing application programs</a></li><li>Compares online definitions, Explorer, deployment bundles and batch CSD updates. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=resources-how-you-can-define-cics">IBM CICS resource definition options</a></li><li>Explains copying and reformatting logical records with the OUTREC control statement. <a href="https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/iceg200_v3r1.pdf#page=57">IBM z/OS DFSORT Getting Started · reformatting fixed fields</a></li><li>Explains simple sequential copy with SYSUT1, SYSUT2 and SYSIN DD DUMMY. <a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set">IBM z/OS IEBGENER sequential copy utility</a></li><li>Introduces the job and output data set views used to check job results. <a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=sdsf-what-is-system-display-search-facility">IBM z/OS SDSF overview</a></li><li>Documents the ST panel, filters, job identifiers and return-code fields. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sp-status-panel-st">IBM z/OS SDSF Status panel</a></li><li>Describes the types of job output files and their information sources. <a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=punches-jes2-system-data-sets">IBM z/OS JES2 system data sets</a></li><li>Shows job generation, submission and output access in IBM Developer for z/OS. <a href="https://www.ibm.com/docs/en/developer-for-zos/17.0.x?topic=jcl-generating-submitting-tracking-viewing-output">IBM Developer for z/OS track a submitted JCL job</a></li><li>Shows VS Code-based job submission and retrieving z/OS job output. <a href="https://ibm.github.io/zopeneditor-about/Docs/zowe_submitjcl.html">IBM Z Open Editor and Zowe submit JCL</a></li><li>Describes a build tool that integrates host application builds into Git-based workflows. <a href="https://www.ibm.com/products/dependency-based-build">IBM Dependency Based Build</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-01-introduction.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 01 · CICS from Zero</span></a><a class="next" href="module-03-first-build.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 03 · First COBOL CICS Build</span></a></nav>
+<footer><p>Mainframe Mastery · CICS Module 02 · Host Tools and Project Setup</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

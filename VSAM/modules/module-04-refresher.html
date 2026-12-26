@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VSAM Module 04 · VSAM Refresher · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · VSAM</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All VSAM Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">VSAM Module 04</div>
+  <h1 class="main-title">VSAM<br>Refresher</h1>
+  <p class="subtitle">Recognize the other VSAM organizations, add a second lookup to the same banking records, and read the results of a basic structural check.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#organizations-at-a-glance">Recognize each VSAM organization</a><a href="#linear-data">LDS is byte-oriented storage</a><a href="#space-and-splits">Read freespace and split counts together</a><a href="#sharing-rules">Keep allocation and sharing distinct</a><a href="#tools-and-evidence">Read catalog, content and structure separately</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Banking fixture and host setup</strong>
+    <p>Use a fresh private qualifier for the three short jobs. Complete Module 01 first and retain its verified FB 34 account copy for the alternate index lab.</p>
+    <a href="../Practice/banking/README.md">Banking data and run guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Recognize ESDS, fixed and variable RRDS, and LDS by the identifiers and access patterns they support.</li><li>Trace a name lookup through an alternate index and its path while keeping the original account ID key.</li><li>Relate control intervals, control areas, freespace, splits, buffering and sharing to the evidence you can observe.</li><li>Choose an appropriate catalog, content, structural or recovery check for a private cluster.</li></ul></section>
+<section id="organizations-at-a-glance"><h2>Recognize each VSAM organization</h2><p>The banking master remains a KSDS because its stable five-byte account ID is the lookup key. When reviewing an unfamiliar file, first identify what the caller supplies to locate a record. That usually tells you more about the organization than the business name of the data set.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Organization</th><th>Identifier or order</th><th>Example use</th></tr></thead><tbody><tr><td>KSDS</td><td>Unique embedded primary key</td><td>Find account <code class="inline">20002</code> by its full ID.</td></tr><tr><td>ESDS</td><td>Entry order or relative byte address (RBA)</td><td>Append events and replay them in arrival order.</td></tr><tr><td>Fixed RRDS</td><td>Relative record number (RRN)</td><td>Put fixed-length records into explicitly numbered slots.</td></tr><tr><td>Variable RRDS</td><td>RRN for a variable-length record</td><td>Keep ordinal access with records of different lengths.</td></tr><tr><td>LDS</td><td>Byte-oriented access with system interfaces</td><td>Store pages managed by a subsystem.</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=types-summary-vsam-data-set">IBM z/OS DFSMS · VSAM data set types</a></p></section>
+<section id="entry-sequenced"><h2>ESDS follows entry order</h2><p>An entry-sequenced data set appends new records at the end. A sequential read follows that order. VSAM callers with an address-based interface can identify an existing record by its relative byte address. An RBA is an offset within the data set. The account number in the first five columns stays ordinary record data when there is no alternate index.</p><p>An existing ESDS record can be rewritten at the same length. Ordinary record-level deletion is unavailable. Enterprise COBOL treats ESDS as sequential organization. Lab 1 defines an empty 34-byte <code class="inline">.EVENTS</code> cluster to identify its catalog attributes. It leaves the course account records in the KSDS workflow.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=types-summary-vsam-data-set">IBM z/OS DFSMS · VSAM data set types</a> · <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-vsam">IBM Enterprise COBOL · VSAM files</a></p></section>
+<section id="relative-records"><h2>RRDS uses one-based record numbers</h2><p>A fixed-length relative record data set has numbered slots, starting at 1. A slot can be occupied or empty. If a program stores account <code class="inline">20002</code> at RRN 2, the program or upstream convention owns that mapping. VSAM uses the number 2 to locate the record even though its first five bytes contain <code class="inline">20002</code>.</p><p>A variable-length RRDS, often abbreviated VRRDS, still exposes the RRN and uses an internal index to locate variable-size records. Lab 1 defines the fixed-length <code class="inline">.SLOTS</code> example. In Enterprise COBOL, look for <code class="inline">ORGANIZATION IS RELATIVE</code> and the <code class="inline">RELATIVE KEY</code> that supplies the record number.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=types-summary-vsam-data-set">IBM z/OS DFSMS · VSAM data set types</a> · <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-vsam">IBM Enterprise COBOL · VSAM files</a></p></section>
+<section id="linear-data"><h2>LDS is byte-oriented storage</h2><p>A linear data set exposes bytes without ordinary VSAM logical record boundaries. A subsystem can manage its own pages within the data set. This is why a linear data set can underlie Db2 storage while the caller reads accounts with SQL at a different layer.</p><p>Lab 1 lets you recognize <code class="inline">LINEAR</code> on the catalog entry for <code class="inline">.PAGES</code>. It creates an empty training object and stops at catalog inspection. The account master still has application-defined 34-byte records and a primary key.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=types-summary-vsam-data-set">IBM z/OS DFSMS · VSAM data set types</a></p></section>
+<section id="exact-and-generic"><h2>Use the right key and access mode</h2><p>A random read with the complete primary key <code class="inline">20002</code> targets one account. Sequential processing returns the next record in the current key order. Dynamic access supports both patterns in the same COBOL program. Module 02 puts this together by using <code class="inline">START</code> to position and <code class="inline">READ NEXT</code> to retrieve.</p><p>A generic key is a leftmost prefix. With an interface that supports generic browsing, prefix <code class="inline">20</code> matches <code class="inline">20002</code> in the fixture. Stop the browse when the returned full keys leave the prefix range. In a full-key lookup, the caller must still supply all five bytes. The catalog key definition stays <code class="inline">KEYS(5 0)</code> either way.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-vsam">IBM Enterprise COBOL · VSAM files</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=rrds-identifying-vsam-records">IBM CICS · Identifying VSAM records</a></p></section>
+<section id="control-intervals-and-areas"><h2>Place CI and CA on the storage map</h2><p>A control interval (CI) is a unit VSAM moves between storage and memory. For this KSDS, a data CI contains one or more logical records, free space and control information. Control areas (CAs) group CIs for space management. The index component guides a key lookup to the relevant data CI.</p><p>Start with the 34-byte account layout, then inspect the control interval size and allocation reported by <code class="inline">LISTCAT ALL</code>. The record width describes one application record. The CI size describes a unit of I/O. Logical primary-key order can persist as records move physically.</p><p>For an eligible ESDS or KSDS with much longer variable records, the <code class="inline">SPANNED</code> attribute can allow one record to cross CI boundaries. The account fixture fits within a single CI. Keep that distinction in mind when comparing I/O across files with different record layouts.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=set-what-is-vsam">IBM z/OS Basic Skills · What is VSAM?</a> · <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=files-improving-vsam-performance">IBM Enterprise COBOL · Improving VSAM performance</a></p></section>
+<section id="space-and-splits"><h2>Read freespace and split counts together</h2><p><code class="inline">FREESPACE(10 5)</code> requests space within data CIs and a percentage of CIs to leave empty within each CA. It trades space density for room to accommodate later inserts. If an insertion will not fit, a CI split can move records into another CI. If the CA cannot supply a free CI, a CA split can redistribute data across control areas.</p><p>A split is normal VSAM activity. If elapsed time rises, compare changes in CI and CA split counts over comparable runs and look at insertion patterns, I/O and extent growth. The three-row training copy is suitable for finding the fields in <code class="inline">LISTCAT</code>. A tuning decision needs a representative workload.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=files-improving-vsam-performance">IBM Enterprise COBOL · Improving VSAM performance</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=dcp-optional-parameters">IBM z/OS DFSMS · DEFINE CLUSTER optional parameters</a></p></section>
+<section id="alternate-index-layout"><h2>Find the same accounts by name</h2><p>The alternate index (AIX) adds an access key over the private KSDS. Account name occupies positions 6–25, so <code class="inline">KEYS(20 5)</code> uses twenty bytes at zero-based offset five. The base cluster still uses <code class="inline">KEYS(5 0)</code>. A name entry points to the corresponding primary key or keys in the base, while the balances and full names stay in the base records.</p><p>The three fixture names happen to differ. The lab defines <code class="inline">NONUNIQUEKEY</code> because different account IDs can share a customer name. In that case a single alternate key can lead to several distinct base records. Size the AIX for the number of references per value. The small lab allocation only demonstrates the layout.</p><p>At the access-method level an alternate index can also relate to an ESDS. Its pointers are then RBAs. Enterprise COBOL&#x27;s alternate-record-key support applies to indexed files, so keep the language interface and the catalog capabilities distinct.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=sets-access-records-through-alternate-indexes">IBM z/OS DFSMS · Access to records through alternate indexes</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=dap-optional-parameters-1">IBM z/OS DFSMS · DEFINE ALTERNATEINDEX optional parameters</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=dai-building-alternate-index">IBM z/OS DFSMS · Building an alternate index</a></p></section>
+<section id="path-and-upgrade"><h2>Follow the path to the base cluster</h2><p>Lab 2 loads the private <code class="inline">.ACCTS</code> base from the verified Module 01 export. It defines <code class="inline">.NAMEX</code> over that base, builds the alternate entries with <code class="inline">BLDINDEX</code>, and uses the cataloged <code class="inline">.NAMEPATH</code> to reach base records in name order. Compare the path output with the original byte values and check the order Ada Lovelace, Alan Turing, Grace Hopper.</p><p><code class="inline">UPGRADE</code> puts an alternate index in the set eligible for automatic maintenance during base updates under the applicable open and path rules. <code class="inline">NOUPGRADE</code> excludes it from that automatic upgrade set. Path <code class="inline">UPDATE</code> and <code class="inline">NOUPDATE</code> govern whether the base cluster&#x27;s upgrade set is opened through that path. Those settings leave the initial <code class="inline">BLDINDEX</code> step necessary for an index defined over existing records.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=sets-access-records-through-alternate-indexes">IBM z/OS DFSMS · Access to records through alternate indexes</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=dai-building-alternate-index">IBM z/OS DFSMS · Building an alternate index</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=dap-optional-parameters-1">IBM z/OS DFSMS · DEFINE ALTERNATEINDEX optional parameters</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-printing-contents-data">IBM z/OS DFSMS · Printing the contents of a data set</a></p></section>
+<section id="sharing-rules"><h2>Keep allocation and sharing distinct</h2><p>JCL <code class="inline">DISP</code> participates in data set allocation. It can request shared or exclusive allocation. The cluster&#x27;s <code class="inline">SHAREOPTIONS</code> describes VSAM sharing rules. The first number is the cross-region option and the second is the cross-system option. Also check the actual opens and the site&#x27;s global resource serialization arrangement.</p><p>A <code class="inline">DISP=SHR</code> on two DDs establishes that both ask for shared allocation. Concurrency safety depends on how each job opens the file, the sharing mode and the serialization agreed for that workload. Retain the allocation and VSAM open messages when distinguishing a contention problem from a missing data set.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sharing-cross-region-share-options">IBM z/OS DFSMS · Cross-region share options</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=dcp-optional-parameters">IBM z/OS DFSMS · DEFINE CLUSTER optional parameters</a></p></section>
+<section id="rls-and-non-rls"><h2>Recognize record-level sharing</h2><p>In a configured Parallel Sysplex, VSAM record-level sharing (RLS) uses the coupling facility for record-level serialization and shared caching. Non-RLS access modes retain their own serialization and buffering rules. Mixed access depends on the catalog options and supported open modes. Read integrity, logging and transaction recovery depend on the actual application and subsystem settings.</p><p>To review a shared file, identify which clients opened it, which are using RLS and which issue updates. The private refresher jobs are normal utility runs, so their return codes and listings only describe their isolated training objects.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sharing-vsam-record-level">IBM z/OS DFSMS · VSAM record-level sharing</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sharing-cross-region-share-options">IBM z/OS DFSMS · Cross-region share options</a></p></section>
+<section id="buffers-and-io"><h2>Connect buffers to the access pattern</h2><p>VSAM can use buffers for data CIs and index CIs. Where explicit buffer counts apply, <code class="inline">BUFND</code> refers to data buffers and <code class="inline">BUFNI</code> refers to index buffers. A sequential pass and repeated random lookups have different I/O patterns, so the same change can affect them differently.</p><p>Nonshared resources (NSR) use dedicated resources for the file opening. Local shared resources (LSR) can share a buffer pool within an address space. System-managed buffering can choose buffer behavior for eligible NSR use. Record elapsed time, I/O and whether the operation is a scan or point lookup before comparing a tuning change.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=files-improving-vsam-performance">IBM Enterprise COBOL · Improving VSAM performance</a> · <a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=attributes-defining-volume-data-set-data-class">IBM z/OS DFSMS · Defining volume and data set attributes for data class</a></p></section>
+<section id="tools-and-evidence"><h2>Read catalog, content and structure separately</h2><div class="table-wrap"><table class="tbl"><thead><tr><th>Utility</th><th>Evidence or action</th></tr></thead><tbody><tr><td><code class="inline">LISTCAT ALL</code></td><td>Cataloged organization, components, key layout, relationships and available statistics.</td></tr><tr><td><code class="inline">PRINT</code> or <code class="inline">REPRO</code> to a readback file</td><td>Logical records for inspection or comparison.</td></tr><tr><td><code class="inline">EXAMINE</code></td><td>Structural tests of supported VSAM index and data components.</td></tr><tr><td><code class="inline">VERIFY</code></td><td>End-of-data and close-related housekeeping for certain improperly closed data sets. <code class="inline">VERIFY RECOVER</code> can also address certain interrupted VSAM or RLS internal operations.</td></tr></tbody></table></div><p>Lab 3 checks the same private KSDS that Lab 2 loaded. Read the catalog output, then inspect the index and data results from <code class="inline">EXAMINE</code>. Independently compare the account values when judging correctness. The one-row partial cluster from Module 03 shows why structural health and a complete banking snapshot require separate evidence.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-checking-problems-in-catalogs-data">IBM z/OS DFSMS · Checking for problems in catalogs and data sets</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=recovery-using-verify-process-improperly-closed-data-sets">IBM z/OS DFSMS · Using VERIFY for improperly closed data sets</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=commands-repro">IBM z/OS DFSMS · REPRO</a></p></section>
+<section id="allocation-and-restoration"><h2>Connect SMS and backups to recovery</h2><p>SMS data classes can supply allocation attributes. Storage classes guide placement and service characteristics, and management classes govern retention, migration and backup policy. Check the actual catalog attributes after creation because approved automatic class selection rules can vary by installation.</p><p>A logical <code class="inline">REPRO</code> copy can support the kind of fresh-cluster rebuild used in Module 03. Installation-managed backup tools such as DFSMShsm or DFSMSdss use their own recovery procedures. Record the input version, target attributes and how the AIX and paths will be restored or rebuilt. Confirm the recovered rows, key order and balances before accepting the result.</p><p>Recognize <code class="inline">REUSE</code> as an attribute of an eligible data set that can be reset and reloaded. For an initial load, <code class="inline">RECOVERY</code> and <code class="inline">SPEED</code> control the frequency of provisional close processing. These options concern the state of the data set during load. Use the copy and reconciliation procedure to recover the intended account values.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-using-storage-management-subsystem">IBM z/OS DFSMS · Using the Storage Management Subsystem</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-backing-up-recovering-data">IBM z/OS DFSMS · Backing up and recovering data sets</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=commands-repro">IBM z/OS DFSMS · REPRO</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=dcp-optional-parameters">IBM z/OS DFSMS · DEFINE CLUSTER optional parameters</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <div class="download-row"><a href="../Practice/module04/README.md">Module practice guide</a></div>
+  <article class="job-section" id="V04R01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Recognize ESDS, fixed RRDS and LDS in the catalog</h3>
+  <p class="job-goal">Define three empty training objects and compare the catalog evidence for entry sequence, numbered slots and linear storage.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use an authorized test catalog prefix and a fresh version qualifier. Adapt the JOB accounting, spool classes and storage operands to the host policy. The deck assumes locally assigned storage for this training prefix.</li><li>Run this catalog exercise against the three new names. Treat 34 bytes as a familiar size from the banking file. Leave all three clusters empty.</li></ul>
+  <div class="download-row"><a download href="../labs/module04/V04R01_ORGS.jcl">Download V04R01_ORGS.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">V04R01_ORGS.jcl</span></div>
+  <pre data-source="V04R01_ORGS.jcl">//V04R01   JOB (ACCT),&#x27;VSAM ORGS&#x27;,CLASS=A,MSGCLASS=X
+//* USE NEW PRIVATE NAMES AND YOUR SITE&#x27;S SMS ALLOCATION POLICY.
+//DEFORGS  EXEC PGM=IDCAMS
+//SYSPRINT DD SYSOUT=*
+//SYSIN    DD *
+  DEFINE CLUSTER (NAME(ZUSER.VS04.R001.EVENTS) -
+    NONINDEXED RECORDSIZE(34 34) TRACKS(1 1))
+  DEFINE CLUSTER (NAME(ZUSER.VS04.R001.SLOTS) -
+    NUMBERED RECORDSIZE(34 34) TRACKS(1 1))
+  DEFINE CLUSTER (NAME(ZUSER.VS04.R001.PAGES) -
+    LINEAR CYLINDERS(1 1))
+/*
+//ORGOK    IF (DEFORGS.RC = 0) THEN
+//CATORGS  EXEC PGM=IDCAMS
+//SYSPRINT DD SYSOUT=*
+//SYSIN    DD *
+  LISTCAT ENTRIES(ZUSER.VS04.R001.EVENTS -
+    ZUSER.VS04.R001.SLOTS ZUSER.VS04.R001.PAGES) ALL
+/*
+//         ENDIF
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="V04R01_ORGS.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//V04R01   JOB (ACCT),&#x27;VSAM ORGS&#x27;,CLASS=A,MSGCLASS=X</td><td>Name the organization comparison job and use the site&#x27;s training accounting and classes.</td></tr><tr><td>2</td><td class="source-line">//* USE NEW PRIVATE NAMES AND YOUR SITE&#x27;S SMS ALLOCATION POLICY.</td><td>Identify the allocation and naming prerequisites.</td></tr><tr><td>3</td><td class="source-line">//DEFORGS  EXEC PGM=IDCAMS</td><td>Invoke Access Method Services to create the three objects.</td></tr><tr><td>4</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Send allocation and command messages to the spool.</td></tr><tr><td>5</td><td class="source-line">//SYSIN    DD *</td><td>Begin the in-stream IDCAMS control input.</td></tr><tr><td>6</td><td class="source-line">  DEFINE CLUSTER (NAME(ZUSER.VS04.R001.EVENTS) -</td><td>Start the definition for the empty events example.</td></tr><tr><td>7</td><td class="source-line">    NONINDEXED RECORDSIZE(34 34) TRACKS(1 1))</td><td>Specify ESDS organization, the 34-byte event length, and a small primary and secondary track allocation.</td></tr><tr><td>8</td><td class="source-line">  DEFINE CLUSTER (NAME(ZUSER.VS04.R001.SLOTS) -</td><td>Start a separate definition for the empty slots example.</td></tr><tr><td>9</td><td class="source-line">    NUMBERED RECORDSIZE(34 34) TRACKS(1 1))</td><td>Choose RRDS organization. Equal average and maximum lengths make its slots fixed at 34 bytes.</td></tr><tr><td>10</td><td class="source-line">  DEFINE CLUSTER (NAME(ZUSER.VS04.R001.PAGES) -</td><td>Start a separate definition for the empty linear storage example.</td></tr><tr><td>11</td><td class="source-line">    LINEAR CYLINDERS(1 1))</td><td>Allocate one primary and one secondary cylinder for the LDS. Use the host&#x27;s control-interval defaults without defining a COBOL record layout.</td></tr><tr><td>12</td><td class="source-line">/*</td><td>Close the definition command input.</td></tr><tr><td>13</td><td class="source-line">//ORGOK    IF (DEFORGS.RC = 0) THEN</td><td>Enable the catalog check after the complete definition step returns zero.</td></tr><tr><td>14</td><td class="source-line">//CATORGS  EXEC PGM=IDCAMS</td><td>Run a second IDCAMS step to inspect the catalog entries.</td></tr><tr><td>15</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Route the catalog listing to the spool.</td></tr><tr><td>16</td><td class="source-line">//SYSIN    DD *</td><td>Begin the catalog-step command input.</td></tr><tr><td>17</td><td class="source-line">  LISTCAT ENTRIES(ZUSER.VS04.R001.EVENTS -</td><td>Request the events entry and continue the list of exact catalog names.</td></tr><tr><td>18</td><td class="source-line">    ZUSER.VS04.R001.SLOTS ZUSER.VS04.R001.PAGES) ALL</td><td>Include the slots and linear entries. Request the full catalog information for the named objects.</td></tr><tr><td>19</td><td class="source-line">/*</td><td>Close the catalog-step command input.</td></tr><tr><td>20</td><td class="source-line">//         ENDIF</td><td>Close the successful-definition branch.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>DEFORGS and CATORGS finish at RC 0. The three definitions identify a NONINDEXED ESDS, a NUMBERED fixed RRDS and a LINEAR data set. Both record-oriented examples have a 34-byte layout. The expected file is a checklist of catalog properties.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-organizations.txt</span></div>
+  <pre data-expected="expected-organizations.txt">CHECK|OBJECT OR RESULT
+DEFORGS STEP RC|0
+CATORGS STEP RC|0
+ESDS|ZUSER.VS04.R001.EVENTS
+ESDS ORGANIZATION|NONINDEXED
+ESDS AVERAGE AND MAXIMUM RECORD LENGTH|34 34
+FIXED RRDS|ZUSER.VS04.R001.SLOTS
+FIXED RRDS ORGANIZATION|NUMBERED
+FIXED RRDS AVERAGE AND MAXIMUM RECORD LENGTH|34 34
+LDS|ZUSER.VS04.R001.PAGES
+LDS ORGANIZATION|LINEAR
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module04/expected-organizations.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Read all three DEFINE command messages and both step completion codes. Check each organization in the corresponding catalog entry. Generated component names, physical allocation and display labels can vary by host.</li><li>The equal average and maximum lengths make this NUMBERED example fixed-length. A variable-length RRDS uses different average and maximum lengths.</li><li>A failed definition can leave earlier definitions from the same step in the catalog. Retain the messages and choose a fresh version for a full rerun.</li></ul>
+</article>
+<article class="job-section" id="V04R02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Print the banking KSDS through an alternate-name path</h3>
+  <p class="job-goal">Load the three opening records into a new base cluster, build an alternate index on account name and display the original rows in alternate-key order.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use Module 01&#x27;s verified 34-byte FB .CHECK file as BANKIN. Substitute its actual qualified name there. Keep its three records in ascending prime-key order.</li><li>Use a fresh private Module 04 version for the base, alternate index and path. They must resolve to the same catalog. Check the host&#x27;s approved IDCAMS, storage allocation and sort-work policy for BLDINDEX. The three-row index build can fit in ordinary sort storage.</li><li>Lab 1 creates different objects. You can run this deck directly once the Module 01 input and private names are ready.</li></ul>
+  <div class="download-row"><a download href="../labs/module04/V04R02_PATH.jcl">Download V04R02_PATH.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">V04R02_PATH.jcl</span></div>
+  <pre data-source="V04R02_PATH.jcl">//V04R02   JOB (ACCT),&#x27;BANK PATH&#x27;,CLASS=A,MSGCLASS=X
+//* USE MODULE 01 CHECK AS INPUT. CREATE A FRESH PRIVATE BASE.
+//DEFBASE  EXEC PGM=IDCAMS
+//SYSPRINT DD SYSOUT=*
+//SYSIN    DD *
+  DEFINE CLUSTER (NAME(ZUSER.VS04.R001.ACCTS) -
+    INDEXED KEYS(5 0) RECORDSIZE(34 34) NOREUSE TRACKS(2 1))
+/*
+//BASEOK   IF (DEFBASE.RC = 0) THEN
+//LOADBASE EXEC PGM=IDCAMS
+//SYSPRINT DD SYSOUT=*
+//BANKIN   DD DSN=ZUSER.VS01.V001.CHECK,DISP=SHR
+//BANKOUT  DD DSN=ZUSER.VS04.R001.ACCTS,DISP=OLD
+//SYSIN    DD *
+  REPRO INFILE(BANKIN) OUTFILE(BANKOUT) NOREPLACE
+/*
+//LOADOK   IF (LOADBASE.RC = 0) THEN
+//DEFAIX   EXEC PGM=IDCAMS
+//SYSPRINT DD SYSOUT=*
+//SYSIN    DD *
+  DEFINE ALTERNATEINDEX (NAME(ZUSER.VS04.R001.NAMEX) -
+    RELATE(ZUSER.VS04.R001.ACCTS) KEYS(20 5) -
+    NONUNIQUEKEY UPGRADE NOREUSE RECORDSIZE(64 128) -
+    TRACKS(1 1))
+  IF LASTCC = 0 THEN -
+    DEFINE PATH (NAME(ZUSER.VS04.R001.NAMEPATH) -
+      PATHENTRY(ZUSER.VS04.R001.NAMEX))
+/*
+//AIXOK    IF (DEFAIX.RC = 0) THEN
+//BUILDIX  EXEC PGM=IDCAMS
+//SYSPRINT DD SYSOUT=*
+//SYSIN    DD *
+  BLDINDEX INDATASET(ZUSER.VS04.R001.ACCTS) -
+    OUTDATASET(ZUSER.VS04.R001.NAMEX)
+/*
+//BUILDOK  IF (BUILDIX.RC = 0) THEN
+//CATPATH  EXEC PGM=IDCAMS
+//SYSPRINT DD SYSOUT=*
+//SYSIN    DD *
+  LISTCAT ENTRIES(ZUSER.VS04.R001.NAMEX -
+    ZUSER.VS04.R001.NAMEPATH) ALL
+  PRINT INDATASET(ZUSER.VS04.R001.NAMEPATH) CHARACTER
+/*
+//         ENDIF
+//         ENDIF
+//         ENDIF
+//         ENDIF
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="V04R02_PATH.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//V04R02   JOB (ACCT),&#x27;BANK PATH&#x27;,CLASS=A,MSGCLASS=X</td><td>Name the alternate-path job and set site training accounting and spool classes.</td></tr><tr><td>2</td><td class="source-line">//* USE MODULE 01 CHECK AS INPUT. CREATE A FRESH PRIVATE BASE.</td><td>Identify the verified input and the requirement for a new private base cluster.</td></tr><tr><td>3</td><td class="source-line">//DEFBASE  EXEC PGM=IDCAMS</td><td>Start the base cluster definition step.</td></tr><tr><td>4</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Send its IDCAMS allocation messages to the spool.</td></tr><tr><td>5</td><td class="source-line">//SYSIN    DD *</td><td>Begin the base definition control input.</td></tr><tr><td>6</td><td class="source-line">  DEFINE CLUSTER (NAME(ZUSER.VS04.R001.ACCTS) -</td><td>Assign the fresh Module 04 account cluster name and continue the definition.</td></tr><tr><td>7</td><td class="source-line">    INDEXED KEYS(5 0) RECORDSIZE(34 34) NOREUSE TRACKS(2 1))</td><td>Keep the 34-byte format and five-byte prime key at offset zero. Specify NOREUSE for a base that will have an alternate index, and allocate primary and secondary tracks.</td></tr><tr><td>8</td><td class="source-line">/*</td><td>Close the base definition control input.</td></tr><tr><td>9</td><td class="source-line">//BASEOK   IF (DEFBASE.RC = 0) THEN</td><td>Allow LOADBASE only after the successful base definition.</td></tr><tr><td>10</td><td class="source-line">//LOADBASE EXEC PGM=IDCAMS</td><td>Start an independent IDCAMS copy step.</td></tr><tr><td>11</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Send the record count and copy diagnostics to the spool.</td></tr><tr><td>12</td><td class="source-line">//BANKIN   DD DSN=ZUSER.VS01.V001.CHECK,DISP=SHR</td><td>Allocate the previously checked sequential opening rows as shared input.</td></tr><tr><td>13</td><td class="source-line">//BANKOUT  DD DSN=ZUSER.VS04.R001.ACCTS,DISP=OLD</td><td>Allocate the fresh Module 04 cluster exclusively for the load.</td></tr><tr><td>14</td><td class="source-line">//SYSIN    DD *</td><td>Begin the load control input.</td></tr><tr><td>15</td><td class="source-line">  REPRO INFILE(BANKIN) OUTFILE(BANKOUT) NOREPLACE</td><td>Copy the three account records into the base. A duplicate prime key is not allowed to overwrite an existing record.</td></tr><tr><td>16</td><td class="source-line">/*</td><td>Close the load control input.</td></tr><tr><td>17</td><td class="source-line">//LOADOK   IF (LOADBASE.RC = 0) THEN</td><td>Allow alternate-index preparation after the load returns zero.</td></tr><tr><td>18</td><td class="source-line">//DEFAIX   EXEC PGM=IDCAMS</td><td>Invoke IDCAMS to create the alternate index and its catalog path.</td></tr><tr><td>19</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Send the AIX and PATH definition messages to the spool.</td></tr><tr><td>20</td><td class="source-line">//SYSIN    DD *</td><td>Begin the definition commands for alternate access.</td></tr><tr><td>21</td><td class="source-line">  DEFINE ALTERNATEINDEX (NAME(ZUSER.VS04.R001.NAMEX) -</td><td>Give the new alternate index its own name.</td></tr><tr><td>22</td><td class="source-line">    RELATE(ZUSER.VS04.R001.ACCTS) KEYS(20 5) -</td><td>Relate the AIX to the fresh base. The name is 20 bytes at offset five, corresponding to columns 6 through 25 of a display record.</td></tr><tr><td>23</td><td class="source-line">    NONUNIQUEKEY UPGRADE NOREUSE RECORDSIZE(64 128) -</td><td>Permit duplicate names, include the AIX in the upgrade set and require a fresh index for this build. The 64-byte average and 128-byte maximum accommodate the key and the references for this small fixture.</td></tr><tr><td>24</td><td class="source-line">    TRACKS(1 1))</td><td>Request primary and secondary track space for the AIX and close the parameter group.</td></tr><tr><td>25</td><td class="source-line">  IF LASTCC = 0 THEN -</td><td>Test the previous IDCAMS command inside this step. Run the continued DEFINE PATH only when DEFINE ALTERNATEINDEX returns zero.</td></tr><tr><td>26</td><td class="source-line">    DEFINE PATH (NAME(ZUSER.VS04.R001.NAMEPATH) -</td><td>Create the catalog PATH entry under an application-facing name.</td></tr><tr><td>27</td><td class="source-line">      PATHENTRY(ZUSER.VS04.R001.NAMEX))</td><td>Point the path at the AIX that relates back to the KSDS.</td></tr><tr><td>28</td><td class="source-line">/*</td><td>Close the AIX and PATH definition control input.</td></tr><tr><td>29</td><td class="source-line">//AIXOK    IF (DEFAIX.RC = 0) THEN</td><td>Allow BLDINDEX after the definitions return zero.</td></tr><tr><td>30</td><td class="source-line">//BUILDIX  EXEC PGM=IDCAMS</td><td>Start the separate IDCAMS build step.</td></tr><tr><td>31</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Preserve BLDINDEX diagnostics and condition-code evidence.</td></tr><tr><td>32</td><td class="source-line">//SYSIN    DD *</td><td>Begin the build control input.</td></tr><tr><td>33</td><td class="source-line">  BLDINDEX INDATASET(ZUSER.VS04.R001.ACCTS) -</td><td>Scan the loaded base cluster to obtain alternate-key values and their corresponding prime keys.</td></tr><tr><td>34</td><td class="source-line">    OUTDATASET(ZUSER.VS04.R001.NAMEX)</td><td>Write the generated index records into the fresh alternate index.</td></tr><tr><td>35</td><td class="source-line">/*</td><td>Close the build control input.</td></tr><tr><td>36</td><td class="source-line">//BUILDOK  IF (BUILDIX.RC = 0) THEN</td><td>Allow the catalog and path check after BLDINDEX returns zero.</td></tr><tr><td>37</td><td class="source-line">//CATPATH  EXEC PGM=IDCAMS</td><td>Start the IDCAMS verification step.</td></tr><tr><td>38</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Route both the catalog listing and the logical record display to the spool.</td></tr><tr><td>39</td><td class="source-line">//SYSIN    DD *</td><td>Begin the verification commands.</td></tr><tr><td>40</td><td class="source-line">  LISTCAT ENTRIES(ZUSER.VS04.R001.NAMEX -</td><td>Request the alternate-index catalog entry and continue the list.</td></tr><tr><td>41</td><td class="source-line">    ZUSER.VS04.R001.NAMEPATH) ALL</td><td>Include its PATH entry and request the full catalog attributes and associations.</td></tr><tr><td>42</td><td class="source-line">  PRINT INDATASET(ZUSER.VS04.R001.NAMEPATH) CHARACTER</td><td>Open the PATH for PRINT and display the base records as characters in alternate-name order.</td></tr><tr><td>43</td><td class="source-line">/*</td><td>Close the verification control input.</td></tr><tr><td>44</td><td class="source-line">//         ENDIF</td><td>Close the successful BLDINDEX branch.</td></tr><tr><td>45</td><td class="source-line">//         ENDIF</td><td>Close the successful AIX and PATH definition branch.</td></tr><tr><td>46</td><td class="source-line">//         ENDIF</td><td>Close the successful initial load branch.</td></tr><tr><td>47</td><td class="source-line">//         ENDIF</td><td>Close the successful base definition branch.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>All five steps finish at RC 0. LOADBASE copies three rows and LISTCAT shows the alternate index and path. The PRINT records appear as Ada Lovelace, Alan Turing and Grace Hopper, with the same keys and balances as the Module 01 baseline.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-path.txt</span></div>
+  <pre data-expected="expected-path.txt">CHECK|OBJECT OR RESULT
+DEFBASE STEP RC|0
+LOADBASE STEP RC|0
+LOADBASE RECORDS COPIED|3
+DEFAIX STEP RC|0
+BUILDIX STEP RC|0
+CATPATH STEP RC|0
+BASE KSDS|ZUSER.VS04.R001.ACCTS
+ALTERNATE INDEX|ZUSER.VS04.R001.NAMEX
+ALTERNATE KEY LENGTH AND OFFSET|20 5
+ALTERNATE KEY DUPLICATES ALLOWED|YES
+ALTERNATE INDEX UPGRADE|YES
+PATH|ZUSER.VS04.R001.NAMEPATH
+PATH TARGET|ZUSER.VS04.R001.NAMEX
+
+Logical PRINT record images in alternate-key order (34 bytes each)
+30003Ada Lovelace        000000000
+20002Alan Turing         000050000
+10001Grace Hopper        000100000
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module04/expected-path.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Check each build step and distinguish the empty AIX definition from BLDINDEX, which populates it. NOREUSE here means a rerun should use a new empty AIX and fresh names.</li><li>The account number stays the unique prime key. The fixed 20-byte name can repeat under NONUNIQUEKEY. Provision AIX maximum record length for the actual largest duplicate group when sizing another workload.</li><li>Compare the three PRINT payloads byte for byte with the fixture in name order. IDCAMS headings, record counters and display formatting can vary. This banking fixture has three different names, so it supplies no tie-order result.</li></ul>
+</article>
+<article class="job-section" id="V04R03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Separate catalog evidence from KSDS structural evidence</h3>
+  <p class="job-goal">Inspect the private base cluster&#x27;s recorded attributes with LISTCAT, then ask EXAMINE to check its index and data components.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use the populated private base KSDS from the completed Lab 2, with the same version name and normal close. Wait until people and jobs have finished using the training file.</li><li>Use the host&#x27;s normal IDCAMS authorization and allocation procedures. Review the results from this healthy fixture. If the previous run was interrupted, retain its output and work with the host&#x27;s recovery procedure.</li></ul>
+  <div class="download-row"><a download href="../labs/module04/V04R03_DIAG.jcl">Download V04R03_DIAG.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">V04R03_DIAG.jcl</span></div>
+  <pre data-source="V04R03_DIAG.jcl">//V04R03   JOB (ACCT),&#x27;BANK CHECK&#x27;,CLASS=A,MSGCLASS=X
+//* USE THE NORMALLY CLOSED LAB 2 BASE WITH NO CONCURRENT USERS.
+//CATBASE  EXEC PGM=IDCAMS
+//SYSPRINT DD SYSOUT=*
+//SYSIN    DD *
+  LISTCAT ENTRIES(ZUSER.VS04.R001.ACCTS) ALL
+/*
+//CATOK    IF (CATBASE.RC = 0) THEN
+//EXAMINE  EXEC PGM=IDCAMS
+//SYSPRINT DD SYSOUT=*
+//SYSIN    DD *
+  EXAMINE NAME(ZUSER.VS04.R001.ACCTS) INDEXTEST DATATEST
+/*
+//         ENDIF
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="V04R03_DIAG.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//V04R03   JOB (ACCT),&#x27;BANK CHECK&#x27;,CLASS=A,MSGCLASS=X</td><td>Name the diagnostics job and use the site&#x27;s authorized training accounting and classes.</td></tr><tr><td>2</td><td class="source-line">//* USE THE NORMALLY CLOSED LAB 2 BASE WITH NO CONCURRENT USERS.</td><td>Identify the private, successfully closed base cluster as the exercise target.</td></tr><tr><td>3</td><td class="source-line">//CATBASE  EXEC PGM=IDCAMS</td><td>Start the IDCAMS catalog lookup.</td></tr><tr><td>4</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Route the catalog listing and allocation messages to the spool.</td></tr><tr><td>5</td><td class="source-line">//SYSIN    DD *</td><td>Begin the catalog-step control input.</td></tr><tr><td>6</td><td class="source-line">  LISTCAT ENTRIES(ZUSER.VS04.R001.ACCTS) ALL</td><td>Get the full catalog attributes for the base cluster by exact name.</td></tr><tr><td>7</td><td class="source-line">/*</td><td>Close the catalog-step control input.</td></tr><tr><td>8</td><td class="source-line">//CATOK    IF (CATBASE.RC = 0) THEN</td><td>Allow the structural check when LISTCAT finishes successfully.</td></tr><tr><td>9</td><td class="source-line">//EXAMINE  EXEC PGM=IDCAMS</td><td>Run IDCAMS in a distinct step so its completion can be inspected separately.</td></tr><tr><td>10</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Send the structural report and utility messages to the spool.</td></tr><tr><td>11</td><td class="source-line">//SYSIN    DD *</td><td>Begin the structural-check control input.</td></tr><tr><td>12</td><td class="source-line">  EXAMINE NAME(ZUSER.VS04.R001.ACCTS) INDEXTEST DATATEST</td><td>Inspect the base cluster by name. INDEXTEST examines its index and DATATEST examines its data component.</td></tr><tr><td>13</td><td class="source-line">/*</td><td>Close the structural-check control input.</td></tr><tr><td>14</td><td class="source-line">//         ENDIF</td><td>Close the successful catalog check branch.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>CATBASE and EXAMINE finish at RC 0 for the normally closed fixture. The catalog shows the original record and prime-key settings. EXAMINE reports no errors for the index and data tests.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-diagnostics.txt</span></div>
+  <pre data-expected="expected-diagnostics.txt">CHECK|OBJECT OR RESULT
+CATBASE STEP RC|0
+BASE KSDS|ZUSER.VS04.R001.ACCTS
+PRIME KEY LENGTH AND OFFSET|5 0
+AVERAGE AND MAXIMUM RECORD LENGTH|34 34
+EXAMINE STEP RC|0
+INDEXTEST|NO ERRORS DETECTED
+DATATEST|NO ERRORS DETECTED
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module04/expected-diagnostics.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>In CATBASE SYSPRINT, confirm the exact DSN, RECORDSIZE values, key length and offset, and the associated data and index components.</li><li>In EXAMINE SYSPRINT, check both structural tests and record the step result and explanatory messages. Use Lab 2&#x27;s expected record images to verify the business data separately.</li><li>Retain any nonzero result with the corresponding command messages. EXAMINE measures structure and is distinct from catalog repair, VERIFY RECOVER, REPRO and the batch recovery procedure from Module 03.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Predict the result and name the evidence you would check before opening each self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Match an access need to a file organization</h3>
+  <p>Choose a VSAM organization for each job. Find an account by its five-byte ID, replay events in arrival order, access fixed 34-byte slots by number, access numbered records of varying length, and store subsystem-managed pages.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Choose KSDS for the account lookup, ESDS for arrival order, fixed RRDS for fixed slots, variable RRDS for numbered variable records, and LDS for the subsystem-managed pages.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Read the three private catalog entries</h3>
+  <p>Use Lab 1&#x27;s expected catalog result or its actual output. Find <code class="inline">.EVENTS</code>, <code class="inline">.SLOTS</code> and <code class="inline">.PAGES</code>. State which two definitions use a 34-byte record layout and which data set exposes bytes without a logical record boundary.</p>
+  <details><summary>Check your work</summary><div class="solution"><p><code class="inline">.EVENTS</code> is <code class="inline">NONINDEXED</code> (ESDS) with 34-byte records. <code class="inline">.SLOTS</code> is <code class="inline">NUMBERED</code> (fixed RRDS) with 34-byte records. <code class="inline">.PAGES</code> is <code class="inline">LINEAR</code> (LDS). The catalog read identifies the definitions for empty clusters.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Distinguish RBA, RRN and account ID</h3>
+  <p>Suppose an application appends account <code class="inline">20002</code> to an ESDS and writes the same row to slot 2 of an RRDS. Name the identifier used to retrieve the record directly in each file, then name the identifier used in the original KSDS.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>For the ESDS, use the actual relative byte address obtained through a supported interface. For the RRDS, use RRN 2. For the banking KSDS, use the complete primary key <code class="inline">20002</code>. Neither the account number nor the slot number gives the ESDS byte address.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Recognize an unoccupied relative slot</h3>
+  <p>Draw fixed RRDS slots 1–4 after writing account <code class="inline">10001</code> at 1 and <code class="inline">30003</code> at 3. Identify the empty slots. Explain what remains the same for an application when its storage design changes to a variable RRDS.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Slots 2 and 4 are unoccupied. The application still identifies records by RRN when using a variable RRDS. The storage layout and allowed record lengths change.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Browse a short prefix and stop at its boundary</h3>
+  <p>On the three opening keys, predict the result of an exact lookup on <code class="inline">20002</code>. Then predict the matching keys in an interface that supports a generic browse with prefix <code class="inline">20</code>, and identify where the browse must stop collecting matches.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The exact read returns Alan Turing at key <code class="inline">20002</code>. The generic browse includes <code class="inline">20002</code> alone. If browsing continues to <code class="inline">30003</code>, its full key lies outside <code class="inline">20</code>, so omit it and stop collecting matches.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Derive the alternate key from the record layout</h3>
+  <p>Mark the three ranges in a 34-byte banking record. Derive the two arguments for <code class="inline">KEYS</code> on the name AIX and check that the primary definition stays the same.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>ID is positions 1–5, name is 6–25 and cents is 26–34. The indexed name is length 20 and starts after the first five bytes, giving <code class="inline">KEYS(20 5)</code>. The primary key is still <code class="inline">KEYS(5 0)</code>.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Compare base order with path order</h3>
+  <p>Write the account keys and cents in original base order. Now predict the order of the same three records through <code class="inline">.NAMEPATH</code> and compare with Lab 2&#x27;s expected output.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Base order is <code class="inline">10001</code>/<code class="inline">000100000</code>, <code class="inline">20002</code>/<code class="inline">000050000</code>, <code class="inline">30003</code>/<code class="inline">000000000</code>. The path returns <code class="inline">30003</code>/<code class="inline">000000000</code>, <code class="inline">20002</code>/<code class="inline">000050000</code>, <code class="inline">10001</code>/<code class="inline">000100000</code> because Ada precedes Alan and Grace. The same three original balances sum to 1500.00 in both orders.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Account for a duplicate alternate key</h3>
+  <p>On paper, add a fourth account with a distinct ID and exactly the same padded name field as Grace Hopper. Explain how a nonunique AIX can represent the shared name and what the design needs to budget for.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The padded name is one alternate key pointing to two different base primary keys. <code class="inline">NONUNIQUEKEY</code> allows it, while <code class="inline">UNIQUEKEY</code> requires distinct alternate values. AIX record sizing must allow enough primary-key references per name. The exercise imposes no order within the tie.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Trace the base, AIX and path handoffs</h3>
+  <p>Draw the three cataloged objects used by Lab 2. Place <code class="inline">BLDINDEX</code> and <code class="inline">UPGRADE</code> where they act. State which name the supplied <code class="inline">PRINT</code> targets.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The account records are in <code class="inline">.ACCTS</code>, <code class="inline">.NAMEX</code> relates to that base, and <code class="inline">.NAMEPATH</code> refers to <code class="inline">.NAMEX</code>. <code class="inline">BLDINDEX</code> builds initial alternate entries from the loaded base, while <code class="inline">UPGRADE</code> places the AIX in the base&#x27;s automatic maintenance set for eligible opens. <code class="inline">PRINT</code> names <code class="inline">.NAMEPATH</code> to reach base records in alternate order.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Interpret two split counters</h3>
+  <p>Sketch a data CI that cannot fit a new key in the middle of the range. Sketch the difference between an available free CI in its CA and a CA with no available CI. Underline the <code class="inline">FREESPACE(10 5)</code> value associated with each scale.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>A CI split can redistribute records into a free CI. When there is no free CI in the target CA, a CA split can redistribute data across CAs. In this definition 10 applies within data CIs and 5 applies to CIs left free within a CA. Compare split changes during equivalent runs before treating the counters as a performance signal.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Identify the evidence for ongoing shared access</h3>
+  <p>A batch reader and an updater both request <code class="inline">DISP=SHR</code> for the same cluster. List the catalog and runtime details to collect before concluding that the two can run concurrently.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Record the cataloged cross-region and cross-system <code class="inline">SHAREOPTIONS</code>, the actual input and update open modes, which clients use RLS, and the site serialization rules. <code class="inline">DISP=SHR</code> gives the allocation request. In a configured sysplex, RLS can provide record-level serialization and cross-system caching.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Pick a buffer measurement for two workloads</h3>
+  <p>Describe what you would record before evaluating buffering for a nightly full account scan and a service that repeatedly reads individual keys. Identify which buffers <code class="inline">BUFND</code> and <code class="inline">BUFNI</code> refer to.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Capture the access pattern, current open and buffering mode, elapsed time and I/O for each workload. <code class="inline">BUFND</code> refers to data buffers and <code class="inline">BUFNI</code> to index buffers. Compare the same workload before and after one change and account for eligible system-managed buffering.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Separate structural health from account completeness</h3>
+  <p>Compare the healthy Lab 3 result with Module 03&#x27;s deliberately partial one-row rebuild. Choose the evidence for key attributes, structural integrity and completeness of the intended account snapshot.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Use <code class="inline">LISTCAT</code> for catalog attributes and <code class="inline">EXAMINE</code> for the reported structural checks. Use <code class="inline">PRINT</code> or a <code class="inline">REPRO</code> readback with an independent comparison to establish the expected row count and values. A normally closed, structurally healthy file can still contain only one of the three intended accounts.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Classify interrupted close and backup evidence</h3>
+  <p>Sketch the recovery evidence for two cases. One cluster was improperly closed, and another must be restored from a known backup after damage. Name the utility family or procedure relevant to each and the final account check they share.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>For a confirmed improper close, assess the host&#x27;s <code class="inline">VERIFY</code> procedure and the extra requirements for <code class="inline">VERIFY RECOVER</code> if relevant to interrupted VSAM processing. For damaged data, identify the valid copy and follow the approved logical <code class="inline">REPRO</code> rebuild or managed restore. Record actual catalog and utility results and check all intended banking records against the verified source.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module04/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module04/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>Lab 2 uses the original 34-byte opening records from COBOL Module 15, verified by VSAM Module 01 before loading the private base. The three balances remain 1000.00, 500.00 and 0.00. The alternate path changes retrieval order only. The snapshot comparison from the JCL and VSAM recovery labs stays the way to establish business completeness.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a> ·
+    <a href="../../DB2/Practice/bank-capstone/README.md">Banking evidence across tracks</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Use ESDS entry order or RBA, RRDS record numbers and LDS byte access in their own roles. Use the account ID as this banking KSDS&#x27;s primary key.</li><li>Trace the alternate name through the path, index and base. Confirm the record values as well as their order.</li><li>Read the catalog definition, structure and banking data separately. Use workload measurements before deciding on storage or buffering changes.</li></ul><ul><li>The output examples identify the properties, logical rows and return codes to check. Capture the actual spool messages and run identity on your approved z/OS host.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Compares all five organization variants and their access methods. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=types-summary-vsam-data-set">IBM z/OS DFSMS · VSAM data set types</a></li><li>Maps file organizations and record access into Enterprise COBOL. <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-vsam">IBM Enterprise COBOL · VSAM files</a></li><li>Shows full and generic keys in a supported VSAM interface. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=rrds-identifying-vsam-records">IBM CICS · Identifying VSAM records</a></li><li>Explains control intervals and index structure. <a href="https://www.ibm.com/docs/en/zos-basic-skills?topic=set-what-is-vsam">IBM z/OS Basic Skills · What is VSAM?</a></li><li>Relates buffer selection, space, CI sizing and splits to performance. <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=files-improving-vsam-performance">IBM Enterprise COBOL · Improving VSAM performance</a></li><li>The organization, record size and space allocation operands used in the first lab. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=dcp-optional-parameters">IBM DFSMS DEFINE CLUSTER parameters</a></li><li>Describes the relationship between alternate indexes and base records. <a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=sets-access-records-through-alternate-indexes">IBM z/OS DFSMS · Access to records through alternate indexes</a></li><li>Explains key-pointer pairs and the BLDINDEX operation. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=dai-building-alternate-index">IBM z/OS DFSMS · Building an alternate index</a></li><li>Explains the upgrade set and the alternate index attributes. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=dap-optional-parameters-1">IBM z/OS DFSMS · DEFINE ALTERNATEINDEX optional parameters</a></li><li>Printing the full base records through a path in alternate-key sequence. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-printing-contents-data">IBM DFSMS printing the contents of data sets</a></li><li>Sets out the non-RLS sharing choices and constraints on mixed access. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sharing-cross-region-share-options">IBM z/OS DFSMS · Cross-region share options</a></li><li>Describes record-level serialization and caching in a Parallel Sysplex. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sharing-vsam-record-level">IBM z/OS DFSMS · VSAM record-level sharing</a></li><li>Documents how system-managed buffering applies to NSR requests. <a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=attributes-defining-volume-data-set-data-class">IBM z/OS DFSMS · Defining volume and data set attributes for data class</a></li><li>Differentiates LISTCAT, PRINT, EXAMINE and other VSAM utilities. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-checking-problems-in-catalogs-data">IBM z/OS DFSMS · Checking for problems in catalogs and data sets</a></li><li>Explains VERIFY and the scope and access requirements of VERIFY RECOVER. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=recovery-using-verify-process-improperly-closed-data-sets">IBM z/OS DFSMS · Using VERIFY for improperly closed data sets</a></li><li>Documents the logical copy command used for VSAM loading and readback. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=commands-repro">IBM z/OS DFSMS · REPRO</a></li><li>Summarizes SMS classes, routines and policy. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-using-storage-management-subsystem">IBM z/OS DFSMS · Using the Storage Management Subsystem</a></li><li>Surveys logical copies and installation-managed backup and recovery methods. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-backing-up-recovering-data">IBM z/OS DFSMS · Backing up and recovering data sets</a></li><li>How DEFINE ALTERNATEINDEX, DEFINE PATH, BLDINDEX and PRINT work together. <a href="https://www.ibm.com/docs/en/zos/2.5.0?topic=paths-commands">IBM DFSMS alternate index and path commands</a></li><li>Base cluster restrictions, including the prohibition on a reusable base. <a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=sets-defining-alternate-indexes">IBM DFSMS defining alternate indexes</a></li><li>EXAMINE&#x27;s separate index and data tests and its prerequisites. <a href="https://www.ibm.com/docs/en/SSLTBW_2.4.0/pdf/idai200_v2r4.pdf#page=281">IBM DFSMS Access Method Services Commands, EXAMINE</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-03-batch-recovery.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 03 · KSDS Banking Batch &amp; Recovery</span></a><a class="next" href="module-05-interviews.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 05 · VSAM Interview Workshop</span></a></nav>
+<footer><p>Mainframe Mastery · VSAM Module 04 · VSAM Refresher</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

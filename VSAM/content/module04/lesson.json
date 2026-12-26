@@ -1,0 +1,193 @@
+{
+  "module": 4,
+  "slug": "module-04-refresher.html",
+  "title": "VSAM Refresher",
+  "hero_title": ["VSAM", "Refresher"],
+  "subtitle": "Recognize the other VSAM organizations, add a second lookup to the same banking records, and read the results of a basic structural check.",
+  "objectives": [
+    "Recognize ESDS, fixed and variable RRDS, and LDS by the identifiers and access patterns they support.",
+    "Trace a name lookup through an alternate index and its path while keeping the original account ID key.",
+    "Relate control intervals, control areas, freespace, splits, buffering and sharing to the evidence you can observe.",
+    "Choose an appropriate catalog, content, structural or recovery check for a private cluster."
+  ],
+  "preparation": [
+    "Complete VSAM Modules 01–03 and retain the verified FB34 account export from Module 01 Lab 3. Its three rows are the input to the alternate index lab.",
+    "Use your approved private SMS-managed training namespace and replace the job-card values and example qualifiers. Keep the Module 01 master and its export intact."
+  ],
+  "sections": [
+    {
+      "id": "organizations-at-a-glance",
+      "title": "Recognize each VSAM organization",
+      "source_ids": ["types"],
+      "blocks": [
+        {"type": "p", "text": "The banking master remains a KSDS because its stable five-byte account ID is the lookup key. When reviewing an unfamiliar file, first identify what the caller supplies to locate a record. That usually tells you more about the organization than the business name of the data set."},
+        {"type": "table", "headers": ["Organization", "Identifier or order", "Example use"], "rows": [
+          ["KSDS", "Unique embedded primary key", "Find account `20002` by its full ID."],
+          ["ESDS", "Entry order or relative byte address (RBA)", "Append events and replay them in arrival order."],
+          ["Fixed RRDS", "Relative record number (RRN)", "Put fixed-length records into explicitly numbered slots."],
+          ["Variable RRDS", "RRN for a variable-length record", "Keep ordinal access with records of different lengths."],
+          ["LDS", "Byte-oriented access with system interfaces", "Store pages managed by a subsystem."]
+        ]}
+      ]
+    },
+    {
+      "id": "entry-sequenced",
+      "title": "ESDS follows entry order",
+      "source_ids": ["types", "cobol"],
+      "blocks": [
+        {"type": "p", "text": "An entry-sequenced data set appends new records at the end. A sequential read follows that order. VSAM callers with an address-based interface can identify an existing record by its relative byte address. An RBA is an offset within the data set. The account number in the first five columns stays ordinary record data when there is no alternate index."},
+        {"type": "p", "text": "An existing ESDS record can be rewritten at the same length. Ordinary record-level deletion is unavailable. Enterprise COBOL treats ESDS as sequential organization. Lab 1 defines an empty 34-byte `.EVENTS` cluster to identify its catalog attributes. It leaves the course account records in the KSDS workflow."}
+      ]
+    },
+    {
+      "id": "relative-records",
+      "title": "RRDS uses one-based record numbers",
+      "source_ids": ["types", "cobol"],
+      "blocks": [
+        {"type": "p", "text": "A fixed-length relative record data set has numbered slots, starting at 1. A slot can be occupied or empty. If a program stores account `20002` at RRN 2, the program or upstream convention owns that mapping. VSAM uses the number 2 to locate the record even though its first five bytes contain `20002`."},
+        {"type": "p", "text": "A variable-length RRDS, often abbreviated VRRDS, still exposes the RRN and uses an internal index to locate variable-size records. Lab 1 defines the fixed-length `.SLOTS` example. In Enterprise COBOL, look for `ORGANIZATION IS RELATIVE` and the `RELATIVE KEY` that supplies the record number."}
+      ]
+    },
+    {
+      "id": "linear-data",
+      "title": "LDS is byte-oriented storage",
+      "source_ids": ["types"],
+      "blocks": [
+        {"type": "p", "text": "A linear data set exposes bytes without ordinary VSAM logical record boundaries. A subsystem can manage its own pages within the data set. This is why a linear data set can underlie Db2 storage while the caller reads accounts with SQL at a different layer."},
+        {"type": "p", "text": "Lab 1 lets you recognize `LINEAR` on the catalog entry for `.PAGES`. It creates an empty training object and stops at catalog inspection. The account master still has application-defined 34-byte records and a primary key."}
+      ]
+    },
+    {
+      "id": "exact-and-generic",
+      "title": "Use the right key and access mode",
+      "source_ids": ["cobol", "generic"],
+      "blocks": [
+        {"type": "p", "text": "A random read with the complete primary key `20002` targets one account. Sequential processing returns the next record in the current key order. Dynamic access supports both patterns in the same COBOL program. Module 02 puts this together by using `START` to position and `READ NEXT` to retrieve."},
+        {"type": "p", "text": "A generic key is a leftmost prefix. With an interface that supports generic browsing, prefix `20` matches `20002` in the fixture. Stop the browse when the returned full keys leave the prefix range. In a full-key lookup, the caller must still supply all five bytes. The catalog key definition stays `KEYS(5 0)` either way."}
+      ]
+    },
+    {
+      "id": "control-intervals-and-areas",
+      "title": "Place CI and CA on the storage map",
+      "source_ids": ["storage", "performance"],
+      "blocks": [
+        {"type": "p", "text": "A control interval (CI) is a unit VSAM moves between storage and memory. For this KSDS, a data CI contains one or more logical records, free space and control information. Control areas (CAs) group CIs for space management. The index component guides a key lookup to the relevant data CI."},
+        {"type": "p", "text": "Start with the 34-byte account layout, then inspect the control interval size and allocation reported by `LISTCAT ALL`. The record width describes one application record. The CI size describes a unit of I/O. Logical primary-key order can persist as records move physically."},
+        {"type": "p", "text": "For an eligible ESDS or KSDS with much longer variable records, the `SPANNED` attribute can allow one record to cross CI boundaries. The account fixture fits within a single CI. Keep that distinction in mind when comparing I/O across files with different record layouts."}
+      ]
+    },
+    {
+      "id": "space-and-splits",
+      "title": "Read freespace and split counts together",
+      "source_ids": ["performance", "cluster-attributes"],
+      "blocks": [
+        {"type": "p", "text": "`FREESPACE(10 5)` requests space within data CIs and a percentage of CIs to leave empty within each CA. It trades space density for room to accommodate later inserts. If an insertion will not fit, a CI split can move records into another CI. If the CA cannot supply a free CI, a CA split can redistribute data across control areas."},
+        {"type": "p", "text": "A split is normal VSAM activity. If elapsed time rises, compare changes in CI and CA split counts over comparable runs and look at insertion patterns, I/O and extent growth. The three-row training copy is suitable for finding the fields in `LISTCAT`. A tuning decision needs a representative workload."}
+      ]
+    },
+    {
+      "id": "alternate-index-layout",
+      "title": "Find the same accounts by name",
+      "source_ids": ["alternate-access", "alternate-options", "alternate-build"],
+      "blocks": [
+        {"type": "p", "text": "The alternate index (AIX) adds an access key over the private KSDS. Account name occupies positions 6–25, so `KEYS(20 5)` uses twenty bytes at zero-based offset five. The base cluster still uses `KEYS(5 0)`. A name entry points to the corresponding primary key or keys in the base, while the balances and full names stay in the base records."},
+        {"type": "p", "text": "The three fixture names happen to differ. The lab defines `NONUNIQUEKEY` because different account IDs can share a customer name. In that case a single alternate key can lead to several distinct base records. Size the AIX for the number of references per value. The small lab allocation only demonstrates the layout."},
+        {"type": "p", "text": "At the access-method level an alternate index can also relate to an ESDS. Its pointers are then RBAs. Enterprise COBOL's alternate-record-key support applies to indexed files, so keep the language interface and the catalog capabilities distinct."}
+      ]
+    },
+    {
+      "id": "path-and-upgrade",
+      "title": "Follow the path to the base cluster",
+      "source_ids": ["alternate-access", "alternate-build", "alternate-options", "printing"],
+      "blocks": [
+        {"type": "p", "text": "Lab 2 loads the private `.ACCTS` base from the verified Module 01 export. It defines `.NAMEX` over that base, builds the alternate entries with `BLDINDEX`, and uses the cataloged `.NAMEPATH` to reach base records in name order. Compare the path output with the original byte values and check the order Ada Lovelace, Alan Turing, Grace Hopper."},
+        {"type": "p", "text": "`UPGRADE` puts an alternate index in the set eligible for automatic maintenance during base updates under the applicable open and path rules. `NOUPGRADE` excludes it from that automatic upgrade set. Path `UPDATE` and `NOUPDATE` govern whether the base cluster's upgrade set is opened through that path. Those settings leave the initial `BLDINDEX` step necessary for an index defined over existing records."}
+      ]
+    },
+    {
+      "id": "sharing-rules",
+      "title": "Keep allocation and sharing distinct",
+      "source_ids": ["sharing", "cluster-attributes"],
+      "blocks": [
+        {"type": "p", "text": "JCL `DISP` participates in data set allocation. It can request shared or exclusive allocation. The cluster's `SHAREOPTIONS` describes VSAM sharing rules. The first number is the cross-region option and the second is the cross-system option. Also check the actual opens and the site's global resource serialization arrangement."},
+        {"type": "p", "text": "A `DISP=SHR` on two DDs establishes that both ask for shared allocation. Concurrency safety depends on how each job opens the file, the sharing mode and the serialization agreed for that workload. Retain the allocation and VSAM open messages when distinguishing a contention problem from a missing data set."}
+      ]
+    },
+    {
+      "id": "rls-and-non-rls",
+      "title": "Recognize record-level sharing",
+      "source_ids": ["rls", "sharing"],
+      "blocks": [
+        {"type": "p", "text": "In a configured Parallel Sysplex, VSAM record-level sharing (RLS) uses the coupling facility for record-level serialization and shared caching. Non-RLS access modes retain their own serialization and buffering rules. Mixed access depends on the catalog options and supported open modes. Read integrity, logging and transaction recovery depend on the actual application and subsystem settings."},
+        {"type": "p", "text": "To review a shared file, identify which clients opened it, which are using RLS and which issue updates. The private refresher jobs are normal utility runs, so their return codes and listings only describe their isolated training objects."}
+      ]
+    },
+    {
+      "id": "buffers-and-io",
+      "title": "Connect buffers to the access pattern",
+      "source_ids": ["performance", "buffering"],
+      "blocks": [
+        {"type": "p", "text": "VSAM can use buffers for data CIs and index CIs. Where explicit buffer counts apply, `BUFND` refers to data buffers and `BUFNI` refers to index buffers. A sequential pass and repeated random lookups have different I/O patterns, so the same change can affect them differently."},
+        {"type": "p", "text": "Nonshared resources (NSR) use dedicated resources for the file opening. Local shared resources (LSR) can share a buffer pool within an address space. System-managed buffering can choose buffer behavior for eligible NSR use. Record elapsed time, I/O and whether the operation is a scan or point lookup before comparing a tuning change."}
+      ]
+    },
+    {
+      "id": "tools-and-evidence",
+      "title": "Read catalog, content and structure separately",
+      "source_ids": ["catalog-tools", "verify", "repro"],
+      "blocks": [
+        {"type": "table", "headers": ["Utility", "Evidence or action"], "rows": [
+          ["`LISTCAT ALL`", "Cataloged organization, components, key layout, relationships and available statistics."],
+          ["`PRINT` or `REPRO` to a readback file", "Logical records for inspection or comparison."],
+          ["`EXAMINE`", "Structural tests of supported VSAM index and data components."],
+          ["`VERIFY`", "End-of-data and close-related housekeeping for certain improperly closed data sets. `VERIFY RECOVER` can also address certain interrupted VSAM or RLS internal operations."]
+        ]},
+        {"type": "p", "text": "Lab 3 checks the same private KSDS that Lab 2 loaded. Read the catalog output, then inspect the index and data results from `EXAMINE`. Independently compare the account values when judging correctness. The one-row partial cluster from Module 03 shows why structural health and a complete banking snapshot require separate evidence."}
+      ]
+    },
+    {
+      "id": "allocation-and-restoration",
+      "title": "Connect SMS and backups to recovery",
+      "source_ids": ["sms", "backup", "repro", "cluster-attributes"],
+      "blocks": [
+        {"type": "p", "text": "SMS data classes can supply allocation attributes. Storage classes guide placement and service characteristics, and management classes govern retention, migration and backup policy. Check the actual catalog attributes after creation because approved automatic class selection rules can vary by installation."},
+        {"type": "p", "text": "A logical `REPRO` copy can support the kind of fresh-cluster rebuild used in Module 03. Installation-managed backup tools such as DFSMShsm or DFSMSdss use their own recovery procedures. Record the input version, target attributes and how the AIX and paths will be restored or rebuilt. Confirm the recovered rows, key order and balances before accepting the result."},
+        {"type": "p", "text": "Recognize `REUSE` as an attribute of an eligible data set that can be reset and reloaded. For an initial load, `RECOVERY` and `SPEED` control the frequency of provisional close processing. These options concern the state of the data set during load. Use the copy and reconciliation procedure to recover the intended account values."}
+      ]
+    }
+  ],
+  "run_steps": [
+    "Run Lab 1 and match the three organization entries to the expected catalog attributes.",
+    "Run Lab 2 with the verified Module 01 source. Check the private base and the AIX and path associations, then compare the path order and account records.",
+    "Run Lab 3 against that private base. Keep the diagnostic report and separate it from the logical record evidence."
+  ],
+  "limitations": [
+    "The output examples identify the properties, logical rows and return codes to check. Capture the actual spool messages and run identity on your approved z/OS host."
+  ],
+  "recap": [
+    "Use ESDS entry order or RBA, RRDS record numbers and LDS byte access in their own roles. Use the account ID as this banking KSDS's primary key.",
+    "Trace the alternate name through the path, index and base. Confirm the record values as well as their order.",
+    "Read the catalog definition, structure and banking data separately. Use workload measurements before deciding on storage or buffering changes."
+  ],
+  "capstone_connection": "Lab 2 uses the original 34-byte opening records from COBOL Module 15, verified by VSAM Module 01 before loading the private base. The three balances remain 1000.00, 500.00 and 0.00. The alternate path changes retrieval order only. The snapshot comparison from the JCL and VSAM recovery labs stays the way to establish business completeness.",
+  "sources": [
+    {"id": "types", "title": "IBM z/OS DFSMS · VSAM data set types", "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=types-summary-vsam-data-set", "context": "Compares all five organization variants and their access methods."},
+    {"id": "cobol", "title": "IBM Enterprise COBOL · VSAM files", "url": "https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-vsam", "context": "Maps file organizations and record access into Enterprise COBOL."},
+    {"id": "generic", "title": "IBM CICS · Identifying VSAM records", "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=rrds-identifying-vsam-records", "context": "Shows full and generic keys in a supported VSAM interface."},
+    {"id": "storage", "title": "IBM z/OS Basic Skills · What is VSAM?", "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=set-what-is-vsam", "context": "Explains control intervals and index structure."},
+    {"id": "performance", "title": "IBM Enterprise COBOL · Improving VSAM performance", "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=files-improving-vsam-performance", "context": "Relates buffer selection, space, CI sizing and splits to performance."},
+    {"id": "cluster-attributes", "title": "IBM z/OS DFSMS · DEFINE CLUSTER optional parameters", "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=dcp-optional-parameters", "context": "Documents freespace and sharing options, as well as other cluster attributes."},
+    {"id": "alternate-access", "title": "IBM z/OS DFSMS · Access to records through alternate indexes", "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=sets-access-records-through-alternate-indexes", "context": "Describes the relationship between alternate indexes and base records."},
+    {"id": "alternate-build", "title": "IBM z/OS DFSMS · Building an alternate index", "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=dai-building-alternate-index", "context": "Explains key-pointer pairs and the BLDINDEX operation."},
+    {"id": "alternate-options", "title": "IBM z/OS DFSMS · DEFINE ALTERNATEINDEX optional parameters", "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=dap-optional-parameters-1", "context": "Explains the upgrade set and the alternate index attributes."},
+    {"id": "printing", "title": "IBM z/OS DFSMS · Printing the contents of a data set", "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-printing-contents-data", "context": "Explains the use of a path to print base records in alternate-key order."},
+    {"id": "sharing", "title": "IBM z/OS DFSMS · Cross-region share options", "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sharing-cross-region-share-options", "context": "Sets out the non-RLS sharing choices and constraints on mixed access."},
+    {"id": "rls", "title": "IBM z/OS DFSMS · VSAM record-level sharing", "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sharing-vsam-record-level", "context": "Describes record-level serialization and caching in a Parallel Sysplex."},
+    {"id": "buffering", "title": "IBM z/OS DFSMS · Defining volume and data set attributes for data class", "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=attributes-defining-volume-data-set-data-class", "context": "Documents how system-managed buffering applies to NSR requests."},
+    {"id": "catalog-tools", "title": "IBM z/OS DFSMS · Checking for problems in catalogs and data sets", "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-checking-problems-in-catalogs-data", "context": "Differentiates LISTCAT, PRINT, EXAMINE and other VSAM utilities."},
+    {"id": "verify", "title": "IBM z/OS DFSMS · Using VERIFY for improperly closed data sets", "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=recovery-using-verify-process-improperly-closed-data-sets", "context": "Explains VERIFY and the scope and access requirements of VERIFY RECOVER."},
+    {"id": "repro", "title": "IBM z/OS DFSMS · REPRO", "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=commands-repro", "context": "Documents the logical copy command used for VSAM loading and readback."},
+    {"id": "sms", "title": "IBM z/OS DFSMS · Using the Storage Management Subsystem", "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-using-storage-management-subsystem", "context": "Summarizes SMS classes, routines and policy."},
+    {"id": "backup", "title": "IBM z/OS DFSMS · Backing up and recovering data sets", "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-backing-up-recovering-data", "context": "Surveys logical copies and installation-managed backup and recovery methods."}
+  ]
+}

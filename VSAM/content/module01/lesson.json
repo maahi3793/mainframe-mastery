@@ -1,0 +1,206 @@
+{
+  "module": 1,
+  "slug": "module-01-create-load.html",
+  "title": "Create & Load a KSDS",
+  "hero_title": ["Create & Load", "a KSDS"],
+  "subtitle": "Define an indexed VSAM account master, load the original banking snapshot, and prove what the cluster contains with a fixed-record read-back.",
+  "objectives": [
+    "Map the original 34-byte bank-account record to the KSDS prime key and fixed record size.",
+    "Define a private indexed cluster and identify its catalog, data and index evidence.",
+    "Build an ordered sequential source and load it into a fresh KSDS with IDCAMS.",
+    "Check the read-back count and exact logical record contents before handing the cluster to a COBOL exercise."
+  ],
+  "preparation": [
+    "Have the three Module 01 JCL members open beside the original COBOL Module 15 account fixture and the expected evidence in this module's practice pack.",
+    "Use an authorized z/OS training prefix. Set the JOB card and storage options for your installation and reserve an unused version qualifier for this run.",
+    "Confirm access to IDCAMS, DFSORT and ICETOOL, IEBCOMPR, IEBGENER, and the JES spool. Preserve fixed-width positions when transferring the deck to the host.",
+    "Set aside a place to capture each job ID, exact target DSN, step return code and output DD. Run the three members in sequence."
+  ],
+  "sections": [
+    {
+      "id": "indexed-banking-master",
+      "title": "Follow the banking master into a KSDS",
+      "blocks": [
+        {"type":"p","text":"VSAM is an access method for storing and retrieving z/OS data set records. This module uses its key-sequenced data set organization, usually called a KSDS. Imagine the bank receives a request about account 20002. A program can supply that account ID and ask for its record. The same store can also be traversed in prime-key sequence to produce a complete list of accounts. These are two access patterns for one collection of records. Both patterns start from an agreement about which bytes make up the key."},
+        {"type":"p","text":"The account collection is the same three-row starting master used in COBOL Module 15 and the related JCL banking capstone. That master begins with a sequential input. Here the staging file preserves its original fields and record images, including the zero balance on account 30003. Loading a KSDS gives later COBOL labs a persistent indexed file to open for both lookup and change exercises."},
+        {"type":"p","text":"Follow four separate pieces of evidence through the module. The catalog gives the intended access structure, the staged file gives the actual input bytes, the load log gives the utility's result, and the read-back tests the cluster's actual contents. Record each result under the same versioned data set names so the chain can be traced later."}
+      ],
+      "source_ids": ["define-overview", "repro-copy"]
+    },
+    {
+      "id": "account-layout",
+      "title": "Read and measure the 34-byte banking layout",
+      "blocks": [
+        {"type":"p","text":"Read the file as contiguous fields. The first five characters form the account ID, including any leading zeroes. The name begins in position six and is space-padded to occupy twenty bytes. The unsigned account balance is stored as nine display digits in cents. A balance of 1000.00 therefore appears as 000100000 in the record. The line ending in the distributed text file marks the end of the source line. It is outside the logical record when loaded as a mainframe fixed-length data set."},
+        {"type":"table","headers":["Positions", "Bytes", "Field", "Representation"],"rows":[["1-5","5","Account ID","PIC X(5), prime key"],["6-25","20","Account name","PIC X(20), right-padded with spaces"],["26-34","9","Balance in cents","PIC 9(9), unsigned display"]]},
+        {"type":"p","text":"Read the original source in positions before inspecting it through a text editor that might collapse spaces. Grace Hopper occupies twelve name bytes and is followed by eight padding spaces. Alan Turing occupies eleven and is followed by nine spaces. Ada Lovelace occupies twelve and is followed by eight. You can confirm the boundary by checking that the first balance digit always falls in position 26. All three balances together total 150000 cents before any transactions."},
+        {"type":"p","text":"Keep record width and block size separate. FB groups fixed-length logical records for sequential storage. The SEED and CHECK allocations specify 34-byte logical records and let z/OS choose an appropriate block size. The KSDS uses RECORDSIZE to express its own record-length contract."}
+      ],
+      "source_ids": ["define-options", "repro-copy"]
+    },
+    {
+      "id": "prime-key",
+      "title": "Choose the key length, displacement, and ordering",
+      "blocks": [
+        {"type":"p","text":"In the IDCAMS definition, KEYS(5 0) identifies a five-byte key at zero displacement from the record start. On a one-based record ruler this is positions 1 through 5. On that same ruler KEYS(5 1) would start at position 2 and include position 6, the first character of the account name. A five-character search built by the application would then use a different value from the recorded prime key. Put both the human positions and the IDCAMS offset on your run notes so the distinction survives a handoff."},
+        {"type":"p","text":"A KSDS enforces uniqueness of the prime key within the cluster. Two rows with the same five bytes identify the same key even if their names and balances differ. An initial sequential REPRO load into a new KSDS expects the input in ascending key sequence. DFSORT in the second lab orders by the first five bytes as characters. For these fixed-width decimal digit strings the observed ascending sequence runs 10001, 20002, 30003. Sorting leaves a repeated key in the resulting file. A clean sorted count must still be interpreted with the uniqueness rule in mind."},
+        {"type":"p","text":"Choose a key that can be assigned at account creation and retained. A correction to an account name or balance leaves the key intact. Later, Module 02 can use the same construction for a direct lookup and for selecting the first eligible record in a browse."}
+      ],
+      "source_ids": ["define-options", "repro-required"]
+    },
+    {
+      "id": "components",
+      "title": "Identify the cataloged cluster and its two components",
+      "blocks": [
+        {"type":"p","text":"An indexed VSAM cluster brings together a data component and an index component. The data component holds the record storage. The index component helps locate data by key. In this lab keep three names visible because each has a purpose when you inspect LISTCAT. Use the cluster DSN on the IDCAMS input and output DDs. The explicit data and index names make the output easier to correlate with the definition and also help when reviewing a site storage diagnostic."},
+        {"type":"table","headers":["Role", "DSN in the decks", "How to use it"],"rows":[["Cluster","ZUSER.VS01.V001.ACCTS","Target of the initial load, then source for read-back"],["Data component","ZUSER.VS01.V001.ACCTS.DATA","Match the data association and review record attributes"],["Index component","ZUSER.VS01.V001.ACCTS.INDEX","Match the index association for the cluster"]]},
+        {"type":"p","text":"Catalog information explains what exists under a name. It can include physical attributes and associations in addition to the entry name. Using an unrestricted wildcard of catalog entries would make it harder to tell which definition your job has reached. The lab lists the exact DSN so the key contract belongs to a named training version. Update the displayed name in any local evidence if the installation assigns your own high-level qualifier."},
+        {"type":"p","text":"Keep a record of both the actual prefix and the version qualifier. A DSN can exist and still refer to yesterday's training attempt or another student's prepared copy. Match the complete three names against the DEFINE request before continuing with a load targeted to that version."}
+      ],
+      "source_ids": ["define-overview", "define-example", "listcat"]
+    },
+    {
+      "id": "define-inputs",
+      "title": "Set the cluster attributes and prepare a private allocation",
+      "blocks": [
+        {"type":"p","text":"V01L01 invokes IDCAMS and passes the DEFINE CLUSTER command on SYSIN. NAME gives the cluster identity, INDEXED selects the organization, and the two DATA and INDEX clauses name the components. RECORDSIZE(34 34) gives an average of 34 and a maximum of 34, suitable for this fixed 34-byte layout. TRACKS(2 1) requests small primary and secondary space quantities. It is an allocation example for three records and chooses no CONTROLINTERVALSIZE or free space adjustments. Later performance decisions need a workload and a real storage policy."},
+        {"type":"p","text":"The system must route your training high-level qualifier to an authorized catalog and select suitable storage. Confirm the permitted qualifier with the host and use the installer-approved storage parameters if your prefix requires them. On an environment with SMS management the storage policies can make the placement decision. A non-SMS training allocation can need explicit volume or other local allocation parameters. Keep any site-specific change in the run evidence so another learner can distinguish an allocation issue from a record layout issue."},
+        {"type":"p","text":"Keep V001 only while it is unused for this exercise. If any matching names already exist, select a new version such as V002 and change every matching occurrence across the three members. The allocation step creates an empty cluster with a traceable history under the exact run name."}
+      ],
+      "source_ids": ["define-required", "define-options", "define-example"]
+    },
+    {
+      "id": "catalog-evidence",
+      "title": "Read the LISTCAT evidence before loading records",
+      "blocks": [
+        {"type":"p","text":"LISTCAT ENTRIES with ALL asks IDCAMS for the catalog information of the named entry. Start by finding the exact cluster and its associated component names. Locate the indexed organization and the values for key length, relative key position, and average and maximum record size among the printed attributes. The utility's formatting can vary by release and installation. Compare the meaning of the fields against the Lab 1 checklist. Keep the SYSPRINT output if you need another person to review how the attributes were identified."},
+        {"type":"p","text":"A successful definition under a fresh name establishes a new cluster. Successful catalog inspection adds independent evidence of where it is and how it was defined. You still need subsequent utility and data evidence to demonstrate the load. Treat optional statistics and their presentation as diagnostic context. In a training run, the desired first-load input state is established by a new allocation that has had no writer since definition."},
+        {"type":"p","text":"If DEFBASE succeeds but CATALOG reports an error, open the corresponding SYSPRINT rather than relying on the final job header alone. Verify the spelling and authorization involved before proceeding. If someone else supplied a preexisting cluster with the correct key dimensions, ask how its emptiness was established. The workflow here begins with a fresh known version, so this question should already be answered by the run history and the allocation evidence."}
+      ],
+      "source_ids": ["define-overview", "listcat"]
+    },
+    {
+      "id": "step-gates",
+      "title": "Read the job gates and utility control streams",
+      "blocks": [
+        {"type":"p","text":"Each EXEC gives JCL a program and a step name. DD statements identify a utility's inputs, outputs and message destinations. For IDCAMS the command text follows DD * on SYSIN, and the /* delimiter ends the in-stream input. The hyphens within the DEFINE control cards continue that IDCAMS command over multiple lines. On a continued JCL DD, the comma at the end of the operand line tells JCL to read more operands from the following continuation line. Keeping the two continuation conventions distinct saves time when diagnosing card images."},
+        {"type":"p","text":"The named IF statements test actual return codes of earlier steps in their own job. Lab 1 checks DEFBASE before entering CATALOG. Lab 2 checks STAGE before allowing LOAD. Lab 3 checks UNLOAD, COUNT and MATCH in progressively nested branches. In Lab 3 a bypassed SHOW has no display evidence. The first failing or bypassed step in the chain tells you where to inspect the job's messages."},
+        {"type":"p","text":"The JES job submission order in your editor does not establish a completion dependency between these separate jobs. Check Lab 1 after it completes, submit Lab 2 against its authorized new cluster, and check the load before submitting Lab 3. In each job, inspect the step RCs and spool outputs. An RC is a program outcome. Understand its meaning in the context of the program and the control cards issued in that step."}
+      ],
+      "source_ids": ["jcl-conditions", "define-overview"]
+    },
+    {
+      "id": "prepare-fixed-seed",
+      "title": "Build the ordered FB 34 seed from unchanged banking records",
+      "blocks": [
+        {"type":"p","text":"The load deck embeds the three original account rows under SORTIN. Upload the deck using the job submission path recommended for your installation. Transfer the correct host character representation through that path and preserve the leading account digit and every internal space. Inspect the resulting member in column view if your editor has reformatted the cards. A tab followed by spaces can look correctly aligned in a local editor and still change the byte positions interpreted by DFSORT. The source lines start in column 1 and each has a 34-byte payload."},
+        {"type":"p","text":"DFSORT first applies SORT FIELDS=(1,5,CH,A) to the ascending five-byte character key. OUTREC BUILD=(1,34) then emits positions 1 through 34 of the ordered records. This isolates the intended payload from any padding introduced by the in-stream card organization. SORTOUT allocates the persistent sequential .SEED with RECFM=FB and LRECL=34. Its contents feed the next step directly. It also becomes the reference file for the third job."},
+        {"type":"p","text":"The expected file gives three exact logical records for an external comparison with the original COBOL fixture. A stage can successfully preserve a changed digit, because sorting and truncating know the positions only. Protect the source fixture and verify the expected keys and amounts independently. In this exercise three aligned rows with the expected original case, spaces and zero padding are required evidence."}
+      ],
+      "source_ids": ["dfsort-processing", "dfsort-outrec", "repro-required"]
+    },
+    {
+      "id": "initial-repro",
+      "title": "Load the fresh cluster with IDCAMS REPRO",
+      "blocks": [
+        {"type":"p","text":"The STAGE condition allows the IDCAMS LOAD step to run when DFSORT returns zero. SEEDIN points at the sequential reference file and ACCTOUT at the existing cluster. The command REPRO INFILE(SEEDIN) OUTFILE(ACCTOUT) NOREPLACE connects those DDs. The private cluster is allocated with DISP=OLD for exclusive data set use during loading. The REPRO command expects the new cluster's initial records in key sequence and copies them under the indexed rules of the target."},
+        {"type":"p","text":"The explicit NOREPLACE request preserves existing records when the command encounters duplicate initial keys. It does not turn a repeat load into a successful refresh. Use the known empty cluster from Lab 1 and expect the LOAD SYSPRINT evidence to indicate three records processed and a successful completion. If a duplicate, order problem, or other error is reported during the write, some records may already have been processed. Review the utility log and whatever files are present before selecting a recovery action."},
+        {"type":"p","text":"Compare the actual load input count against what the run was supposed to receive. A missing payload line still leaves a structurally valid sort output. Two accepted rows do not establish the three-account banking snapshot. Lab 3 checks exact cardinality separately and then compares all payload fields. Retaining .SEED lets you distinguish an input problem from a difference detected after the cluster was written."}
+      ],
+      "source_ids": ["repro", "repro-required", "repro-options"]
+    },
+    {
+      "id": "repro-back-to-sequential",
+      "title": "Read the KSDS back into comparable logical records",
+      "blocks": [
+        {"type":"p","text":"V01L03 reverses the copy direction. The source DD ACCTIN points to the cluster and REPRO writes to CHECKOUT, a new sequential file with the same record format and logical length as the seed. Copying from a KSDS in this way retrieves the records in prime-key order. The staging sort prepared the source in that order, so both files now admit a position-by-position comparison. A record copied into position two should represent account 20002 in this particular fixture."},
+        {"type":"p","text":"Run this job during a window when the training KSDS has no other writers. DISP=SHR on ACCTIN requests shared allocation. The intended workflow controls writes by keeping the version private and scheduling the comparison before any mutation exercise. Report the concrete DSN and job ID with the result. A successful read-back on another day's version would provide evidence about that other cluster."},
+        {"type":"p","text":"Cataloging .CHECK gives you a sequential record image that can be browsed as fixed-length data or used for a subsequent isolated copy. A reusable file also lets someone recheck the result without returning immediately to the cluster. Review UNLOAD's return code and its reported processing even when .CHECK was created. An allocation can survive normal termination of a utility step with a nonzero RC. Treat count and comparison as dependent validations whose prerequisites must pass before the file is accepted."}
+      ],
+      "source_ids": ["repro", "repro-copy", "jcl-conditions"]
+    },
+    {
+      "id": "count-compare-display",
+      "title": "Use independent count, comparison, and display checks",
+      "blocks": [
+        {"type":"p","text":"ICETOOL counts .CHECK with COUNT FROM(CHKIN) NOTEQUAL(3). The criterion expresses the condition that should signal failure. Three records leave that criterion false. Assuming the operator itself completes successfully, COUNT returns zero and the comparison runs. Two or four records satisfy NOTEQUAL and result in the operator's default RC 12 when the count completes successfully. A different error can also give a nonzero return code, so retain TOOLMSG and DFSMSG to tell a data mismatch from a utility problem."},
+        {"type":"p","text":"IEBCOMPR runs COMPARE TYPORG=PS on the staged .SEED file and the read-back .CHECK. Comparing full logical records catches a name padding difference, a changed balance digit, or a wrong key even when each file has three records. An unequal comparison yields RC 8. The separate count tests the known banking cardinality and localizes a row-loss failure before differences are inspected."},
+        {"type":"p","text":"After MATCH passes, IEBGENER copies the read-back records to its SYSUT2 spool stream. The expected check file represents those logical records. JES viewers can display additional columns and line formatting. Check the data set itself if the spool interface makes internal spaces hard to see. Preserve the SYSPRINT result from MATCH and SHOW separately so the display can be tied to its successful prerequisites."}
+      ],
+      "source_ids": ["icetool-count", "iebcompr", "iebcompr-rc", "iebgener"]
+    },
+    {
+      "id": "failure-isolation",
+      "title": "Diagnose the first failure before a new submission",
+      "blocks": [
+        {"type":"p","text":"Start diagnostics at the first step with an unexpected result. The job log may contain allocation messages before the application gets control. A sort stream can have a recognized JOB and EXEC but fail at reading its control cards or using its destination. Once IDCAMS runs, the REPRO messages separate input/open conditions from processing issues such as duplicate records. Use the recorded job ID and step name to locate the right DD output and verify the target data set named by that DD."},
+        {"type":"table","headers":["First unexpected result", "Review first", "Evidence to collect"],"rows":[["DEFBASE fails","Catalog routing, naming, authority and storage selection","DEFBASE SYSPRINT and JES allocation messages"],["STAGE fails","Source columns, sort controls and .SEED allocation","STAGE SYSOUT and the job log"],["LOAD fails","Private cluster state and staged order or duplicates","LOAD SYSPRINT and staged record images"],["COUNT gate fails","Cardinality and operator status","COUNT TOOLMSG and DFSMSG"],["MATCH gate fails","Byte layout and contents of corresponding rows","MATCH SYSPRINT and both FB 34 files"]]},
+        {"type":"p","text":"For a discrepancy in a three-row .CHECK, identify the first sequence position that differs. Compare the five key bytes first. If the keys agree, inspect the twenty name bytes and then the nine balance bytes. If NAME padding or a balance digit differs, compare the corresponding .SEED line with the original expected record to isolate input changes from read-back changes."},
+        {"type":"p","text":"A skipped step points back to its prerequisite. Follow the first gate to the producer and keep its logs before deciding which files can be trusted."}
+      ],
+      "source_ids": ["jcl-conditions", "repro", "icetool-count", "iebcompr"]
+    },
+    {
+      "id": "versioned-rerun",
+      "title": "Rerun with a new version and keep a usable baseline",
+      "blocks": [
+        {"type":"p","text":"Use a new version after a partial, ambiguous or completed attempt. This example puts V001 in the same position across the cluster, its components and the sequential outputs. Choosing V002 and editing every matching occurrence creates a parallel set of private names. This avoids collisions with earlier DISP=NEW allocations and gives a newly defined empty KSDS for the first-load requirements. Keep the preceding job output so that a corrected run can be compared with the initial failure."},
+        {"type":"p","text":"Before submitting a corrected set of decks, search for the previous version qualifier throughout the three members. Check the names on the DEFINE and LISTCAT statements and on every .ACCTS, .SEED and .CHECK DD. SEED and CHECK serve distinct purposes, so keep each suffix even when the pair has equal content. Record what changed between attempts. When input text is corrected, compare the corrected source with the original COBOL fixture before treating the new .SEED as the reference."},
+        {"type":"p","text":"Keep three separate identifiers in a successful handoff: the private cluster DSN, the staged source DSN and the verified read-back DSN. Pair them with actual job IDs, the known key set and correct utility outcomes. This information can distinguish a retained prior version from the accepted version for subsequent labs. Follow your training system's authorized retention process when eventually disposing of old versions after review."}
+      ],
+      "source_ids": ["repro", "repro-options", "jcl-conditions"]
+    },
+    {
+      "id": "handoff",
+      "title": "Carry the same account contract into COBOL and recovery labs",
+      "blocks": [
+        {"type":"p","text":"This store holds the original banking accounts for the later KSDS access lessons. A COBOL SELECT for the indexed file will identify a DD name, choose indexed organization and declare the record key. The application record descriptor has to map to the same five account bytes and the same 34-byte full record. Before compiling a program or choosing a DD, keep the catalog evidence and the verified keys beside the COBOL layout. A test on 20002 should retrieve the record whose original balance is 500.00."},
+        {"type":"p","text":"Use the validated original cluster for the read-only COBOL labs. For changes, define a fresh authorized training cluster with the same key and record size. Load the verified .CHECK file as the starting sequential image and verify the new target before writing changes. This lets multiple investigations start from the same key set without altering the successful Lab 3 handoff used by another job."},
+        {"type":"p","text":"The recovery lesson will use a known-good sequential image and independent checks to reason about what can be safely restored. Here the restore input candidate represents three exact original records only. A transaction-processing capstone can additionally require control totals, an accepted batch boundary and evidence about which transactions were applied. You can preserve that distinction by labeling the Module 01 check file as the original snapshot and retaining its version and associated utility outcomes."}
+      ],
+      "source_ids": ["repro-copy", "repro-required", "iebcompr"]
+    }
+  ],
+  "run_steps": [
+    "Adjust the JOB and storage values for the training host. Substitute an authorized prefix and a fresh run version consistently in all three JCL members.",
+    "Run V01L01 and compare both step outcomes and catalog evidence with Lab 1's checklist.",
+    "Run V01L02 only after verifying the empty version. Check the DFSORT written count and the IDCAMS processed count. Retain .SEED and both logs.",
+    "Run V01L03 against the successfully loaded version. Read UNLOAD, COUNT, MATCH and SHOW evidence in order and compare .CHECK with both .SEED and the original expected file.",
+    "Record the accepted version and DSNs for the Module 02 read tests. Use a separate initialized KSDS for changes."
+  ],
+  "notes": [
+    "The expected files use repository text encoding and show logical account records. Host storage bytes are represented in the installation's character encoding and sequential records do not include text newline bytes.",
+    "FB 34 describes the source and verified read-back data sets. IDCAMS RECORDSIZE(34 34) describes the matching indexed cluster records.",
+    "The count and comparison read the same .CHECK allocation. Keep that version unchanged between those steps."
+  ],
+  "recap": [
+    "The original banking layout gives KEYS(5 0) and RECORDSIZE(34 34). The prime keys in ascending order are 10001, 20002 and 30003.",
+    "DEFINE and LISTCAT establish the catalog objects and attributes. DFSORT prepares the sequential seed and REPRO loads the fresh cluster.",
+    "Reading the cluster back and comparing the full record stream supplies data evidence to go with allocation and utility logs.",
+    "Keep the verified original as a baseline and work on separately initialized versions for later changes."
+  ],
+  "limitations": [
+    "The decks assume a z/OS training installation with authorized VSAM and sequential allocation and the named IBM utility entry points. JOB fields, data set naming, storage policy and spool conventions are installation-specific.",
+    "The expected DEFINE output is a property checklist. The load and read-back output fixtures are exact logical records. Host-specific message wording, spool presentation, timestamps and volume choices vary.",
+    "The initial load does not supply banking validation or transactional recovery. The supplied count is intentionally fixed at three for the original Module 15 account fixture."
+  ],
+  "sources": [
+    {"id":"define-overview","title":"IBM z/OS 3.2 - Defining VSAM data sets","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=files-defining-vsam-data-sets","context":"How to define, load and verify a VSAM data set."},
+    {"id":"define-required","title":"IBM z/OS 3.2 - DEFINE CLUSTER required parameters","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=dcp-required-parameters","context":"Cluster and component names, space allocation and related requirements."},
+    {"id":"define-options","title":"IBM z/OS 3.2 - DEFINE CLUSTER optional parameters","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=dcp-optional-parameters","context":"INDEXED, KEYS and RECORDSIZE syntax and semantics."},
+    {"id":"define-example","title":"IBM z/OS 3.1 - DEFINE a key-sequenced cluster in a catalog","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=dce-define-key-sequenced-cluster-in-catalog-example-7","context":"Example of an indexed cluster with explicitly named components."},
+    {"id":"listcat","title":"IBM z/OS 3.2 - LISTCAT","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=commands-listcat","context":"Listing catalog entries and associated attributes."},
+    {"id":"jcl-conditions","title":"IBM z/OS 3.2 - JCL relational-expression keywords","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=field-relational-expression-keywords","context":"Testing the named step's return code with IF, THEN, ELSE and ENDIF."},
+    {"id":"dfsort-processing","title":"IBM z/OS 3.2 - DFSORT processing","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=works-dfsort-processing","context":"Sorting and reformatting phases in DFSORT."},
+    {"id":"dfsort-outrec","title":"IBM z/OS 3.2 - OUTREC control statement","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=statements-outrec-control-statement","context":"Extracting a positional field with BUILD when constructing an output record."},
+    {"id":"repro","title":"IBM z/OS 3.2 - REPRO","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=commands-repro","context":"IDCAMS command syntax for copying sequential or VSAM data sets."},
+    {"id":"repro-required","title":"IBM z/OS 3.1 - REPRO required parameters","url":"https://www.ibm.com/docs/en/zos/3.1.0?topic=rp-required-parameters","context":"Source and destination DD selection and ascending key requirements for a fresh KSDS."},
+    {"id":"repro-options","title":"IBM z/OS 3.2 - REPRO optional parameters","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=rp-optional-parameters","context":"NOREPLACE handling and other options for a REPRO copy."},
+    {"id":"repro-copy","title":"IBM z/OS 3.2 - Using REPRO to copy a VSAM data set","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=set-using-repro-copy-vsam-data","context":"Copy direction, sequential destinations and record handling."},
+    {"id":"icetool-count","title":"IBM z/OS 3.2 - ICETOOL COUNT operator","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=icetool-count-operator","context":"Record counting, NOTEQUAL and the default return code when the criterion is met."},
+    {"id":"iebcompr","title":"IBM z/OS 3.2 - IEBCOMPR (Compare Data Sets) program","url":"https://www.ibm.com/docs/en/zos/3.2.0?topic=utilities-iebcompr-compare-data-sets-program","context":"Comparing logical records in sequential data sets."},
+    {"id":"iebcompr-rc","title":"IBM z/OS 3.2 - DFSMSdfp Utilities return codes","url":"https://www.ibm.com/docs/SSLTBW_3.2.0/pdf/idau100_v3r2.pdf#page=356","context":"IEBCOMPR status for equal comparisons, inequalities and utility errors."},
+    {"id":"iebgener","title":"IBM z/OS 3.2 - DFSMSdfp Utilities IEBGENER print example","url":"https://www.ibm.com/docs/SSLTBW_3.2.0/pdf/idau100_v3r2.pdf#page=170","context":"Copying records from a sequential input to a system output DD."}
+  ],
+  "capstone_connection": "The three FB 34 account records come from COBOL Module 15's original bank-accounts.txt, also used in the JCL Module 17 banking capstone. This module preserves the original inputs through an indexed load and a verified read-back. The KSDS is the read-only reference for Module 02, whose mutation lab uses a new private copy, and the verified sequential image models the baseline used in recovery exercises."
+}

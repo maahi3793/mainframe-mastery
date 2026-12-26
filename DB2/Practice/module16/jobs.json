@@ -1,0 +1,674 @@
+{
+  "execution": "capstone-sql",
+  "jobs": [
+    {
+      "id": "DB16L01",
+      "member": "DB16L01",
+      "filename": "DB16L01_STAGE.sql",
+      "title": "Stage both feeds and preserve source identity",
+      "purpose": "Take a private opening-account snapshot and load the held and clean occurrences using their independent input positions and the original outcome evidence.",
+      "expected": "The result has 16 rows across the two feeds. HELD retains all 12 inputs, including both instances of 00000008 and the malformed line 12. CLEAN lines 1 through 4 map to held lines 1, 2, 3 and 11.",
+      "output_file": "expected-stage.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Use an approved private schema with the shared BANK fixture and BANK_CLEAN_INPUT installed. Use one manual-commit connection for the worked sequence.",
+        "Confirm the held 12-card input, the independently delivered clean four-card input, and the accepted and rejected source evidence before staging.",
+        "Execute one statement at a time. Keep both created tables for Labs 2 and 3."
+      ],
+      "observations": [
+        "Expect three account inserts, twelve held detail inserts, and four clean detail inserts. Roll back and stop on any mismatch or unexpected diagnostic before COMMIT.",
+        "Compare both source ordinals, status and the preserved raw input. The malformed raw amount stays in line 12 even though AMOUNT is NULL.",
+        "The clean stage acquires status from the original adjudication evidence after an exact card match. The load does not recalculate acceptance."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Establish the schema and transaction boundary for the whole capstone sequence."
+        },
+        {
+          "line": 2,
+          "text": "Keep a private snapshot of the opening master for both case proposals."
+        },
+        {
+          "line": 3,
+          "text": "Use the same five-character account identifier as the COBOL master."
+        },
+        {
+          "line": 4,
+          "text": "Preserve the original display name at the same variable width."
+        },
+        {
+          "line": 5,
+          "text": "Store the exact two-place opening amount."
+        },
+        {
+          "line": 6,
+          "text": "Finish the private account definition."
+        },
+        {
+          "line": 7,
+          "text": "Define the shared evidence table that persists through Module 17."
+        },
+        {
+          "line": 8,
+          "text": "Separate the held and clean feeds without padding short case labels."
+        },
+        {
+          "line": 9,
+          "text": "Number each occurrence within the input that delivered it."
+        },
+        {
+          "line": 10,
+          "text": "Retain the corresponding occurrence in the full held input."
+        },
+        {
+          "line": 11,
+          "text": "Preserve the exact fixed-format input card for evidence comparison."
+        },
+        {
+          "line": 12,
+          "text": "Keep eight-character transaction IDs with leading zeros."
+        },
+        {
+          "line": 13,
+          "text": "Retain the original operation code, including an invalid code."
+        },
+        {
+          "line": 14,
+          "text": "Preserve the sending account or the deposit or withdrawal account."
+        },
+        {
+          "line": 15,
+          "text": "Allow a missing transfer destination value on one-account inputs."
+        },
+        {
+          "line": 16,
+          "text": "Represent an unparseable raw amount with SQL NULL."
+        },
+        {
+          "line": 17,
+          "text": "Carry the stored acceptance or rejection classification."
+        },
+        {
+          "line": 18,
+          "text": "Retain the source rejection text when supplied."
+        },
+        {
+          "line": 19,
+          "text": "Uniquely identify an input occurrence, even when the transaction ID repeats."
+        },
+        {
+          "line": 20,
+          "text": "For this fixture, permit only one mapping per held occurrence in each feed."
+        },
+        {
+          "line": 21,
+          "text": "Finish the stage definition before copying any reference data."
+        },
+        {
+          "line": 22,
+          "text": "Target the three fields of the private opening snapshot."
+        },
+        {
+          "line": 23,
+          "text": "Copy all three accounts from the read-only master."
+        },
+        {
+          "line": 24,
+          "text": "Begin the held-input copy."
+        },
+        {
+          "line": 25,
+          "text": "Align the identity and raw-evidence columns."
+        },
+        {
+          "line": 26,
+          "text": "Align the parsed values and known outcome columns."
+        },
+        {
+          "line": 27,
+          "text": "The held feed ordinal and original held ordinal are equal for this input."
+        },
+        {
+          "line": 28,
+          "text": "Copy the reference parser's identifiers and operation."
+        },
+        {
+          "line": 29,
+          "text": "Copy the parsed money and its adjudicated outcome."
+        },
+        {
+          "line": 30,
+          "text": "Start from all original held occurrences, including rejects."
+        },
+        {
+          "line": 31,
+          "text": "Attach the known outcome by source position, preserving duplicate IDs."
+        },
+        {
+          "line": 32,
+          "text": "Begin the independently selected clean-input copy."
+        },
+        {
+          "line": 33,
+          "text": "Use the same shaped target for the second feed."
+        },
+        {
+          "line": 34,
+          "text": "Keep parsed and outcome fields aligned with the held target."
+        },
+        {
+          "line": 35,
+          "text": "Keep both the clean ordinal and its original held lineage."
+        },
+        {
+          "line": 36,
+          "text": "Read the parsed attributes from the matching held occurrence."
+        },
+        {
+          "line": 37,
+          "text": "Attach the outcome as reference evidence after matching the card."
+        },
+        {
+          "line": 38,
+          "text": "Drive the copy from the independently supplied JCL clean fixture."
+        },
+        {
+          "line": 39,
+          "text": "Find the claimed original occurrence by its held ordinal."
+        },
+        {
+          "line": 40,
+          "text": "Require an exact full-card match before using the held parsed fields."
+        },
+        {
+          "line": 41,
+          "text": "Attach the matching adjudication by original ordinal."
+        },
+        {
+          "line": 42,
+          "text": "Check every write count and roll back this unit on a mismatch."
+        },
+        {
+          "line": 43,
+          "text": "Make both private snapshots durable for the rest of the worked sequence."
+        },
+        {
+          "line": 44,
+          "text": "Display the case, both ordinals and the preserved card and outcome."
+        },
+        {
+          "line": 45,
+          "text": "Read the committed staging table."
+        },
+        {
+          "line": 46,
+          "text": "Put the held feed first and reconstruct arrival order in each case."
+        }
+      ]
+    },
+    {
+      "id": "DB16L02",
+      "member": "DB16L02",
+      "filename": "DB16L02_CONTROL.sql",
+      "title": "Reconcile the two feed dispositions",
+      "purpose": "Check counts and independently match the clean input to the accepted held occurrences. Keep both release classifications in a durable control table.",
+      "expected": "HELD returns 12 input, 4 accepted and 8 rejected with HOLD. CLEAN returns 4 input, 4 accepted and 0 rejected with CANDIDATE.",
+      "output_file": "expected-control.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Reuse the two committed Lab 1 tables and the two original input references. Start with no M16_CONTROL in the same private schema.",
+        "Use one manual-commit connection and retain all statement diagnostics. Compare the expected fixture counts to the captured COBOL and JCL reports."
+      ],
+      "observations": [
+        "The two inserts create explicit default CHECK rows. The count update must affect two rows and each decision update must affect exactly one.",
+        "Check both legs of the clean-versus-held set comparison. Equal counts alone cannot detect a different card or a missing accepted ordinal.",
+        "A clean candidate still needs review. Preserve the hold on the original input even if the two proposed masters match."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Continue the same schema and preserve the original staged evidence."
+        },
+        {
+          "line": 2,
+          "text": "Store one durable disposition decision per input feed."
+        },
+        {
+          "line": 3,
+          "text": "Use the feed label as the control-row identity."
+        },
+        {
+          "line": 4,
+          "text": "Store the number of staged occurrences for the feed."
+        },
+        {
+          "line": 5,
+          "text": "Store the number carrying the adjudicated accepted status."
+        },
+        {
+          "line": 6,
+          "text": "Store the number carrying the adjudicated rejected status."
+        },
+        {
+          "line": 7,
+          "text": "Size the field for CANDIDATE as well as the shorter labels."
+        },
+        {
+          "line": 8,
+          "text": "Restrict the decision to known training labels."
+        },
+        {
+          "line": 9,
+          "text": "Finish the control-table definition."
+        },
+        {
+          "line": 10,
+          "text": "Start with an explicit review row for the held feed."
+        },
+        {
+          "line": 11,
+          "text": "Keep a review row even if the clean detail is empty."
+        },
+        {
+          "line": 12,
+          "text": "Assign the observed counts independently for each feed."
+        },
+        {
+          "line": 13,
+          "text": "Count all staged occurrences by feed."
+        },
+        {
+          "line": 14,
+          "text": "Count rows without suppressing repeated transaction IDs."
+        },
+        {
+          "line": 15,
+          "text": "Correlate the detail feed to its control row."
+        },
+        {
+          "line": 16,
+          "text": "Assign the admitted-occurrence count."
+        },
+        {
+          "line": 17,
+          "text": "Count occurrences with the accepted evidence classification."
+        },
+        {
+          "line": 18,
+          "text": "Restrict the count to this feed and status A."
+        },
+        {
+          "line": 19,
+          "text": "Assign the rejected-occurrence count."
+        },
+        {
+          "line": 20,
+          "text": "Count all rejected occurrences, including repeated IDs."
+        },
+        {
+          "line": 21,
+          "text": "Restrict the count to this feed and status R."
+        },
+        {
+          "line": 22,
+          "text": "End the count check. Expect updates to both control rows."
+        },
+        {
+          "line": 23,
+          "text": "Resolve the disposition for the full held feed."
+        },
+        {
+          "line": 24,
+          "text": "Preserve the business hold required by the eight rejects."
+        },
+        {
+          "line": 25,
+          "text": "Target only the pending held control row."
+        },
+        {
+          "line": 26,
+          "text": "Require the original held control totals."
+        },
+        {
+          "line": 27,
+          "text": "Block the change if any staged held row differs in identity or status."
+        },
+        {
+          "line": 28,
+          "text": "Compare each staged held occurrence with the original evidence."
+        },
+        {
+          "line": 29,
+          "text": "Look up the original position while keeping an evidence gap visible."
+        },
+        {
+          "line": 30,
+          "text": "Require the original held position to agree with the staged lineage."
+        },
+        {
+          "line": 31,
+          "text": "Detect replacement of the raw card at an existing position."
+        },
+        {
+          "line": 32,
+          "text": "Recover its independently recorded outcome."
+        },
+        {
+          "line": 33,
+          "text": "Examine only the held stage."
+        },
+        {
+          "line": 34,
+          "text": "Identify missing original input or outcome evidence."
+        },
+        {
+          "line": 35,
+          "text": "Identify a status that differs from the original outcome."
+        },
+        {
+          "line": 36,
+          "text": "A passing held decision update affects exactly one control row."
+        },
+        {
+          "line": 37,
+          "text": "Resolve the disposition for the independently delivered clean feed."
+        },
+        {
+          "line": 38,
+          "text": "Mark it eligible for review under the training contract."
+        },
+        {
+          "line": 39,
+          "text": "Target only the pending clean control row."
+        },
+        {
+          "line": 40,
+          "text": "Require every clean occurrence to be accepted."
+        },
+        {
+          "line": 41,
+          "text": "Require the independently checked held control to have succeeded first."
+        },
+        {
+          "line": 42,
+          "text": "Look at the held control decision established by the previous update."
+        },
+        {
+          "line": 43,
+          "text": "Keep the clean decision blocked if held evidence remains unresolved."
+        },
+        {
+          "line": 44,
+          "text": "End the held-control gate."
+        },
+        {
+          "line": 45,
+          "text": "Reject any clean row without both of its required evidence matches."
+        },
+        {
+          "line": 46,
+          "text": "Examine each staged clean occurrence."
+        },
+        {
+          "line": 47,
+          "text": "Match the independent clean-file ordinal."
+        },
+        {
+          "line": 48,
+          "text": "Verify the preserved lineage and full card."
+        },
+        {
+          "line": 49,
+          "text": "Limit the stage cross-check to accepted held rows."
+        },
+        {
+          "line": 50,
+          "text": "Require the same original held occurrence and card."
+        },
+        {
+          "line": 51,
+          "text": "Examine the clean side of the match."
+        },
+        {
+          "line": 52,
+          "text": "Report a missing feed or accepted-held counterpart."
+        },
+        {
+          "line": 53,
+          "text": "End the clean-to-held and clean-to-feed gate."
+        },
+        {
+          "line": 54,
+          "text": "Also reject a held accepted occurrence absent from the clean stage."
+        },
+        {
+          "line": 55,
+          "text": "Start from the set of staged held occurrences."
+        },
+        {
+          "line": 56,
+          "text": "Expect a clean match for each accepted one."
+        },
+        {
+          "line": 57,
+          "text": "Test for its exact counterpart by stable lineage and raw bytes."
+        },
+        {
+          "line": 58,
+          "text": "Inspect the clean detail."
+        },
+        {
+          "line": 59,
+          "text": "Require accepted clean evidence for the counterpart."
+        },
+        {
+          "line": 60,
+          "text": "Match the original held occurrence."
+        },
+        {
+          "line": 61,
+          "text": "Confirm the card content through the case transition."
+        },
+        {
+          "line": 62,
+          "text": "Close the counterpart search."
+        },
+        {
+          "line": 63,
+          "text": "A passing clean decision update affects exactly one control row."
+        },
+        {
+          "line": 64,
+          "text": "Roll back this unit and diagnose any count or control discrepancy."
+        },
+        {
+          "line": 65,
+          "text": "Preserve the reconciled decisions for the proposal and posting labs."
+        },
+        {
+          "line": 66,
+          "text": "Return the independently checked counts and disposition for both cases."
+        },
+        {
+          "line": 67,
+          "text": "Read the committed handoff rather than recalculating a decision."
+        },
+        {
+          "line": 68,
+          "text": "List the full held case before its clean counterpart."
+        }
+      ]
+    },
+    {
+      "id": "DB16L03",
+      "member": "DB16L03",
+      "filename": "DB16L03_PROPOSE.sql",
+      "title": "Reconcile both balance proposals against the master",
+      "purpose": "Use the accepted occurrence evidence to derive signed account movements, compare both proposed masters, and pass the results and original dispositions to Module 17.",
+      "expected": "Both proposals show 10001 = 900.00, 20002 = 650.00, and 30003 = 123.45 for a combined balance of 1673.45 per run. The decisions remain HELD/HOLD and CLEAN/CANDIDATE.",
+      "output_file": "expected-proposal.txt",
+      "decimal_columns": [
+        "OPENING_BALANCE",
+        "PROPOSED_BALANCE",
+        "PROPOSED_TOTAL"
+      ],
+      "preparation": [
+        "Reuse the verified tables from Labs 1 and 2 in the same private schema. Retain M16_ACCOUNT, M16_STAGE, M16_CONTROL and the new M16_PROPOSAL for Module 17.",
+        "Have both COBOL proposed-master evidence and JCL held and clean account outputs available. Compare by account key using exact decimals.",
+        "The SQL summarizes already-adjudicated accepted movements. It does not evaluate COBOL’s transaction-time funds and ordering rules."
+      ],
+      "observations": [
+        "Expect six inserted proposal rows, representing three accounts for each case. Check accepted source account, transfer destination, and amount on the four reference accepted occurrences.",
+        "For each case, compare external deposits 223.45, withdrawal 50.00, and the internal transfer 200.00. Its signed legs cancel in the portfolio.",
+        "The held balance proposal is retained as evidence for review. Only the clean candidate can enter the separate guarded training handoff."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Preserve the same stage identity and capstone case evidence."
+        },
+        {
+          "line": 2,
+          "text": "Establish a separate output with a row per case and account."
+        },
+        {
+          "line": 3,
+          "text": "Preserve the feed case on the materialized proposal."
+        },
+        {
+          "line": 4,
+          "text": "Match the private master account identifier."
+        },
+        {
+          "line": 5,
+          "text": "Preserve the expected cent scale for reconciliation."
+        },
+        {
+          "line": 6,
+          "text": "Ensure one proposed balance per account per case."
+        },
+        {
+          "line": 7,
+          "text": "Finish the proposed-master definition."
+        },
+        {
+          "line": 8,
+          "text": "Materialize the comparison without updating the opening master."
+        },
+        {
+          "line": 9,
+          "text": "Carry the case and the full original account coverage."
+        },
+        {
+          "line": 10,
+          "text": "Add the account's signed effects; use zero if no effect matched."
+        },
+        {
+          "line": 11,
+          "text": "Use the preserved held and clean decision rows as case keys."
+        },
+        {
+          "line": 12,
+          "text": "Include all original accounts in each comparison, even if they have no accepted effects."
+        },
+        {
+          "line": 13,
+          "text": "Match the accepted movement rows while keeping all case and master rows."
+        },
+        {
+          "line": 14,
+          "text": "Assign each origin-side effect to its own case and account."
+        },
+        {
+          "line": 15,
+          "text": "Credit deposit amounts; debit the withdrawal or transfer origin."
+        },
+        {
+          "line": 16,
+          "text": "Name the signed amount that will be summed by account."
+        },
+        {
+          "line": 17,
+          "text": "Use the staged evidence for each input case."
+        },
+        {
+          "line": 18,
+          "text": "Include only reference-accepted rows with a known operation."
+        },
+        {
+          "line": 19,
+          "text": "Keep each movement and each transfer leg as an independent contribution."
+        },
+        {
+          "line": 20,
+          "text": "Credit the receiving account for each accepted transfer."
+        },
+        {
+          "line": 21,
+          "text": "Use the same stage population for the second leg."
+        },
+        {
+          "line": 22,
+          "text": "Create a second leg only where the accepted operation is a transfer."
+        },
+        {
+          "line": 23,
+          "text": "Prevent effects from one feed from entering the other's proposal."
+        },
+        {
+          "line": 24,
+          "text": "Retain the full held output for reconciliation and review."
+        },
+        {
+          "line": 25,
+          "text": "Materialize the clean output only after the expected comparison gate."
+        },
+        {
+          "line": 26,
+          "text": "Aggregate the signed effects separately for each case and original account."
+        },
+        {
+          "line": 27,
+          "text": "Require complete coverage before publishing the private proposal to Module 17."
+        },
+        {
+          "line": 28,
+          "text": "Make the proposed rows durable while preserving the stage and controls."
+        },
+        {
+          "line": 29,
+          "text": "Show the case decision alongside its baseline value."
+        },
+        {
+          "line": 30,
+          "text": "Show the independent account-level output to compare with COBOL and JCL."
+        },
+        {
+          "line": 31,
+          "text": "Calculate the proposal's portfolio total."
+        },
+        {
+          "line": 32,
+          "text": "Keep the portfolio calculation inside the current feed case."
+        },
+        {
+          "line": 33,
+          "text": "Read the new durable proposal."
+        },
+        {
+          "line": 34,
+          "text": "Recover the corresponding business decision."
+        },
+        {
+          "line": 35,
+          "text": "Report the original opening value next to the proposal."
+        },
+        {
+          "line": 36,
+          "text": "Order by case and account key for exact comparison."
+        }
+      ]
+    }
+  ]
+}

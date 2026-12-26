@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CICS Module 06 · Command and Error Handling · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · CICS</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All CICS Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">CICS Module 06</div>
+  <h1 class="main-title">Command and<br>Error Handling</h1>
+  <p class="subtitle">Turn banking inputs and CICS responses into distinct actions, keep diagnostic evidence and prove that a failed dependency check leaves the next inquiry usable.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#four-results">Read the symptom before choosing a remedy</a><a href="#mapfail-is-context">Interpret missing input with the AID</a><a href="#control-probe">Prepare an isolated file-control example</a><a href="#return-errors">Understand the last command reached by a task</a><a href="#recovery-proof">Prove the surviving function after a service failure</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Banking fixture and host setup</strong>
+    <p>Keep the same BMS map and private account fixture. Record the command, primary response, secondary detail where defined, and the next action. Use the controlled training tests below.</p>
+    <a href="../Practice/banking/README.md">Banking data and host guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Separate terminal, validation, lookup and technical outcomes on the account screen.</li><li>Compare HANDLE CONDITION, IGNORE CONDITION, NOHANDLE and inline RESP handling in an existing program.</li><li>Build BNKQ06 and capture a file command&#x27;s fullword responses before a subsequent command overwrites them.</li><li>Exercise a controlled dependency failure in a private region and verify the subsequent terminal turns and clean exit.</li></ul></section>
+<section id="four-results"><h2>Read the symptom before choosing a remedy</h2><p>One tester reports that the bank screen fails to return a balance. Ask for the last key pressed, whether a field was modified, the region, the transaction ID and the first unexpected message. Pressing Enter without editing, typing a malformed account, searching for a missing account and losing a required service can all leave the result fields empty. Each calls for a different decision.</p><p>Start the lab with the accepted BQ05. It already knows how to handle ordinary input. In the new release you will keep those successful decisions and add a private diagnostic branch. The teller still sees a short, useful screen. An authorized analyst can check which EXEC CICS operation returned a condition and what happened immediately afterward.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options">IBM · RESP and RESP2 options</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map">IBM · EXEC CICS RECEIVE MAP</a></p></section>
+<section id="response-fields"><h2>Read the command, RESP and RESP2 together</h2><p>Allocate a signed fullword binary item for each response. <code class="inline">RESP</code> supplies the primary result. <code class="inline">RESP2</code> can provide command-specific secondary detail. The program compares RESP with <code class="inline">DFHRESP(NORMAL)</code> or a named condition appropriate to the command. The translator resolves that name, and the source keeps its meaning when someone reads it under incident pressure.</p><p>A secondary number has meaning within a specific command and primary response. For a local READ naming a missing FILE definition, 12 and 1 support a precise conclusion about the name. The same secondary number on a different operation calls for that operation&#x27;s own reference. Save a value from an undocumented combination as observed evidence with its context. Give it an interpretation only when the command reference defines one.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options">IBM · RESP and RESP2 options</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-handling-exception-by-inline-code">IBM · Handling exception conditions by inline code</a></p></section>
+<section id="local-branches"><h2>Choose a response-handling style for the change</h2><p>Older programs can use <code class="inline">HANDLE CONDITION</code> to transfer control to a named paragraph on a particular condition. That decision can affect subsequent commands at the same logical level. Trace the point of establishment, intervening changes and exits from the label. A clear branch target can be useful in an established program whose maintainers expect that convention.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Choice</th><th>Where the handling lives</th><th>Review question</th></tr></thead><tbody><tr><td>RESP and optional RESP2</td><td>Immediately after that command</td><td>Which branch consumes each possible primary result?</td></tr><tr><td>NOHANDLE</td><td>Local inspection of EIB status</td><td>Is that evidence saved before the next call?</td></tr><tr><td>HANDLE CONDITION</td><td>A target label in the current program level</td><td>Where is the action established and cancelled?</td></tr><tr><td>IGNORE CONDITION</td><td>Subsequent occurrences of a named condition at this level</td><td>How will the application establish a valid outcome?</td></tr></tbody></table></div><p>Review A and B in the Lab 1 listing sheet. An inline RESP requests the local return path and implies NOHANDLE for that command. It also changes how installed attention-key handlers apply to this input operation. An inherited handler elsewhere in the program deserves a separate review. The current release makes its own decision from the response and EIBAID.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-cics-error-handling-commands">IBM · CICS error-handling commands</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-handling-exception-by-inline-code">IBM · Handling exception conditions by inline code</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=identifier-using-handle-aid-command">IBM · Using the HANDLE AID command</a></p></section>
+<section id="mapfail-is-context"><h2>Interpret missing input with the AID</h2><p>A full screen refresh can leave every field unmodified. An empty Enter can reach RECEIVE as MAPFAIL. On this one-field screen the corrective action is to ask for an account ID. A no-data PF3 has a different meaning. A program that always demands data before checking the attention identifier will frustrate somebody trying to leave.</p><p>Read the EVALUATE in the order written. An unexpected primary result takes the input failure path. With NORMAL or MAPFAIL, PF3 can finish, Clear can restore the screen, and PF5 can run the authorized drill. Evaluate the empty-Enter prompt after those decisions. The final valid-key branch is the only route that consults the account fixture.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map">IBM · EXEC CICS RECEIVE MAP</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=identifier-using-handle-aid-command">IBM · Using the HANDLE AID command</a></p></section>
+<section id="business-outcomes"><h2>Give the operator a usable next action</h2><p>An ID of 12A45 fits all five positions and fails the numeric test. Tell the operator to use five digits. An ID of 99999 passes those checks before the table search misses. Report ACCOUNT NOT FOUND, leave the current result empty and preserve the last good key. That search runs over BKSEED and issues no file control command.</p><p>Now enter 30003. Ada Lovelace has zero cents. The output contains the account details and the edited 0.00, with a last-good key of 30003. This successful case catches implementations that mistake a numerical zero for missing data. State each expected outcome in the ticket before a developer looks at abnormal terminations or considers rebuilding anything.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map">IBM · EXEC CICS RECEIVE MAP</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-map">IBM · EXEC CICS SEND MAP</a></p></section>
+<section id="early-snapshot"><h2>Capture the failing operation before the next command</h2><p>BNKQ06 gives each checked operation a short label. The READ branch records its step label, WS-RC and WS-R2 before attempting a new screen send. The next SEND reuses the same response fields. If it succeeds, a later dump of just WS-RC might show a normal result even though the file probe failed. The snapshot explains the earlier branch choice.</p><p>The two saved numeric fields are edited for a readable DISPLAY. The region&#x27;s approved Language Environment message destination, often the CESE transient data queue, determines where the support team can obtain the line. Confirm the destination with the owner before the drill. The reference in the status line identifies an outcome class. Add a sanitized region, time and task identifier when correlating concurrent training tests.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options">IBM · RESP and RESP2 options</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-handling-exception-by-inline-code">IBM · Handling exception conditions by inline code</a></p></section>
+<section id="control-probe"><h2>Prepare an isolated file-control example</h2><p>The owner reserves <code class="inline">BQ6MISS</code> as an undefined local FILE name in this isolated training environment. The instructor confirms command access, the absence of an installed or routed definition and the agreed session. A learner lacking that environment can use the supplied evidence worksheet and the offline replay. The drill&#x27;s purpose is to make an exceptional response predictable without changing a resource or damaging an account.</p><p>PF5 performs one READ with a fixed five-byte training key of 10001 and a 34-byte receiving area. The program resets the halfword buffer size before the command and never requests UPDATE. The normal opening inquiries still use the three-row snapshot. This one diagnostic branch teaches the file-control response ahead of Module 07&#x27;s real private KSDS work.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a></p></section>
+<section id="read-decision"><h2>Distinguish a missing definition from a missing record</h2><p>A local READ with no definition can yield <code class="inline">FILENOTFOUND</code>, primary 12 and secondary 1. That combination directs the owner to compare the FILE name and installed region resources. With a known, accessible resource, the requested key could instead be absent, yielding NOTFND. Other problems involve security, resource status or I/O. Resolve each by the command&#x27;s own condition details.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Evidence</th><th>Interpretation in this lab</th><th>Decision</th></tr></thead><tbody><tr><td>READ with FILENOTFOUND and 1</td><td>The isolated test resource is absent</td><td>Record the command pair and display BQ06F</td></tr><tr><td>Other READ exception</td><td>The approved precondition or technical path differs</td><td>Record both responses, display BQ06X and pause the drill</td></tr><tr><td>READ returned NORMAL</td><td>The reserved name resolved to data</td><td>Discard the buffer and ask the owner to review the environment</td></tr><tr><td>Fixture lookup misses</td><td>Five digits were valid but no row matched</td><td>Report ACCOUNT NOT FOUND and accept a fresh request</td></tr></tbody></table></div><p>Never include an unexpected record, account name or raw terminal bytes in the support event. The probe deliberately discards a successful read. After either unexpected outcome, end the exercise and let the instructor verify the environment before continuing.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options">IBM · RESP and RESP2 options</a></p></section>
+<section id="output-errors"><h2>Stop safely if the terminal cannot receive an answer</h2><p>For a recoverable request the driver paints a fresh map. After SEND it checks the response immediately. A failure at that point means even the attempt to report an outcome may be unreliable. The program stores the evidence, then stops with the training code B6SN. A second send on that same failed route could obscure the first operation and create a loop.</p><p>The final text path has a separate step label and B6EX code. Each abend uses NODUMP under the exercise&#x27;s private diagnostic convention. The region owner decides whether it needs another capture under the installation&#x27;s dump settings. Reproduce the output-failure decision through the local test harness or a trainer-provided trace. A student can demonstrate the behavior while the development terminal remains available.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-map">IBM · EXEC CICS SEND MAP</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-abend">IBM · EXEC CICS ABEND</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-text">IBM · EXEC CICS SEND TEXT</a></p></section>
+<section id="return-errors"><h2>Understand the last command reached by a task</h2><p>A successful top-level RETURN TRANSID with a COMMAREA completes the task. The program has no successful continuation within that same task. When the request fails and RESP is in use, the following statements have a well-defined job. Save the RETURN condition, then terminate through the approved B6RT code. This protects the application from presenting an armed conversation without proof.</p><p>A support incident might show an apparently correct screen followed by a broken next turn. Start with the SEND result, then ask whether the subsequent RETURN succeeded and which successor was active. A screen capture alone cannot establish that the next transaction request exists. On PF3 the program deliberately takes the simple terminal exit and issues a plain final RETURN.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · EXEC CICS RETURN</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-abend">IBM · EXEC CICS ABEND</a></p></section>
+<section id="release"><h2>Release BQ06 using the existing screen contract</h2><p>The change introduces program BNKQ06, group BNKD06 and transaction BQ06. Confirm the shared physical B04SET, the same generated structure, BKSEED and BQSTATE, and the correct CICS DFHAID level. The version stamp changes to 06 and the new program supplies a PF5 instruction. The same length of seven bytes remains valid for the contract.</p><p>Use a change ID to collect the source and COPY revisions, submission ID, listing evidence, promoted executable name and active region. Have the authorized owner install the isolated group and confirm the route. Observe a fresh BQ06 heading and an inquiry for Ada before invoking the controlled probe. An older BQ05 still works under its own ID and is a useful independent comparison when the region team assesses a backout.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application">IBM · Sample JCL to install COBOL application programs</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install">IBM · The CEDA INSTALL command</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-installing-application-programs">IBM · Installing application programs</a></p></section>
+<section id="operator-view"><h2>Separate the operator view from support evidence</h2><p>Begin from a successful inquiry for Grace. Press the actual emulator PF5 on the empty input field. Receiving an AID without any mapped characters can trigger MAPFAIL. Since the AID is PF5, the program reaches TEST-FILE. The file check then has its own primary and secondary return fields. Distinguish these two operations when explaining why the terminal displays the service message.</p><p>For the approved absence, the operator sees SERVICE UNAVAILABLE - REF BQ06F, blank result details and LAST GOOD 10001. The diagnostic record shows a READ, primary 12 and secondary 1. Preserve the earliest failing command under the authorized logging policy. Use the transaction, terminal, time window, task and region to disambiguate repeated BQ06F messages. The saved fields are task-local and the next COMMAREA contains only the dialogue information.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=data-displaying-values-screen-in-file-display">IBM · Displaying values on a screen or in a file</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a></p></section>
+<section id="recovery-proof"><h2>Prove the surviving function after a service failure</h2><p>After the controlled BQ06F response, enter 20002. A new task should display Alan Turing&#x27;s 500.00 and remember 20002. Next try an empty Enter, a five-digit miss and account 30003. The known zero result proves that the output and account formatting paths continue to work after the probe. PF3 proves the inquiry can still end cleanly.</p><p>Write the conclusion narrowly. The account table still works, a screen was sent and the terminal successfully started another task. The reserved missing FILE is deliberately absent. A real service restoration needs an approved resource state, an independent service-level test and owner sign-off. In the next module the normal inquiry will use actual file access so you will test file health with its own known records.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · EXEC CICS RETURN</a></p></section>
+<section id="incident-note"><h2>Hand off a reproducible failure and a release decision</h2><p>Write a brief ticket using the command name, primary and secondary values, test precondition, visible result and next verified outcome. An example is a bank inquiry in a private development region, PF5 after the successful Grace account, READ for the reserved undefined name, response pair 12 and 1, user reference BQ06F and a successful next-turn Alan snapshot. Add the actual region ID, private release and evidence times from your own run.</p><p>A code owner can now distinguish a failed terminal operation from a controlled dependency outcome. A region owner can compare the FILE mapping against the assignment. The tester can repeat the same keys and validate result fields, exit behavior and release caption. Stop rollout for any data exposure, unexpected real resource resolution or failure to recover the documented inquiry. Request backout through the same promotion process and attach the successful rerun of the earlier known-good transaction.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-cics-error-handling-commands">IBM · CICS error-handling commands</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options">IBM · RESP and RESP2 options</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <div class="download-row"><a href="../Practice/module06/README.md">Module practice guide</a></div>
+  <article class="job-section" id="C06L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Classify four kinds of input evidence</h3>
+  <p class="job-goal">Run the existing BQ05 inquiry and compare two exception-handling patterns. Build a short incident record for an empty Enter, invalid characters, a business miss and a deliberate exit.</p>
+  <h4>Before you run</h4>
+  <ul><li>Complete Module 05 and use its known-good map. Confirm access to the training terminal and, where permitted, a command-level trace or a trainer observation.</li><li>Use the A and B fragments for code review. The executable role for this lab is the installed BQ05.</li></ul>
+  <h4>Classify inputs on the installed BQ05 release</h4>
+  <div class="download-row"><a download href="../labs/module06/C06L01_TRACE.txt">Download C06L01_TRACE.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C06L01_TRACE.txt</span></div>
+  <pre data-source="C06L01_TRACE.txt">NOTE Use the approved training session and the Module 05 map pair.
+BQ05
+NOTE Type 10001 and press Enter, then record the displayed balance.
+NOTE Press Enter without touching the refreshed field.
+NOTE Type 12A45 and press Enter.
+NOTE Type 99999 and press Enter.
+NOTE Press PF3 with the input field untouched.
+NOTE Compare the two code patterns in the review sheet.
+NOTE Save a redacted test record for each turn.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C06L01_TRACE.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Use the approved training session and the Module 05 map pair.</td><td>Establish the exact release before comparing any responses. Capture the region and program version.</td></tr><tr><td>2</td><td class="source-line">BQ05</td><td>Start on the ready panel in a new conversation.</td></tr><tr><td>3</td><td class="source-line">NOTE Type 10001 and press Enter, then record the displayed balance.</td><td>Prove the happy path first. Expect Grace Hopper and 1000.00.</td></tr><tr><td>4</td><td class="source-line">NOTE Press Enter without touching the refreshed field.</td><td>Test an unmodified field. A no-data AID commonly produces MAPFAIL. Inspect the actual response if a diagnostic capture is available.</td></tr><tr><td>5</td><td class="source-line">NOTE Type 12A45 and press Enter.</td><td>Separate a successful terminal receive with bad text from the earlier no-data condition.</td></tr><tr><td>6</td><td class="source-line">NOTE Type 99999 and press Enter.</td><td>Pass the shape test with a key outside the seed. Identify the business branch and the preserved last good key.</td></tr><tr><td>7</td><td class="source-line">NOTE Press PF3 with the input field untouched.</td><td>Check that a no-data exit AID wins over the prompt. End the dialogue before the deployment work.</td></tr><tr><td>8</td><td class="source-line">NOTE Compare the two code patterns in the review sheet.</td><td>Identify which approach transfers control to a label and which explicitly tests the response at the call site.</td></tr><tr><td>9</td><td class="source-line">NOTE Save a redacted test record for each turn.</td><td>Keep action, observed status, cause, displayed result and next task decision together.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Two alternative receive patterns for listing review</h4>
+  <div class="download-row"><a download href="../labs/module06/C06L01_SCOPE.txt">Download C06L01_SCOPE.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C06L01_SCOPE.txt</span></div>
+  <pre data-source="C06L01_SCOPE.txt">NOTE Read A and B independently in a COBOL listing review.
+A: EXEC CICS HANDLE CONDITION MAPFAIL(NO-DATA) END-EXEC
+A: EXEC CICS RECEIVE MAP(&#x27;B04MAP&#x27;) MAPSET(&#x27;B04SET&#x27;)
+A:     INTO(B04MAPI) END-EXEC
+A: EXEC CICS HANDLE CONDITION MAPFAIL END-EXEC
+B: EXEC CICS RECEIVE MAP(&#x27;B04MAP&#x27;) MAPSET(&#x27;B04SET&#x27;)
+B:     INTO(B04MAPI) RESP(WS-RC) RESP2(WS-R2) END-EXEC
+B: IF WS-RC = DFHRESP(MAPFAIL)
+B:     PERFORM CLASSIFY-NO-DATA
+B: END-IF
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C06L01_SCOPE.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Read A and B independently in a COBOL listing review.</td><td>These short fragments compare exception scope. Use BNKQ06 in Lab 2 for the executable program.</td></tr><tr><td>2</td><td class="source-line">A: EXEC CICS HANDLE CONDITION MAPFAIL(NO-DATA) END-EXEC</td><td>Establish a target paragraph for a later unhandled MAPFAIL at this logical level.</td></tr><tr><td>3</td><td class="source-line">A: EXEC CICS RECEIVE MAP(&#x27;B04MAP&#x27;) MAPSET(&#x27;B04SET&#x27;)</td><td>Use the map with the active condition handler. The handler can transfer control on the condition.</td></tr><tr><td>4</td><td class="source-line">A:     INTO(B04MAPI) END-EXEC</td><td>Receive into the generated input layout. The NO-DATA paragraph must still inspect the AID, including PF3.</td></tr><tr><td>5</td><td class="source-line">A: EXEC CICS HANDLE CONDITION MAPFAIL END-EXEC</td><td>Cancel the named handler on a path that reaches this statement. Review exits from the target label as well.</td></tr><tr><td>6</td><td class="source-line">B: EXEC CICS RECEIVE MAP(&#x27;B04MAP&#x27;) MAPSET(&#x27;B04SET&#x27;)</td><td>Start the inline alternative for the same BMS operation.</td></tr><tr><td>7</td><td class="source-line">B:     INTO(B04MAPI) RESP(WS-RC) RESP2(WS-R2) END-EXEC</td><td>Capture the response and bypass active condition and AID handlers for this command. The program owns dispatch.</td></tr><tr><td>8</td><td class="source-line">B: IF WS-RC = DFHRESP(MAPFAIL)</td><td>A symbolic primary test can now branch locally. The full solution prioritizes supported AIDs before treating an empty Enter as a prompt.</td></tr><tr><td>9</td><td class="source-line">B:     PERFORM CLASSIFY-NO-DATA</td><td>Name illustrative logic for the listing exercise. In the delivered program the input EVALUATE performs this classification.</td></tr><tr><td>10</td><td class="source-line">B: END-IF</td><td>End the excerpt. The full inquiry also handles NORMAL and every other response.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The operator can repair empty and malformed requests. A valid missing account has its own business result and PF3 ends cleanly.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-classify.txt</span></div>
+  <pre data-expected="expected-classify.txt">C06L01 | ACTION | EVIDENCE CLASS | EXPECTED RESULT
+BQ05 | first task | BANK INQUIRY - READY
+10001 | successful lookup | Grace Hopper 1000.00 | LAST GOOD 10001
+Empty Enter | no mapped input or zero length | ENTER AN ACCOUNT ID
+12A45 | invalid characters | USE FIVE DIGITS
+99999 | valid key outside the snapshot | ACCOUNT NOT FOUND
+PF3 | exit AID | BANK INQUIRY ENDED
+A | MAPFAIL handled at a named target
+B | RESP checked beside the command
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module06/expected-classify.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Identify which result requires SYSOUT evidence and which can be proven by screen behavior. Use a response trace only when permitted.</li><li>Find the IF or EVALUATE responsible for each result in the installed BQ05 source. Record when the last successful ID changes.</li><li>Trace a PF3 with no modified field in each review pattern, including the AID check needed at a branch target.</li></ul>
+</article>
+<article class="job-section" id="C06L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Compile, install and prove the diagnostic version</h3>
+  <p class="job-goal">Compile BNKQ06, promote the approved member and install BQ06. Trace how immediate diagnostics preserve a failed command before another CICS call.</p>
+  <h4>Before you run</h4>
+  <ul><li>Retain the physical B04SET installed in Module 04. Stage SOURCE(BNKQ06) and check the matching B04SET, BKSEED, BQSTATE and site DFHAID copybooks.</li><li>Get the owner-approved training name BQ6MISS reserved as undefined in a private local region for the PF5 exercise. Confirm no alternate routing. The region owner handles resource changes and diagnostic access.</li><li>Review the JOB card, compiler procedure, site copy concatenation and private binder destination. Reserve unused group BNKD06, program BNKQ06 and transaction BQ06.</li></ul>
+  <h4>Host compile and binder job</h4>
+  <div class="download-row"><a download href="../labs/module06/C06L02_BUILD.jcl">Download C06L02_BUILD.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C06L02_BUILD.jcl</span></div>
+  <pre data-source="C06L02_BUILD.jcl">//C06MAKE  JOB (ACCT),&#x27;BANK CICS&#x27;,CLASS=A,MSGCLASS=H
+//* CHECK PROC STEPS AND REPLACE THE SAMPLE CICS LIBRARY PREFIX.
+//BUILD    EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD
+//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BNKQ06),DISP=SHR
+//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR
+//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR
+//LKED.SYSIN DD *
+  NAME BNKQ06(R)
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C06L02_BUILD.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C06MAKE  JOB (ACCT),&#x27;BANK CICS&#x27;,CLASS=A,MSGCLASS=H</td><td>Give this batch build an owner and JES routing. Apply the job-card policy from Module 02.</td></tr><tr><td>2</td><td class="source-line">//* CHECK PROC STEPS AND REPLACE THE SAMPLE CICS LIBRARY PREFIX.</td><td>Find the actual procedure and CICS release in the host&#x27;s expanded JCL before submitting.</td></tr><tr><td>3</td><td class="source-line">//BUILD    EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD</td><td>Run integrated CICS translation, COBOL compilation and link-editing. Direct the binder to the private program-object library.</td></tr><tr><td>4</td><td class="source-line">//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BNKQ06),DISP=SHR</td><td>Compile the reviewed BNKQ06 source member using shared input access.</td></tr><tr><td>5</td><td class="source-line">//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR</td><td>Search the learner&#x27;s generated B04SET and training copybooks first. Inspect the expanded procedure for any other required concatenations.</td></tr><tr><td>6</td><td class="source-line">//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR</td><td>Keep the matching CICS COBOL definitions available. Replace CICSTS63.CICS with the release prefix supplied by the region owner.</td></tr><tr><td>7</td><td class="source-line">//LKED.SYSIN DD *</td><td>Pass the binder control card to the procedure&#x27;s link-edit step.</td></tr><tr><td>8</td><td class="source-line">  NAME BNKQ06(R)</td><td>Name the accepted executable BNKQ06. R allows replacement in the private build library.</td></tr><tr><td>9</td><td class="source-line">/*</td><td>End the in-stream binder input. Verify the compiler options and the new member in JES output.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>COBOL inquiry with command diagnostics</h4>
+  <div class="download-row"><a download href="../labs/module06/BNKQ06.cbl">Download BNKQ06.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">BNKQ06.cbl</span></div>
+  <pre data-source="BNKQ06.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. BNKQ06.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY B04SET.
+       COPY BKSEED.
+       COPY BQSTATE.
+       COPY DFHAID.
+       01  WS-RC        PIC S9(8) COMP.
+       01  WS-R2        PIC S9(8) COMP.
+       01  WS-LEN       PIC S9(4) COMP.
+       01  WS-KEY       PIC X(5).
+       01  WS-IDX       PIC 9 COMP.
+       01  WS-EDIT      PIC ZZZ9.99.
+       01  WS-MESSAGE   PIC X(60).
+       01  WS-QUIT      PIC X VALUE &#x27;N&#x27;.
+       01  WS-GOODBYE   PIC X(18) VALUE &#x27;BANK INQUIRY ENDED&#x27;.
+       01  WS-STEP      PIC X(8).
+       01  WS-SNAPSHOT.
+           05 WS-SAVED-STEP PIC X(8).
+           05 WS-SAVED-RC   PIC -9(8).
+           05 WS-SAVED-R2   PIC -9(8).
+       01  WS-TEST-ID   PIC X(5) VALUE &#x27;10001&#x27;.
+       01  WS-TEST-REC  PIC X(34).
+       01  WS-TEST-LEN  PIC S9(4) COMP.
+       LINKAGE SECTION.
+       01  DFHCOMMAREA  PIC X(7).
+       PROCEDURE DIVISION.
+           MOVE LENGTH OF WS-STATE TO WS-LEN
+           MOVE &#x27;06&#x27; TO WS-VERSION
+           MOVE &#x27;-----&#x27; TO WS-LAST
+           EVALUATE TRUE
+               WHEN EIBCALEN = ZERO
+                   MOVE &#x27;BANK INQUIRY - DIAGNOSTICS&#x27; TO WS-MESSAGE
+               WHEN EIBCALEN NOT = WS-LEN
+                   MOVE &#x27;STATE RESET - ENTER ACCOUNT ID&#x27;
+                     TO WS-MESSAGE
+               WHEN DFHCOMMAREA(1:2) NOT = WS-VERSION
+                   MOVE &#x27;STATE RESET - ENTER ACCOUNT ID&#x27;
+                     TO WS-MESSAGE
+               WHEN OTHER
+                   MOVE DFHCOMMAREA(3:5) TO WS-LAST
+                   PERFORM READ-REQUEST
+           END-EVALUATE
+           IF WS-QUIT = &#x27;Y&#x27;
+               PERFORM FINISH-SESSION
+           ELSE
+               PERFORM SEND-PANEL
+           END-IF.
+       READ-REQUEST.
+           MOVE LOW-VALUES TO B04MAPI
+           MOVE &#x27;RECEIVE&#x27; TO WS-STEP
+           EXEC CICS RECEIVE MAP(&#x27;B04MAP&#x27;)
+               MAPSET(&#x27;B04SET&#x27;) INTO(B04MAPI)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           EVALUATE TRUE
+               WHEN WS-RC NOT = DFHRESP(NORMAL)
+                 AND WS-RC NOT = DFHRESP(MAPFAIL)
+                   PERFORM SAVE-ERROR
+                   MOVE &#x27;INPUT UNAVAILABLE&#x27; TO WS-GOODBYE
+                   MOVE &#x27;Y&#x27; TO WS-QUIT
+               WHEN EIBAID = DFHPF3
+                   MOVE &#x27;Y&#x27; TO WS-QUIT
+               WHEN EIBAID = DFHCLEAR
+                   MOVE &#x27;-----&#x27; TO WS-LAST
+                   MOVE &#x27;CLEARED - ENTER ACCOUNT ID&#x27; TO WS-MESSAGE
+               WHEN EIBAID = DFHPF5
+                   PERFORM TEST-FILE
+               WHEN EIBAID NOT = DFHENTER
+                   MOVE &#x27;USE ENTER OR PF3&#x27; TO WS-MESSAGE
+               WHEN WS-RC = DFHRESP(MAPFAIL)
+                   MOVE &#x27;ENTER AN ACCOUNT ID&#x27; TO WS-MESSAGE
+               WHEN KEYINL = ZERO
+                   MOVE &#x27;ENTER AN ACCOUNT ID&#x27; TO WS-MESSAGE
+               WHEN KEYINL NOT = 5 OR KEYINI IS NOT NUMERIC
+                   MOVE &#x27;USE FIVE DIGITS&#x27; TO WS-MESSAGE
+               WHEN OTHER
+                   MOVE KEYINI TO WS-KEY
+                   PERFORM FIND-ACCOUNT
+           END-EVALUATE.
+       FIND-ACCOUNT.
+           MOVE &#x27;ACCOUNT NOT FOUND&#x27; TO WS-MESSAGE
+           PERFORM VARYING WS-IDX FROM 1 BY 1 UNTIL WS-IDX &gt; 3
+               IF BANK-ID(WS-IDX) = WS-KEY
+                   MOVE WS-KEY TO WS-LAST
+                   MOVE &#x27;ACCOUNT FOUND&#x27; TO WS-MESSAGE
+                   EXIT PERFORM
+               END-IF
+           END-PERFORM.
+       TEST-FILE.
+           MOVE &#x27;READ&#x27; TO WS-STEP
+           MOVE LENGTH OF WS-TEST-REC TO WS-TEST-LEN
+           EXEC CICS READ FILE(&#x27;BQ6MISS&#x27;)
+               RIDFLD(WS-TEST-ID) INTO(WS-TEST-REC)
+               LENGTH(WS-TEST-LEN)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           EVALUATE WS-RC
+               WHEN DFHRESP(FILENOTFOUND)
+                   PERFORM SAVE-ERROR
+                   MOVE &#x27;SERVICE UNAVAILABLE - REF BQ06F&#x27; TO WS-MESSAGE
+               WHEN DFHRESP(NORMAL)
+                   MOVE &#x27;STOP TEST - ASK REGION OWNER&#x27; TO WS-MESSAGE
+               WHEN OTHER
+                   PERFORM SAVE-ERROR
+                   MOVE &#x27;CHECK FAILED - REF BQ06X&#x27; TO WS-MESSAGE
+           END-EVALUATE.
+       SAVE-ERROR.
+           MOVE WS-STEP TO WS-SAVED-STEP
+           MOVE WS-RC TO WS-SAVED-RC
+           MOVE WS-R2 TO WS-SAVED-R2
+           DISPLAY &#x27;BQ06 &#x27; WS-SAVED-STEP &#x27; RC=&#x27; WS-SAVED-RC
+               &#x27; R2=&#x27; WS-SAVED-R2.
+       SEND-PANEL.
+           MOVE LOW-VALUES TO B04MAPO
+           MOVE WS-LAST TO LASTOKO
+           MOVE WS-MESSAGE TO NARRO
+           MOVE &#x27;ENTER=LOOKUP   PF3=EXIT   CLEAR=RESET   PF5=TEST&#x27;
+             TO HINTO
+           IF WS-MESSAGE = &#x27;ACCOUNT FOUND&#x27;
+               MOVE BANK-ID(WS-IDX) TO BIDO
+               MOVE BANK-NAME(WS-IDX) TO BNAMEO
+               MOVE BANK-AMOUNT(WS-IDX) TO WS-EDIT
+               MOVE WS-EDIT TO BALO
+           END-IF
+           MOVE &#x27;SEND MAP&#x27; TO WS-STEP
+           EXEC CICS SEND MAP(&#x27;B04MAP&#x27;)
+               MAPSET(&#x27;B04SET&#x27;) FROM(B04MAPO)
+               ERASE FREEKB FRSET
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               PERFORM SAVE-ERROR
+               EXEC CICS ABEND ABCODE(&#x27;B6SN&#x27;) NODUMP END-EXEC
+           END-IF
+           MOVE &#x27;RETURN&#x27; TO WS-STEP
+           EXEC CICS RETURN TRANSID(&#x27;BQ06&#x27;)
+               COMMAREA(WS-STATE) LENGTH(WS-LEN)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           PERFORM SAVE-ERROR
+           EXEC CICS ABEND ABCODE(&#x27;B6RT&#x27;) NODUMP END-EXEC.
+       FINISH-SESSION.
+           MOVE LENGTH OF WS-GOODBYE TO WS-LEN
+           MOVE &#x27;SEND END&#x27; TO WS-STEP
+           EXEC CICS SEND TEXT FROM(WS-GOODBYE)
+               LENGTH(WS-LEN) ERASE FREEKB WAIT
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               PERFORM SAVE-ERROR
+               EXEC CICS ABEND ABCODE(&#x27;B6EX&#x27;) NODUMP END-EXEC
+           END-IF
+           EXEC CICS RETURN END-EXEC.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="BNKQ06.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Begin the online COBOL program in the fixed-format identification area.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. BNKQ06.</td><td>Match the source, binder member and initial program installed for BQ06.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Introduce the private data and the caller-supplied area.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Prepare fresh data for a single invocation. The next terminal task receives state explicitly.</td></tr><tr><td>5</td><td class="source-line">       COPY B04SET.</td><td>Use the Module 04 symbolic BMS member matching the physical training map.</td></tr><tr><td>6</td><td class="source-line">       COPY BKSEED.</td><td>Bring in the exact 34-byte opening records and their three-occurrence table.</td></tr><tr><td>7</td><td class="source-line">       COPY BQSTATE.</td><td>Define the seven bytes sent forward, including the two-byte format marker and five-byte history.</td></tr><tr><td>8</td><td class="source-line">       COPY DFHAID.</td><td>Import symbolic attention keys for Enter, PF keys and Clear from the CICS copy library.</td></tr><tr><td>9</td><td class="source-line">       01  WS-RC        PIC S9(8) COMP.</td><td>Receive the primary response in a signed fullword for comparison with DFHRESP.</td></tr><tr><td>10</td><td class="source-line">       01  WS-R2        PIC S9(8) COMP.</td><td>Keep command-specific secondary information in another fullword.</td></tr><tr><td>11</td><td class="source-line">       01  WS-LEN       PIC S9(4) COMP.</td><td>Supply the halfword COMMAREA size on the outgoing RETURN.</td></tr><tr><td>12</td><td class="source-line">       01  WS-KEY       PIC X(5).</td><td>Save exactly five characters from the map before its output view is reset.</td></tr><tr><td>13</td><td class="source-line">       01  WS-IDX       PIC 9 COMP.</td><td>Subscript the three private bank rows from 1 through 3.</td></tr><tr><td>14</td><td class="source-line">       01  WS-EDIT      PIC ZZZ9.99.</td><td>Convert the selected amount to the same seven-character image used by BQ04.</td></tr><tr><td>15</td><td class="source-line">       01  WS-MESSAGE   PIC X(60).</td><td>Give the operator a single, bounded outcome for the turn.</td></tr><tr><td>16</td><td class="source-line">       01  WS-QUIT      PIC X VALUE &#x27;N&#x27;.</td><td>Track whether this turn must end without a successor.</td></tr><tr><td>17</td><td class="source-line">       01  WS-GOODBYE   PIC X(18) VALUE &#x27;BANK INQUIRY ENDED&#x27;.</td><td>Supply a short final screen for PF3. It fits in one line on the training terminal.</td></tr><tr><td>18</td><td class="source-line">       01  WS-STEP      PIC X(8).</td><td>Identify the command being evaluated so a support analyst can associate the saved response with the right API.</td></tr><tr><td>19</td><td class="source-line">       01  WS-SNAPSHOT.</td><td>Retain a diagnostic copy of the first failing command in this task until the protected message is emitted.</td></tr><tr><td>20</td><td class="source-line">           05 WS-SAVED-STEP PIC X(8).</td><td>Store a constant step label without including data entered at the terminal.</td></tr><tr><td>21</td><td class="source-line">           05 WS-SAVED-RC   PIC -9(8).</td><td>Edit the primary fullword to a signed printable value for the site-approved diagnostic stream.</td></tr><tr><td>22</td><td class="source-line">           05 WS-SAVED-R2   PIC -9(8).</td><td>Format the secondary detail separately. Interpret it under the matching command and condition.</td></tr><tr><td>23</td><td class="source-line">       01  WS-TEST-ID   PIC X(5) VALUE &#x27;10001&#x27;.</td><td>Use a constant training key for the reserved file check. The action never uses the terminal field as a selector.</td></tr><tr><td>24</td><td class="source-line">       01  WS-TEST-REC  PIC X(34).</td><td>Size the test target to one training account. The fault drill discards any returned content.</td></tr><tr><td>25</td><td class="source-line">       01  WS-TEST-LEN  PIC S9(4) COMP.</td><td>Supply a halfword size for the input buffer and allow the READ to return the actual length.</td></tr><tr><td>26</td><td class="source-line">       LINKAGE SECTION.</td><td>Describe the area addressed by CICS on a later task.</td></tr><tr><td>27</td><td class="source-line">       01  DFHCOMMAREA  PIC X(7).</td><td>Establish the incoming contract. Test EIBCALEN before touching any of these bytes.</td></tr><tr><td>28</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Start at the top of a new terminal task for every AID.</td></tr><tr><td>29</td><td class="source-line">           MOVE LENGTH OF WS-STATE TO WS-LEN</td><td>Obtain seven from the current layout so the outgoing length agrees with the defined fields.</td></tr><tr><td>30</td><td class="source-line">           MOVE &#x27;06&#x27; TO WS-VERSION</td><td>Give the next turn this release&#x27;s two-byte signature.</td></tr><tr><td>31</td><td class="source-line">           MOVE &#x27;-----&#x27; TO WS-LAST</td><td>Start with an explicit empty history marker until a validated prior key or lookup replaces it.</td></tr><tr><td>32</td><td class="source-line">           EVALUATE TRUE</td><td>Choose an entry path before receiving screen data.</td></tr><tr><td>33</td><td class="source-line">               WHEN EIBCALEN = ZERO</td><td>Recognize the first invocation, entered using the transaction ID.</td></tr><tr><td>34</td><td class="source-line">                   MOVE &#x27;BANK INQUIRY - DIAGNOSTICS&#x27; TO WS-MESSAGE</td><td>Ask the screen builder to display the first-use heading with an empty result.</td></tr><tr><td>35</td><td class="source-line">               WHEN EIBCALEN NOT = WS-LEN</td><td>Reject a nonzero length that cannot contain exactly this version&#x27;s contract.</td></tr><tr><td>36</td><td class="source-line">                   MOVE &#x27;STATE RESET - ENTER ACCOUNT ID&#x27;</td><td>Explain the reset without reading the incoming area.</td></tr><tr><td>37</td><td class="source-line">                     TO WS-MESSAGE</td><td>Pass the repair instruction to the common screen builder.</td></tr><tr><td>38</td><td class="source-line">               WHEN DFHCOMMAREA(1:2) NOT = WS-VERSION</td><td>Only after validating length, check the format stamp in the first two bytes.</td></tr><tr><td>39</td><td class="source-line">                   MOVE &#x27;STATE RESET - ENTER ACCOUNT ID&#x27;</td><td>Reset the history following an incompatible program change.</td></tr><tr><td>40</td><td class="source-line">                     TO WS-MESSAGE</td><td>Use the same visible recovery outcome for either contract mismatch.</td></tr><tr><td>41</td><td class="source-line">               WHEN OTHER</td><td>A valid area belongs to this transaction version.</td></tr><tr><td>42</td><td class="source-line">                   MOVE DFHCOMMAREA(3:5) TO WS-LAST</td><td>Restore only the last successful ID from bytes 3 through 7.</td></tr><tr><td>43</td><td class="source-line">                   PERFORM READ-REQUEST</td><td>Process the terminal input for this later task.</td></tr><tr><td>44</td><td class="source-line">           END-EVALUATE</td><td>Join all paths at the output decision.</td></tr><tr><td>45</td><td class="source-line">           IF WS-QUIT = &#x27;Y&#x27;</td><td>Choose the exit path after the AID or a serious input failure.</td></tr><tr><td>46</td><td class="source-line">               PERFORM FINISH-SESSION</td><td>Send the final line and return without a new transaction ID.</td></tr><tr><td>47</td><td class="source-line">           ELSE</td><td>Keep a valid inquiry at the terminal for another turn.</td></tr><tr><td>48</td><td class="source-line">               PERFORM SEND-PANEL</td><td>Build one fresh output map and arm the next user action.</td></tr><tr><td>49</td><td class="source-line">           END-IF.</td><td>Close the top-level branch. Each successful route ends inside its own RETURN.</td></tr><tr><td>50</td><td class="source-line">       READ-REQUEST.</td><td>Read and classify this task&#x27;s single terminal event.</td></tr><tr><td>51</td><td class="source-line">           MOVE LOW-VALUES TO B04MAPI</td><td>Clear the symbolic input area before attempting to receive a modified field.</td></tr><tr><td>52</td><td class="source-line">           MOVE &#x27;RECEIVE&#x27; TO WS-STEP</td><td>Tag the input command before issuing it.</td></tr><tr><td>53</td><td class="source-line">           EXEC CICS RECEIVE MAP(&#x27;B04MAP&#x27;)</td><td>Map the input from the prior screen and obtain the current attention key.</td></tr><tr><td>54</td><td class="source-line">               MAPSET(&#x27;B04SET&#x27;) INTO(B04MAPI)</td><td>Use the installed physical layout and the generated symbolic input view.</td></tr><tr><td>55</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Take control of the response locally, including a possible MAPFAIL for an AID without field data.</td></tr><tr><td>56</td><td class="source-line">           END-EXEC</td><td>Read the result before any other CICS command can replace the execution evidence.</td></tr><tr><td>57</td><td class="source-line">           EVALUATE TRUE</td><td>Dispatch by command status first, then by key and finally by field validity.</td></tr><tr><td>58</td><td class="source-line">               WHEN WS-RC NOT = DFHRESP(NORMAL)</td><td>Begin the two-part test for an unexpected receive failure.</td></tr><tr><td>59</td><td class="source-line">                 AND WS-RC NOT = DFHRESP(MAPFAIL)</td><td>Allow MAPFAIL into the key decisions since PF3 and Clear can return no mapped data.</td></tr><tr><td>60</td><td class="source-line">                   PERFORM SAVE-ERROR</td><td>Capture both response fields before attempting a final terminal message.</td></tr><tr><td>61</td><td class="source-line">                   MOVE &#x27;INPUT UNAVAILABLE&#x27; TO WS-GOODBYE</td><td>Return a neutral message that contains no raw technical detail.</td></tr><tr><td>62</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO WS-QUIT</td><td>End this broken conversation and let the learner restart after a diagnosis.</td></tr><tr><td>63</td><td class="source-line">               WHEN EIBAID = DFHPF3</td><td>Recognize the emulator&#x27;s actual PF3 AID even if the input field was untouched.</td></tr><tr><td>64</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO WS-QUIT</td><td>Select plain RETURN after the closing message.</td></tr><tr><td>65</td><td class="source-line">               WHEN EIBAID = DFHCLEAR</td><td>Interpret the 3270 Clear key as a request for a fresh display.</td></tr><tr><td>66</td><td class="source-line">                   MOVE &#x27;-----&#x27; TO WS-LAST</td><td>Reset the remembered success without changing the account table.</td></tr><tr><td>67</td><td class="source-line">                   MOVE &#x27;CLEARED - ENTER ACCOUNT ID&#x27; TO WS-MESSAGE</td><td>Explain the fresh screen and preserve a valid next-task contract.</td></tr><tr><td>68</td><td class="source-line">               WHEN EIBAID = DFHPF5</td><td>Choose the approved, deliberately unavailable dependency check independently of the account entry.</td></tr><tr><td>69</td><td class="source-line">                   PERFORM TEST-FILE</td><td>Issue the controlled read-only probe and map its response to a safe message.</td></tr><tr><td>70</td><td class="source-line">               WHEN EIBAID NOT = DFHENTER</td><td>Catch unsupported keys before applying Enter-specific validation.</td></tr><tr><td>71</td><td class="source-line">                   MOVE &#x27;USE ENTER OR PF3&#x27; TO WS-MESSAGE</td><td>Show the supported keys for normal inquiry and exit.</td></tr><tr><td>72</td><td class="source-line">               WHEN WS-RC = DFHRESP(MAPFAIL)</td><td>Treat an Enter with no mapped data as a prompt for input.</td></tr><tr><td>73</td><td class="source-line">                   MOVE &#x27;ENTER AN ACCOUNT ID&#x27; TO WS-MESSAGE</td><td>Give a corrective instruction without using stale KEYINI bytes.</td></tr><tr><td>74</td><td class="source-line">               WHEN KEYINL = ZERO</td><td>A normal map can still lack a usable field, for example after a field was erased.</td></tr><tr><td>75</td><td class="source-line">                   MOVE &#x27;ENTER AN ACCOUNT ID&#x27; TO WS-MESSAGE</td><td>Provide the same correction as a no-data Enter on this particular screen.</td></tr><tr><td>76</td><td class="source-line">               WHEN KEYINL NOT = 5 OR KEYINI IS NOT NUMERIC</td><td>Reject short entries and nondigit text before any table lookup.</td></tr><tr><td>77</td><td class="source-line">                   MOVE &#x27;USE FIVE DIGITS&#x27; TO WS-MESSAGE</td><td>Explain the field contract and leave the prior success intact.</td></tr><tr><td>78</td><td class="source-line">               WHEN OTHER</td><td>Only a normal Enter of five digits reaches the inquiry.</td></tr><tr><td>79</td><td class="source-line">                   MOVE KEYINI TO WS-KEY</td><td>Save the characters before output preparation overwrites the shared map area.</td></tr><tr><td>80</td><td class="source-line">                   PERFORM FIND-ACCOUNT</td><td>Use the validated key to select an opening record.</td></tr><tr><td>81</td><td class="source-line">           END-EVALUATE.</td><td>Finish classifying the terminal event and return to the shared display decision.</td></tr><tr><td>82</td><td class="source-line">       FIND-ACCOUNT.</td><td>Perform a bounded search of the same three records used for the preview.</td></tr><tr><td>83</td><td class="source-line">           MOVE &#x27;ACCOUNT NOT FOUND&#x27; TO WS-MESSAGE</td><td>Set the business result for a well-formed ID outside the fixture.</td></tr><tr><td>84</td><td class="source-line">           PERFORM VARYING WS-IDX FROM 1 BY 1 UNTIL WS-IDX &gt; 3</td><td>Start at the first row and stop before a fourth bank occurrence could be read.</td></tr><tr><td>85</td><td class="source-line">               IF BANK-ID(WS-IDX) = WS-KEY</td><td>Compare exact keys as five characters.</td></tr><tr><td>86</td><td class="source-line">                   MOVE WS-KEY TO WS-LAST</td><td>Change the history only after a matching row has been identified.</td></tr><tr><td>87</td><td class="source-line">                   MOVE &#x27;ACCOUNT FOUND&#x27; TO WS-MESSAGE</td><td>Choose the message that permits the result to be populated.</td></tr><tr><td>88</td><td class="source-line">                   EXIT PERFORM</td><td>Retain the current subscript for the output moves.</td></tr><tr><td>89</td><td class="source-line">               END-IF</td><td>Continue searching after a nonmatching row.</td></tr><tr><td>90</td><td class="source-line">           END-PERFORM.</td><td>A completed miss leaves index 4. The output guard prevents using it.</td></tr><tr><td>91</td><td class="source-line">       TEST-FILE.</td><td>Demonstrate an isolated, read-only technical response before the real KSDS lesson.</td></tr><tr><td>92</td><td class="source-line">           MOVE &#x27;READ&#x27; TO WS-STEP</td><td>Associate both response fields with the following file control command.</td></tr><tr><td>93</td><td class="source-line">           MOVE LENGTH OF WS-TEST-REC TO WS-TEST-LEN</td><td>Limit the possible result to the size of the private buffer.</td></tr><tr><td>94</td><td class="source-line">           EXEC CICS READ FILE(&#x27;BQ6MISS&#x27;)</td><td>Use only a trainer-reserved, deliberately undefined local file name. Confirm the exercise before enabling PF5.</td></tr><tr><td>95</td><td class="source-line">               RIDFLD(WS-TEST-ID) INTO(WS-TEST-REC)</td><td>Pass the training key and a separate receiver. Avoid sharing screen or account storage with the probe.</td></tr><tr><td>96</td><td class="source-line">               LENGTH(WS-TEST-LEN)</td><td>Supply the available record capacity and allow the command to report a successful length.</td></tr><tr><td>97</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Capture both numeric fields before any screen output command can alter the evidence.</td></tr><tr><td>98</td><td class="source-line">           END-EXEC</td><td>Complete the file command with no UPDATE request.</td></tr><tr><td>99</td><td class="source-line">           EVALUATE WS-RC</td><td>Distinguish the controlled missing definition from any other result.</td></tr><tr><td>100</td><td class="source-line">               WHEN DFHRESP(FILENOTFOUND)</td><td>Check the missing file resource response using its symbolic value.</td></tr><tr><td>101</td><td class="source-line">                   PERFORM SAVE-ERROR</td><td>Record the operation and response pair. In this isolated local case expect 12 and 1.</td></tr><tr><td>102</td><td class="source-line">                   MOVE &#x27;SERVICE UNAVAILABLE - REF BQ06F&#x27; TO WS-MESSAGE</td><td>Show an incident reference while preserving the last successful lookup.</td></tr><tr><td>103</td><td class="source-line">               WHEN DFHRESP(NORMAL)</td><td>A readable resource contradicts the approved missing-file precondition.</td></tr><tr><td>104</td><td class="source-line">                   MOVE &#x27;STOP TEST - ASK REGION OWNER&#x27; TO WS-MESSAGE</td><td>Withhold any returned data and stop the exercise until the owner reviews the name.</td></tr><tr><td>105</td><td class="source-line">               WHEN OTHER</td><td>Treat authorization, file state and other technical conditions as independent investigation paths.</td></tr><tr><td>106</td><td class="source-line">                   PERFORM SAVE-ERROR</td><td>Preserve the actual response pair, including any documented secondary detail.</td></tr><tr><td>107</td><td class="source-line">                   MOVE &#x27;CHECK FAILED - REF BQ06X&#x27; TO WS-MESSAGE</td><td>Keep the operator message short and distinct from an unknown customer key.</td></tr><tr><td>108</td><td class="source-line">           END-EVALUATE.</td><td>Resume the common display path with the training fixture untouched.</td></tr><tr><td>109</td><td class="source-line">       SAVE-ERROR.</td><td>Format a stable diagnostic before issuing another EXEC CICS command.</td></tr><tr><td>110</td><td class="source-line">           MOVE WS-STEP TO WS-SAVED-STEP</td><td>Preserve the command label. It gives the two numeric codes their meaning.</td></tr><tr><td>111</td><td class="source-line">           MOVE WS-RC TO WS-SAVED-RC</td><td>Convert the primary binary code to signed display digits in the snapshot.</td></tr><tr><td>112</td><td class="source-line">           MOVE WS-R2 TO WS-SAVED-R2</td><td>Retain the observed secondary value. Interpret it only when documented for this primary response.</td></tr><tr><td>113</td><td class="source-line">           DISPLAY &#x27;BQ06 &#x27; WS-SAVED-STEP &#x27; RC=&#x27; WS-SAVED-RC</td><td>Write a diagnostic prefix and the primary code to the authorized COBOL output destination.</td></tr><tr><td>114</td><td class="source-line">               &#x27; R2=&#x27; WS-SAVED-R2.</td><td>Append the secondary number. The event contains no banking payload or terminal credentials.</td></tr><tr><td>115</td><td class="source-line">       SEND-PANEL.</td><td>Build one deterministic full refresh from the result of this turn.</td></tr><tr><td>116</td><td class="source-line">           MOVE LOW-VALUES TO B04MAPO</td><td>Clear the overlay after all needed input has been saved. Reset the previous result, including the old balance.</td></tr><tr><td>117</td><td class="source-line">           MOVE WS-LAST TO LASTOKO</td><td>Paint the last successful lookup separately from the current result.</td></tr><tr><td>118</td><td class="source-line">           MOVE WS-MESSAGE TO NARRO</td><td>Place the decision message into the protected status field.</td></tr><tr><td>119</td><td class="source-line">           MOVE &#x27;ENTER=LOOKUP   PF3=EXIT   CLEAR=RESET   PF5=TEST&#x27;</td><td>Describe the actions for this release on the dynamic instruction line.</td></tr><tr><td>120</td><td class="source-line">             TO HINTO</td><td>Copy the instruction into the generated output item.</td></tr><tr><td>121</td><td class="source-line">           IF WS-MESSAGE = &#x27;ACCOUNT FOUND&#x27;</td><td>Permit output details only after the search reached a matching row.</td></tr><tr><td>122</td><td class="source-line">               MOVE BANK-ID(WS-IDX) TO BIDO</td><td>Show the ID from the matched fixture record.</td></tr><tr><td>123</td><td class="source-line">               MOVE BANK-NAME(WS-IDX) TO BNAMEO</td><td>Show the matching padded account name.</td></tr><tr><td>124</td><td class="source-line">               MOVE BANK-AMOUNT(WS-IDX) TO WS-EDIT</td><td>Edit the implied cents for display without changing the seed.</td></tr><tr><td>125</td><td class="source-line">               MOVE WS-EDIT TO BALO</td><td>Publish the edited amount including zero, which is a valid balance.</td></tr><tr><td>126</td><td class="source-line">           END-IF</td><td>For all other outcomes the reset output fields remain empty.</td></tr><tr><td>127</td><td class="source-line">           MOVE &#x27;SEND MAP&#x27; TO WS-STEP</td><td>Prepare to identify a terminal output failure separately from a lookup failure.</td></tr><tr><td>128</td><td class="source-line">           EXEC CICS SEND MAP(&#x27;B04MAP&#x27;)</td><td>Repaint the approved banking panel using its physical map.</td></tr><tr><td>129</td><td class="source-line">               MAPSET(&#x27;B04SET&#x27;) FROM(B04MAPO)</td><td>Transmit the symbolic output group populated for this turn.</td></tr><tr><td>130</td><td class="source-line">               ERASE FREEKB FRSET</td><td>Erase prior values, unlock the keyboard and reset MDT flags for the next independent request.</td></tr><tr><td>131</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Keep the result of this output separate from the earlier input status.</td></tr><tr><td>132</td><td class="source-line">           END-EXEC</td><td>End the display operation and test its primary response immediately.</td></tr><tr><td>133</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Block another screen turn if the display was unsuccessful.</td></tr><tr><td>134</td><td class="source-line">               PERFORM SAVE-ERROR</td><td>Keep the SEND evidence and avoid issuing another attempt on the same failed screen.</td></tr><tr><td>135</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;B6SN&#x27;) NODUMP END-EXEC</td><td>Use the approved training abend code for a failed map send. Confirm the site&#x27;s diagnostic policy.</td></tr><tr><td>136</td><td class="source-line">           END-IF</td><td>A successful terminal update can proceed to the continuation request.</td></tr><tr><td>137</td><td class="source-line">           MOVE &#x27;RETURN&#x27; TO WS-STEP</td><td>Mark a failed request to start the next terminal turn. A successful top-level RETURN ends the task.</td></tr><tr><td>138</td><td class="source-line">           EXEC CICS RETURN TRANSID(&#x27;BQ06&#x27;)</td><td>Associate the next terminal input with this release&#x27;s transaction.</td></tr><tr><td>139</td><td class="source-line">               COMMAREA(WS-STATE) LENGTH(WS-LEN)</td><td>Pass only the seven bytes of validated dialogue state and their halfword length.</td></tr><tr><td>140</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Request local handling if CICS rejects this return operation.</td></tr><tr><td>141</td><td class="source-line">           END-EXEC</td><td>A successful top-level return ends the task. Only a failed return reaches the following statements.</td></tr><tr><td>142</td><td class="source-line">           PERFORM SAVE-ERROR</td><td>Record why the continuation request failed while those response fields are current.</td></tr><tr><td>143</td><td class="source-line">           EXEC CICS ABEND ABCODE(&#x27;B6RT&#x27;) NODUMP END-EXEC.</td><td>Stop after a rejected continuation. Never retry the failed RETURN in a loop.</td></tr><tr><td>144</td><td class="source-line">       FINISH-SESSION.</td><td>End the inquiry on PF3 or an unrecoverable input issue.</td></tr><tr><td>145</td><td class="source-line">           MOVE LENGTH OF WS-GOODBYE TO WS-LEN</td><td>Use the text length for this final SEND instead of the earlier state size.</td></tr><tr><td>146</td><td class="source-line">           MOVE &#x27;SEND END&#x27; TO WS-STEP</td><td>Name the last terminal command so an exit-screen failure is recognizable.</td></tr><tr><td>147</td><td class="source-line">           EXEC CICS SEND TEXT FROM(WS-GOODBYE)</td><td>Display a short closing message on the same terminal.</td></tr><tr><td>148</td><td class="source-line">               LENGTH(WS-LEN) ERASE FREEKB WAIT</td><td>Replace the old map with the closing line, restore the keyboard and wait for output completion.</td></tr><tr><td>149</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Capture the outcome of the final terminal write.</td></tr><tr><td>150</td><td class="source-line">           END-EXEC</td><td>Finish the farewell request.</td></tr><tr><td>151</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Handle an unsuccessful farewell before ending normally.</td></tr><tr><td>152</td><td class="source-line">               PERFORM SAVE-ERROR</td><td>Save the command result without another attempt to use the failed terminal.</td></tr><tr><td>153</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;B6EX&#x27;) NODUMP END-EXEC</td><td>Mark the failed final display for authorized diagnosis.</td></tr><tr><td>154</td><td class="source-line">           END-IF</td><td>Finish the exit guard.</td></tr><tr><td>155</td><td class="source-line">           EXEC CICS RETURN END-EXEC.</td><td>End the task without arming the next turn or supplying any more state.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Initial install of the diagnostic inquiry</h4>
+  <div class="download-row"><a download href="../labs/module06/C06L02_DEPLOY.txt">Download C06L02_DEPLOY.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C06L02_DEPLOY.txt</span></div>
+  <pre data-source="C06L02_DEPLOY.txt">NOTE Obtain owner confirmation of the reserved local BQ6MISS file name.
+NOTE The owner verifies that BQ6MISS has no FILE definition or routing.
+NOTE Use a private, approved development CSD group and free names.
+NOTE Check listing results and promote the accepted program object.
+NOTE Enter each CEDA or CEMT command from a clear CICS screen.
+CEDA DEFINE PROGRAM(BNKQ06) GROUP(BNKD06) LANGUAGE(COBOL)
+NOTE Review and accept the program definition.
+CEDA DEFINE TRANSACTION(BQ06) GROUP(BNKD06) PROGRAM(BNKQ06)
+NOTE Review and accept the transaction definition.
+CEDA INSTALL GROUP(BNKD06)
+CEMT INQUIRE TRANSACTION(BQ06)
+CEMT INQUIRE PROGRAM(BNKQ06)
+NOTE Leave CEMT and clear the training terminal.
+BQ06
+NOTE Type 30003 and press Enter, then end with PF3.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C06L02_DEPLOY.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Obtain owner confirmation of the reserved local BQ6MISS file name.</td><td>PF5 uses a fixed training READ solely to demonstrate an absent entry. Require a private test region and approval for this drill.</td></tr><tr><td>2</td><td class="source-line">NOTE The owner verifies that BQ6MISS has no FILE definition or routing.</td><td>Finish the access review before promotion. If this precondition is unavailable, use the supplied PF5 case evidence offline.</td></tr><tr><td>3</td><td class="source-line">NOTE Use a private, approved development CSD group and free names.</td><td>Ask the instructor to reserve BNKD06, BQ06 and BNKQ06. Site administrators can perform the protected operations.</td></tr><tr><td>4</td><td class="source-line">NOTE Check listing results and promote the accepted program object.</td><td>Confirm approval and transfer to the target region&#x27;s effective DFHRPL or dynamic LIBRARY. Compare the accepted build revision and run library.</td></tr><tr><td>5</td><td class="source-line">NOTE Enter each CEDA or CEMT command from a clear CICS screen.</td><td>Process one command at a time. Exit the previous panel using the local function keys before beginning the next command.</td></tr><tr><td>6</td><td class="source-line">CEDA DEFINE PROGRAM(BNKQ06) GROUP(BNKD06) LANGUAGE(COBOL)</td><td>Store the COBOL program definition under the assigned training group. Review the local execution attributes.</td></tr><tr><td>7</td><td class="source-line">NOTE Review and accept the program definition.</td><td>Check the eight-character name limit and accept the panel under site policy.</td></tr><tr><td>8</td><td class="source-line">CEDA DEFINE TRANSACTION(BQ06) GROUP(BNKD06) PROGRAM(BNKQ06)</td><td>Point the four-character transaction at its initial program. The program&#x27;s binder member name must match this reference.</td></tr><tr><td>9</td><td class="source-line">NOTE Review and accept the transaction definition.</td><td>Confirm the group, initial program and access permissions before installation.</td></tr><tr><td>10</td><td class="source-line">CEDA INSTALL GROUP(BNKD06)</td><td>Make the private definitions active in the intended region. Check every resource result on the installation panel.</td></tr><tr><td>11</td><td class="source-line">CEMT INQUIRE TRANSACTION(BQ06)</td><td>Confirm that the live transaction is enabled and points to BNKQ06.</td></tr><tr><td>12</td><td class="source-line">CEMT INQUIRE PROGRAM(BNKQ06)</td><td>Check the live program&#x27;s availability. A member can be loaded for the first time at invocation.</td></tr><tr><td>13</td><td class="source-line">NOTE Leave CEMT and clear the training terminal.</td><td>Return to ordinary transaction entry on the authorized 24 by 80 session.</td></tr><tr><td>14</td><td class="source-line">BQ06</td><td>Start the learner&#x27;s new transaction and compare its heading and message with the supplied example.</td></tr><tr><td>15</td><td class="source-line">NOTE Type 30003 and press Enter, then end with PF3.</td><td>A known zero balance still resolves on the main screen before testing any technical outcome.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The new program identifies the diagnostic version and retains a normal inquiry and clean exit. The map set and its matching generated definition come from Module 04.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-diagnostic-build.txt</span></div>
+  <pre data-expected="expected-diagnostic-build.txt">C06L02 | EXPECTED HOST CHECKPOINTS
+COBOL and LKED | accepted BNKQ06
+Live routing | BQ06 -&gt; BNKQ06 | B04SET / B04MAP
+Version 06 | state length 7 | initial 06-----
+BQ06 | BANK INQUIRY - DIAGNOSTICS
+Keys | ENTER=LOOKUP   PF3=EXIT   CLEAR=RESET   PF5=TEST
+30003 | ACCOUNT FOUND | 30003 Ada Lovelace 0.00 | 30003
+PF3 | BANK INQUIRY ENDED
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module06/expected-diagnostic-build.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Inspect the compiler listing for the procedure expansion, COPY members and separate fullword fields. Check the binder identity and promotion record.</li><li>Record the effective terminal region and installed route. Prove the BQ06 heading and PF5 instruction belong to this revision.</li><li>Compare both the zero result and version with the reference, then record the separate exit observation.</li></ul>
+</article>
+<article class="job-section" id="C06L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Capture a controlled file failure and prove the next turn</h3>
+  <p class="job-goal">Reproduce the reserved read-only failure, preserve the response pair and demonstrate that later terminal tasks can still query the original three opening rows.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use only the development region and constant resource name cleared by the owner in Lab 2. A trainer can demonstrate the command or supply its evidence for review.</li><li>Ask which service log receives a COBOL DISPLAY in this installation and who can correlate the event using job, terminal and time. Select an authorized, controlled test interval.</li><li>Follow the decision at the stop line before continuing. Retain both the simulated result and any actual incident record under distinct labels.</li></ul>
+  <h4>Authorized service check and recovery run</h4>
+  <div class="download-row"><a download href="../labs/module06/C06L03_RECOVER.txt">Download C06L03_RECOVER.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C06L03_RECOVER.txt</span></div>
+  <pre data-source="C06L03_RECOVER.txt">NOTE Confirm the region owner has reserved BQ6MISS as undefined.
+NOTE Arrange the approved COBOL message destination with the owner.
+BQ06
+NOTE Type 10001 and press Enter.
+NOTE Press PF5 on the refreshed screen with no input.
+NOTE Record the screen reference and ask for the READ response pair.
+NOTE Stop the drill if the outcome differs from the agreed fixture.
+NOTE On the expected BQ06F screen, type 20002 and press Enter.
+NOTE Press Enter without modifying any field.
+NOTE Type 99999 and press Enter.
+NOTE Type 30003 and press Enter.
+NOTE Press PF3 and record the closing line.
+NOTE Hand over the reference, region, time and two outcomes.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C06L03_RECOVER.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Confirm the region owner has reserved BQ6MISS as undefined.</td><td>Use the live PF5 test only under this documented local precondition, with appropriate command access. Otherwise trace the supplied reference example.</td></tr><tr><td>2</td><td class="source-line">NOTE Arrange the approved COBOL message destination with the owner.</td><td>Record who can supply the step and response pair. The terminal shows a reference in place of internal details.</td></tr><tr><td>3</td><td class="source-line">BQ06</td><td>Start a new inquiry with empty history on the approved map.</td></tr><tr><td>4</td><td class="source-line">NOTE Type 10001 and press Enter.</td><td>Create a known success and capture Grace Hopper&#x27;s 1000.00 with history 10001.</td></tr><tr><td>5</td><td class="source-line">NOTE Press PF5 on the refreshed screen with no input.</td><td>Exercise the controlled dependency branch. The instructor&#x27;s absent local resource produces a READ condition.</td></tr><tr><td>6</td><td class="source-line">NOTE Record the screen reference and ask for the READ response pair.</td><td>Compare the protected status with the authorized diagnostic record. Check the command name before interpreting the secondary response.</td></tr><tr><td>7</td><td class="source-line">NOTE Stop the drill if the outcome differs from the agreed fixture.</td><td>An unexpected success or authorization condition requires the region owner to review the environment. Keep the check read-only.</td></tr><tr><td>8</td><td class="source-line">NOTE On the expected BQ06F screen, type 20002 and press Enter.</td><td>Test that a normal inquiry remains usable on a later task. This action uses the local account fixture.</td></tr><tr><td>9</td><td class="source-line">NOTE Press Enter without modifying any field.</td><td>Verify the input repair prompt and the retained history of 20002 after the earlier technical test.</td></tr><tr><td>10</td><td class="source-line">NOTE Type 99999 and press Enter.</td><td>Confirm the well-formed business miss stays separate from the failed file probe.</td></tr><tr><td>11</td><td class="source-line">NOTE Type 30003 and press Enter.</td><td>Check the real zero opening balance, holder and account ID after recovery.</td></tr><tr><td>12</td><td class="source-line">NOTE Press PF3 and record the closing line.</td><td>Prove a clean exit without a reattached transaction.</td></tr><tr><td>13</td><td class="source-line">NOTE Hand over the reference, region, time and two outcomes.</td><td>Document the missing file test and subsequent fixture success separately, with masked evidence and the owner&#x27;s sign-off.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The approved missing FILE case returns FILENOTFOUND with secondary value 1. BQ06F appears on the terminal, followed by a successful fixture inquiry when the operator enters 20002.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-recovery.txt</span></div>
+  <pre data-expected="expected-recovery.txt">C06L03 | REFERENCE FOR THE RESERVED UNDEFINED LOCAL FILE
+BQ06 | BANK INQUIRY - DIAGNOSTICS | empty | -----
+10001 | ACCOUNT FOUND | 10001 Grace Hopper 1000.00 | 10001
+PF5 | SERVICE UNAVAILABLE - REF BQ06F | empty | 10001
+Owner evidence for READ | FILENOTFOUND | RESP 12 | RESP2 1
+Example DISPLAY with whitespace normalized | BQ06 READ RC= 00000012 R2= 00000001
+20002 | ACCOUNT FOUND | 20002 Alan Turing 500.00 | 20002
+Empty Enter | ENTER AN ACCOUNT ID | empty | 20002
+99999 | ACCOUNT NOT FOUND | empty | 20002
+30003 | ACCOUNT FOUND | 30003 Ada Lovelace 0.00 | 30003
+PF3 | BANK INQUIRY ENDED | no successor
+Other branches | unexpected success: STOP TEST - ASK REGION OWNER
+Other branches | other READ exception: CHECK FAILED - REF BQ06X
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module06/expected-recovery.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Compare the actual READ command and status with the saved pair before using any matching numeric code. Capture one correlated diagnostic from the trainer if your role lacks log access.</li><li>Distinguish the missing training resource from a missing key. A later account hit proves the in-program snapshot works. The owner verifies file-service readiness separately.</li><li>For a failed installation or incorrect build, stop new BQ06 starts through the owner&#x27;s process, restore the approved prior member or withdraw only the private release, then retest the known-good BQ05 inquiry.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Predict the evidence you will see, then check your reasoning against the worked self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Classify four observations</h3>
+  <p>Sort an empty Enter, 12A45, 99999 and an undefined laboratory FILE into the right diagnostic categories.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The first is no mapped or usable field data, the second is format validation, the third is a well-formed business miss and the fourth is a technical resource problem. Only the READ result can support the missing-file diagnosis.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Choose response storage</h3>
+  <p>Supply COBOL definitions for RESP and RESP2, then contrast those with the incoming EIBCALEN and map input length.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The two response fields use signed fullword binary storage such as PIC S9(8) COMP. Terminal length and COMMAREA lengths use the documented halfword items in this exercise. Check the listing and avoid truncation when printing diagnostics.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Review an inherited branch</h3>
+  <p>An old program establishes HANDLE CONDITION MAPFAIL and later adds RESP to RECEIVE. Predict where the new receive outcome is handled.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>RESP implies NOHANDLE for the command. The program must inspect the returned status and AID at the next statement. Check the existing label and any later commands that still depend on its scope.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Compare IGNORE and NOHANDLE</h3>
+  <p>Explain the maintenance risk of putting IGNORE CONDITION MAPFAIL high in a large program and identify a local alternative for one command.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The named condition remains ignored for applicable later commands at this level until changed. A local RESP on one RECEIVE gives that command a visible decision point. Review all other receives and restore the expected scope explicitly.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Exit without data</h3>
+  <p>The emulator returns PF3 and the RECEIVE reports MAPFAIL. Determine the screen and successor actually required.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The key branch precedes the empty-Enter prompt. FINISH-SESSION sends BANK INQUIRY ENDED and performs a plain RETURN. A mistaken reentry prompt would show that key precedence regressed.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Run the missing-resource case</h3>
+  <p>The owner confirms BQ6MISS is undefined locally. Predict the operation, expected pair and displayed result of PF5 after 10001.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The controlled READ returns DFHRESP(FILENOTFOUND), primary 12 and secondary 1 in this case. The user sees SERVICE UNAVAILABLE - REF BQ06F, the result clears and the history is 10001. Inspect trainer evidence for the saved pair.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Preserve the first failure</h3>
+  <p>A listing shows a failed READ followed by a successful SEND. A debugger shows zero in WS-RC later. Explain how to prove the original command outcome.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The screen command reused WS-RC. Check the original command response at its boundary and the saved WS-SAVED-STEP, WS-SAVED-RC and WS-SAVED-R2 fields or the authorized DISPLAY output. Align them with the observed task and time.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Distinguish NOTFND from FILENOTFOUND</h3>
+  <p>An operator entered 99999 during BQ06. Decide whether the operator report proves a failed EXEC CICS READ and compare it with the PF5 check.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The regular inquiry scans three opening records in BKSEED. A miss produces ACCOUNT NOT FOUND without a file control READ. PF5 issues the separate training READ. NOTFND concerns an absent record in a defined resource, while FILENOTFOUND concerns the logical file.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Investigate an access response</h3>
+  <p>The reserved drill yields NOTAUTH. Choose your terminal outcome and the evidence that should follow.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The generic exceptional READ branch issues BQ06X. Stop the drill and retain command, primary, documented secondary, region and time. Ask the authorized owner to confirm identity, policy and the reserved name before retrying.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Detect a wrong training region</h3>
+  <p>The supposed unavailable FILE returns NORMAL. Explain what happens to the buffer and what to do with the session.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The program discards the private receiving area, displays STOP TEST - ASK REGION OWNER and performs no update. Stop the drill, exit through PF3 where possible and have the owner verify the effective development region and definition.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Protect a failed SEND</h3>
+  <p>Predict the event sequence when SEND MAP fails after a handled file issue. Explain how the support analyst distinguishes the two events.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The READ branch has already emitted its own evidence. A failed SEND captures the SEND MAP outcome separately and issues B6SN under the site&#x27;s approved training policy. No recursive SEND should follow. Correlate both command events with the same task.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Explain a fall-through after RETURN</h3>
+  <p>An instrumented run reaches B6RT immediately after RETURN TRANSID. Identify which checks are appropriate before blaming the map.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The continuation failed and returned through its explicit response options. Check the saved RETURN status, transaction name, terminal context, level, versioned area and halfword length. A successful SEND cannot establish the next-task association.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Prove later processing</h3>
+  <p>Predict the evidence when 10001 is followed by PF5 under the approved missing-file condition, then 20002 and 30003. What recovery can be claimed?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Grace displays 1000.00, the BQ06F branch retains 10001, and later fixture lookups show Alan&#x27;s 500.00 and Ada&#x27;s 0.00. The UI and original table remain usable across tasks. The separate missing definition still requires an owner decision.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Prepare the incident handoff</h3>
+  <p>Write a six-part escalation for an unexpected technical error. Decide which data is appropriate for the handoff and who owns the final action.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Provide release and region, task or authorized correlation and time, key action, failing command and response pair, visible reference and reproducible result, plus the next owner and stop condition. Use sanitized observations. The resource owner approves any live correction and the application team validates the next smoke test.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module06/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module06/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>BQ06 distinguishes the original account fixture from a dependency response. This is the first step toward Module 07, where file access and an actual missing account become separate support decisions. Future transfer work will also require verifiable recovery boundaries.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a> ·
+    <a href="../../VSAM/Practice/banking/README.md">Banking KSDS fixture</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Test responses in the context of specific commands and record secondary details where they are defined.</li><li>Keep input repair, business decisions and region faults on separate paths.</li><li>Capture a controlled failure with an operator-safe reference and a clear next-turn smoke test.</li></ul><ul><li>Host step names, authorized diagnostics, queue destinations and access decisions are installation-specific. The test evidence is a prepared exercise reference.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Read a command&#x27;s primary and optional secondary condition information in fullword fields. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options">IBM · RESP and RESP2 options</a></li><li>Check mapped input, field length and the MAPFAIL condition. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map">IBM · EXEC CICS RECEIVE MAP</a></li><li>Compare inline checks with the default command exception action. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-handling-exception-by-inline-code">IBM · Handling exception conditions by inline code</a></li><li>Distinguish local response testing, scoped handlers and suppression of handling. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-cics-error-handling-commands">IBM · CICS error-handling commands</a></li><li>Recognize how AID handling interacts with response options on terminal input. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=identifier-using-handle-aid-command">IBM · Using the HANDLE AID command</a></li><li>Check complete output, erase behavior, keyboard release, field tags and exception conditions. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-map">IBM · EXEC CICS SEND MAP</a></li><li>Identify the command-specific distinction between an undefined file, an unmatched key and other exceptional responses. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a></li><li>Choose an application abend code and understand the scope of the dump option. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-abend">IBM · EXEC CICS ABEND</a></li><li>Check the plain closing message, terminal behavior and halfword length. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-text">IBM · EXEC CICS SEND TEXT</a></li><li>Review the top-level TRANSID, COMMAREA and LENGTH options and their conditions. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · EXEC CICS RETURN</a></li><li>Match the integrated CICS compiler procedure, source override and binder controls to the local job. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application">IBM · Sample JCL to install COBOL application programs</a></li><li>Check which definitions become active on a group install. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install">IBM · The CEDA INSTALL command</a></li><li>Connect the accepted executable, active CICS region and program definition. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-installing-application-programs">IBM · Installing application programs</a></li><li>Locate COBOL DISPLAY output under CICS with the installation&#x27;s Language Environment configuration. <a href="https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=data-displaying-values-screen-in-file-display">IBM · Displaying values on a screen or in a file</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-05-pseudo-conversational.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 05 · Pseudo-conversational Programming</span></a><div class="next-planned"><span class="nav-label">Next lesson · Planned</span><span class="nav-title">Module 07 · Read the Banking KSDS</span></div></nav>
+<footer><p>Mainframe Mastery · CICS Module 06 · Command and Error Handling</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

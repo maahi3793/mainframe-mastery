@@ -217,39 +217,230 @@ def parse_html_file(path: Path) -> LessonHTMLParser:
     return parser
 
 
-def parse_planned_db2_modules() -> list[dict[str, Any]]:
-    idx_path = ROOT / "DB2" / "index.html"
+def parse_planned_track_modules(track_id: str, dir_name: str) -> list[dict[str, Any]]:
+    idx_path = ROOT / dir_name / "index.html"
     if not idx_path.exists():
         return []
     text = idx_path.read_text(encoding="utf-8", errors="replace")
     planned: list[dict[str, Any]] = []
     pattern = re.compile(
-        r'<article class="roadmap-item planned" id="db2-module-(\d+)">\s*'
+        rf'<article class="roadmap-item planned" id="{re.escape(track_id)}-module-(\d+)">\s*'
         r'<span class="module-num">[^<]*</span>\s*'
-        r'<h3>(.*?)</h3>\s*<p>(.*?)</p>',
+        r'<h[34]>(.*?)</h[34]>\s*<p>(.*?)</p>',
         re.S,
     )
     for m in pattern.finditer(text):
         num = int(m.group(1))
+        title = clean_ws(m.group(2))
+        kind = "interview" if "interview" in title.lower() else ("capstone" if "capstone" in title.lower() else "core")
         planned.append(
             {
-                "id": f"db2-{num:02d}",
-                "track": "db2",
+                "id": f"{track_id}-{num:02d}",
+                "track": track_id,
                 "number": num,
-                "title": clean_ws(m.group(2)),
+                "title": title,
                 "subtitle": clean_ws(m.group(3)),
                 "url": None,
-                "kind": "interview" if num == 18 else ("capstone" if num in (16, 17) else "core"),
+                "kind": kind,
                 "status": "planned",
                 "sectionCount": 0,
                 "sections": [],
                 "objectives": [],
                 "artifacts": [],
-                "illustration": illustration_for(f"db2-{num:02d}", "db2"),
+                "illustration": illustration_for(f"{track_id}-{num:02d}", track_id),
                 "contentHash": None,
             }
         )
     return planned
+
+
+def collect_interview_bank_snippets(
+    track_id: str,
+    dir_name: str,
+    label: str,
+    mod_num: int,
+    html_rel_url: str,
+) -> list[dict[str, Any]]:
+    """Parse role-based module interview JSONs (developer/maintenance/production-support)."""
+    bank_dir = ROOT / dir_name / "content" / f"module{mod_num:02d}"
+    if not bank_dir.exists():
+        return []
+    out: list[dict[str, Any]] = []
+    mod_id = f"{track_id}-{mod_num:02d}"
+    ill = illustration_for(mod_id, track_id)
+    role_map = {
+        "developer.json": "developer",
+        "maintenance.json": "maintenance",
+        "production-support.json": "support",
+    }
+    for fname, role in role_map.items():
+        fpath = bank_dir / fname
+        if not fpath.exists():
+            continue
+        data = load_json(fpath)
+        for q in data.get("questions", []):
+            qid = q.get("id", "")
+            band = q.get("band", "5-8")
+            scenario = clean_ws(q.get("scenario", ""))
+            ans = clean_ws(" ".join(q.get("answer", [])))
+            qtitle = clean_ws(q.get("title", f"{label} Scenario"))
+            if scenario and ans:
+                out.append(
+                    {
+                        "id": f"{track_id}-m{mod_num:02d}-{qid}-scenario",
+                        "type": "scenario",
+                        "track": track_id,
+                        "moduleId": mod_id,
+                        "role": role,
+                        "band": band,
+                        "badge": f"{label} · {role.title()}",
+                        "title": qtitle,
+                        "body": trim_sentence(scenario, 175),
+                        "answer": ans,
+                        "sourceUrl": f"{html_rel_url}#{qid}",
+                        "tags": [track_id, "interview", role, band],
+                        "illustration": ill,
+                        "sourceHash": short_hash(scenario + "|" + ans),
+                    }
+                )
+    return out
+
+
+def collect_structured_track(
+    track_id: str,
+    dir_name: str,
+    label: str,
+    interview_mod_num: int | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Generic collector for tracks using content/moduleXX/lesson.json + Practice/moduleXX/exercises.json."""
+    modules: list[dict[str, Any]] = []
+    snippets: list[dict[str, Any]] = []
+    mod_dir = ROOT / dir_name / "modules"
+    labs_dir = ROOT / dir_name / "labs"
+    if not mod_dir.exists():
+        return modules, snippets
+
+    for html_path in sorted(mod_dir.glob("module-*.html")):
+        m = re.match(r"module-(\d+)-", html_path.name)
+        if not m:
+            continue
+        num = int(m.group(1))
+        mod_id = f"{track_id}-{num:02d}"
+        rel_url = norm_rel(html_path)
+        lesson_json_path = ROOT / dir_name / "content" / f"module{num:02d}" / "lesson.json"
+        ex_json_path = ROOT / dir_name / "Practice" / f"module{num:02d}" / "exercises.json"
+        ill = illustration_for(mod_id, track_id)
+        mod_labs_dir = labs_dir / f"module{num:02d}"
+        artifacts = (
+            sorted(
+                norm_rel(p)
+                for p in mod_labs_dir.rglob("*")
+                if p.is_file() and p.suffix in {".sql", ".cbl", ".sqb", ".jcl", ".bms", ".txt"}
+            )
+            if mod_labs_dir.exists()
+            else []
+        )
+
+        sections: list[dict[str, str]] = []
+        objectives: list[str] = []
+        title = ""
+        subtitle = ""
+        hash_parts = [html_path.read_bytes()]
+
+        if lesson_json_path.exists():
+            ld = load_json(lesson_json_path)
+            hash_parts.append(lesson_json_path.read_bytes())
+            title = clean_ws(ld.get("title", ""))
+            subtitle = clean_ws(ld.get("subtitle", ""))
+            objectives = [clean_ws(o) for o in ld.get("objectives", [])]
+            for s in ld.get("sections", []):
+                sections.append({"id": s.get("id", ""), "title": clean_ws(s.get("title", ""))})
+                for b_idx, block in enumerate(s.get("blocks", []), start=1):
+                    if block.get("type") == "callout":
+                        txt = clean_ws(block.get("text", ""))
+                        ctitle = clean_ws(block.get("title", title))
+                        if len(txt) >= 30:
+                            snippets.append(
+                                {
+                                    "id": f"{mod_id}-{slug_id(s.get('id', 'sec'))}-co{b_idx}",
+                                    "type": "pitfall",
+                                    "track": track_id,
+                                    "moduleId": mod_id,
+                                    "role": "common",
+                                    "band": "2-4" if num <= 2 else ("5-8" if num <= 4 else "9-12"),
+                                    "badge": f"{label} M{num:02d} · Key Rule",
+                                    "title": ctitle,
+                                    "body": trim_sentence(txt, 175),
+                                    "answer": txt,
+                                    "sourceUrl": f"{rel_url}#{s.get('id', '')}",
+                                    "tags": [track_id, f"module-{num:02d}", "rule"],
+                                    "illustration": ill,
+                                    "sourceHash": short_hash(ctitle + "|" + txt),
+                                }
+                            )
+        else:
+            parsed = parse_html_file(html_path)
+            title = parsed.h1_text or parsed.title_text.split("·")[0].strip()
+            subtitle = parsed.subtitle_text
+            sections = parsed.sections
+
+        if ex_json_path.exists():
+            hash_parts.append(ex_json_path.read_bytes())
+            ex_list = load_json(ex_json_path)
+            if isinstance(ex_list, list):
+                for ex in ex_list[:6]:
+                    eid = ex.get("id", "E")
+                    task = clean_ws(ex.get("task", ""))
+                    ans = clean_ws(ex.get("self_check", ""))
+                    if task and ans:
+                        snippets.append(
+                            {
+                                "id": f"{mod_id}-{eid}-recall",
+                                "type": "recall",
+                                "track": track_id,
+                                "moduleId": mod_id,
+                                "role": "common",
+                                "band": "2-4" if num <= 2 else ("5-8" if num <= 4 else "9-12"),
+                                "badge": f"{label} M{num:02d} · Recall",
+                                "title": clean_ws(ex.get("title", title)),
+                                "body": trim_sentence(task, 175),
+                                "answer": ans,
+                                "sourceUrl": f"{rel_url}#practice",
+                                "tags": [track_id, f"module-{num:02d}", "recall"],
+                                "illustration": ill,
+                                "sourceHash": short_hash(task + "|" + ans),
+                            }
+                        )
+
+        kind = (
+            "interview"
+            if (interview_mod_num is not None and num == interview_mod_num) or "interview" in title.lower()
+            else ("capstone" if "capstone" in title.lower() else "core")
+        )
+        modules.append(
+            {
+                "id": mod_id,
+                "track": track_id,
+                "number": num,
+                "title": title,
+                "subtitle": subtitle,
+                "url": rel_url,
+                "kind": kind,
+                "status": "available",
+                "sectionCount": len(sections),
+                "sections": sections,
+                "objectives": objectives,
+                "artifacts": artifacts,
+                "illustration": ill,
+                "contentHash": sha256_bytes(b"".join(hash_parts))[:12],
+            }
+        )
+
+        if interview_mod_num is not None and num == interview_mod_num:
+            snippets.extend(collect_interview_bank_snippets(track_id, dir_name, label, num, rel_url))
+
+    modules.extend(parse_planned_track_modules(track_id, dir_name))
+    return modules, snippets
 
 
 def parse_interview_prep_cards() -> list[dict[str, str]]:
@@ -693,8 +884,11 @@ def collect_db2_modules() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
             }
         )
 
-    # Append planned Db2 Modules 10-18 from DB2/index.html
-    modules.extend(parse_planned_db2_modules())
+    # Append planned Db2 Modules if any + Module 18 interview workshop snippets
+    m18_html = next((m["url"] for m in modules if m["id"] == "db2-18" and m["url"]), None)
+    if m18_html:
+        snippets.extend(collect_interview_bank_snippets("db2", "DB2", "Db2", 18, m18_html))
+    modules.extend(parse_planned_track_modules("db2", "DB2"))
     return modules, snippets
 
 
@@ -745,6 +939,15 @@ def build_cheatcodes() -> list[dict[str, Any]]:
         ("jcl-rdw", "jcl", "RDW", "VB Record Position Offset", "In DFSORT/ICETOOL, VB records put the 4-byte RDW in positions 1–4, so payload starts at byte 5.", "jcl", "JCL/modules/module-13-dfsort.html"),
         ("jcl-lib", "jcl", "STEPLIB", "Program Search Precedence", "Step-level STEPLIB overrides JOBLIB for that step. JCLLIB searches PROCs/INCLUDEs, not load modules.", "jcl", "JCL/modules/module-11-procedures.html"),
         ("jcl-rlse", "jcl", "RLSE", "Release Unused Space", "Releases unused allocated space when the data set closes on normal completion (handy for temp/oversized files).", "jcl", "JCL/modules/module-07-space.html"),
+        # VSAM Quick Rules
+        ("vsam-ksds", "vsam", "KSDS", "Key-Sequenced Data Set", "VSAM records stored in key sequence via an index component and data component; supports sequential, random, and dynamic access.", "vsam", "VSAM/modules/module-01-create-load.html"),
+        ("vsam-idcams", "vsam", "IDCAMS", "Access Method Services Utility", "Defines, repros, prints, alters, verifies, and deletes VSAM clusters and alternate indexes (DEFINE CLUSTER, REPRO, LISTCAT).", "vsam", "VSAM/modules/module-01-create-load.html"),
+        ("vsam-fs97", "vsam", "FS 97", "Implicit VERIFY on OPEN", "OPEN succeeded after VSAM ran an implicit VERIFY on a cluster that had not been closed cleanly.", "vsam", "VSAM/modules/module-03-batch-recovery.html"),
+        # CICS Quick Rules
+        ("cics-bms", "cics", "BMS", "Basic Mapping Support", "Defines 3270 screen layouts (DFHMSD/DFHMDI/DFHMDF) generating physical maps for runtime and symbolic copybooks for COBOL.", "cics", "CICS/modules/module-04-bms-screens.html"),
+        ("cics-pseudo", "cics", "RETURN", "Pseudo-Conversational Flow", "Send the screen, RETURN TRANSID(...) with COMMAREA/channels, and free the task while waiting for human input.", "cics", "CICS/modules/module-05-pseudo-conversational.html"),
+        ("cics-eib", "cics", "EIBCALEN", "Incoming COMMAREA Length", "Always inspect EIBCALEN before reading DFHCOMMAREA — 0 indicates the initial turn with no passed state.", "cics", "CICS/modules/module-05-pseudo-conversational.html"),
+        ("cics-resp", "cics", "RESP", "Command Error Checking", "Code RESP/RESP2 on EXEC CICS commands (e.g. DFHRESP(NORMAL), NOTFND, MAPFAIL) instead of relying on implicit HANDLE ABEND.", "cics", "CICS/modules/module-06-command-errors.html"),
     ]
     out: list[dict[str, Any]] = []
     for cid, kind, code, title, detail, track, url in entries:
@@ -792,6 +995,8 @@ def build_all() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[st
     cobol_mods, cobol_snips = collect_cobol_modules()
     jcl_mods, jcl_snips = collect_jcl_modules()
     db2_mods, db2_snips = collect_db2_modules()
+    vsam_mods, vsam_snips = collect_structured_track("vsam", "VSAM", "VSAM", interview_mod_num=5)
+    cics_mods, cics_snips = collect_structured_track("cics", "CICS", "CICS")
     cheatcodes = build_cheatcodes()
 
     # Add curated cheat-code flash snippets (super crisp for lock-screen notifications!)
@@ -819,8 +1024,8 @@ def build_all() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[st
                 }
             )
 
-    all_modules = cobol_mods + jcl_mods + db2_mods
-    all_snippets = cobol_snips + jcl_snips + db2_snips + cheat_snips
+    all_modules = cobol_mods + jcl_mods + db2_mods + vsam_mods + cics_mods
+    all_snippets = cobol_snips + jcl_snips + db2_snips + vsam_snips + cics_snips + cheat_snips
 
     # Deduplicate snippets by id deterministically
     seen_ids: set[str] = set()
@@ -856,9 +1061,9 @@ def build_all() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[st
         {
             "id": "db2",
             "title": "Db2",
-            "subtitle": "SQL, embedded COBOL, compile/bind/run & cursors on shared banking data",
+            "subtitle": "SQL, embedded COBOL, compile/bind/run, cursors, capstone & interviews",
             "homeUrl": "DB2/index.html",
-            "status": "in_progress",
+            "status": "available" if db2_mods and all(m["status"] == "available" for m in db2_mods) else "in_progress",
             "availableCount": sum(1 for m in db2_mods if m["status"] == "available"),
             "totalCount": len(db2_mods),
             "illustration": illustration_for("track-db2", "db2"),
@@ -867,22 +1072,22 @@ def build_all() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[st
         {
             "id": "vsam",
             "title": "VSAM",
-            "subtitle": "KSDS, ESDS, RRDS, LDS, AIX, IDCAMS & tuning",
-            "homeUrl": None,
-            "status": "planned",
-            "availableCount": 0,
-            "totalCount": 0,
+            "subtitle": "Create/load, COBOL processing, batch recovery, refresher & interviews",
+            "homeUrl": "VSAM/index.html" if vsam_mods else None,
+            "status": "available" if vsam_mods and all(m["status"] == "available" for m in vsam_mods) else ("in_progress" if vsam_mods else "planned"),
+            "availableCount": sum(1 for m in vsam_mods if m["status"] == "available"),
+            "totalCount": len(vsam_mods),
             "illustration": illustration_for("track-vsam", "vsam"),
             "accent": "#D97706",
         },
         {
             "id": "cics",
             "title": "CICS",
-            "subtitle": "BMS maps, EXEC CICS, pseudo-conversational flows & recovery",
-            "homeUrl": None,
-            "status": "planned",
-            "availableCount": 0,
-            "totalCount": 0,
+            "subtitle": "BMS maps, pseudo-conversational flows, RESP errors & online banking",
+            "homeUrl": "CICS/index.html" if cics_mods else None,
+            "status": "available" if cics_mods and all(m["status"] == "available" for m in cics_mods) else ("in_progress" if cics_mods else "planned"),
+            "availableCount": sum(1 for m in cics_mods if m["status"] == "available"),
+            "totalCount": len(cics_mods),
             "illustration": illustration_for("track-cics", "cics"),
             "accent": "#6B7280",
         },

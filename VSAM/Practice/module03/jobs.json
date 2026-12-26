@@ -1,0 +1,480 @@
+{
+  "execution": "ksds-recovery",
+  "jobs": [
+    {
+      "id": "V03P01",
+      "member": "V03P01",
+      "filename": "V03P01_STAGE.jcl",
+      "title": "Stage the verified clean banking snapshot",
+      "purpose": "Use the JCL Module 17 run evidence to approve only the independent clean export, then compare its complete 34-byte rows with the capstone reference before freezing it.",
+      "expected": "If the clean export is approved and exactly matches, MKREF, CHKIN and FREEZE complete with RC 0. FROZEN contains three ordered 34-byte output rows.",
+      "output_file": "expected-frozen.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Use the same banking records and authorized private training HLQ throughout. Replace ZUSER and the job-card placeholders. Use a fresh run qualifier consistently if B001 is already occupied.",
+        "Record the actual upstream clean job ID, PAY step RC 0, CANDIDAT notification, input/accepted/rejected 4/4/0, all four audit rows and empty reject output. Compare the held job evidence PAY RC 4, 12/4/8, its eight rejects and HOLD disposition.",
+        "From the approved clean job, use your site's record-aware copy from PAY/ACCTOUT into ZUSER.VS03.B001.CLEANOUT as sequential FB34. Preserve all 34 data positions and verify that the export has exactly three records and retains its run identity. Keep CLEANOUT under read-only custody from the moment the copy is verified so that both CHKIN and FREEZE read the same version.",
+        "Match the physical and logical format of CLEANOUT to REF34. These decks assume private SMS-managed DASD. Add your site's approved allocation overrides if required. Confirm REF34 and FROZEN are new before submission."
+      ],
+      "observations": [
+        "In JES and the utility print DDs, look for MKREF, CHKIN and FREEZE running successfully. Check FROZEN against the raw expected-frozen.txt rows. Keep the step outputs with the clean input provenance.",
+        "The mixed run's proposal has the same three records. A compare can pass on the wrong run's proposal, so retain the separately verified job ID, route, audit and rejects as a hard prerequisite.",
+        "The presence of FROZEN alone gives no proof of a successful copy. After verifying it, preserve the snapshot and REF34 under site-approved read-only custody throughout the remaining labs."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start Lab 1 with placeholder billing and classes. Use the job-card values approved by your training site."
+        },
+        {
+          "line": 2,
+          "text": "Record the upstream clean job's evidence and inspect the held invocation before using this deck."
+        },
+        {
+          "line": 3,
+          "text": "Invoke DFSORT to build a new permanent ordered reference from the course fixture."
+        },
+        {
+          "line": 4,
+          "text": "Route DFSORT diagnostics to the job spool."
+        },
+        {
+          "line": 5,
+          "text": "Supply the three reference rows as in-stream records. Preserve internal spaces and leading zeros."
+        },
+        {
+          "line": 6,
+          "text": "Set key 10001 with Grace Hopper and the expected absolute balance of 900.00."
+        },
+        {
+          "line": 7,
+          "text": "Set key 20002 with Alan Turing and the expected absolute balance of 650.00."
+        },
+        {
+          "line": 8,
+          "text": "Set key 30003 with Ada Lovelace and the expected absolute balance of 123.45."
+        },
+        {
+          "line": 9,
+          "text": "End the embedded reference data."
+        },
+        {
+          "line": 10,
+          "text": "Name a new sequential data set. Keep it independent of the upstream export and the recovery output."
+        },
+        {
+          "line": 11,
+          "text": "Catalog the new reference on normal disposition. Read the job step status before using the resulting data set."
+        },
+        {
+          "line": 12,
+          "text": "Allocate a small fixed-block file with 34-byte logical records."
+        },
+        {
+          "line": 13,
+          "text": "Start the DFSORT control statements."
+        },
+        {
+          "line": 14,
+          "text": "Preserve the order already supplied by the reference rows."
+        },
+        {
+          "line": 15,
+          "text": "Take exactly positions 1–34 so the padding of in-stream records never enters the reference."
+        },
+        {
+          "line": 16,
+          "text": "End the DFSORT control stream."
+        },
+        {
+          "line": 17,
+          "text": "Enter the comparison only when the named reference step returns zero."
+        },
+        {
+          "line": 18,
+          "text": "Compare the exported clean PAY/ACCTOUT with the fixed reference without sorting or trimming the upstream copy."
+        },
+        {
+          "line": 19,
+          "text": "Send compare results and any mismatch diagnostics to this step's spool."
+        },
+        {
+          "line": 20,
+          "text": "Open the first existing sequential FB34 data set as the left input."
+        },
+        {
+          "line": 21,
+          "text": "Open the independent sequential FB34 reference as the right input."
+        },
+        {
+          "line": 22,
+          "text": "Compare these sequential inputs in order without a member-selection control statement."
+        },
+        {
+          "line": 23,
+          "text": "Copy to FROZEN only after the named comparison step returns zero."
+        },
+        {
+          "line": 24,
+          "text": "Copy the verified clean version to the immutable input reserved for the remaining labs."
+        },
+        {
+          "line": 25,
+          "text": "Capture the IEBGENER result in the spool."
+        },
+        {
+          "line": 26,
+          "text": "Read the captured clean PAY output that matched the reference."
+        },
+        {
+          "line": 27,
+          "text": "Name the new sequential snapshot used by Labs 2 and 3."
+        },
+        {
+          "line": 28,
+          "text": "Request cataloging on normal exit and deletion on abnormal disposition."
+        },
+        {
+          "line": 29,
+          "text": "Preserve the fixed 34-byte record contract in the snapshot."
+        },
+        {
+          "line": 30,
+          "text": "Ask IEBGENER for a straight copy with no editing controls."
+        },
+        {
+          "line": 31,
+          "text": "Close the clean-export byte comparison gate."
+        },
+        {
+          "line": 32,
+          "text": "Close the reference creation gate."
+        }
+      ]
+    },
+    {
+      "id": "V03P02",
+      "member": "V03P02",
+      "filename": "V03P02_PARTIAL.jcl",
+      "title": "Write and preserve an intentional one-row partial version",
+      "purpose": "Create a distinct empty KSDS, copy the first absolute balance row and unload the incomplete cluster as evidence of a simulated stop.",
+      "expected": "On the intended successful utility path, LOADONE processes one record and READPART returns one row, 10001 with 900.00. Keys 20002 and 30003 are absent. The candidate is incomplete even when every executed step has RC 0.",
+      "output_file": "expected-partial.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Finish the evidence review for Lab 1. Confirm FROZEN remains unchanged and lists 10001, 20002 and 30003 in ascending order.",
+        "Verify PART.KSDS, PART.DATA, PART.INDEX and PART.ROWS do not exist under the run qualifier. Confirm the defined and readback data sets use the same private namespace.",
+        "Simulate the application stopping early with COUNT(1). The deck closes its data sets normally and deliberately contains no abend or destructive action."
+      ],
+      "observations": [
+        "Look for one row processed at LOADONE and one row at READPART. Compare PART.ROWS to expected-partial.txt, and record which expected keys have not been copied.",
+        "An existing data set, nonzero utility result, missing step or unexpected row stops the rehearsal. Preserve tool diagnostics and label the scan incomplete.",
+        "Leave both PART.KSDS and PART.ROWS as evidence for your lab notes. Record the data set names and keep consumers disconnected from the partial version."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start Lab 2 under approved training job-card values."
+        },
+        {
+          "line": 2,
+          "text": "Label this intentionally incomplete version before producing it."
+        },
+        {
+          "line": 3,
+          "text": "Invoke Access Method Services to create a new private cluster."
+        },
+        {
+          "line": 4,
+          "text": "Capture cluster creation and catalog diagnostics in this step's spool."
+        },
+        {
+          "line": 5,
+          "text": "Start the in-stream IDCAMS commands for this definition."
+        },
+        {
+          "line": 6,
+          "text": "Name the new base cluster and continue the DEFINE command."
+        },
+        {
+          "line": 7,
+          "text": "Allocate an indexed cluster with a 5-byte key at offset zero and fixed 34-byte records. Request one primary and one secondary track."
+        },
+        {
+          "line": 8,
+          "text": "Name the separate data component under this same private version."
+        },
+        {
+          "line": 9,
+          "text": "Name the matching index component and complete DEFINE."
+        },
+        {
+          "line": 10,
+          "text": "End this DEFINE command stream."
+        },
+        {
+          "line": 11,
+          "text": "Start the simulated write only if definition of the fresh partial cluster succeeded."
+        },
+        {
+          "line": 12,
+          "text": "Invoke IDCAMS in a separate step so its completion code can be tested."
+        },
+        {
+          "line": 13,
+          "text": "Capture the number of records processed and any insertion diagnostics."
+        },
+        {
+          "line": 14,
+          "text": "Open the in-stream IDCAMS command input."
+        },
+        {
+          "line": 15,
+          "text": "Read the existing frozen absolute snapshot in its verified key order."
+        },
+        {
+          "line": 16,
+          "text": "Write one record into the empty partial cluster without replacing a duplicate key."
+        },
+        {
+          "line": 17,
+          "text": "End the load command stream."
+        },
+        {
+          "line": 18,
+          "text": "Take a readback only if the deliberate one-row copy succeeded."
+        },
+        {
+          "line": 19,
+          "text": "Use a dedicated Access Method Services step for sequential readback."
+        },
+        {
+          "line": 20,
+          "text": "Capture the readback count and any access-method diagnostics."
+        },
+        {
+          "line": 21,
+          "text": "Name a fresh sequential evidence data set associated with this exact cluster version."
+        },
+        {
+          "line": 22,
+          "text": "Allocate a new output, catalog it on normal disposition and request deletion on abnormal disposition."
+        },
+        {
+          "line": 23,
+          "text": "Allocate a small sequential file and record exactly 34 logical bytes per row."
+        },
+        {
+          "line": 24,
+          "text": "Open the IDCAMS command stream for this step."
+        },
+        {
+          "line": 25,
+          "text": "Walk the base cluster in key order and write the raw rows through ROWOUT."
+        },
+        {
+          "line": 26,
+          "text": "End the IDCAMS command stream."
+        },
+        {
+          "line": 27,
+          "text": "Close the successful one-record load gate."
+        },
+        {
+          "line": 28,
+          "text": "Close the successful partial cluster definition gate."
+        }
+      ]
+    },
+    {
+      "id": "V03P03",
+      "member": "V03P03",
+      "filename": "V03P03_REBUILD.jcl",
+      "title": "Rebuild all three rows in a fresh KSDS and reconcile",
+      "purpose": "Confirm the frozen input, rebuild a different private cluster from the full absolute snapshot and compare its raw readback against the independent reference.",
+      "expected": "The intended path reaches CHKROWS with RC 0. RETRY.ROWS is exactly the same ordered set of three FB34 rows as REF34 and FROZEN, with a combined balance of 1673.45.",
+      "output_file": "expected-retry.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Keep Lab 1 FROZEN and REF34 protected from edits. Keep Lab 2 partial data and its evidence isolated as well.",
+        "Confirm RETRY.KSDS, RETRY.DATA, RETRY.INDEX and RETRY.ROWS are fresh under the same run qualifier. Verify each RETRY data set name carefully before submitting.",
+        "Capture the eligibility evidence, original and partial counts and pre-run target checks in your lab notes. Use only this approved private training environment."
+      ],
+      "observations": [
+        "Check CHKBASE, DEFRETRY, LOADALL, READALL and CHKROWS individually. Require three rows processed by LOADALL and READALL, a successful final IEBCOMPR and raw records matching expected-retry.txt.",
+        "Check 10001=900.00, 20002=650.00 and 30003=123.45, and the aggregate 1673.45. Check that the partial readback still has one row and that the recovered version has its own names.",
+        "Record the actual job ID and IDs of all evidence files. Treat a missing or skipped final compare as incomplete. The job ends with review evidence and contains no publish or routing step."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start Lab 3 under approved training job-card values."
+        },
+        {
+          "line": 2,
+          "text": "Label this output as a new isolated recovery candidate."
+        },
+        {
+          "line": 3,
+          "text": "Verify that the frozen absolute snapshot still matches the independent ordered reference."
+        },
+        {
+          "line": 4,
+          "text": "Send compare results and any mismatch diagnostics to this step's spool."
+        },
+        {
+          "line": 5,
+          "text": "Open the first existing sequential FB34 data set as the left input."
+        },
+        {
+          "line": 6,
+          "text": "Open the independent sequential FB34 reference as the right input."
+        },
+        {
+          "line": 7,
+          "text": "Compare these sequential inputs in order without a member-selection control statement."
+        },
+        {
+          "line": 8,
+          "text": "Define the recovery cluster only after the input snapshot compares equal."
+        },
+        {
+          "line": 9,
+          "text": "Invoke Access Method Services to create a new private cluster."
+        },
+        {
+          "line": 10,
+          "text": "Capture cluster creation and catalog diagnostics in this step's spool."
+        },
+        {
+          "line": 11,
+          "text": "Start the in-stream IDCAMS commands for this definition."
+        },
+        {
+          "line": 12,
+          "text": "Name the new base cluster and continue the DEFINE command."
+        },
+        {
+          "line": 13,
+          "text": "Allocate an indexed cluster with a 5-byte key at offset zero and fixed 34-byte records. Request one primary and one secondary track."
+        },
+        {
+          "line": 14,
+          "text": "Name the separate data component under this same private version."
+        },
+        {
+          "line": 15,
+          "text": "Name the matching index component and complete DEFINE."
+        },
+        {
+          "line": 16,
+          "text": "End this DEFINE command stream."
+        },
+        {
+          "line": 17,
+          "text": "Load only after the separate recovery cluster definition succeeds."
+        },
+        {
+          "line": 18,
+          "text": "Invoke IDCAMS in a separate step so its completion code can be tested."
+        },
+        {
+          "line": 19,
+          "text": "Capture the number of records processed and any insertion diagnostics."
+        },
+        {
+          "line": 20,
+          "text": "Open the in-stream IDCAMS command input."
+        },
+        {
+          "line": 21,
+          "text": "Read the existing frozen absolute snapshot in its verified key order."
+        },
+        {
+          "line": 22,
+          "text": "Load every row into the fresh recovery cluster without replacing a duplicate key."
+        },
+        {
+          "line": 23,
+          "text": "End the load command stream."
+        },
+        {
+          "line": 24,
+          "text": "Produce raw readback only after the full copy returns zero."
+        },
+        {
+          "line": 25,
+          "text": "Use a dedicated Access Method Services step for sequential readback."
+        },
+        {
+          "line": 26,
+          "text": "Capture the readback count and any access-method diagnostics."
+        },
+        {
+          "line": 27,
+          "text": "Name a fresh sequential evidence data set associated with this exact cluster version."
+        },
+        {
+          "line": 28,
+          "text": "Allocate a new output, catalog it on normal disposition and request deletion on abnormal disposition."
+        },
+        {
+          "line": 29,
+          "text": "Allocate a small sequential file and record exactly 34 logical bytes per row."
+        },
+        {
+          "line": 30,
+          "text": "Open the IDCAMS command stream for this step."
+        },
+        {
+          "line": 31,
+          "text": "Walk the base cluster in key order and write the raw rows through ROWOUT."
+        },
+        {
+          "line": 32,
+          "text": "End the IDCAMS command stream."
+        },
+        {
+          "line": 33,
+          "text": "Compare readback only after the sequential evidence copy succeeds."
+        },
+        {
+          "line": 34,
+          "text": "Compare the entire ordered readback, including record count and all 34 positions in each account row."
+        },
+        {
+          "line": 35,
+          "text": "Send compare results and any mismatch diagnostics to this step's spool."
+        },
+        {
+          "line": 36,
+          "text": "Open the first existing sequential FB34 data set as the left input."
+        },
+        {
+          "line": 37,
+          "text": "Open the independent sequential FB34 reference as the right input."
+        },
+        {
+          "line": 38,
+          "text": "Compare these sequential inputs in order without a member-selection control statement."
+        },
+        {
+          "line": 39,
+          "text": "Close the readback success gate."
+        },
+        {
+          "line": 40,
+          "text": "Close the full-load success gate."
+        },
+        {
+          "line": 41,
+          "text": "Close the recovery definition success gate."
+        },
+        {
+          "line": 42,
+          "text": "Close the frozen snapshot comparison gate."
+        }
+      ]
+    }
+  ]
+}

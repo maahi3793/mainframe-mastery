@@ -1,4 +1,4 @@
-"""Read the role packs and render the JCL interview workshop and study bank."""
+"""Read role packs and render the interview workshop and study bank."""
 from collections import Counter
 from html import escape
 import json
@@ -20,10 +20,10 @@ PRACTICE = ('Answer before opening the solution. State the prerequisite, name th
             'owns the decision and what would make you stop a change or restart.')
 
 
-def load_workshop(track):
+def load_workshop(track, module=18):
     packs = []
     for role, (title, prefix) in ROLES.items():
-        path = track/'content/module18'/f'{role}.json'
+        path = track/'content'/f'module{module:02}'/f'{role}.json'
         pack = json.loads(path.read_text(encoding='utf-8'))
         assert (pack['role'],pack['title']) == (role,title), path
         questions = pack['questions']
@@ -85,6 +85,8 @@ def question_html(role, question, sources, inline):
            f'<h4 class="question-title">{escape(question["title"])}</h4>',
            f'<p class="question-prompt">{inline(question["scenario"])}</p>']
     if reported:
+        if basis := question.get('reported_basis'):
+            doc.append('<p class="q-source"><strong>Reported topic</strong> '+inline(basis)+'</p>')
         doc.append('<p class="q-source">Related candidate accounts. '+source_links(reported)+'</p>')
     doc.append('<details class="workshop-answer"><summary>Read the detailed answer</summary><div class="answer-body">')
     doc.extend('<p>'+inline(paragraph)+'</p>' for paragraph in question['answer'])
@@ -103,22 +105,27 @@ def options(items):
     return ''.join(f'<option value="{escape(key)}">{escape(value)}</option>' for key,value in items.items())
 
 
-def render_workshop(packs, inline):
+def render_workshop(packs, inline, *, track_name='JCL', provenance=PROVENANCE, practice=PRACTICE,
+                    search_hint='Try GDG, DISP or restart', capstone_slug='module-17-bank.html',
+                    practice_rounds='', module=18):
     question_count, followup_count, reported = counts(packs)
     jumps = ''.join(f'<a href="#{role}">{title}</a>' for role,(title,_) in ROLES.items())
-    doc = [f'<header class="hero"><div class="badge">JCL Module 18 · Interview Workshop</div>'
-           '<h1 class="main-title">JCL Interview<br>Workshop</h1>'
+    if practice_rounds:
+        jumps += '<a href="#mock-interviews">Mock interviews</a>'
+    title = escape(track_name)
+    doc = [f'<header class="hero"><div class="badge">{title} Module {module:02} · Interview Workshop</div>'
+           f'<h1 class="main-title">{title} Interview<br>Workshop</h1>'
            '<p class="subtitle">Developer, maintenance and production support scenarios for 2–12 years of experience</p></header>',
            '<main class="workshop jcl-workshop"><section id="question-bank">',
            f'<h2>Question <span class="highlight">Bank</span></h2><p>{question_count} scenarios with detailed answers and {followup_count} answered follow-ups. {reported} scenarios draw on topics named in public candidate accounts.</p>',
-           f'<p>{PROVENANCE}</p><p>{PRACTICE}</p>',
+           f'<p>{inline(provenance)}</p><p>{inline(practice)}</p>',
            '<nav class="workshop-nav" aria-label="Workshop roles">'+jumps+'<a href="#workshop-sources">Sources</a></nav>',
-           f'<p><a download href="../Practice/module18/{BANK}">Download the full question bank</a></p>',
+           f'<p><a download href="../Practice/module{module:02}/{BANK}">Download the full question bank</a></p>',
            '<div class="workshop-toolbar" id="workshop-tools" hidden><div class="filter-grid">',
            '<label>Role<select id="role-filter">'+options({'all':'All roles',**{r:t for r,(t,_) in ROLES.items()}})+'</select></label>',
            '<label>Experience<select id="band-filter">'+options({'all':'All bands',**BANDS})+'</select></label>',
            '<label>Evidence<select id="evidence-filter">'+options({'all':'All scenarios',**EVIDENCE})+'</select></label>',
-           '<label class="search-label">Search the questions and answers<input type="search" id="question-search" placeholder="Try GDG, DISP or restart"></label>',
+           f'<label class="search-label">Search the questions and answers<input type="search" id="question-search" placeholder="{escape(search_hint)}"></label>',
            '</div><div class="toolbar-actions"><button type="button" id="show-answers">Open visible answers</button>'
            '<button type="button" id="hide-answers">Close visible answers</button>'
            '<button type="button" id="reset-filters">Clear filters</button></div></div>',
@@ -133,6 +140,8 @@ def render_workshop(packs, inline):
             doc.extend(question_html(role,question,sources,inline) for question in pack['questions'] if question['band']==band)
             doc.append('</div>')
         doc.append('</section>')
+    if practice_rounds:
+        doc.append(practice_rounds)
     doc.append('<section id="workshop-sources"><h2>Sources</h2>')
     sources = used_sources(packs)
     for kind, heading in (('reported','Public candidate accounts'),('technical','Technical references')):
@@ -141,15 +150,17 @@ def render_workshop(packs, inline):
             if source['kind']==kind:
                 doc.append(f'<li>{inline(source["context"])} {source_links([source])}</li>')
         doc.append('</ul>')
-    doc.append('<p><a href="../index.html#roadmap">Review the JCL lessons</a> · <a href="module-17-bank.html">Revisit the banking capstone</a></p></section></main>')
+    doc.append(f'<p><a href="../index.html#roadmap">Review the {title} lessons</a> · '
+               f'<a href="{escape(capstone_slug)}">Revisit the banking capstone</a></p></section></main>')
     return '\n'.join(doc)
 
 
-def write_study_bank(track, packs):
+def write_study_bank(track, packs, *, track_name='JCL', provenance=PROVENANCE, practice=PRACTICE,
+                     practice_rounds=(), module=18, slug=SLUG):
     question_count, followup_count, _ = counts(packs)
-    lines = ['# JCL Module 18 · Interview Workshop','',
+    lines = [f'# {track_name} Module {module:02} · Interview Workshop','',
              f'{question_count} scenarios and {followup_count} answered follow-ups across three roles and 2–12 years.','',
-             PROVENANCE,'',PRACTICE,'',f'[Open the interactive workshop](../../modules/{SLUG}).','']
+             provenance,'',practice,'',f'[Open the interactive workshop](../../modules/{slug}).','']
     for pack in packs:
         sources = {source['id']:source for source in pack['sources']}
         lines.extend(['## '+pack['title'],''])
@@ -159,7 +170,10 @@ def write_study_bank(track, packs):
                 if question['band'] != band:
                     continue
                 lines.extend([f'#### {question["id"]} · {question["title"]}','',EVIDENCE[question['evidence']],'',
-                              question['scenario'],'','**Detailed answer**',''])
+                              question['scenario'],''])
+                if basis := question.get('reported_basis'):
+                    lines.extend([basis,''])
+                lines.extend(['**Detailed answer**',''])
                 for paragraph in question['answer']:
                     lines.extend([paragraph,''])
                 if snippet := question.get('snippet'):
@@ -173,6 +187,7 @@ def write_study_bank(track, packs):
                              if sources[key]['kind']==kind]
                     if links:
                         lines.extend([f'{label_source}. '+ ' · '.join(links),''])
+    lines.extend(practice_rounds)
     lines.extend(['## Source register',''])
     for kind,heading in (('reported','Public candidate accounts'),('technical','Technical references')):
         lines.extend(['### '+heading,''])
@@ -180,6 +195,6 @@ def write_study_bank(track, packs):
             if source['kind']==kind:
                 lines.append(f'- {source["context"]} [{source["title"]}]({source["url"]})')
         lines.append('')
-    folder = track/'Practice/module18'
+    folder = track/'Practice'/f'module{module:02}'
     folder.mkdir(parents=True,exist_ok=True)
     (folder/BANK).write_text('\n'.join(lines),encoding='utf-8')

@@ -1,0 +1,131 @@
+{
+  "execution": "cics-host",
+  "jobs": [
+    {
+      "id": "C02L01",
+      "member": "C02L01",
+      "filename": "C02L01_ISPF.txt",
+      "title": "Find the opening accounts and read the change ticket",
+      "purpose": "Use the ISPF data set list and Browse to identify the input for an online account inquiry. Record the private work libraries and the future transaction mapping.",
+      "expected": "Browse finds account 20002 in the three-row opening fixture. It shows Alan Turing and the nine-digit cents value 000050000. The change ticket records BQ03 as the transaction and BNKQ03 as its entry program.",
+      "output_file": "expected-ispf.txt",
+      "preparation": [
+        "Use a TSO/ISPF login for the authorized training system. Substitute the actual qualifier of your verified sequential VSAM Module 01 .CHECK file or an approved FB34 training copy.",
+        "If the input is unavailable, run Lab 2 first and browse the resulting .BANKIN. Use the expected output for an offline read-through. The action prefixes are instructions to perform one at a time."
+      ],
+      "observations": [
+        "Check the fully qualified input name and record attributes in ISPF. The original KSDS cluster and the sequential read-back are distinct data sets.",
+        "Observe all three original IDs in Browse and compare the entire found row. Keep the nine trailing name blanks distinct from the digits.",
+        "In the ticket record the terminal region, transaction and program independently of the TSO login and working qualifier."
+      ],
+      "explanations": [
+        {"line": 1, "text": "Open the host editing and job-management environment. A separate profile or session may be required for the CICS terminal."},
+        {"line": 2, "text": "Capture the system identity and the private namespace the instructor or site assigned to you."},
+        {"line": 3, "text": "Open ISPF Utilities option 3.4, also called DSLIST."},
+        {"line": 4, "text": "Filter by the VSAM verification qualifier. Use the actual prefix if you chose different names in the earlier lesson."},
+        {"line": 5, "text": "Request the matching cataloged data sets on the data set list."},
+        {"line": 6, "text": "Use the Browse line action on the sequential verified read-back. Locate the full name ending in .CHECK. If using the Lab 2 fallback, browse .BANKIN under the private qualifier."},
+        {"line": 7, "text": "Find Alan Turing's opening account by its five-digit ID."},
+        {"line": 8, "text": "Read the 5-byte key, 20-byte padded name and 9-byte cents field at their actual offsets."},
+        {"line": 9, "text": "Convert 50,000 stored cents to 500.00 without changing the source bytes."},
+        {"line": 10, "text": "Leave the read-only view. Return to the host data set list."},
+        {"line": 11, "text": "Identify where COBOL source, copybooks, job decks and bound program objects will reside. Allocation happens in Lab 3."},
+        {"line": 12, "text": "Record the planned online entry point and program name from the change ticket. Use your site-assigned names in Module 03."},
+        {"line": 13, "text": "Set up a filter for your private work namespace. While the libraries are unallocated, the list can be empty."}
+      ]
+    },
+    {
+      "id": "C02L02",
+      "member": "C02L02",
+      "filename": "C02L02_STAGE.jcl",
+      "title": "Submit the banking fixture job and inspect JES evidence",
+      "purpose": "Stage a private copy of the same opening account records using DFSORT, put them into an FB34 data set, and confirm each job step and payload in SDSF.",
+      "expected": "STAGE and VIEWACCT each finish at CC 0000. The new BANKIN is FB34 and holds the three opening rows exactly as shown in the expected file. VIEWACCT SYSUT2 holds the same record payloads.",
+      "output_file": "expected-stage.txt",
+      "preparation": [
+        "Use an existing authorized JCL member or the site's approved submission method. Lab 3 allocates a dedicated JCL library if you need one first. Adapt JOB accounting, classes, storage and the ZUSER.CICS.TRN training qualifier. Use a fresh BANKIN target.",
+        "Keep the three input records identical to the original banking fixture. In the editor, preserve embedded blanks and avoid a sequence-number mode that changes input data."
+      ],
+      "observations": [
+        "In SDSF find the submitted job by exact JES job ID, then open its DD list and identify JESJCL, JESMSGLG and JESYSMSG. Find STAGE SYSOUT and VIEWACCT SYSUT2 by step and DD rather than by row position.",
+        "Capture counts and per-step completion. If STAGE fails, collect the first relevant JES allocation or DFSORT control message. VIEWACCT is gated. Use a new target after checking what was cataloged.",
+        "Compare all 34 bytes and row order. A job's receipt, successful job code and expected record bytes are separate pieces of evidence."
+      ],
+      "explanations": [
+        {"line": 1, "text": "Name the batch job and supply the site's approved accounting, execution and held spool classes."},
+        {"line": 2, "text": "Document the required site overrides and fresh private output."},
+        {"line": 3, "text": "Start the DFSORT step. Its controls request a record copy."},
+        {"line": 4, "text": "Send DFSORT control and count diagnostics to the job spool."},
+        {"line": 5, "text": "Supply the original training records from a JES in-stream data set."},
+        {"line": 6, "text": "Preserve account 10001, the 20-byte padded Grace Hopper name and the opening 100,000 cents."},
+        {"line": 7, "text": "Preserve account 20002, the padded Alan Turing name and the opening 50,000 cents."},
+        {"line": 8, "text": "Preserve account 30003, the padded Ada Lovelace name and the opening zero cents."},
+        {"line": 9, "text": "Close the in-stream input data."},
+        {"line": 10, "text": "Name the new fixed-length sequential work file under the approved private qualifier."},
+        {"line": 11, "text": "Ask for new allocation, catalog on normal termination and delete on abnormal termination. Use SYSDA or the installation's equivalent storage policy."},
+        {"line": 12, "text": "Allocate small primary and secondary amounts in tracks."},
+        {"line": 13, "text": "Request fixed blocked records with a logical length of 34 bytes. Leave the block size to the system."},
+        {"line": 14, "text": "Begin the separate DFSORT control input."},
+        {"line": 15, "text": "Copy records without reordering them."},
+        {"line": 16, "text": "Build each output row from columns 1 through 34, dropping input card padding after the amount."},
+        {"line": 17, "text": "Close the DFSORT control cards."},
+        {"line": 18, "text": "Allow the read-back step only if STAGE completes with zero."},
+        {"line": 19, "text": "Start IEBGENER to copy the staged payloads to spool for inspection."},
+        {"line": 20, "text": "Send IEBGENER messages separately from the copied data."},
+        {"line": 21, "text": "Open the staged sequential input with shared allocation."},
+        {"line": 22, "text": "Send the logical FB34 payloads to the spool DD SYSUT2."},
+        {"line": 23, "text": "Provide no IEBGENER controls because the step is a straight copy."},
+        {"line": 24, "text": "Close the successful-stage branch."}
+      ]
+    },
+    {
+      "id": "C02L03",
+      "member": "C02L03",
+      "filename": "C02L03_ALLOC.jcl",
+      "title": "Allocate the private CICS development libraries",
+      "purpose": "Create separate source, copybook, JCL and binder output libraries. Verify the properties that Module 03 will rely on.",
+      "expected": "ALLOCLIB and CATCHECK each complete at CC 0000. The catalog contains the four requested PDSEs. ISPF data set information shows FB80 for SOURCE, COPYLIB and JCL, and RECFM U for LOAD.",
+      "output_file": "expected-alloc.txt",
+      "preparation": [
+        "Use the approved SMS-managed private qualifier. Substitute the site job card and storage values. All four target names must be fresh. If your team already provisions development libraries, inspect and record its assigned names and characteristics instead of allocating duplicates.",
+        "Submit from an existing authorized JCL library or through the approved local-to-host job submission tool. Your personal .LOAD is a binder staging library. The runtime library is identified separately by the region owner."
+      ],
+      "observations": [
+        "Use the CATCHECK SYSPRINT to find four exact catalog entries. Use ISPF data set information to check the data set name type and DCB characteristics. This is stronger evidence than the IEFBR14 step RC alone.",
+        "Keep the three FB80 text libraries distinct from the RECFM U program library. For the next lab record the source as SOURCE(BNKQ03) and the binder destination as LOAD(BNKQ03) using your actual names.",
+        "Do not rerun unchanged against any names created by a partly completed job. Record the first diagnostic, inventory the entries and use fresh names or the preauthorized per-library correction."
+      ],
+      "explanations": [
+        {"line": 1, "text": "Name the private library allocation job and apply the site accounting and spool conventions."},
+        {"line": 2, "text": "Document that all requested names must be unused in the approved SMS-managed namespace."},
+        {"line": 3, "text": "Run IEFBR14. z/OS performs the requested allocation and disposition around the utility."},
+        {"line": 4, "text": "Name the partitioned COBOL source library."},
+        {"line": 5, "text": "Request a fresh allocation with normal catalog and abnormal delete disposition. DSNTYPE LIBRARY requests PDSE."},
+        {"line": 6, "text": "Give the source library small primary and secondary track allocations."},
+        {"line": 7, "text": "Declare a partitioned fixed-blocked library with 80-byte source records."},
+        {"line": 8, "text": "Name the separate copybook library for COBOL COPY inputs."},
+        {"line": 9, "text": "Apply fresh allocation and PDSE attributes to the copybook library."},
+        {"line": 10, "text": "Allocate a small amount of private storage for shared source fragments."},
+        {"line": 11, "text": "Use the same FB80 text layout for copybooks."},
+        {"line": 12, "text": "Name the text library for job decks."},
+        {"line": 13, "text": "Allocate and catalog the new PDSE on normal termination."},
+        {"line": 14, "text": "Reserve private space for JCL members."},
+        {"line": 15, "text": "Use fixed 80-byte records for the JCL source and in-stream cards stored in its members."},
+        {"line": 16, "text": "Name the private binder target for program objects."},
+        {"line": 17, "text": "Request a separate fresh PDSE for the executable build artifact."},
+        {"line": 18, "text": "Reserve a small program staging allocation. Adjust to the storage team's defaults if required."},
+        {"line": 19, "text": "Use a partitioned program-library DCB with undefined record format and zero logical record length. This library receives binder output."},
+        {"line": 20, "text": "Gate the independent catalog check on a successful allocation step."},
+        {"line": 21, "text": "Invoke the access method services utility for a catalog inquiry."},
+        {"line": 22, "text": "Write the catalog entries and diagnostics to SYSPRINT."},
+        {"line": 23, "text": "Begin the control cards passed to IDCAMS."},
+        {"line": 24, "text": "Start the exact entry list with the COBOL source name and continue the command."},
+        {"line": 25, "text": "Include the copybook name in the same catalog query."},
+        {"line": 26, "text": "Include the JCL library name."},
+        {"line": 27, "text": "Add the binder target and request full catalog information."},
+        {"line": 28, "text": "End the in-stream IDCAMS command cards."},
+        {"line": 29, "text": "Close the successful-allocation branch."}
+      ]
+    }
+  ]
+}

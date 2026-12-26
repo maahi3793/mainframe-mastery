@@ -1,0 +1,452 @@
+{
+  "module": 3,
+  "slug": "module-03-batch-recovery.html",
+  "title": "KSDS Banking Batch & Recovery",
+  "hero_title": [
+    "KSDS Banking Batch",
+    "& Recovery"
+  ],
+  "subtitle": "Trace the approved COBOL and JCL banking snapshot into a private KSDS, preserve an intentional partial write and verify a complete recovery copy.",
+  "objectives": [
+    "Use JCL Module 17 outcomes to distinguish two identical proposals with different eligibility.",
+    "Compare and freeze the exact 34-byte proposal of the independent clean run.",
+    "Simulate and document a repeatable one-record stop in an isolated KSDS version.",
+    "Rebuild the full absolute snapshot in a separate empty cluster and compare every raw record.",
+    "Explain the different effects of batch rerun, utility verification and application recovery."
+  ],
+  "preparation": [
+    "Complete the first two VSAM modules. Use an approved private z/OS workspace with IDCAMS, DFSORT, IEBCOMPR, IEBGENER and JES output access.",
+    "Review COBOL Module 15's original and proposed files. Follow the JCL Module 17 banking bridge to build and observe the mixed and clean training jobs.",
+    "Retain the upstream job identities and compare every application output before selecting the clean export.",
+    "Replace job-card and high-level qualifiers with approved values. Reserve a fresh run version and keep every original, partial and recovery data set separately identifiable."
+  ],
+  "sections": [
+    {
+      "id": "handoff",
+      "title": "Follow the banking capstone handoff",
+      "source_ids": [],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start with the original COBOL Module 15 account fixture in Practice/module15/bank-accounts.txt. JCL Module 17 builds and runs that banking application with two independent inputs. Its PAY step produces the proposed account master on ACCTOUT alongside REPORT, AUDIT and REJECTS. This lesson carries their validated result into a small, isolated KSDS recovery rehearsal. It uses the same account keys, names, balances and outcomes, which lets you trace each row from the original source to the final cluster."
+        },
+        {
+          "type": "p",
+          "text": "Keep the original three account records and both transaction inputs available when reviewing the job output. The master opens with 10001 at 1000.00, 20002 at 500.00 and 30003 at 0.00. The clean transaction file contains four rows corresponding to accepted source ordinals 1, 2, 3 and 11 in the original twelve-row run. The four retained records appear as ordinals 1 through 4 in the independent clean run."
+        },
+        {
+          "type": "p",
+          "text": "The JCL Module 17 bridge provides the native build and run instructions and a workstation method to compare exported application records. Keep upstream source and load identities, the observed job ID and the application outputs in your evidence. Back on z/OS, Lab 1 checks the clean export against the expected proposal, Lab 2 captures the controlled partial write, and Lab 3 produces a full readback for review in a newly named cluster."
+        }
+      ]
+    },
+    {
+      "id": "eligibility",
+      "title": "Prove which run supplied the proposal",
+      "source_ids": [],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Inspect JCL Module 17 PAY in both completed job listings. The mixed case has 12 inputs, 4 accepted and 8 rejected, a normal PAY return code of 4 and a HOLD notice. Save its eight reject rows with the original positions, including both occurrences of ID 00000008 at positions 8 and 9. Keep the proposal as diagnostic evidence. The clean case has 4 inputs, 4 accepted and zero rejected, a normal PAY return code of 0 and a CANDIDAT notice."
+        },
+        {
+          "type": "p",
+          "text": "For the clean candidate, read the actual REPORT and verify that its input, accepted and rejected counts reconcile. Confirm that AUDIT has the four accepted events and that REJECTS has zero records. Capture the job ID, the exact transaction fixture and the PAY/ACCTOUT identity along with the observed status. A spool viewer may omit an empty DD, so verify the zero count before recording an empty export in the lab notes."
+        },
+        {
+          "type": "p",
+          "text": "Both runs calculate the same proposed balances. The presence of the expected proposal says nothing by itself about authorization. In this exercise the verified clean invocation is eligible for the private rehearsal. The held invocation remains held. Where an output is missing or detached from its job, preserve the files as evidence and resolve the missing provenance before allowing a write to the KSDS."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Case",
+            "Inputs / accepted / rejected",
+            "PAY RC",
+            "Observed disposition"
+          ],
+          "rows": [
+            [
+              "Mixed",
+              "12 / 4 / 8",
+              "4",
+              "HOLD"
+            ],
+            [
+              "Independent clean",
+              "4 / 4 / 0",
+              "0",
+              "CANDIDAT"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "layout",
+      "title": "Read the fixed-width balance snapshot",
+      "source_ids": [
+        "define"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The original and proposed record layouts are identical. Account number occupies positions 1–5, the space-padded name occupies positions 6–25 and the nine display digits for balance occupy positions 26–34. The balance field has an implied decimal before its last two digits. In the KSDS definition, KEYS(5 0) uses a five-byte key at zero-based offset zero. In a DFSORT fixed record, the corresponding starting position is one."
+        },
+        {
+          "type": "p",
+          "text": "Compare the opening records before attempting any staging. For key 10001 the last field changes from 000100000 to 000090000. For key 20002 it changes from 000050000 to 000065000. For key 30003 it changes from 000000000 to 000012345. The positions and exact padding can expose defects invisible in a view that collapses whitespace or reformats a balance for display."
+        },
+        {
+          "type": "p",
+          "text": "The JCL Module 17 proposal contains complete absolute rows. The operator can reconstruct the intended amount for every key just by reading the logical record. To exercise recovery with these data, the load copies those complete rows into an empty private cluster, with no payment or transfer arithmetic in the deck. Keep the COBOL opening source and accepted transaction evidence for reconciliation. Load only the verified proposed rows during the VSAM rehearsal."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Positions",
+            "Field",
+            "Example for 10001"
+          ],
+          "rows": [
+            [
+              "1–5",
+              "Account key",
+              "10001"
+            ],
+            [
+              "6–25",
+              "Space-padded name",
+              "Grace Hopper followed by eight spaces"
+            ],
+            [
+              "26–34",
+              "Balance in cents",
+              "000090000"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "namespace",
+      "title": "Choose and record a private namespace",
+      "source_ids": [],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Choose an approved training qualifier, replacing ZUSER consistently. VS03.B001 is an example module and run identifier. If any expected new artifact already exists, preserve its name and original job ID. Choose a fresh run qualifier for the new attempt and use it consistently in the capture and all three jobs. Before submission, read the resolved input and output names line by line. The example assumes private SMS-managed disk and site-approved job classes."
+        },
+        {
+          "type": "p",
+          "text": "The source capture CLEANOUT, independent reference REF34 and frozen copy FROZEN are three separate sequential data sets. The incomplete version uses PART.KSDS, PART.DATA and PART.INDEX, with raw readback in PART.ROWS. Recovery uses RETRY.KSDS, RETRY.DATA and RETRY.INDEX, with raw readback in RETRY.ROWS. The normal entry points for the existing capstones still refer to their original inputs. Keep all new allocations under the agreed private namespace."
+        },
+        {
+          "type": "p",
+          "text": "For CLEANOUT, export the verified clean PAY/ACCTOUT using your site's record-aware spool facility, or run an approved private copy of the upstream clean job with only ACCTOUT routed to a fresh sequential FB34 data set. With either route, retain the provenance of the actual job you used. During an ASCII-to-EBCDIC text transfer, retain one 34-position account per logical record, including internal spaces and leading zeros. Check the copied row count and sample the raw field boundaries."
+        }
+      ]
+    },
+    {
+      "id": "stage",
+      "title": "Stage and independently compare the clean export",
+      "source_ids": [
+        "outrec",
+        "compare",
+        "copy"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "MKREF uses three embedded reference rows derived from the COBOL expected-bank-accounts-proposed.txt and the JCL Module 17 expected-clean-acctout.txt. DFSORT copies the existing order and explicitly builds the output from positions 1–34, omitting padding added by the in-stream transport. The output is plain sequential FB34. The reference can therefore carry its own identity even though each byte should match the clean upstream proposal that came through the independent JCL run."
+        },
+        {
+          "type": "p",
+          "text": "CHKIN uses IEBCOMPR with two physical sequential data sets. This checks logical record count and the contents in order. Because both sides obey the same FB34 contract, the comparison covers names and padded positions along with account and amount digits. An extra, missing, permuted or changed row is a reason to withhold the freeze and investigate the recorded job and transfer provenance. Examine the messages under CHKIN before correcting a copy problem."
+        },
+        {
+          "type": "p",
+          "text": "FREEZE uses IEBGENER to make a straight copy of the approved clean export only after the comparison returns zero. Check the output dataset and the step result, then preserve it as a stable input for the remainder of the lesson. Keep REF34 independently identified. As you build the evidence packet, include the capstone reference, the clean export's job ID and an unchanged copy of the known expected raw rows for the later comparison."
+        }
+      ]
+    },
+    {
+      "id": "gates",
+      "title": "Read each conditional step and allocation result",
+      "source_ids": [
+        "conditional"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The decks use positive tests on prior named steps, for example CHKIN.RC EQ 0 after the successful reference creation check. Both are in the same JCL job. This never checks the separate PAY invocation. Verify the PAY evidence and the clean export yourself before submitting Lab 1. In Lab 3 the corresponding first gate is CHKBASE, which compares the protected FROZEN copy with the separate REF34 reference at the start of the rebuild."
+        },
+        {
+          "type": "p",
+          "text": "For each run, inspect the JES step log and the utility message DDs. A step that ran with RC 0 has different evidence from a step that was bypassed or terminated before returning a code. Take Lab 3 CHKROWS as the final comparison boundary. If a preceding gate fails, CHKROWS can be absent. The minimum success evidence includes an executed CHKROWS with RC 0 and the recorded individual utility counts."
+        },
+        {
+          "type": "p",
+          "text": "A normal disposition can catalog an allocated data set even when a utility step ends with a nonzero return code. Therefore a directory or catalog display can still show a new artifact whose records are incomplete. Label it with the attempt and first failure, preserve the job listing and compare its contents only as incident evidence. A later attempt begins under a new run name if existing outputs occupy the original targets."
+        }
+      ]
+    },
+    {
+      "id": "durability",
+      "title": "Keep the frozen snapshot verifiable",
+      "source_ids": [
+        "copy",
+        "compare",
+        "repro-input"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Preserve the three-row frozen file after inspecting the clean export, both capstone results and the Lab 1 comparison. Apply the site's authorized read-only custody or controlled ownership and record the data set name, job ID and three row count. Use the reference solely for comparison. The comparison steps allocate inputs with DISP=SHR. IDCAMS REPRO with INDATASET dynamically allocates the named source with DISP=OLD. Reserve a single operator and protect CLEANOUT from the start. Those allocation settings govern access within an operation, while custody covers the intervals between jobs."
+        },
+        {
+          "type": "p",
+          "text": "Treat FROZEN as a documented handoff across jobs. It is a permanent private data set, so later JCL can address it after the creating job ends. A temporary prior-step allocation would have a different lifetime. Before taking ownership after a pause, confirm the same run identifier and read the saved comparison evidence. Check the raw row format if the data crossed a terminal, export or encoding boundary in the meantime."
+        },
+        {
+          "type": "p",
+          "text": "If the frozen version and reference disagree at the start of Lab 3, preserve both names and the CHKBASE print output. Verify the trusted copy against the capstone source and the captured clean PAY identity. Replay an approved private run from the last trustworthy boundary when needed. An altered copy must acquire its own identity and review before it becomes the new input for the exercise."
+        }
+      ]
+    },
+    {
+      "id": "partial",
+      "title": "Simulate an incomplete batch at a known record boundary",
+      "source_ids": [
+        "define",
+        "repro"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "DEFPART defines an empty indexed cluster, with named data and index components and a 34-byte fixed record definition. FROZEN has already passed a comparison against a sorted, unique reference. In LOADONE, IDCAMS REPRO reads this sequential source with COUNT(1) and NOREPLACE, deliberately limiting the copy to the first input record without authorizing replacement of a duplicate key. On the intended path the first record is key 10001 with 900.00."
+        },
+        {
+          "type": "p",
+          "text": "READPART reads the base cluster in primary-key order and writes a sequential FB34 proof file. For the intended case, one record processed by the load and one record read back are expected. Compare PART.ROWS to the supplied one-row result and confirm with the earlier reference that keys 20002 and 30003 are absent. This exposes the precise boundary where a consumer would otherwise see a subset of the intended snapshot."
+        },
+        {
+          "type": "p",
+          "text": "The controlled simulation ends early at the application level with a normally closed data set. Successful utility completion here describes a deliberate one-record operation. Capture the partial result even if the utilities return zero, and mark it incomplete. This experiment avoids dependence on abend timing, buffering or an installation-specific failure message. It shows the outcome of an incomplete logical load and creates a preserved input for a support handoff."
+        }
+      ]
+    },
+    {
+      "id": "first-failure",
+      "title": "Separate incomplete state from allocation errors",
+      "source_ids": [
+        "repro",
+        "conditional"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Record an evidence status for each relevant boundary. A successful DEFPART proves a named allocation and definition. A successful LOADONE proves that the requested bounded copy completed. Successful READPART plus the exact row gives evidence about the saved partial state. Distinguish those outcomes when investigating a data set already found in the catalog, an allocation error, a utility diagnostic, an empty readback or an unexpected key. The first unexpected result decides where to inspect next."
+        },
+        {
+          "type": "p",
+          "text": "Consider a reused run ID. The target cluster or one component can already exist, so DEFINE can fail before the read occurs. A later data set use must remain gated by the named step's result. Save the printed catalog diagnostic and the existing aliases and names before requesting cleanup through the approved process. The supplied training decks contain no deletion of old clusters and no reset of an earlier failure."
+        },
+        {
+          "type": "p",
+          "text": "Compare the job ID and names appearing in the spool with the names on disk. Two files with familiar names under different qualifiers can contain valid-looking account data from different attempts. For this rehearsal keep a private run log with the full identifiers for clean export, reference, frozen source, partial cluster, partial readback and recovery assets. That log lets a later reviewer reproduce the decision from actual artifacts."
+        }
+      ]
+    },
+    {
+      "id": "rebuild",
+      "title": "Build a fresh recovery version from the full snapshot",
+      "source_ids": [
+        "define",
+        "repro",
+        "backup"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "CHKBASE confirms that the exact frozen rows continue to agree with the independent reference. With a successful gate, DEFRETRY defines another empty KSDS, using the original key and record geometry in a disjoint data set family. When reviewing the resolved JCL, verify that the recovery cluster and both components all carry RETRY. Locate PART only in your evidence notes and confirm that the original source named at the load is FROZEN."
+        },
+        {
+          "type": "p",
+          "text": "LOADALL uses the same REPRO mechanism as Lab 2 but requests the entire frozen snapshot. The input is complete and sorted on unique primary keys. NOREPLACE prevents accidental duplicate replacement. The utility target is the fresh empty recovery copy, so the source is read once in ascending key order. Inspect LOADALL's SYSPRINT for the successful completion result and the number of records actually handled."
+        },
+        {
+          "type": "p",
+          "text": "This rebuild can be repeated in another fresh namespace from the same approved snapshot, yielding the same fixed account records for the reviewer. The evidence is a controlled reconstruction from stable inputs. Handling of an interrupted in-place update would require the application's own recovery contract and the observed state on disk. Here, retaining the partial cluster and rebuilding a new one keeps both attempts available for direct comparison."
+        }
+      ]
+    },
+    {
+      "id": "reconciliation",
+      "title": "Verify the whole account book before review",
+      "source_ids": [
+        "compare"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "READALL streams the full recovery cluster to RETRY.ROWS. CHKROWS compares that ordered file with REF34. Check three explicit results together. The load and readback each handle three records, the final byte comparison returns zero, and the raw readback shows the three expected keys with correct 34-byte layouts. For this small fixture you can independently slice each logical row and repeat the field-level checks against the supplied capstone output files."
+        },
+        {
+          "type": "p",
+          "text": "The opening total is 1500.00. The accepted deposits total 223.45 and the accepted withdrawal is 50.00. The accepted transfer of 200.00 cancels across the sending and receiving accounts. The proposed total is 1673.45. Check Grace Hopper 900.00, Alan Turing 650.00 and Ada Lovelace 123.45 individually. A one-cent decrease on one account and corresponding increase on another would preserve the aggregate while producing an invalid record pair."
+        },
+        {
+          "type": "p",
+          "text": "Keep the unchanged one-row partial readback beside the three-row recovery readback and confirm both carry the right version. Record the sums as decimal values and retain the original nine-character balance fields. Compare the recovered rows to both upstream proposals as a cross-check, while keeping the clean decision as the distinct eligibility evidence. Write down the review outcome only after every required report has been checked."
+        }
+      ]
+    },
+    {
+      "id": "restart",
+      "title": "Choose a safe repeat boundary",
+      "source_ids": [
+        "restart",
+        "repro"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The JOB RESTART parameter can tell JCL where a resubmitted job should begin. Prior allocation lifetimes, retained results and downstream dependencies still determine if that jump can work. A restart at the full-load step could encounter an existing cluster with unknown contents or bypass the required input comparison. Skipping directly to the final compare could leave the operator evaluating a previous attempt's evidence file."
+        },
+        {
+          "type": "p",
+          "text": "Treat a clean retry as a new, named attempt, with the verified stable source and appropriately fresh private targets. Reestablish every startup check that protects the source and creates the target. If the previous try stopped after creating a target or after writing one or more records, keep that state and its job messages available until the operator understands it. NOREPLACE alone cannot establish whether a partially loaded dataset already holds the intended balances."
+        },
+        {
+          "type": "p",
+          "text": "Use absolute amounts only when the input is an approved complete snapshot. A future application that reprocesses delta transactions would need durable knowledge of which business operations were already applied, including both sides of each transfer. Repeating an arithmetic debit without that knowledge can subtract the same funds twice. This lesson's empty-cluster rebuild consumes an absolute snapshot, with evidence that the original posting arithmetic stays upstream."
+        }
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Distinguish catalog repair from business recovery",
+      "source_ids": [
+        "verify",
+        "backup"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "An actual abrupt system or application failure can leave a VSAM data set improperly closed. IBM describes VERIFY as a mechanism for checking and updating certain control information. An IDCAMS VERIFY command can open for output and update catalog information at close. A support operator first identifies the relevant data set and condition, preserves job and catalog evidence, and uses the site's access and recovery procedures before using a utility that can modify metadata."
+        },
+        {
+          "type": "p",
+          "text": "With the RECOVER option, VERIFY can complete or back out certain interrupted VSAM or RLS internal operations. Its scope is the access method's state, including the metadata needed for subsequent processing. Reconstructing a list of intended business records still requires agreement about the input, the desired account rows and the exact readback. A structurally openable cluster can continue to be logically incomplete or contain an approved-looking total with wrong account values."
+        },
+        {
+          "type": "p",
+          "text": "The partial cluster in Lab 2 closed normally and is intentionally missing two records. Count and readback identify its problem. The recovery remedy in this exercise is to create and verify a distinct version. Ordinary batch VSAM operations in these decks provide no multi-record application transaction. For a different installation or a transactional handler, identify the actual logging, serialization and syncpoint settings before applying a recovery decision."
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "title": "Assemble a reviewable recovery packet",
+      "source_ids": [],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "For the upstream part of the packet, retain the original 34-byte master, both transaction fixture identities, both job IDs, the observed PAY results and the report, audit, reject and proposal evidence. Attach the held rejection outcome and the selected training input's clean status as separate entries. Include exact logical raw files so a reviewer can distinguish an internal space, a leading zero or a changed balance."
+        },
+        {
+          "type": "p",
+          "text": "For the rehearsal part, list CLEANOUT, REF34, FROZEN, the two KSDS clusters and both readback data sets. Attach the stage job and byte comparison, the partial one-row write and readback, and the fresh recovery job with three rows loaded, three rows read and a successful final comparison. Record the approved training environment, operator and run identifier. A reviewer can then tie each artifact to its job and validate the catalog namespace independently."
+        },
+        {
+          "type": "p",
+          "text": "Close out with a result scoped to the evidence you observed. If all checks pass on the training host, the coherent new candidate is ready for separate review. The modules supply logical expected rows and the measurements to collect from an actual host execution. The normal evidence record includes any difference from the exercise and the last verified boundary of the attempt. Keep all private versions subject to the agreed retention and cleanup procedure."
+        }
+      ]
+    }
+  ],
+  "run_steps": [
+    "Record the clean 4/4/0 and held 12/4/8 evidence from JCL Module 17. Capture only the verified clean PAY/ACCTOUT to the private input data set.",
+    "Run Lab 1 to create REF34, compare CLEANOUT and freeze the verified 34-byte snapshot. Retain MKREF, CHKIN and FREEZE results with the actual upstream job ID.",
+    "Run Lab 2 to create PART.KSDS and preserve its one-row PART.ROWS readback. Record the intentionally missing keys and keep the partial version isolated.",
+    "Run Lab 3 to compare the frozen source, build RETRY.KSDS, unload RETRY.ROWS and compare every row with the reference. Reconcile balances and collect review evidence."
+  ],
+  "notes": [
+    "The expected-output text files contain logical account records. The training host supplies the actual step return codes, allocation results, record counts and messages.",
+    "These jobs assume the approved IBM DFSORT program at PGM=SORT and a private SMS-managed storage allocation. Use your site's approved JOB, library and data set allocations."
+  ],
+  "limitations": [
+    "The rehearsal consumes the banking program's approved absolute snapshot. Submit the upstream jobs separately and preserve their evidence.",
+    "The simulated stop closes normally after a bounded load. Any incorrectly closed data set or storage fault needs its own diagnosis.",
+    "A successful private rebuild completes only the training review path. The supplied jobs contain no publication, catalog alias switch or business posting step."
+  ],
+  "recap": [
+    "The held and independent clean proposals agree byte for byte while the original outcomes remain 12/4/8 and 4/4/0.",
+    "The verified FB34 snapshot is the recovery input. A one-row partial run can have zero utility return codes and still be incomplete.",
+    "The fresh recovery output has three exact rows and 1673.45 total. Compare its retrieved bytes and keep the upstream and partial evidence."
+  ],
+  "capstone_connection": "The COBOL Module 15 account rows and JCL Module 17 mixed and independent clean training runs provide the real data and application outcomes. Both proposed masters contain 10001 at 900.00, 20002 at 650.00 and 30003 at 123.45. The evidence from the clean PAY job governs entry into the private KSDS rehearsal.",
+  "sources": [
+    {
+      "id": "define",
+      "title": "IBM z/OS · Define a key-sequenced cluster",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=dce-define-key-sequenced-cluster-in-catalog-example-7",
+      "context": "Shows the indexed base cluster, key offsets and named components."
+    },
+    {
+      "id": "outrec",
+      "title": "IBM DFSORT · OUTREC control statement",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=statements-outrec-control-statement",
+      "context": "Specifies the fixed-position starting byte and length used by BUILD."
+    },
+    {
+      "id": "compare",
+      "title": "IBM z/OS DFSMSdfp Utilities · IEBCOMPR",
+      "url": "https://www.ibm.com/docs/SSLTBW_3.2.0/pdf/idau100_v3r2.pdf#page=61",
+      "context": "Documents comparing physical sequential data sets and the related DD statements."
+    },
+    {
+      "id": "copy",
+      "title": "IBM z/OS Basic Skills · Copy with IEBGENER",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=utilities-iebgener-utility-generate-copy-sequential-data-set",
+      "context": "Describes the input, output and control DDs for a straight copy."
+    },
+    {
+      "id": "conditional",
+      "title": "IBM z/OS · JCL relational-expression keywords",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=field-relational-expression-keywords",
+      "context": "Explains a JCL return-code test qualified by job step."
+    },
+    {
+      "id": "repro",
+      "title": "IBM z/OS DFSMS · IDCAMS REPRO",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=commands-repro",
+      "context": "Defines the data set names, count limits and record replacement options on REPRO."
+    },
+    {
+      "id": "backup",
+      "title": "IBM z/OS DFSMS · Using REPRO for backup and recovery",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=sets-using-repro-backup-recovery",
+      "context": "Describes using REPRO to keep a sequential copy or restore a VSAM data set."
+    },
+    {
+      "id": "restart",
+      "title": "IBM z/OS JCL Reference · RESTART parameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=parameters-restart-parameter",
+      "context": "Describes a deferred JCL step or checkpoint restart."
+    },
+    {
+      "id": "verify",
+      "title": "IBM z/OS DFSMS · Using VERIFY with improperly closed data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=recovery-using-verify-process-improperly-closed-data-sets",
+      "context": "Describes VERIFY and the access-method recovery activity the RECOVER option can perform."
+    },
+    {
+      "id": "repro-input",
+      "title": "IBM z/OS DFSMS · REPRO required parameters",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=rp-required-parameters",
+      "context": "Documents the ascending-key requirement and dynamic DISP=OLD allocation for INDATASET."
+    }
+  ]
+}

@@ -1,0 +1,541 @@
+{
+  "execution": "cics-build",
+  "jobs": [
+    {
+      "id": "C03L01",
+      "member": "C03MAKE",
+      "filename": "C03L01_BUILD.jcl",
+      "source_label": "Learner build job",
+      "title": "Compile and link the first CICS COBOL program",
+      "purpose": "Submit a real integrated CICS translation and COBOL compilation, use the binder to create the executable member, and establish an auditable release candidate.",
+      "output_file": "expected-build.txt",
+      "expected": "The approved DFHZITCL procedure reports a successful COBOL step and LKED step. The example normal-path result is RC 0000 at each. Capture the actual step names, severities and load member from your host.",
+      "preparation": [
+        "Allocate the learner's source and private build libraries using Module 02 and the site's policy. Upload BNKQ03.cbl as SOURCE(BNKQ03), preserving source columns.",
+        "Confirm DFHZITCL or the site's cataloged equivalent and confirm its library symbol and DD override names before transferring the job. Use an authorized learner qualifier and private PROGLIB.",
+        "The two bootstrap assets are for the instructor or region owner. Use them to provide Module 01 only when needed."
+      ],
+      "observations": [
+        "Confirm the CICS compiler option and preview the translator or compiler diagnostics. Check which copy library and LE or CICS interfaces the site procedure supplies.",
+        "Find the binder listing, verify executable BNKQ03, and identify the output library from the expanded PROC and DD allocations. Capture the spool job ID and build time.",
+        "Apply the site's acceptance rule to each step. A spool end message, allocation success, or a prior executable alone is insufficient proof of this build."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Create a batch build for the programmer. Replace accounting and job classes with the approved host values."
+        },
+        {
+          "line": 2,
+          "text": "Before submitting, check which cataloged procedure and symbols your installation supplies."
+        },
+        {
+          "line": 3,
+          "text": "Run IBM's integrated CICS COBOL procedure and select the private output program library with PROGLIB."
+        },
+        {
+          "line": 4,
+          "text": "Override the procedure's COBOL SYSIN with the source member. The compiler reads it through a shared allocation."
+        },
+        {
+          "line": 5,
+          "text": "Open an in-stream binder control stream attached to the procedure's LKED step."
+        },
+        {
+          "line": 6,
+          "text": "Name the executable member BNKQ03. The R allows replacement of this member in the authorized private build library."
+        },
+        {
+          "line": 7,
+          "text": "Terminate the binder control input."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "BNKQ03.cbl",
+          "label": "Fixed-format COBOL program",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Start the Identification Division in Area A of fixed-format source."
+            },
+            {
+              "line": 2,
+              "text": "Give the test application program its BNKQ03 identity."
+            },
+            {
+              "line": 3,
+              "text": "Separate the program heading from its data declarations."
+            },
+            {
+              "line": 4,
+              "text": "Start the Data Division."
+            },
+            {
+              "line": 5,
+              "text": "Declare the data the task needs while formatting the response."
+            },
+            {
+              "line": 6,
+              "text": "Name the group containing the stored source record images."
+            },
+            {
+              "line": 7,
+              "text": "Reserve 34 bytes for the first FB 34 record."
+            },
+            {
+              "line": 8,
+              "text": "Preserve the exact opening account row for 10001 including its name padding and balance digits."
+            },
+            {
+              "line": 9,
+              "text": "Define the second 34-byte source image."
+            },
+            {
+              "line": 10,
+              "text": "Preserve the opening account row for 20002."
+            },
+            {
+              "line": 11,
+              "text": "Define the third 34-byte source image."
+            },
+            {
+              "line": 12,
+              "text": "Preserve the zero-balance account row for 30003."
+            },
+            {
+              "line": 13,
+              "text": "Overlay a typed record table on the same bytes with REDEFINES."
+            },
+            {
+              "line": 14,
+              "text": "Describe exactly three account occurrences of 34 bytes each."
+            },
+            {
+              "line": 15,
+              "text": "Read the first five bytes as a character identifier so leading zeroes would be preserved."
+            },
+            {
+              "line": 16,
+              "text": "Read the next twenty bytes as the name with its original right padding."
+            },
+            {
+              "line": 17,
+              "text": "Treat the nine display digits as seven whole units and two decimal places. V supplies the implied decimal point without adding a stored byte."
+            },
+            {
+              "line": 18,
+              "text": "Separate the stored account layout from the generated display layout."
+            },
+            {
+              "line": 19,
+              "text": "Declare the contiguous text buffer sent to BMS."
+            },
+            {
+              "line": 20,
+              "text": "Reserve one 79-byte text payload line for the heading."
+            },
+            {
+              "line": 21,
+              "text": "Set the initial title. Lab 3 changes this literal to prove a program refresh."
+            },
+            {
+              "line": 22,
+              "text": "Reserve three equally sized account lines immediately after the heading."
+            },
+            {
+              "line": 23,
+              "text": "Allocate five text positions for the account identifier."
+            },
+            {
+              "line": 24,
+              "text": "Place one visible separator blank after the identifier."
+            },
+            {
+              "line": 25,
+              "text": "Keep the twenty-character name from the original record."
+            },
+            {
+              "line": 26,
+              "text": "Use a numeric-edited display field for the known fixture amounts. Z suppresses leading zeroes and the period is visible."
+            },
+            {
+              "line": 27,
+              "text": "Pad the 33-byte content to 79 bytes. The training 3270 has an additional attribute position in an eighty-column line."
+            },
+            {
+              "line": 28,
+              "text": "Allocate a binary subscript for the three account rows."
+            },
+            {
+              "line": 29,
+              "text": "Allocate a native binary halfword for the SEND TEXT length."
+            },
+            {
+              "line": 30,
+              "text": "Allocate a native binary fullword for the main CICS response."
+            },
+            {
+              "line": 31,
+              "text": "Allocate another fullword for any secondary response detail supplied by CICS."
+            },
+            {
+              "line": 32,
+              "text": "Separate declaration storage from executable statements."
+            },
+            {
+              "line": 33,
+              "text": "Start the Procedure Division."
+            },
+            {
+              "line": 34,
+              "text": "Loop once per stored account, using indexes one through three."
+            },
+            {
+              "line": 35,
+              "text": "Copy the exact five-character key into the current display row."
+            },
+            {
+              "line": 36,
+              "text": "Read the full stored name including its padding."
+            },
+            {
+              "line": 37,
+              "text": "Complete the preceding MOVE by naming the current display row field."
+            },
+            {
+              "line": 38,
+              "text": "Convert the typed implied-cents amount into the edited display amount."
+            },
+            {
+              "line": 39,
+              "text": "Close the formatting loop."
+            },
+            {
+              "line": 40,
+              "text": "Keep the completed formatting loop separate from its I/O request."
+            },
+            {
+              "line": 41,
+              "text": "Compute 316 payload bytes from the four 79-byte slices and place the size in the halfword."
+            },
+            {
+              "line": 42,
+              "text": "Begin the CICS command that sends text using Basic Mapping Support."
+            },
+            {
+              "line": 43,
+              "text": "Give BMS the address of the contiguous text buffer."
+            },
+            {
+              "line": 44,
+              "text": "Pass the number of bytes to read from the buffer."
+            },
+            {
+              "line": 45,
+              "text": "Clear the screen, choose the default configured size, unlock the keyboard on completion and wait for output completion."
+            },
+            {
+              "line": 46,
+              "text": "Ask CICS to store the command outcome in WS-RESP."
+            },
+            {
+              "line": 47,
+              "text": "Ask for secondary detail when the command and condition supply it."
+            },
+            {
+              "line": 48,
+              "text": "Close the translated CICS command."
+            },
+            {
+              "line": 49,
+              "text": "Separate the success test from the I/O declaration."
+            },
+            {
+              "line": 50,
+              "text": "Compare the main response with the symbolic normal-response constant."
+            },
+            {
+              "line": 51,
+              "text": "Terminate with recognizable application abend code BQER on failure. NODUMP suits this small training example."
+            },
+            {
+              "line": 52,
+              "text": "Finish the response branch. Only normal SEND completion reaches the next command."
+            },
+            {
+              "line": 53,
+              "text": "Separate successful completion from the abnormal path."
+            },
+            {
+              "line": 54,
+              "text": "Return control to CICS and finish the top-level task."
+            }
+          ]
+        },
+        {
+          "filename": "C03BOOT.jcl",
+          "label": "Instructor-only Module 01 bootstrap build",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Create the instructor-owned build job."
+            },
+            {
+              "line": 2,
+              "text": "Use a source member under the owner's private prefix and change the COBOL program identity to BNKQ01."
+            },
+            {
+              "line": 3,
+              "text": "Call the approved integrated CICS build procedure and keep its target library separate from student output."
+            },
+            {
+              "line": 4,
+              "text": "Read the preseeded BNKQ01 source member through the COBOL procedure input override."
+            },
+            {
+              "line": 5,
+              "text": "Open the binder control stream."
+            },
+            {
+              "line": 6,
+              "text": "Name the output directory member BNKQ01."
+            },
+            {
+              "line": 7,
+              "text": "Close the in-stream binder input."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C03L02",
+      "member": "BQ03",
+      "filename": "C03L02_DEPLOY.txt",
+      "source_label": "Authorized 3270 deployment session",
+      "title": "Install the transaction and verify the first screen",
+      "purpose": "Promote the verified artifact, install the private CICS definitions, check live state and run the first terminal transaction.",
+      "output_file": "expected-deploy.txt",
+      "expected": "A standard 24x80 training display shows the opening title and the three accounts. The expected transcript omits the invisible line attributes and trailing spaces. Site-specific CEDA and CEMT panels are separate evidence.",
+      "preparation": [
+        "Confirm the target development region and allocate unique names if another user already owns these sample resource identifiers. Verify the exact region search path and arrange approved promotion before installation.",
+        "Only execute the CEDA or CEMT commands you are authorized to run in the training region. If the site uses a resource package or an owner-operated procedure, provide the proposed definitions and observe their installed state there.",
+        "Treat NOTE as an instruction in the walkthrough. Submit each subsequent CICS input as its own command, leaving the previous utility panel as needed."
+      ],
+      "observations": [
+        "Observe that the active resource definition is separate from both the CSD record and the executable stored on disk.",
+        "Record the enabled transaction to program association and the available program resource. Confirm the screen with the original balances and capture the running version evidence.",
+        "Keep the owner bootstrap separate from the learner transaction. BQ01 and BQ03 use the same screen data under different program resources."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Connect to the agreed training region and confirm its default display model."
+        },
+        {
+          "line": 2,
+          "text": "Check the artifact from Lab 1 was promoted to the library searched by this region."
+        },
+        {
+          "line": 3,
+          "text": "Use the trainer-supplied RDO request to define the COBOL program in a private group."
+        },
+        {
+          "line": 4,
+          "text": "Check the resource name, group and attributes on the CEDA panels before saving."
+        },
+        {
+          "line": 5,
+          "text": "Define the transaction identifier and associate it with the compiled program name."
+        },
+        {
+          "line": 6,
+          "text": "Verify the on-screen program mapping and accept the approved definition."
+        },
+        {
+          "line": 7,
+          "text": "Install the named private group into the currently running region."
+        },
+        {
+          "line": 8,
+          "text": "Inquire on the installed transaction and verify that it is enabled and names BNKQ03."
+        },
+        {
+          "line": 9,
+          "text": "Inquire on the live program resource. An enabled definition can exist before its first load."
+        },
+        {
+          "line": 10,
+          "text": "Leave the tools or clear the screen as your emulator procedure requires before entering an application transaction."
+        },
+        {
+          "line": 11,
+          "text": "Start a terminal-attached task by typing the four-character transaction ID and pressing Enter."
+        },
+        {
+          "line": 12,
+          "text": "Compare the terminal content with the expected four rows, ignoring the screen's margin and right padding."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "C03BOOT_RDO.txt",
+          "label": "Instructor-only Module 01 bootstrap installation",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Restrict the bootstrap installation to the authorized instructor or region owner."
+            },
+            {
+              "line": 2,
+              "text": "Use the provided BNKQ03 program text with the owner program identity. The displayed data is identical."
+            },
+            {
+              "line": 3,
+              "text": "Verify the actual job, compiler and binder evidence before using the member."
+            },
+            {
+              "line": 4,
+              "text": "Verify that the owner's load member is eligible for this region's search path."
+            },
+            {
+              "line": 5,
+              "text": "Create the owner's training program resource."
+            },
+            {
+              "line": 6,
+              "text": "Verify the resource panel attributes and confirm."
+            },
+            {
+              "line": 7,
+              "text": "Map the Module 01 BQ01 transaction to the compiled BNKQ01 program."
+            },
+            {
+              "line": 8,
+              "text": "Confirm the intended association in the transaction definition panel."
+            },
+            {
+              "line": 9,
+              "text": "Install the separate instructor-owned group into the intended training region."
+            },
+            {
+              "line": 10,
+              "text": "Inquire on the runtime transaction and verify that it points to BNKQ01."
+            },
+            {
+              "line": 11,
+              "text": "Inquire on the runtime program resource."
+            },
+            {
+              "line": 12,
+              "text": "Return to the region's application command entry."
+            },
+            {
+              "line": 13,
+              "text": "Test the actual preseeded transaction from 3270."
+            },
+            {
+              "line": 14,
+              "text": "Use the opening screen for the Module 01 classroom starting point."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C03L03",
+      "member": "BQ03",
+      "filename": "C03L03_REPAIR.txt",
+      "source_label": "Private scratch build and controlled refresh session",
+      "title": "Diagnose a failed compile and refresh a repaired version",
+      "purpose": "Create a contained syntax failure, prove the recovery from JES listings, and use a deliberate display change to prove which program CICS loads.",
+      "output_file": "expected-repair.txt",
+      "expected": "The scratch compiler points at the deliberate error. The corrected source passes the site's build checks. On the accepted refresh BQ03 presents the revised caption and the same three opening balances.",
+      "preparation": [
+        "Run this exercise after accepting Lab 2. Preserve its build and screen evidence, use a scratch build copy and do not define a transaction for BNKQBAD.",
+        "Use a CSD-managed, locally installed and idle training program for NEWCOPY, or execute the site's approved equivalent with the owner. Check the active member and the backout copy before refreshing.",
+        "The NOTE lines are instructions. Execute only marked CICS input lines after confirming the immediately preceding prerequisites."
+      ],
+      "observations": [
+        "Find the scratch compiler diagnostic at the edited statement. Wording, numeric severity and downstream step disposition depend on the proc and compiler.",
+        "Compare the corrected scratch outcomes with the final BNKQ03 outcomes. Preserve target identifiers, prior-version evidence and the approved promotion record.",
+        "Verify the live post-refresh caption and all three account values. If the old caption remains, trace the actual loaded member, runtime region and resource mapping before attempting another refresh."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Capture the known working run and member version so you can distinguish a bad build from a changed region."
+        },
+        {
+          "line": 2,
+          "text": "Keep the scratch program separate by setting both the private source member and the COBOL PROGRAM-ID to BNKQBAD."
+        },
+        {
+          "line": 3,
+          "text": "Introduce a specific spelling error in the source MOVE verb. This exercises compiler diagnosis without writing bank data."
+        },
+        {
+          "line": 4,
+          "text": "Keep both source and output names on BNKQBAD so the test cannot collide with BNKQ03."
+        },
+        {
+          "line": 5,
+          "text": "Submit the copied build job under the learner's qualifier."
+        },
+        {
+          "line": 6,
+          "text": "Follow the job to the compiler listing. Record the first diagnostic attached to the affected source statement."
+        },
+        {
+          "line": 7,
+          "text": "Keep every output of the failed scratch build outside the region deployment path."
+        },
+        {
+          "line": 8,
+          "text": "Undo the verb error and resubmit the scratch copy."
+        },
+        {
+          "line": 9,
+          "text": "Check the actual step results and ensure the failed experiment did not change the three copied account literals."
+        },
+        {
+          "line": 10,
+          "text": "Keep the original good version available using the site's controlled version or backout procedure."
+        },
+        {
+          "line": 11,
+          "text": "Make one deliberately visible, approved change to the target member. The untouched opening account literals remain the acceptance reference."
+        },
+        {
+          "line": 12,
+          "text": "Submit the real build deck for BNKQ03 and review both results and the completed member."
+        },
+        {
+          "line": 13,
+          "text": "Follow the release process for your test library and check nobody is using or holding the target program."
+        },
+        {
+          "line": 14,
+          "text": "Request a new copy for this installed CSD-managed program according to the region's procedure."
+        },
+        {
+          "line": 15,
+          "text": "Inspect the installed resource and check the request messages. Do not use NEWCOPY to work around an active or held member."
+        },
+        {
+          "line": 16,
+          "text": "Return to the ordinary application entry screen."
+        },
+        {
+          "line": 17,
+          "text": "Start BQ03 again using the refreshed program mapping."
+        },
+        {
+          "line": 18,
+          "text": "Use the new caption as version evidence and the three exact account values as the regression check."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,735 @@
+{
+  "execution": "cics-state",
+  "jobs": [
+    {
+      "id": "C05L01",
+      "member": "C05L01_S",
+      "title": "Trace a one-shot screen and lay out seven bytes",
+      "purpose": "Run the preview once. Identify exactly when the task finishes, then prepare a shared state layout for the inquiry.",
+      "preparation": [
+        "Complete the Module 04 panel and obtain the B04SET listing and version. Use your development copy library and 3270.",
+        "Use the read-only evidence supplied by the trainer for any restricted inquiry."
+      ],
+      "output_file": "expected-state.txt",
+      "expected": "A preview terminates after the display. The new state contract encodes a version and one remembered ID with a total length of seven bytes.",
+      "observations": [
+        "Use the old source listing to establish the previous task's return behavior. Distinguish typing locally from sending an AID.",
+        "Confirm BQSTATE has two elementary fields and seven display bytes. The handoff strings are predictions for the next lab.",
+        "Check the three named copybooks in the private search path and note their revisions."
+      ],
+      "filename": "C05L01_STATE.txt",
+      "source_label": "Trace the BQ04 baseline and prepare the next task",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Confirm which region owns the preview. Logging a task number is optional when monitoring access is restricted."
+        },
+        {
+          "line": 2,
+          "text": "Identify the existing preview's initial program. Obtain the approved snapshot from the owner where inquiries are restricted."
+        },
+        {
+          "line": 3,
+          "text": "Use a normal 3270 transaction entry screen before typing the four characters."
+        },
+        {
+          "line": 4,
+          "text": "Run the old version exactly as installed in Module 04 to identify the reference heading, result and input field."
+        },
+        {
+          "line": 5,
+          "text": "Capture the result 10001 and its 1000.00 as a reference for a later lookup."
+        },
+        {
+          "line": 6,
+          "text": "Inspect local terminal editing. The host has received no request for Alan while your cursor remains on that field."
+        },
+        {
+          "line": 7,
+          "text": "Confirm that this single preview task never nominated a successor. Return to the development session."
+        },
+        {
+          "line": 8,
+          "text": "Stage the state copybook alongside the generated B04SET and the BKSEED opening snapshot."
+        },
+        {
+          "line": 9,
+          "text": "Prepare the empty and successful images for the next exercise. The first two characters denote version and the next five the most recent hit."
+        },
+        {
+          "line": 10,
+          "text": "Resolve any revision mismatch before compiling BNKQ05 against the shared symbolic layout."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "BQSTATE.cpy",
+          "source_label": "Shared seven-byte state layout",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Group the exact bytes the application will send to the next terminal task. COPY this under WORKING-STORAGE."
+            },
+            {
+              "line": 2,
+              "text": "Tag the contract with two display bytes. BQ05 sends 05 and BQ06 sends 06."
+            },
+            {
+              "line": 3,
+              "text": "Reserve bytes 3 to 7 for the last successful ID or five hyphens. Rows, names and balances stay out of the area."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C05L02",
+      "member": "C05L02_B",
+      "title": "Build, install and reattach the inquiry",
+      "purpose": "Compile BNKQ05, install BQ05 with the existing B04SET and prove that Enter can start a new task and PF3 can finish the interaction.",
+      "preparation": [
+        "Copy BNKQ05.cbl to SOURCE(BNKQ05). Retain the matching COPYLIB(B04SET), COPYLIB(BKSEED) and COPYLIB(BQSTATE) members from the previous labs.",
+        "Use the private DFHZITCL build and verify the exact compiler, CICS copy and binder DDs against the expanded site procedure. Keep the same release of DFHAID.",
+        "Arrange accepted member promotion before the RDO worksheet. Reserve BNKD05 for first installation of BNKQ05 and BQ05. The existing B04SET stays in its original group."
+      ],
+      "output_file": "expected-continuation.txt",
+      "expected": "The installed inquiry shows a fresh prompt. Pressing PF3 on the untouched map ends it. The COMMAREA line represents the next-task contract and is visible in a permitted diagnostic session.",
+      "observations": [
+        "Find the B04SET, BKSEED, BQSTATE and DFHAID expansions in the compile listing. Confirm the approved storage options, private target, binder result and member identity.",
+        "Verify the live TRANSACTION and PROGRAM, start BQ05 and compare its READY heading with the BQ04 preview.",
+        "Where the region owner permits command stepping, record separate task IDs and EIBCALEN on two turns. Keep task IDs and job IDs in separate worksheet cells."
+      ],
+      "filename": "C05L02_BUILD.jcl",
+      "source_label": "Host compile and binder job",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Give this batch build an owner and JES routing. Apply the job-card policy from Module 02."
+        },
+        {
+          "line": 2,
+          "text": "Find the actual procedure and CICS release in the host's expanded JCL before submitting."
+        },
+        {
+          "line": 3,
+          "text": "Run integrated CICS translation, COBOL compilation and link-editing. Direct the binder to the private program-object library."
+        },
+        {
+          "line": 4,
+          "text": "Compile the reviewed BNKQ05 source member using shared input access."
+        },
+        {
+          "line": 5,
+          "text": "Search the learner's generated B04SET and training copybooks first. Inspect the expanded procedure for any other required concatenations."
+        },
+        {
+          "line": 6,
+          "text": "Keep the matching CICS COBOL definitions available. Replace CICSTS63.CICS with the release prefix supplied by the region owner."
+        },
+        {
+          "line": 7,
+          "text": "Pass the binder control card to the procedure's link-edit step."
+        },
+        {
+          "line": 8,
+          "text": "Name the accepted executable BNKQ05. R allows replacement in the private build library."
+        },
+        {
+          "line": 9,
+          "text": "End the in-stream binder input. Verify the compiler options and the new member in JES output."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "BNKQ05.cbl",
+          "source_label": "Complete pseudo-conversational COBOL inquiry",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Begin the online COBOL program in the fixed-format identification area."
+            },
+            {
+              "line": 2,
+              "text": "Match the source, binder member and initial program installed for BQ05."
+            },
+            {
+              "line": 3,
+              "text": "Introduce the private data and the caller-supplied area."
+            },
+            {
+              "line": 4,
+              "text": "Prepare fresh data for a single invocation. The next terminal task receives state explicitly."
+            },
+            {
+              "line": 5,
+              "text": "Use the Module 04 symbolic BMS member matching the physical training map."
+            },
+            {
+              "line": 6,
+              "text": "Bring in the exact 34-byte opening records and their three-occurrence table."
+            },
+            {
+              "line": 7,
+              "text": "Define the seven bytes sent forward, including the two-byte format marker and five-byte history."
+            },
+            {
+              "line": 8,
+              "text": "Import symbolic attention keys for Enter, PF keys and Clear from the CICS copy library."
+            },
+            {
+              "line": 9,
+              "text": "Receive the primary response in a signed fullword for comparison with DFHRESP."
+            },
+            {
+              "line": 10,
+              "text": "Keep command-specific secondary information in another fullword."
+            },
+            {
+              "line": 11,
+              "text": "Supply the halfword COMMAREA size on the outgoing RETURN."
+            },
+            {
+              "line": 12,
+              "text": "Save exactly five characters from the map before its output view is reset."
+            },
+            {
+              "line": 13,
+              "text": "Subscript the three private bank rows from 1 through 3."
+            },
+            {
+              "line": 14,
+              "text": "Convert the selected amount to the same seven-character image used by BQ04."
+            },
+            {
+              "line": 15,
+              "text": "Give the operator a single, bounded outcome for the turn."
+            },
+            {
+              "line": 16,
+              "text": "Track whether this turn must end without a successor."
+            },
+            {
+              "line": 17,
+              "text": "Supply a short final screen for PF3. It fits in one line on the training terminal."
+            },
+            {
+              "line": 18,
+              "text": "Describe the area addressed by CICS on a later task."
+            },
+            {
+              "line": 19,
+              "text": "Establish the incoming contract. Test EIBCALEN before touching any of these bytes."
+            },
+            {
+              "line": 20,
+              "text": "Start at the top of a new terminal task for every AID."
+            },
+            {
+              "line": 21,
+              "text": "Obtain seven from the current layout so the outgoing length agrees with the defined fields."
+            },
+            {
+              "line": 22,
+              "text": "Give the next turn this release's two-byte signature."
+            },
+            {
+              "line": 23,
+              "text": "Start with an explicit empty history marker until a validated prior key or lookup replaces it."
+            },
+            {
+              "line": 24,
+              "text": "Choose an entry path before receiving screen data."
+            },
+            {
+              "line": 25,
+              "text": "Recognize the first invocation, entered using the transaction ID."
+            },
+            {
+              "line": 26,
+              "text": "Ask the screen builder to display the first-use heading with an empty result."
+            },
+            {
+              "line": 27,
+              "text": "Reject a nonzero length that cannot contain exactly this version's contract."
+            },
+            {
+              "line": 28,
+              "text": "Explain the reset without reading the incoming area."
+            },
+            {
+              "line": 29,
+              "text": "Pass the repair instruction to the common screen builder."
+            },
+            {
+              "line": 30,
+              "text": "Only after validating length, check the format stamp in the first two bytes."
+            },
+            {
+              "line": 31,
+              "text": "Reset the history following an incompatible program change."
+            },
+            {
+              "line": 32,
+              "text": "Use the same visible recovery outcome for either contract mismatch."
+            },
+            {
+              "line": 33,
+              "text": "A valid area belongs to this transaction version."
+            },
+            {
+              "line": 34,
+              "text": "Restore only the last successful ID from bytes 3 through 7."
+            },
+            {
+              "line": 35,
+              "text": "Process the terminal input for this later task."
+            },
+            {
+              "line": 36,
+              "text": "Join all paths at the output decision."
+            },
+            {
+              "line": 37,
+              "text": "Choose the exit path after the AID or a serious input failure."
+            },
+            {
+              "line": 38,
+              "text": "Send the final line and return without a new transaction ID."
+            },
+            {
+              "line": 39,
+              "text": "Keep a valid inquiry at the terminal for another turn."
+            },
+            {
+              "line": 40,
+              "text": "Build one fresh output map and arm the next user action."
+            },
+            {
+              "line": 41,
+              "text": "Close the top-level branch. Each successful route ends inside its own RETURN."
+            },
+            {
+              "line": 42,
+              "text": "Read and classify this task's single terminal event."
+            },
+            {
+              "line": 43,
+              "text": "Clear the symbolic input area before attempting to receive a modified field."
+            },
+            {
+              "line": 44,
+              "text": "Map the input from the prior screen and obtain the current attention key."
+            },
+            {
+              "line": 45,
+              "text": "Use the installed physical layout and the generated symbolic input view."
+            },
+            {
+              "line": 46,
+              "text": "Take control of the response locally, including a possible MAPFAIL for an AID without field data."
+            },
+            {
+              "line": 47,
+              "text": "Read the result before any other CICS command can replace the execution evidence."
+            },
+            {
+              "line": 48,
+              "text": "Dispatch by command status first, then by key and finally by field validity."
+            },
+            {
+              "line": 49,
+              "text": "Begin the two-part test for an unexpected receive failure."
+            },
+            {
+              "line": 50,
+              "text": "Allow MAPFAIL into the key decisions since PF3 and Clear can return no mapped data."
+            },
+            {
+              "line": 51,
+              "text": "Stop an unexpected terminal input failure. Module 06 records the command and response first."
+            },
+            {
+              "line": 52,
+              "text": "Recognize the emulator's actual PF3 AID even if the input field was untouched."
+            },
+            {
+              "line": 53,
+              "text": "Select plain RETURN after the closing message."
+            },
+            {
+              "line": 54,
+              "text": "Interpret the 3270 Clear key as a request for a fresh display."
+            },
+            {
+              "line": 55,
+              "text": "Reset the remembered success without changing the account table."
+            },
+            {
+              "line": 56,
+              "text": "Explain the fresh screen and preserve a valid next-task contract."
+            },
+            {
+              "line": 57,
+              "text": "Catch unsupported keys before applying Enter-specific validation."
+            },
+            {
+              "line": 58,
+              "text": "Show the supported keys for normal inquiry and exit."
+            },
+            {
+              "line": 59,
+              "text": "Treat an Enter with no mapped data as a prompt for input."
+            },
+            {
+              "line": 60,
+              "text": "Give a corrective instruction without using stale KEYINI bytes."
+            },
+            {
+              "line": 61,
+              "text": "A normal map can still lack a usable field, for example after a field was erased."
+            },
+            {
+              "line": 62,
+              "text": "Provide the same correction as a no-data Enter on this particular screen."
+            },
+            {
+              "line": 63,
+              "text": "Reject short entries and nondigit text before any table lookup."
+            },
+            {
+              "line": 64,
+              "text": "Explain the field contract and leave the prior success intact."
+            },
+            {
+              "line": 65,
+              "text": "Only a normal Enter of five digits reaches the inquiry."
+            },
+            {
+              "line": 66,
+              "text": "Save the characters before output preparation overwrites the shared map area."
+            },
+            {
+              "line": 67,
+              "text": "Use the validated key to select an opening record."
+            },
+            {
+              "line": 68,
+              "text": "Finish classifying the terminal event and return to the shared display decision."
+            },
+            {
+              "line": 69,
+              "text": "Perform a bounded search of the same three records used for the preview."
+            },
+            {
+              "line": 70,
+              "text": "Set the business result for a well-formed ID outside the fixture."
+            },
+            {
+              "line": 71,
+              "text": "Start at the first row and stop before a fourth bank occurrence could be read."
+            },
+            {
+              "line": 72,
+              "text": "Compare exact keys as five characters."
+            },
+            {
+              "line": 73,
+              "text": "Change the history only after a matching row has been identified."
+            },
+            {
+              "line": 74,
+              "text": "Choose the message that permits the result to be populated."
+            },
+            {
+              "line": 75,
+              "text": "Retain the current subscript for the output moves."
+            },
+            {
+              "line": 76,
+              "text": "Continue searching after a nonmatching row."
+            },
+            {
+              "line": 77,
+              "text": "A completed miss leaves index 4. The output guard prevents using it."
+            },
+            {
+              "line": 78,
+              "text": "Build one deterministic full refresh from the result of this turn."
+            },
+            {
+              "line": 79,
+              "text": "Clear the overlay after all needed input has been saved. Reset the previous result, including the old balance."
+            },
+            {
+              "line": 80,
+              "text": "Paint the last successful lookup separately from the current result."
+            },
+            {
+              "line": 81,
+              "text": "Place the decision message into the protected status field."
+            },
+            {
+              "line": 82,
+              "text": "Describe the actions for this release on the dynamic instruction line."
+            },
+            {
+              "line": 83,
+              "text": "Copy the instruction into the generated output item."
+            },
+            {
+              "line": 84,
+              "text": "Permit output details only after the search reached a matching row."
+            },
+            {
+              "line": 85,
+              "text": "Show the ID from the matched fixture record."
+            },
+            {
+              "line": 86,
+              "text": "Show the matching padded account name."
+            },
+            {
+              "line": 87,
+              "text": "Edit the implied cents for display without changing the seed."
+            },
+            {
+              "line": 88,
+              "text": "Publish the edited amount including zero, which is a valid balance."
+            },
+            {
+              "line": 89,
+              "text": "For all other outcomes the reset output fields remain empty."
+            },
+            {
+              "line": 90,
+              "text": "Repaint the approved banking panel using its physical map."
+            },
+            {
+              "line": 91,
+              "text": "Transmit the symbolic output group populated for this turn."
+            },
+            {
+              "line": 92,
+              "text": "Erase prior values, unlock the keyboard and reset MDT flags for the next independent request."
+            },
+            {
+              "line": 93,
+              "text": "Keep the result of this output separate from the earlier input status."
+            },
+            {
+              "line": 94,
+              "text": "End the display operation and test its primary response immediately."
+            },
+            {
+              "line": 95,
+              "text": "Block another screen turn if the display was unsuccessful."
+            },
+            {
+              "line": 96,
+              "text": "Use the approved training abend code for a failed map send. Confirm the site's diagnostic policy."
+            },
+            {
+              "line": 97,
+              "text": "A successful terminal update can proceed to the continuation request."
+            },
+            {
+              "line": 98,
+              "text": "Associate the next terminal input with this release's transaction."
+            },
+            {
+              "line": 99,
+              "text": "Pass only the seven bytes of validated dialogue state and their halfword length."
+            },
+            {
+              "line": 100,
+              "text": "Request local handling if CICS rejects this return operation."
+            },
+            {
+              "line": 101,
+              "text": "A successful top-level return ends the task. Only a failed return reaches the following statements."
+            },
+            {
+              "line": 102,
+              "text": "Stop after a rejected continuation. Never retry the failed RETURN in a loop."
+            },
+            {
+              "line": 103,
+              "text": "End the inquiry on PF3 or an unrecoverable input issue."
+            },
+            {
+              "line": 104,
+              "text": "Use the text length for this final SEND instead of the earlier state size."
+            },
+            {
+              "line": 105,
+              "text": "Display a short closing message on the same terminal."
+            },
+            {
+              "line": 106,
+              "text": "Replace the old map with the closing line, restore the keyboard and wait for output completion."
+            },
+            {
+              "line": 107,
+              "text": "Capture the outcome of the final terminal write."
+            },
+            {
+              "line": 108,
+              "text": "Finish the farewell request."
+            },
+            {
+              "line": 109,
+              "text": "Handle an unsuccessful farewell before ending normally."
+            },
+            {
+              "line": 110,
+              "text": "Mark the failed final display for authorized diagnosis."
+            },
+            {
+              "line": 111,
+              "text": "Finish the exit guard."
+            },
+            {
+              "line": 112,
+              "text": "End the task without arming the next turn or supplying any more state."
+            }
+          ]
+        },
+        {
+          "filename": "C05L02_DEPLOY.txt",
+          "source_label": "Authorized install and first task",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Ask the instructor to reserve BNKD05, BQ05 and BNKQ05. Site administrators can perform the protected operations."
+            },
+            {
+              "line": 2,
+              "text": "Confirm approval and transfer to the target region's effective DFHRPL or dynamic LIBRARY. Compare the accepted build revision and run library."
+            },
+            {
+              "line": 3,
+              "text": "Process one command at a time. Exit the previous panel using the local function keys before beginning the next command."
+            },
+            {
+              "line": 4,
+              "text": "Store the COBOL program definition under the assigned training group. Review the local execution attributes."
+            },
+            {
+              "line": 5,
+              "text": "Check the eight-character name limit and accept the panel under site policy."
+            },
+            {
+              "line": 6,
+              "text": "Point the four-character transaction at its initial program. The program's binder member name must match this reference."
+            },
+            {
+              "line": 7,
+              "text": "Confirm the group, initial program and access permissions before installation."
+            },
+            {
+              "line": 8,
+              "text": "Make the private definitions active in the intended region. Check every resource result on the installation panel."
+            },
+            {
+              "line": 9,
+              "text": "Confirm that the live transaction is enabled and points to BNKQ05."
+            },
+            {
+              "line": 10,
+              "text": "Check the live program's availability. A member can be loaded for the first time at invocation."
+            },
+            {
+              "line": 11,
+              "text": "Return to ordinary transaction entry on the authorized 24 by 80 session."
+            },
+            {
+              "line": 12,
+              "text": "Start the learner's new transaction and compare its heading and message with the supplied example."
+            },
+            {
+              "line": 13,
+              "text": "Confirm that the fresh task shows no prior result and that the approved exit key returns to ordinary entry."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C05L03",
+      "member": "C05L03_K",
+      "title": "Prove the full keyboard and history sequence",
+      "purpose": "Run a reproducible positive and negative regression through the installed program. Prove the difference between the current result, the last successful ID and a new inquiry.",
+      "preparation": [
+        "Use the same approved BQ05 release and B04SET layout from Lab 2. Confirm PF3, PF7, Enter and Clear mappings in the emulator profile.",
+        "Start a fresh interaction. The keyboard worksheet describes operator actions and the expected file lists the logical result after each action."
+      ],
+      "output_file": "expected-keys.txt",
+      "expected": "All three opening accounts resolve. A missing or malformed request clears the result while preserving the last successful key. Clear resets the history and PF3 ends the inquiry.",
+      "observations": [
+        "Compare every row with the displayed ID, name, amount, status and last-good field. Record the first divergence and the preceding input.",
+        "Inspect the transition from 20002 to 99999. If the name remains visible, investigate the output reset and full SEND.",
+        "If the terminal intercepts a key, identify the emulator or session mapping and repeat through the approved key profile."
+      ],
+      "filename": "C05L03_KEYS.txt",
+      "source_label": "AID and banking regression session",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Use one session throughout the sequence to exercise successive tasks for one terminal."
+        },
+        {
+          "line": 2,
+          "text": "Observe BANK INQUIRY - READY and LAST GOOD set to five hyphens. The initial task has no incoming dialogue area."
+        },
+        {
+          "line": 3,
+          "text": "Exercise the no-data path. Expect the prompt for an account ID. Record the actual RECEIVE status if the trainer provides a trace."
+        },
+        {
+          "line": 4,
+          "text": "Look up Grace Hopper. Verify 1000.00 and history 10001."
+        },
+        {
+          "line": 5,
+          "text": "Replace the result with Alan Turing and 500.00. The history changes to 20002."
+        },
+        {
+          "line": 6,
+          "text": "Verify the business miss clears the result fields. The last successful key remains 20002."
+        },
+        {
+          "line": 7,
+          "text": "Trigger the five-position check before any search of the opening table."
+        },
+        {
+          "line": 8,
+          "text": "Exercise the nonnumeric path with a full-width field. Confirm no previous holder remains."
+        },
+        {
+          "line": 9,
+          "text": "Prove an unsupported AID is recognized even when the terminal sends no field content."
+        },
+        {
+          "line": 10,
+          "text": "Find Ada Lovelace with 0.00. Zero is a successful result and becomes the last good key."
+        },
+        {
+          "line": 11,
+          "text": "A fresh screen should report CLEARED and restore the empty history marker."
+        },
+        {
+          "line": 12,
+          "text": "Exit without requiring an account. The closing text identifies a completed inquiry."
+        },
+        {
+          "line": 13,
+          "text": "Demonstrate that a new inquiry starts with a fresh version marker and empty history."
+        },
+        {
+          "line": 14,
+          "text": "Release the training terminal and file the successful and rejected cases together."
+        }
+      ]
+    }
+  ]
+}

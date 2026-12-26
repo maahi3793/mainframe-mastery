@@ -1,0 +1,171 @@
+{
+  "module": 1,
+  "slug": "module-01-introduction.html",
+  "title": "CICS from Zero",
+  "hero_title": ["CICS", "from Zero"],
+  "subtitle": "Open a 3270 session, run your first banking transaction, and trace it to the program installed in the training region.",
+  "objectives": [
+    "Identify the terminal connection, CICS region, transaction ID, task, and initial program in a small banking example.",
+    "Start a prepared CICS transaction and compare its output with the opening bank-account fixture.",
+    "Inspect two installed resources using read-only CEMT inquiries or equivalent trainer evidence.",
+    "Capture a repeatable result for the application and classify one controlled terminal failure."
+  ],
+  "preparation": [
+    "Use the 80-column 3270 display profile supplied for the assigned nonproduction CICS region. Keep the site's sign-on, region identifier, and Clear-key mapping available.",
+    "Have the region owner confirm that transaction BQ01 starts enabled program BNKQ01 in the lab region. The Module 03 bootstrap setup supplies the demonstration's COBOL build and the resource definitions.",
+    "Ask which read-only CEMT inquiries the training account can use. A trainer can supply the two named inquiries if the student role lacks visibility.",
+    "For paper practice, use the sample output and mark all evidence as reference or trainer-observed until you can validate the exercise in CICS."
+  ],
+  "sections": [
+    {
+      "id": "what-cics-does",
+      "title": "Follow one request through CICS",
+      "source_ids": ["workflow", "transactions"],
+      "blocks": [
+        {"type":"p","text":"CICS Transaction Server for z/OS runs application work on request. A teller training exercise can start when someone enters a short command at a 3270 terminal. The region attaches work, starts the designated program and manages services such as sending output to the screen. A later lesson uses the same model for files and other resources. Today's first goal is to see the connection between what you enter and the program that actually runs."},
+        {"type":"p","text":"You already know a banking batch that starts when JES runs JCL and produces files and reports. For the CICS exercise you will start the banking display directly from a terminal. Source revision, run identifiers and comparison with the reference data remain useful in both environments. In CICS the observations begin with a terminal action, a named running region, a transaction identifier and the resulting display."}
+      ]
+    },
+    {
+      "id": "vocabulary",
+      "title": "Separate region, transaction, task and program",
+      "source_ids": ["transactions", "eib"],
+      "blocks": [
+        {"type":"p","text":"A region is a running CICS environment on z/OS. A transaction ID identifies a type of work. A task is an individual execution of work in the region. An installed TRANSACTION resource tells CICS about a named transaction and includes the initial program for this simple local example. The program contains the instructions that produce the response."},
+        {"type":"table","headers":["Name","Example in this lesson","Evidence"],"rows":[["Region","The assigned training CICS environment","Site connection profile or assigned region display"],["Transaction ID","BQ01","Text entered at the terminal and the named TRANSACTION resource"],["Task","One invocation of BQ01","Time and interaction, with a CICS task number when an approved trace supplies it"],["Initial program","BNKQ01","The transaction's installed mapping and the named PROGRAM resource"]]},
+        {"type":"p","text":"You can run BQ01 twice and get the same output from the same fixed demonstration. Those invocations represent two tasks. The EIB contains CICS-supplied context fields such as the transaction ID and task number. Later coding and debugging exercises can expose those fields. For this lesson collect only values you can observe."}
+      ]
+    },
+    {
+      "id": "choose-training-target",
+      "title": "Confirm where you are working",
+      "source_ids": ["terminal-security"],
+      "blocks": [
+        {"type":"p","text":"A 3270 emulator gives you a session with the mainframe connection your site has configured. That connection may first open a sign-on gateway, an application menu or a terminal already routed to CICS. Resolve the destination using your training assignment. Match the selected application or region indicator and use the training login and permission scope the site supplied."},
+        {"type":"p","text":"The team may prepare the demonstration for the whole class and give each learner a session. Reserve the names and record layouts in the course when your training owner requests alternate identifiers. Use the paired transaction and program names together in evidence. A similarly named entry on a different region represents a separate runtime context."}
+      ]
+    },
+    {
+      "id": "operate-3270",
+      "title": "Recognize sign-on and transaction entry",
+      "source_ids": ["terminal-security", "start"],
+      "blocks": [
+        {"type":"p","text":"Follow the assigned sign-on method. When an installation exposes standard CICS sign-on transactions, CESN is one example. Some installations use a menu or a local process and bring a signed-on user to the intended region. The emulator also maps host keys individually. Identify the key combination for the 3270 Clear function and the key that sends Enter to the host."},
+        {"type":"p","text":"When the ready CICS screen is clear, type the transaction identifier and send Enter. Follow site instructions to leave or cancel an application screen before starting another. On a TSO terminal, the READY prompt takes TSO commands. Find the site's CICS entry path before trying the bank transaction there. Keep authentication inputs outside your saved transcript."}
+      ]
+    },
+    {
+      "id": "start-bank-demo",
+      "title": "Run the prepared BQ01 demonstration",
+      "source_ids": ["start", "transactions", "text-lines"],
+      "blocks": [
+        {"type":"p","text":"BQ01 is the named training transaction for this course. In the prepared region it selects BNKQ01. After you attach the transaction, the program sends a heading and three opening balances to the terminal and returns. Enter the transaction ID by itself. The fixed demonstration shows all three rows in one run and accepts no account lookup field."},
+        {"type":"p","text":"Lab 1 records that outcome and compares it with the expected panel. The demonstration is formatted for an 80-column 3270. CICS basic mapping support reserves the first screen column of each text line for an attribute, which looks like a blank on the display. Record the logical heading and rows without the screen's margin. The owner builds the Module 03 bootstrap copy for this exercise, and you will build and verify a separate student copy later."}
+      ]
+    },
+    {
+      "id": "match-banking-records",
+      "title": "Read the same accounts in a different format",
+      "blocks": [
+        {"type":"p","text":"The earlier banking fixture is a fixed 34-byte logical record with a five-byte account key, twenty name bytes, and nine unsigned display digits for cents. The demonstration presents those values in a screen-friendly format. Find each account by the complete five-digit key and compare the corresponding display name and converted amount."},
+        {"type":"table","headers":["Account key","Account name","Starting cents field","Terminal amount"],"rows":[["10001","Grace Hopper","000100000","1000.00"],["20002","Alan Turing","000050000","500.00"],["30003","Ada Lovelace","000000000","0.00"]]},
+        {"type":"p","text":"The amounts total 1500.00. Use the total as a cross-check and compare each row separately. Two incorrect amounts can cancel when added. Spaces used to align text on the terminal are presentation. The actual stored key offset and fixed widths belong to the original account fixture and the later CICS file-control labs."}
+      ]
+    },
+    {
+      "id": "installed-resources",
+      "title": "Read a live resource separately from its definition",
+      "source_ids": ["transactions", "cemt-transaction", "rdo"],
+      "blocks": [
+        {"type":"p","text":"A definition describes a resource CICS can install. In the classic resource definition online workflow, definitions are maintained in the CICS system definition data set, called the CSD. The resource becomes available to the running region when it is installed. A resource group gives a team a practical way to organize related definitions. Other deployment mechanisms such as bundles also exist."},
+        {"type":"p","text":"In the prepared training configuration, BQ01 and BNKQ01 are present as installed resources. Compare the transaction mapping first, then check the program state using the program name. A definition can exist before installation. The heading, all three amounts and a recorded time are independent proof that the sample actually ran."}
+      ]
+    },
+    {
+      "id": "inquire-with-cemt",
+      "title": "Inspect two named resources with CEMT",
+      "source_ids": ["cemt", "cemt-transaction", "cemt-program"],
+      "blocks": [
+        {"type":"p","text":"CEMT is a supplied CICS operations transaction. Its INQUIRE functions display properties of the resources identified in a request. The exercise uses only CEMT INQUIRE TRANSACTION(BQ01) and CEMT INQUIRE PROGRAM(BNKQ01), with prior training permission. The first displays the transaction state and the program mapping in its details. The second shows the installed program state."},
+        {"type":"p","text":"CEMT abbreviates information, and detailed fields may take another action from the result screen. Read the on-screen navigation. Record the exact identity of the two resources and whether each is enabled. A CICS Explorer Operations view can present similar resource evidence where available. When the trainee role lacks access, ask the trainer for approved observations and label how those observations were obtained."}
+      ]
+    },
+    {
+      "id": "separate-runtime-evidence",
+      "title": "Give each kind of evidence one job",
+      "source_ids": ["cemt-transaction", "eib", "inquire-task"],
+      "blocks": [
+        {"type":"p","text":"Lab 1 tells you what the terminal displayed in an individual invocation. Lab 2 explains what the same region currently has installed. The two can be correlated by identity and observation time. A good resource state is a prerequisite and still leaves the output comparison to be done. A short task can finish before a later status inquiry."},
+        {"type":"p","text":"A team can use separate authorized task monitoring when needed. In a small first transaction, avoid inferring a historical task number from a later installed-program display or a usage counter. Keep the timestamp and output and add actual task identification only when an approved runtime source provides it."}
+      ]
+    },
+    {
+      "id": "collect-host-status",
+      "title": "Recognize where a first run can stop",
+      "source_ids": ["terminal-security", "transactions", "cemt"],
+      "blocks": [
+        {"type":"table","headers":["Observation","What to collect","Who can verify next"],"rows":[["The connection never reaches the assigned CICS application","Connection name, time with zone, gateway or session message","Trainer or host access team"],["The training region rejects sign-on or transaction access","Exact display message, training region and intended transaction","Trainer or access owner"],["The region reports an unrecognized transaction","Exact transaction entered and region indication","Resource owner checking installed name and routing"],["The banking panel shows an incorrect row","Account key, observed field, expected field and time","Application owner checking the running demonstration"]]},
+        {"type":"p","text":"Preserve the first useful message and separate it from later retries. One screen can carry both a host message and application text. Retain the visible identifier where one is shown and record the action that produced it. Escalate permission or mapping questions through the training owner so the finding can be checked in the right environment."}
+      ]
+    },
+    {
+      "id": "controlled-negative",
+      "title": "Run a controlled negative between two good trials",
+      "source_ids": ["start", "routing"],
+      "blocks": [
+        {"type":"p","text":"Use the Lab 3 sequence to learn what a clean failure looks like. First run BQ01 in the assigned region and record the panel. The middle trial uses BQ00 only where the trainer has confirmed the ID is uninstalled, outside application routing for this training region, and approved for the exercise. A representative result is an unrecognized transaction message. Site security and routing can alter the response."},
+        {"type":"p","text":"If the middle trial is unavailable, use the supplied reference and label the source. After a permitted trial, retain the actual message and stop the negative exercise if the result is different. Return to the validated BQ01 path and confirm the same bank data. The first and final successful responses bracket the limited observation about BQ00."}
+      ]
+    },
+    {
+      "id": "banking-tracks",
+      "title": "Place this demonstration in the banking project",
+      "blocks": [
+        {"type":"p","text":"Use COBOL Module 15 for the original opening-account fixture. The JCL capstone takes those accounts through held and clean proposal exercises, and the Db2 and VSAM tracks reuse the records and comparisons. The CICS welcome screen is a prepared display of the opening balances. It gives you a stable first screen to recognize before learning file control."},
+        {"type":"p","text":"The later CICS application will request an actual account record by the same key from a private KSDS, give the user input fields and test invalid input independently. The same three records make it easy to compare browser examples, 3270 evidence and batch reconciliation without learning a new data domain."}
+      ]
+    },
+    {
+      "id": "evidence-handoff",
+      "title": "Write a short evidence handoff",
+      "blocks": [
+        {"type":"p","text":"A useful handoff includes the authorized region label, time and time zone, transaction ID, exact outcome, and whether the observation was live or provided as a reference. Add the program mapping when observed. For an issue, include the action immediately before the message and the smallest field difference that demonstrates the problem."},
+        {"type":"p","text":"Here is a compact practice entry. Use your site's region identifier and your observed time when you execute it. Training region DEV assigned by trainer, BQ01, live, heading and three rows matched opening fixture, resource mapping observed by trainer. Hold or advance the exercise based on the result rather than on an incomplete checklist."}
+      ]
+    },
+    {
+      "id": "next-host-workflow",
+      "title": "Connect the terminal result to the next build",
+      "source_ids": ["workflow", "rdo"],
+      "blocks": [
+        {"type":"p","text":"After this lesson, keep your expected screen and the transaction-to-program mapping. In Module 02 you will find source and copybooks in the host tools, run and track a JCL job, and capture spool evidence. In Module 03 you will turn COBOL source into an executable program object with the CICS translator, compiler and binder, install the development resources, and verify your own copy at a 3270 terminal."},
+        {"type":"p","text":"When you finally deploy a new revision, compare the new screen with the acceptance target and keep the revision identifier with the CICS observation. The opening data in this module gives you a known comparison before you add new screen layout and file functionality in the later track."}
+      ]
+    }
+  ],
+  "recap": [
+    "CICS starts a task when you invoke the installed transaction. The transaction identifies the initial program in the prepared local route.",
+    "A live screen provides behavioral evidence and a CEMT inquiry provides current resource evidence. Retain the region, time, and source of each.",
+    "The first bank panel displays 10001, 20002 and 30003 using the opening balances from the earlier tracks.",
+    "Use the next two modules to connect the terminal evidence to source, JES output, the binder and region deployment."
+  ],
+  "limitations": [
+    "Actual CICS execution requires an authorized training region and the preinstalled demonstration. The screen and resource fixtures provide a reference for offline comparison.",
+    "The welcome transaction displays embedded fixture values. Account-key inputs, live files, BMS fields and transactional updates belong to later lessons."
+  ],
+  "sources": [
+    {"id":"workflow","title":"IBM CICS TS – Application development workflow","url":"https://www.ibm.com/docs/en/cics-ts/6.x?topic=development-cics-application-workflow","context":"Build, install, test and debug flow for a CICS application."},
+    {"id":"transactions","title":"IBM CICS TS – TRANSACTION resource definitions","url":"https://www.ibm.com/docs/en/cics-ts/6.x?topic=attributes-transaction-resources","context":"Transaction identifiers, definitions and associated runtime information."},
+    {"id":"terminal-security","title":"IBM CICS TS – How 3270 security works","url":"https://www.ibm.com/docs/en/cics-ts/6.x?topic=3270-how-it-works-security","context":"Terminal user identity, site configuration, and the sign-on and sign-off functions."},
+    {"id":"start","title":"IBM CICS TS – Starting or stopping a transaction","url":"https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=transactions-starting-stopping-transaction","context":"Use the cleared CICS screen and enter the transaction identifier."},
+    {"id":"rdo","title":"IBM CICS TS – Resource definition online","url":"https://www.ibm.com/docs/en/cics-ts/6.x?topic=components-resource-definition-online-rdo","context":"CSD definitions and installation into the running CICS region."},
+    {"id":"cemt","title":"IBM CICS TS – CEMT INQUIRE commands","url":"https://www.ibm.com/docs/en/cics-ts/6.x?topic=cemt-inquire-commands","context":"Read current installed resource information through CEMT and related Operations views."},
+    {"id":"cemt-transaction","title":"IBM CICS TS – CEMT INQUIRE TRANSACTION","url":"https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-transaction","context":"Installed transaction details, associated initial program and state."},
+    {"id":"cemt-program","title":"IBM CICS TS – CEMT INQUIRE PROGRAM","url":"https://www.ibm.com/docs/en/cics-ts/5.5.0?topic=commands-cemt-inquire-program","context":"Installed program attributes and runtime status."},
+    {"id":"eib","title":"IBM CICS TS – EIB fields","url":"https://www.ibm.com/docs/en/cics-ts/6.x?topic=reference-eib-fields","context":"CICS supplies the current transaction identifier and task number in execution context."},
+    {"id":"inquire-task","title":"IBM CICS TS – INQUIRE TASK","url":"https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-inquire-task","context":"Task identity and the scope of runtime task inquiries."},
+    {"id":"routing","title":"IBM CICS TS – Parameters passed to the dynamic routing program","url":"https://www.ibm.com/docs/en/cics-ts/6.x?topic=program-parameters-passed-dynamic-routing","context":"Examples of unrecognized-transaction processing and routing-dependent results."},
+    {"id":"text-lines","title":"IBM CICS TS – Formatting text lines","url":"https://www.ibm.com/docs/en/cics-ts/6.x?topic=output-text-lines","context":"Text line treatment, space preservation, and the 3270 attribute column."}
+  ],
+  "capstone_connection": "The screen reuses the three opening account records from COBOL Module 15 and the JCL, Db2 and VSAM banking tracks. This prepared fixture-based panel establishes a terminal reference. Later CICS modules will load the same account layout into a private runtime file and trace inquiry and update evidence back to the bank reconciliation."
+}

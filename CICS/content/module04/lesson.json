@@ -1,0 +1,472 @@
+{
+  "module": 4,
+  "slug": "module-04-bms-screens.html",
+  "title": "BMS Screens and Map Builds",
+  "hero_title": [
+    "BMS Screens",
+    "and Map Builds"
+  ],
+  "subtitle": "Assemble a 24×80 account inquiry map, compile its COBOL driver and prove the physical screen in the training region.",
+  "objectives": [
+    "Locate a 3270 attribute byte, cursor and five editable data positions.",
+    "Produce the physical map set and generated COBOL definition from a single source revision.",
+    "Compile a fixed-format COBOL program against the generated fields and all three original opening rows.",
+    "Install the authorized group and compare a BQ04 run with the opening account image."
+  ],
+  "preparation": [
+    "Complete Module 03. Prepare the private SOURCE, COPYLIB, JCL and LOAD libraries and a site-approved 24×80 session.",
+    "Request the site's DFHMAPS procedure and integrated COBOL procedure, actual CICS copy library, approved region and resource owner.",
+    "Reserve a private B04SET and BNKD04 with free program and transaction names. Coordinate any renaming before compiling."
+  ],
+  "sections": [
+    {
+      "id": "first-map",
+      "title": "Turn a welcome message into a banking panel",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The new ticket asks for an account inquiry with one editable ID and protected results. Think about how you might do that with Module 03's four text lines. Each time the label or amount changes position the program has to provide the right padding. Basic Mapping Support, or BMS, lets you specify the position, display rules and length once. The program then fills the screen by field name."
+        },
+        {
+          "type": "p",
+          "text": "Start with a small acceptance test. A 24 by 80 terminal must show the banking title, place the cursor at the first ID position and display Grace Hopper's opening balance. A user may type in the search field. This preview ends after sending the panel. The next lesson adds the task that will act on the key."
+        }
+      ],
+      "source_ids": [
+        "example",
+        "send"
+      ]
+    },
+    {
+      "id": "definitions",
+      "title": "Trace five names through a single inquiry",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The operator enters a four-character transaction. CICS starts a program. The program names one screen within a map set. BMS combines the installed physical layout with the output fields supplied from the generated COBOL description. Following each name to its purpose lets you diagnose the handoffs independently."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Identifier",
+            "Responsibility",
+            "Evidence to inspect"
+          ],
+          "rows": [
+            [
+              "BQ04",
+              "Terminal entry",
+              "Live TRANSACTION definition"
+            ],
+            [
+              "BNKQ04",
+              "Initial program",
+              "Compiler listing, binder member and PROGRAM"
+            ],
+            [
+              "B04SET",
+              "Map set",
+              "Symbolic and physical destinations and installed MAPSET"
+            ],
+            [
+              "B04MAP",
+              "One screen inside B04SET",
+              "DFHMDI and SEND MAP"
+            ],
+            [
+              "BKSEED",
+              "Opening fixture",
+              "Private COBOL copy library"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "If a title changes while an amount remains incorrect, split the investigation. The physical layout supplies static captions. The COBOL driver formats the opening balance and sends it as a separate output value."
+        }
+      ],
+      "source_ids": [
+        "macro",
+        "example"
+      ]
+    },
+    {
+      "id": "layout",
+      "title": "Mark each character position on a 3270",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The training display has 24 rows and 80 columns. With `POS=(3,14)` the attribute byte that controls the search field occupies column 14. The next five positions hold the account key. Mark columns 15, 16, 17, 18 and 19 on paper. The protected field definition starting at column 20 ends this editable run."
+        },
+        {
+          "type": "p",
+          "text": "Try placing the second attribute at column 19 in your sketch. That would take away the fifth ID position. An input-boundary error here can look like a truncated customer key even when all of the three original records have intact identifiers. When reporting a screen problem, record the exact row, first data column and last position where typing worked."
+        }
+      ],
+      "source_ids": [
+        "field"
+      ]
+    },
+    {
+      "id": "macro-source",
+      "title": "Read the three macros in order",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The outer `DFHMSD` begins B04SET. Its TYPE follows a parameter supplied during assembly. MODE=INOUT enables both input and output structures. LANG=COBOL selects the language of the generated definitions. TIOAPFX=YES includes the usual twelve-byte prefix that the generated form accounts for when laying out the data."
+        },
+        {
+          "type": "p",
+          "text": "The `DFHMDI` line defines B04MAP and supplies its size and origin. Each `DFHMDF` defines one terminal field. A named field makes corresponding data items available to COBOL. An unnamed field can hold a protected constant or terminate an editable field. The final DFHMSD closes the set. The END statement completes the assembler source."
+        }
+      ],
+      "source_ids": [
+        "macro",
+        "field"
+      ]
+    },
+    {
+      "id": "attributes",
+      "title": "Give the user one editable target",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "`UNPROT` makes the five-position key editable. `IC` requests an initial cursor there. The inquiry accepts alphanumeric terminal input so that Module 05 can teach a controlled malformed-key case such as `20A02`. COBOL checks the content. This distinction matters when an emulator sends a paste or a particular numeric keyboard profile is in use."
+        },
+        {
+          "type": "p",
+          "text": "Use `ASKIP` to protect output fields and support cursor movement past them. Bright intensity draws attention to the result and amount. A normal intensity suffices for supporting labels. Show the returned account ID separately from the editable request so operators can verify the account to which the displayed balance belongs."
+        }
+      ],
+      "source_ids": [
+        "field",
+        "send"
+      ]
+    },
+    {
+      "id": "two-products",
+      "title": "Follow a single source into two products",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The host procedure runs BMS assembly for two purposes against one approved source revision. One pass produces an interface that COBOL can include. The other produces objects containing formatting information that the binder prepares for runtime. Both results can be called B04SET because their libraries serve different consumers."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Form",
+            "Consumer",
+            "Proof"
+          ],
+          "rows": [
+            [
+              "Symbolic DSECT",
+              "COBOL compiler",
+              "COPYLIB(B04SET) containing B04MAPI and B04MAPO"
+            ],
+            [
+              "Physical MAP",
+              "CICS BMS",
+              "LOAD(B04SET), binder result and region-visible copy"
+            ],
+            [
+              "Consumer program",
+              "CICS loader",
+              "LOAD(BNKQ04) and accepted active revision"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "A changed field length can move every subsequent field in the generated group. Rebuild both map forms and compile affected consumers from that revision. Keep the previously accepted pair and its listings together for recovery."
+        }
+      ],
+      "source_ids": [
+        "assemble",
+        "install"
+      ]
+    },
+    {
+      "id": "source-records",
+      "title": "Keep assembler and COBOL columns intact",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Transfer the files using the approved host text conversion into FB 80 members. In the sample map, each continuation marker is a nonblank X in column 72. The next operand starts in column 16 of its continuation record. Check the first pair of records using the ISPF column ruler. An editor that strips that X can make the first reported assembly error appear a line later."
+        },
+        {
+          "type": "p",
+          "text": "Check the ampersand in `&SYSPARM`, the quotation marks around literals and the case and internal blanks in BKSEED. A laptop tab can expand to several columns. Use spaces and keep COBOL statements within column 72. Verify that the editor preserves case and that any sequence numbering stays outside the active source."
+        }
+      ],
+      "source_ids": [
+        "macro",
+        "assemble"
+      ]
+    },
+    {
+      "id": "host-assembly",
+      "title": "Read the expanded map job in SDSF",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The training JCL invokes `DFHMAPS` with MAPNAME=B04SET. The illustrated MAPLIB points at the private load library, DSCTLIB at the symbolic copy library and SYSUT1 at the map source. Inspect your cataloged procedure for the actual symbols, step names and DD concatenations. A build team may generate these overrides through a promotion package."
+        },
+        {
+          "type": "p",
+          "text": "After submission, find the JES job by ID. Trace the input through each assembly and the binder. Confirm the output library and member on each leg. When a later step is bypassed, start with its earliest failed prerequisite. Record the actual step return codes, listing timestamps and revision. An old B04SET can remain in a library even after today's assembly failed."
+        }
+      ],
+      "source_ids": [
+        "assemble",
+        "install"
+      ]
+    },
+    {
+      "id": "generated-fields",
+      "title": "Read the COBOL member generated by BMS",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Open COPYLIB(B04SET) in ISPF Browse. Follow the definition of B04MAPI down to KEYINL, KEYINF and KEYINI. The input length, flag and data serve distinct purposes. On the output side, the companion item KEYINO provides data for the editable box. The generated output layout usually redefines input storage. Filling a new output area can overwrite bytes just received."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Named macro",
+            "Symbolic item",
+            "Use here"
+          ],
+          "rows": [
+            [
+              "KEYIN",
+              "KEYINL, KEYINF, KEYINI",
+              "Mapped length, flag, typed text"
+            ],
+            [
+              "BID and BNAME",
+              "BIDO and BNAMEO",
+              "Successful account and holder"
+            ],
+            [
+              "BAL",
+              "BALO",
+              "Seven printable balance characters"
+            ],
+            [
+              "LASTOK",
+              "LASTOKO",
+              "History key or empty marker"
+            ],
+            [
+              "NARR and HINT",
+              "NARRO and HINTO",
+              "Result and keyboard guide"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "For a layout problem, retrieve the generated listing used by the actual compile. A hand-edited copy of that listing can have the correct names and the wrong lengths. Resolve any discrepancy in the macro revision and rebuild the pair."
+        }
+      ],
+      "source_ids": [
+        "field",
+        "receive"
+      ]
+    },
+    {
+      "id": "format-balance",
+      "title": "Translate the 34-byte record into a balance",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Grace's record contains a five-byte ID, a twenty-byte blank-padded name and nine unsigned digits. In bytes 26 through 34, `000100000` means 100000 cents. The BKSEED copybook overlays the fixed images with three structured occurrences. The preview uses occurrence 1 to provide a reference result that the next inquiry should reproduce."
+        },
+        {
+          "type": "p",
+          "text": "The `9(7)V99` amount has an implied decimal position. Moving that value into `ZZZ9.99` supplies a visible point and two fractional digits while suppressing surplus leading zeros. The output field width of seven also accommodates `500.00` and a genuine `0.00`. A future amount of 10000.00 requires a wider design. Document that limit before applying the sample to other data."
+        }
+      ],
+      "source_ids": [
+        "field"
+      ]
+    },
+    {
+      "id": "first-send",
+      "title": "Prepare the output group and send the complete panel",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start B04MAPO at low values, then fill the protected result fields and message. For a normal full map, a field whose data starts with a low value can use the map's default. This gives the physical map responsibility for its labels and lets COBOL supply the current result. A program that writes an entire group of printable spaces can change which defaults appear."
+        },
+        {
+          "type": "p",
+          "text": "`SEND MAP` uses B04MAP, B04SET and FROM(B04MAPO). ERASE removes the previous display. FREEKB unlocks the keyboard. FRSET resets the terminal's modified data tags before the new fields are applied. On this first draw, send the layout and values together. A DATAONLY update relies on the corresponding layout already being on the device."
+        },
+        {
+          "type": "p",
+          "text": "The preview performs a plain RETURN after successful output. You can still type on the local terminal. Press Clear to leave the preview. An editable position and a listening transaction represent different parts of the inquiry."
+        }
+      ],
+      "source_ids": [
+        "send"
+      ]
+    },
+    {
+      "id": "program-build",
+      "title": "Bind the program with the right generated structure",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Stage BNKQ04 in SOURCE and BKSEED in COPYLIB. In the example compile job the private COPYLIB comes first so the compiler can resolve both training members. The following CICS library supplies support definitions. Substitute its installed release prefix and preserve any additional site-required libraries in the expanded procedure. Confirm the translated listing, the COBOL results and the exact library from which each COPY was resolved."
+        },
+        {
+          "type": "p",
+          "text": "The binder NAME card identifies BNKQ04 in the private build target. The host workflow carries two deployable members, B04SET and BNKQ04, plus the matching generated copy for reproducibility. Ask which runtime library the region actually searches first and how the change package reaches it. A successful compilation proves a source revision could be built. A terminal check proves which revision executed."
+        }
+      ],
+      "source_ids": [
+        "build",
+        "prog"
+      ]
+    },
+    {
+      "id": "install",
+      "title": "Install the related resources in a private group",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A MAPSET resource identifies the physical layout. The PROGRAM resource identifies the COBOL member. The TRANSACTION routes the four-letter entry to its initial program. For the initial CSD-managed training deployment, the owner defines all three in the private BNKD04 group and checks every panel before installing the group in the assigned region."
+        },
+        {
+          "type": "p",
+          "text": "Check whether these names are already owned before using the commands. Inspect the group contents and the region's approved promotion record. If the site's workflow uses packages or CICS bundles, the owner can use its normal management path and share the live evidence. The learner still traces the association and confirms the two runtime members after promotion."
+        }
+      ],
+      "source_ids": [
+        "mapset",
+        "rdo",
+        "group"
+      ]
+    },
+    {
+      "id": "acceptance",
+      "title": "Prove the screen with a boundary test",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start BQ04 on a clear terminal and compare its heading, result ID, name and amount individually. The title proves the fixed layout was available. The returned bank fields prove the driver populated its output group. Tab to the account ID and type five characters without pressing Enter. Inspect where the cursor moves at the next protected boundary. Use the logical expected file for field values and your terminal for the visible attributes."
+        },
+        {
+          "type": "p",
+          "text": "If the first row is shifted, correlate the physical panel with the generated layout. If columns line up but the amount differs, inspect the source bytes and numeric picture. If just one training region shows yesterday's title, record the runtime library order and resource state in that region. These checks help the owner choose a specific correction before refreshing a loaded object."
+        },
+        {
+          "type": "p",
+          "text": "Prepare a release record that pairs the physical map set with the exact symbolic member and consumer listing. Include a successful first display, an input boundary observation, the actual job identifiers, region and deployment revision. An instructor can now verify that another learner can reproduce the same welcome screen in the training environment."
+        },
+        {
+          "type": "p",
+          "text": "If the smoke test fails, the owner holds the new route and restores the previous compatible set or withdraws the private first install. Recheck the known-good screen and confirm which member wins the runtime search. Modules 05 and 06 share this map set. When a field changes later, include every installed consumer in the impact review even if the preview still looks correct."
+        }
+      ],
+      "source_ids": [
+        "send",
+        "install",
+        "prog"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Assemble B04SET and check the DSECT copy and physical runtime member together.",
+    "Compile BNKQ04 with the approved symbolic output and BKSEED. Inspect both listings and binder output in SDSF.",
+    "Promote the accepted pair, install the reviewed group and compare BQ04 with the delivered panel. Retain this revision for BQ05 and BQ06."
+  ],
+  "notes": [
+    "Keep the copybook and map set at the same revision across the sequence."
+  ],
+  "recap": [
+    "Draw the input boundary and trace each result field from BMS to its COBOL name.",
+    "Verify both assemblies, the linked member, the program and the transaction route.",
+    "Perform a terminal smoke test and prepare a matched recovery plan."
+  ],
+  "limitations": [
+    "The build depends on site procedure names, a training region and an approved promotion route. Treat terminal references as predictions until you have a run in that region."
+  ],
+  "sources": [
+    {
+      "id": "example",
+      "title": "IBM · Basic mapping support example",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=reference-basic-mapping-support-example",
+      "context": "Compare the bank layout with IBM's BMS example."
+    },
+    {
+      "id": "send",
+      "title": "IBM · EXEC CICS SEND MAP",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-map",
+      "context": "Check complete output, erase behavior, keyboard release, field tags and exception conditions."
+    },
+    {
+      "id": "macro",
+      "title": "IBM · Writing BMS macros",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=map-writing-bms-macros",
+      "context": "Place and continue the three kinds of BMS definition in assembler records."
+    },
+    {
+      "id": "field",
+      "title": "IBM · Defining map fields with DFHMDF",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=map-defining-fields",
+      "context": "Locate the attribute byte, decide which fields are editable and specify the width."
+    },
+    {
+      "id": "assemble",
+      "title": "IBM · Assembling the map",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=map-assembling",
+      "context": "Follow physical assembly, symbolic generation and the supplied map procedure."
+    },
+    {
+      "id": "install",
+      "title": "IBM · Installing physical map sets",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=sets-installing-physical-map",
+      "context": "Check the generation and runtime installation of the physical BMS object."
+    },
+    {
+      "id": "receive",
+      "title": "IBM · EXEC CICS RECEIVE MAP",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map",
+      "context": "Check mapped input, field length and the MAPFAIL condition."
+    },
+    {
+      "id": "build",
+      "title": "IBM · Sample JCL to install COBOL application programs",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application",
+      "context": "Match the integrated CICS compiler procedure, source override and binder controls to the local job."
+    },
+    {
+      "id": "prog",
+      "title": "IBM · Installing application programs",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-installing-application-programs",
+      "context": "Connect the accepted executable, active CICS region and program definition."
+    },
+    {
+      "id": "mapset",
+      "title": "IBM · MAPSET resource definitions",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=attributes-mapset-resource-definitions",
+      "context": "Review the map set resource used by the region."
+    },
+    {
+      "id": "rdo",
+      "title": "IBM · How you can define CICS resources",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=resources-how-you-can-define-cics",
+      "context": "Compare owner-operated resource management, CSD groups and bundle-based deployment."
+    },
+    {
+      "id": "group",
+      "title": "IBM · The CEDA INSTALL command",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install",
+      "context": "Check which definitions become active on a group install."
+    }
+  ],
+  "capstone_connection": "These three opening records preserve the five-byte banking key, the 20-byte holder and the amount in cents. BQ04 previews the first record. BQ05 and BQ06 reuse the panel for repeated inquiry and diagnostics before Module 07 connects a private KSDS."
+}

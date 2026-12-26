@@ -1,0 +1,477 @@
+{
+  "execution": "cics-bms",
+  "jobs": [
+    {
+      "id": "C04L01",
+      "member": "C04L01_M",
+      "title": "Assemble the banking map twice",
+      "purpose": "Convert the map definition into a runnable physical member and a COBOL copybook. Trace an editable key and a protected balance from the macro source into both outputs.",
+      "preparation": [
+        "Use the private SOURCE, COPYLIB and LOAD libraries prepared in Module 02. Reserve B04SET for the map set and B04MAP for its only map.",
+        "Transfer B04SET.bms as FB 80 member SOURCE(B04SET). Preserve the X in column 72 and the continuation operand in column 16. Turn off automatic numbering and case conversion.",
+        "Read the site's expanded DFHMAPS first. Adapt JOB, MAPLIB, DSCTLIB and input DD to its actual procedure. Use an assigned private area for both outputs."
+      ],
+      "output_file": "expected-maps.txt",
+      "expected": "Find the physical map and generated input and output names from the same revision. Record the actual assembly and binder results on the host.",
+      "observations": [
+        "Open the generated copybook and point to KEYINL, KEYINI and BALO. Check the map prefix and field sizes in your installation's generated layout.",
+        "Verify every step including the physical link-edit. An older B04SET visible in a library can survive a failed build.",
+        "Check the two artifacts separately and record the source revision. Keep them together for the following compiles."
+      ],
+      "filename": "C04L01_MAP.jcl",
+      "source_label": "Build the executable map set and COBOL copybook",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Adapt the job card to the training system and note the assigned JES identifier."
+        },
+        {
+          "line": 2,
+          "text": "Compare the cataloged procedure with this exercise's PROC symbols and input DD."
+        },
+        {
+          "line": 3,
+          "text": "Request both assemblies under the map set name used on the first DFHMSD line."
+        },
+        {
+          "line": 4,
+          "text": "Direct the linked physical map set to the private staging library. Check the actual binder target in JES."
+        },
+        {
+          "line": 5,
+          "text": "Send the generated COBOL member to the copy library. The next lab must find this exact revision."
+        },
+        {
+          "line": 6,
+          "text": "Supply FB 80 macro records to the procedure's input step. Confirm the site input override name in the expanded procedure."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "B04SET.bms",
+          "source_label": "Bank inquiry map source",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Name the map set. The assembly parameter chooses physical or symbolic output. Both input and output descriptions are needed for the later inquiry."
+            },
+            {
+              "line": 2,
+              "text": "Reserve the 12-byte BMS prefix in the generated data structures and identify the model-2 training terminal."
+            },
+            {
+              "line": 3,
+              "text": "Start one 24-row by 80-column map at the top left. B04MAP is the map inside B04SET."
+            },
+            {
+              "line": 4,
+              "text": "Reserve a protected bright title. Its attribute occupies the first position, so display text begins at column 2."
+            },
+            {
+              "line": 5,
+              "text": "Set the heading in the physical map. The COBOL program can reuse this constant on each full send."
+            },
+            {
+              "line": 6,
+              "text": "Put the protected prompt on row 3, leaving space before the editable field."
+            },
+            {
+              "line": 7,
+              "text": "Tell the user which five characters to type in the next field."
+            },
+            {
+              "line": 8,
+              "text": "Place the attribute at column 14, making columns 15 through 19 editable. IC requests the initial cursor here."
+            },
+            {
+              "line": 9,
+              "text": "Bound the input with a protected attribute in column 20 so typing cannot continue across the line."
+            },
+            {
+              "line": 10,
+              "text": "Place a protected result label two rows below the editable field."
+            },
+            {
+              "line": 11,
+              "text": "Label the returned key separately from the search request."
+            },
+            {
+              "line": 12,
+              "text": "Reserve five protected positions for BIDO. A successful inquiry supplies this account ID."
+            },
+            {
+              "line": 13,
+              "text": "Start the account-holder label on the next row."
+            },
+            {
+              "line": 14,
+              "text": "Place the label in the physical map so the application supplies just the name."
+            },
+            {
+              "line": 15,
+              "text": "Give BNAMEO the original twenty-byte name width, including padding."
+            },
+            {
+              "line": 16,
+              "text": "Start the balance caption on row 7."
+            },
+            {
+              "line": 17,
+              "text": "Identify the amount as the balance displayed for the result ID."
+            },
+            {
+              "line": 18,
+              "text": "Reserve seven positions for the edited balance, including its decimal point and any leading blanks."
+            },
+            {
+              "line": 19,
+              "text": "Reserve the protected label for the prior successful selection."
+            },
+            {
+              "line": 20,
+              "text": "Identify the history key which can remain visible following a rejected request."
+            },
+            {
+              "line": 21,
+              "text": "Reserve LASTOKO for the five-character last successful key or the initial placeholder."
+            },
+            {
+              "line": 22,
+              "text": "Reserve NARRO for a short status or repair message supplied by COBOL."
+            },
+            {
+              "line": 23,
+              "text": "Use HINTO for release-specific key instructions. The preview and inquiry have different actions."
+            },
+            {
+              "line": 24,
+              "text": "Complete the map set so BMS can finish generating the selected form."
+            },
+            {
+              "line": 25,
+              "text": "End this assembler input member after the closing macro."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C04L02",
+      "member": "C04L02_B",
+      "title": "Compile a preview that displays the first account",
+      "purpose": "Use the generated layout and the original bank seed to create BNKQ04. Compare a fixed-record value with its edited screen field before requesting installation.",
+      "preparation": [
+        "Use the two accepted products from Lab 1. Transfer BKSEED.cpy to COPYLIB(BKSEED) and BNKQ04.cbl to SOURCE(BNKQ04) as FB 80 members.",
+        "Compare the seed's three account literals byte for byte with the original file. The blank padding is part of the name.",
+        "Check the site cataloged procedure, SYSLIB order and the CICS release library. Submit the job after you review the two inputs."
+      ],
+      "output_file": "expected-preview-build.txt",
+      "expected": "The listings identify both local copybooks and the newly bound program BNKQ04. The preview logic selects the first seed row.",
+      "observations": [
+        "Record the resolved copy members and look for the map's B04MAPO layout in the compiler listing. Verify the site-required CICS, RENT and NODYNAM options.",
+        "Check the target program-object library and the binder NAME. Use the job's actual step return codes and site acceptance policy.",
+        "Capture the distinct map set and program revisions before authorized promotion."
+      ],
+      "filename": "C04L02_BUILD.jcl",
+      "source_label": "Host compile and binder job",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Give this batch build an owner and JES routing. Apply the job-card policy from Module 02."
+        },
+        {
+          "line": 2,
+          "text": "Find the actual procedure and CICS release in the host's expanded JCL before submitting."
+        },
+        {
+          "line": 3,
+          "text": "Run integrated CICS translation, COBOL compilation and link-editing. Direct the binder to the private program-object library."
+        },
+        {
+          "line": 4,
+          "text": "Compile the reviewed BNKQ04 source member using shared input access."
+        },
+        {
+          "line": 5,
+          "text": "Search the learner's generated B04SET and training copybooks first. Inspect the expanded procedure for any other required concatenations."
+        },
+        {
+          "line": 6,
+          "text": "Keep the matching CICS COBOL definitions available. Replace CICSTS63.CICS with the release prefix supplied by the region owner."
+        },
+        {
+          "line": 7,
+          "text": "Pass the binder control card to the procedure's link-edit step."
+        },
+        {
+          "line": 8,
+          "text": "Name the accepted executable BNKQ04. R allows replacement in the private build library."
+        },
+        {
+          "line": 9,
+          "text": "End the in-stream binder input. Verify the compiler options and the new member in JES output."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "BKSEED.cpy",
+          "source_label": "Shared 34-byte banking fixture for Modules 04–06",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Define a contiguous 102-byte opening snapshot in working storage. Keep these records synchronized with COBOL Module 15."
+            },
+            {
+              "line": 2,
+              "text": "Start the first fixed record. The initializer includes the ID, padded name and nine cents digits."
+            },
+            {
+              "line": 3,
+              "text": "Preserve Grace Hopper's name padding and the amount 100000 cents. The displayed dollars become 1000.00."
+            },
+            {
+              "line": 4,
+              "text": "Allocate the second account immediately after the first 34 bytes."
+            },
+            {
+              "line": 5,
+              "text": "Store Alan Turing's opening amount of 50000 cents with leading zeros."
+            },
+            {
+              "line": 6,
+              "text": "Allocate a third record with the identical field contract."
+            },
+            {
+              "line": 7,
+              "text": "Preserve Ada Lovelace's real zero balance. The account exists even with no funds."
+            },
+            {
+              "line": 8,
+              "text": "Use a second view of the same storage. COBOL interprets each literal using the following field boundaries."
+            },
+            {
+              "line": 9,
+              "text": "Make three addressable occurrences. The loop in Module 05 uses valid subscripts 1 to 3."
+            },
+            {
+              "line": 10,
+              "text": "Keep characters 1 through 5 as the exact account key, preserving any leading zero."
+            },
+            {
+              "line": 11,
+              "text": "Read the padded name in columns 6 through 25."
+            },
+            {
+              "line": 12,
+              "text": "Interpret the nine digits as seven integer positions and two fractional positions. The V occupies no byte."
+            }
+          ]
+        },
+        {
+          "filename": "BNKQ04.cbl",
+          "source_label": "Display-only COBOL screen driver",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Begin the fixed-format COBOL source in Area A."
+            },
+            {
+              "line": 2,
+              "text": "Match the approved binder member and PROGRAM resource for the preview."
+            },
+            {
+              "line": 3,
+              "text": "Introduce the data definitions and generated BMS interface."
+            },
+            {
+              "line": 4,
+              "text": "Define task working fields used to construct the screen."
+            },
+            {
+              "line": 5,
+              "text": "Insert the generated COBOL map structures. Inspect B04MAPI and B04MAPO in the listing."
+            },
+            {
+              "line": 6,
+              "text": "Bring the original three-account opening snapshot into this compilation."
+            },
+            {
+              "line": 7,
+              "text": "Format cents with two fractional digits and suppress surplus leading zeros."
+            },
+            {
+              "line": 8,
+              "text": "Allocate a fullword for the primary CICS response."
+            },
+            {
+              "line": 9,
+              "text": "Provide a separate fullword for secondary information where the command defines it."
+            },
+            {
+              "line": 10,
+              "text": "Start the program's single terminal task."
+            },
+            {
+              "line": 11,
+              "text": "Reset the output group so unchanged attributes and constants can come from the physical map."
+            },
+            {
+              "line": 12,
+              "text": "Show the first account as the preview result and its key in the last-good field."
+            },
+            {
+              "line": 13,
+              "text": "Populate the protected twenty-character name."
+            },
+            {
+              "line": 14,
+              "text": "Convert the implied decimal amount to the edited picture before moving to the map."
+            },
+            {
+              "line": 15,
+              "text": "Write all seven printable positions to the output map."
+            },
+            {
+              "line": 16,
+              "text": "Identify the read-only preview and explain its scope."
+            },
+            {
+              "line": 17,
+              "text": "Guide the operator back to a clear CICS screen after inspecting the output."
+            },
+            {
+              "line": 18,
+              "text": "Select the particular screen within the compiled map set."
+            },
+            {
+              "line": 19,
+              "text": "Resolve the physical map set by name and supply matching symbolic output storage."
+            },
+            {
+              "line": 20,
+              "text": "Erase the old display, free the keyboard and reset modified-data tags before writing the new map."
+            },
+            {
+              "line": 21,
+              "text": "Request inline completion evidence for the SEND command."
+            },
+            {
+              "line": 22,
+              "text": "Finish the CICS command. Check its outcome before proceeding to RETURN."
+            },
+            {
+              "line": 23,
+              "text": "Compare with the translated symbolic success value."
+            },
+            {
+              "line": 24,
+              "text": "Stop this isolated preview on failed output with the course's approved sample code. Apply the site's diagnostic policy."
+            },
+            {
+              "line": 25,
+              "text": "Leave the guard only on a successful send."
+            },
+            {
+              "line": 26,
+              "text": "Return to CICS without scheduling another turn. BQ04 is a one-screen preview."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C04L03",
+      "member": "C04L03_I",
+      "title": "Install the map set and run BQ04",
+      "purpose": "Install the map set, program and four-character transaction in the authorized training region. Compare the 3270 result with a known opening account and inspect the input boundary.",
+      "preparation": [
+        "Agree on unused names and the target development region. The region owner promotes B04SET and BNKQ04 to the correct runtime search path.",
+        "The command sheet uses CSD-managed definitions in a fresh group. Use an approved resource package or owner-operated installation where required. NOTE records are instructions for the operator.",
+        "Use a 24x80 display. Clear the screen between utility sessions. Re-entry after a failed or partial installation requires checking existing definitions."
+      ],
+      "output_file": "expected-panel.txt",
+      "expected": "BQ04 paints the protected details for 10001, unlocks the keyboard and ends the task. Brackets mark the input boundary in this reference view.",
+      "observations": [
+        "Use the actual 3270 to check protected fields and cursor location. The reference omits attribute bytes, invisible padding and host panel messages.",
+        "Type at the cursor to inspect the input width. The displayed result remains the preview. Module 05 will process the key.",
+        "For a wrong caption, check the loaded physical map set. For shifted dynamic values, compare the symbolic layout used by the program with that map revision. Retain the last accepted pair."
+      ],
+      "filename": "C04L03_INSTALL.txt",
+      "source_label": "Region-owner commands and 3270 smoke test",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Ask the instructor to reserve BNKD04, BQ04 and BNKQ04. Site administrators can perform the protected operations."
+        },
+        {
+          "line": 2,
+          "text": "Confirm approval and transfer to the target region's effective DFHRPL or dynamic LIBRARY. Compare the accepted build revision and run library."
+        },
+        {
+          "line": 3,
+          "text": "Process one command at a time. Exit the previous panel using the local function keys before beginning the next command."
+        },
+        {
+          "line": 4,
+          "text": "The only runtime map artifact is the physical map set. Confirm the region's winning library for both names."
+        },
+        {
+          "line": 5,
+          "text": "Create the map set definition in this dedicated group. The name must match the map assembly and map-set literal."
+        },
+        {
+          "line": 6,
+          "text": "Confirm the map type and group with the region owner before saving the CSD entry."
+        },
+        {
+          "line": 7,
+          "text": "Store the COBOL program definition under the assigned training group. Review the local execution attributes."
+        },
+        {
+          "line": 8,
+          "text": "Check the eight-character name limit and accept the panel under site policy."
+        },
+        {
+          "line": 9,
+          "text": "Point the four-character transaction at its initial program. The program's binder member name must match this reference."
+        },
+        {
+          "line": 10,
+          "text": "Confirm the group, initial program and access permissions before installation."
+        },
+        {
+          "line": 11,
+          "text": "Make the private definitions active in the intended region. Check every resource result on the installation panel."
+        },
+        {
+          "line": 12,
+          "text": "Inspect the installed map set through the program inquiry and check the type and status with the region owner."
+        },
+        {
+          "line": 13,
+          "text": "Confirm that the live transaction is enabled and points to BNKQ04."
+        },
+        {
+          "line": 14,
+          "text": "Check the live program's availability. A member can be loaded for the first time at invocation."
+        },
+        {
+          "line": 15,
+          "text": "Return to ordinary transaction entry on the authorized 24 by 80 session."
+        },
+        {
+          "line": 16,
+          "text": "Start the learner's new transaction and compare its heading and message with the supplied example."
+        },
+        {
+          "line": 17,
+          "text": "In the input field type 10001. Only the five positions are editable. This preview performs no receive."
+        },
+        {
+          "line": 18,
+          "text": "Leave the one-shot view. Use a new transaction entry for another preview."
+        }
+      ]
+    }
+  ]
+}

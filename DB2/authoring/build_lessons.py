@@ -3,12 +3,14 @@ import json
 from pathlib import Path
 import sys
 
+from capstone_fixture import CAPSTONE, clean_setup_sql
 from fixture import FIXTURE, TRACK, setup_sql
 
 ROOT = TRACK.parent
 # Share the JCL teaching blocks with the other mainframe track.
 sys.path.insert(0, str(ROOT / "JCL" / "authoring"))
 from build import block_html, escape, inline, source_link
+from db2_workshop import MODULE as INTERVIEW_MODULE, authoring_packs, write_workshop
 
 
 ROADMAP = [
@@ -41,6 +43,7 @@ LAB_PREPARATION = {
     "locking": "Use two independently connected sessions with autocommit off and private training tables. Run one labeled gate at a time using the lab’s schedule. Roll back both sessions before comparing the final baseline.",
     "access-path": "Run the banking query and compare its rows. Use the separate Db2 EXPLAIN script with a private PLAN_TABLE to record the optimizer’s chosen path for that same query.",
     "utilities": "Verify the private database, table space and data set names before submitting each utility job. Confirm the lab’s SQL prerequisites, accepted utility completion and application rows before moving on.",
+    "capstone-sql": "Use the same private training schema for all six capstone labs, in order. Keep completed staging tables for Module 17. Run each statement with autocommit off and check affected rows before each commit.",
 }
 
 
@@ -68,9 +71,11 @@ def write(path, text):
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def frame(title, content, home=False):
+def frame(title, content, home=False, workshop=False, track_name="Db2"):
     root = "../" if home else "../../"
     track_home = "index.html" if home else "../index.html"
+    workshop_style = f'\n  <link rel="stylesheet" href="{root}JCL/css/workshop.css">' if workshop else ""
+    workshop_script = f'\n<script src="{root}JCL/js/interview-workshop.js"></script>' if workshop else ""
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -79,15 +84,15 @@ def frame(title, content, home=False):
   <title>{escape(title)} · Mainframe Mastery</title>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{root}css/styles.css">
-  <link rel="stylesheet" href="{root}JCL/css/jcl.css">
+  <link rel="stylesheet" href="{root}JCL/css/jcl.css">{workshop_style}
 </head>
 <body class="jcl-track">
 <div class="bg-glow"></div>
 <nav class="top-nav" aria-label="Course">
   <div class="nav-inner">
-    <a href="{track_home}" class="logo">Mainframe Mastery · Db2</a>
+    <a href="{track_home}" class="logo">Mainframe Mastery · {escape(track_name)}</a>
     <div class="nav-links">
-      <a href="{track_home}#roadmap">All Db2 Modules</a>
+      <a href="{track_home}#roadmap">All {escape(track_name)} Modules</a>
       <a href="{root}JCL/index.html">JCL Track</a>
       <a href="{root}index.html#roadmap">COBOL Course</a>
     </div>
@@ -96,7 +101,7 @@ def frame(title, content, home=False):
 </nav>
 {content}
 <footer><p>Mainframe Mastery · {escape(title)}</p></footer>
-<script src="{root}js/main.js"></script>
+<script src="{root}js/main.js"></script>{workshop_script}
 </body>
 </html>
 """
@@ -145,13 +150,18 @@ def companion_links(bank, lessons):
         source = next(job for job in sources["jobs"] if job["id"] == bank["source_lab"])
         path, _ = lab_paths(number, source)
         return [(path.as_posix(), f"COBOL source for {source['member']}")]
+    if execution == "capstone-sql":
+        return [("Practice/bank-capstone/README.md", "COBOL, JCL and Db2 evidence guide"),
+                ("Practice/bank-capstone/clean-input.sql", "Clean JCL input setup")]
     return []
 
 
-def render_lab_source(source_path, spec):
-    source_text = (TRACK / source_path).read_text(encoding="ascii")
+def render_lab_source(source_path, spec, track=TRACK):
+    source_text = (track / source_path).read_text(encoding="ascii")
     source = source_text.splitlines()
-    source_column = {".sql": "SQL source", ".cbl": "COBOL source", ".jcl": "JCL source"}[source_path.suffix]
+    source_column = spec.get("source_column") or {
+        ".sql": "SQL source", ".cbl": "COBOL source", ".jcl": "JCL source", ".txt": "Input record",
+    }[source_path.suffix]
     rows = []
     for entry in spec["explanations"]:
         line = entry["line"]
@@ -170,10 +180,10 @@ def render_lab_source(source_path, spec):
   </div>"""
 
 
-def render_lab(number, job, sequence):
+def render_lab(number, job, sequence, track=TRACK):
     _, output_path = lab_paths(number, job)
-    expected = (TRACK / output_path).read_text(encoding="ascii")
-    sources = "\n".join(render_lab_source(path, spec) for path, spec in lab_sources(number, job))
+    expected = (track / output_path).read_text(encoding="ascii")
+    sources = "\n".join(render_lab_source(path, spec, track) for path, spec in lab_sources(number, job))
     label = f"Topic lab {sequence}" if sequence < 3 else "Cumulative lab"
     return f"""<article class="job-section" id="{escape(job['id'])}">
   <span class="section-tag">{label}</span>
@@ -309,6 +319,7 @@ def write_guides(number, lesson, bank, exercises, lessons):
     locking_lab = bank.get("execution") == "locking"
     access_path_lab = bank.get("execution") == "access-path"
     utility_lab = bank.get("execution") == "utilities"
+    capstone_lab = bank.get("execution") == "capstone-sql"
     native_lab = bank.get("execution") in ("embedded-cobol", "db2-jcl", "utilities")
     evidence_check = ("Review the execution diagnostics and compare the expected application records or build evidence."
                       if native_lab else
@@ -319,6 +330,8 @@ def write_guides(number, lesson, bank, exercises, lessons):
         evidence_check = "Compare the banking result rows and record the observed access path for each EXPLAIN query number."
     if utility_lab:
         evidence_check = "Retain each utility listing and compare the documented row checks before continuing."
+    if capstone_lab:
+        evidence_check = "Keep each committed prerequisite and verify the held and clean evidence before moving to the next lab."
     guide = [
         heading, "",
         f"[Open the lesson](../../modules/{lesson['slug']}) for the full {'source' if native_lab else 'SQL'} and physical-line explanations.",
@@ -389,6 +402,10 @@ def write_guides(number, lesson, bank, exercises, lessons):
         worksheet[-2:-2] = ["| Utility ID, JOB ID and step result | |",
                              "| Database, table space and saved data set name | |",
                              "| Utility messages, object status and application row checks | |"]
+    if capstone_lab:
+        worksheet[-2:-2] = ["| Held and clean input lineage and gate decisions | |",
+                             "| Account-level reconciliation and balance total | |",
+                             "| Affected rows, transaction boundary and replay evidence | |"]
     write(directory / "run-evidence-template.md", "\n".join(worksheet))
 
 
@@ -405,12 +422,16 @@ def render_home(lessons):
 </article>""")
     intro = hero(f"Db2 for z/OS · Modules 01–{max(lessons):02} available", ["Db2 for z/OS"],
                  "Read and reconcile the same banking data you processed in the COBOL and JCL tracks.")
+    capstone_link = ('\n    <a href="Practice/bank-capstone/README.md">COBOL, JCL and Db2 capstone evidence</a>'
+                     if 16 in lessons else "")
+    workshop_link = (f'\n  <a class="btn secondary" href="modules/{INTERVIEW_MODULE["slug"]}">Open Interview Workshop →</a>'
+                     if 18 in lessons else "")
     return frame("Db2 Track", f"""{intro}
 <main>
 <section>
   <h2>Start with <span class="highlight">Module 01</span></h2>
   <p>Each published lesson has three worked labs, line-by-line explanations, expected results and fourteen practice exercises with self-checks. The interview workshop follows the seventeen teaching modules.</p>
-  <a class="btn" href="modules/{escape(lessons[1]['slug'])}">Start Module 01 →</a>
+  <a class="btn" href="modules/{escape(lessons[1]['slug'])}">Start Module 01 →</a>{workshop_link}
 </section>
 <section id="banking">
   <h2>The <span class="highlight">Shared Banking Fixture</span></h2>
@@ -418,7 +439,7 @@ def render_home(lessons):
   <div class="download-row">
     <a href="Practice/bank-fixture/README.md">Read the fixture guide</a>
     <a download href="Practice/bank-fixture/setup.sql">Download setup SQL</a>
-    <a href="../JCL/Practice/capstone-bridge.md">JCL banking guide</a>
+    <a href="../JCL/Practice/capstone-bridge.md">JCL banking guide</a>{capstone_link}
   </div>
 </section>
 <section id="roadmap">
@@ -433,12 +454,23 @@ def render_home(lessons):
 def main():
     packs = {number: load_pack(number) for number in lesson_numbers()}
     lessons = {number: pack[0] for number, pack in packs.items()}
+    interview = authoring_packs(TRACK)
+    if interview:
+        lessons[18] = INTERVIEW_MODULE
     write(FIXTURE / "setup.sql", setup_sql())
+    if 16 in lessons:
+        write(CAPSTONE / "clean-input.sql", clean_setup_sql())
     for number, (lesson, bank, exercises) in packs.items():
         write(TRACK / "modules" / lesson["slug"], render_lesson(number, lesson, bank, exercises, lessons))
         write_guides(number, lesson, bank, exercises, lessons)
+    if interview:
+        body = write_workshop(TRACK, interview, inline)
+        navigation = lesson_navigation(18, lessons)
+        page = frame("Db2 Module 18 · Interview Workshop", body + "\n" + navigation, workshop=True)
+        write(TRACK / "modules" / INTERVIEW_MODULE["slug"], page)
     write(TRACK / "index.html", render_home(lessons))
-    print(f"Built {len(lessons)} Db2 lessons, the roadmap, practice guides and the shared banking fixture.")
+    workshop_note = " and the interview workshop" if interview else ""
+    print(f"Built {len(packs)} Db2 lessons{workshop_note}, the roadmap, practice guides and the shared banking fixture.")
 
 
 if __name__ == "__main__":

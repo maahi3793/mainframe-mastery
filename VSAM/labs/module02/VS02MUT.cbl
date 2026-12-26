@@ -1,0 +1,129 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. VS02MUT.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT ACCT-KSDS ASSIGN TO BANKKSDS
+               ORGANIZATION IS INDEXED
+               ACCESS MODE IS DYNAMIC
+               RECORD KEY IS ACCT-KEY
+               FILE STATUS IS WS-STATUS.
+       DATA DIVISION.
+       FILE SECTION.
+       FD  ACCT-KSDS
+           RECORD CONTAINS 34 CHARACTERS.
+       01  ACCT-RECORD.
+           05 ACCT-KEY             PIC X(5).
+           05 ACCT-NAME            PIC X(20).
+           05 ACCT-CENTS           PIC 9(9).
+       WORKING-STORAGE SECTION.
+       01  WS-STATUS               PIC X(2).
+       01  WS-SAVED-RECORD         PIC X(34).
+       01  WS-OPERATION            PIC X(18).
+       01  WS-EXPECTED             PIC X(2).
+       PROCEDURE DIVISION.
+       MAIN.
+           MOVE 0 TO RETURN-CODE
+           OPEN I-O ACCT-KSDS
+           IF WS-STATUS NOT = '00'
+               DISPLAY 'ERROR|OPEN|' WS-STATUS
+               MOVE 8 TO RETURN-CODE
+               GOBACK
+           END-IF
+           PERFORM RUN-MUTATION
+           CLOSE ACCT-KSDS
+           IF WS-STATUS NOT = '00'
+               DISPLAY 'ERROR|CLOSE|' WS-STATUS
+               MOVE 8 TO RETURN-CODE
+           END-IF
+           GOBACK.
+       RUN-MUTATION.
+           MOVE '30003' TO ACCT-KEY
+           READ ACCT-KSDS KEY IS ACCT-KEY
+           IF WS-STATUS NOT = '00'
+               DISPLAY 'ERROR|BASELINE-READ|30003|' WS-STATUS
+               MOVE 8 TO RETURN-CODE
+               EXIT PARAGRAPH
+           END-IF
+           IF ACCT-NAME NOT = 'Ada Lovelace' OR ACCT-CENTS NOT = 0
+               DISPLAY 'ERROR|BASELINE-CONTENT|30003'
+               MOVE 8 TO RETURN-CODE
+               EXIT PARAGRAPH
+           END-IF
+           MOVE ACCT-RECORD TO WS-SAVED-RECORD
+           DISPLAY 'BEFORE|30003|' ACCT-CENTS
+           MOVE 12345 TO ACCT-CENTS
+           REWRITE ACCT-RECORD
+           MOVE 'REWRITE' TO WS-OPERATION
+           MOVE '00' TO WS-EXPECTED
+           PERFORM REPORT-CHECKED-STATUS
+           IF RETURN-CODE NOT = 0
+               EXIT PARAGRAPH
+           END-IF
+           MOVE WS-SAVED-RECORD TO ACCT-RECORD
+           WRITE ACCT-RECORD
+           MOVE 'DUPLICATE-WRITE' TO WS-OPERATION
+           MOVE '22' TO WS-EXPECTED
+           PERFORM REPORT-CHECKED-STATUS
+           IF RETURN-CODE NOT = 0
+               EXIT PARAGRAPH
+           END-IF
+           MOVE '30003' TO ACCT-KEY
+           READ ACCT-KSDS KEY IS ACCT-KEY
+           IF WS-STATUS NOT = '00'
+               DISPLAY 'ERROR|POST-WRITE-READ|30003|' WS-STATUS
+               MOVE 8 TO RETURN-CODE
+               EXIT PARAGRAPH
+           END-IF
+           IF ACCT-CENTS NOT = 12345
+               DISPLAY 'ERROR|POST-WRITE-CONTENT|30003'
+               MOVE 8 TO RETURN-CODE
+               EXIT PARAGRAPH
+           END-IF
+           DISPLAY 'AFTER-REWRITE|30003|' ACCT-CENTS
+           MOVE '30003' TO ACCT-KEY
+           DELETE ACCT-KSDS RECORD
+           MOVE 'DELETE' TO WS-OPERATION
+           MOVE '00' TO WS-EXPECTED
+           PERFORM REPORT-CHECKED-STATUS
+           IF RETURN-CODE NOT = 0
+               EXIT PARAGRAPH
+           END-IF
+           MOVE '30003' TO ACCT-KEY
+           READ ACCT-KSDS KEY IS ACCT-KEY
+           MOVE 'READ-AFTER-DELETE' TO WS-OPERATION
+           MOVE '23' TO WS-EXPECTED
+           PERFORM REPORT-CHECKED-STATUS
+           IF RETURN-CODE NOT = 0
+               EXIT PARAGRAPH
+           END-IF
+           MOVE WS-SAVED-RECORD TO ACCT-RECORD
+           WRITE ACCT-RECORD
+           MOVE 'RESTORE-WRITE' TO WS-OPERATION
+           MOVE '00' TO WS-EXPECTED
+           PERFORM REPORT-CHECKED-STATUS
+           IF RETURN-CODE NOT = 0
+               EXIT PARAGRAPH
+           END-IF
+           MOVE '30003' TO ACCT-KEY
+           READ ACCT-KSDS KEY IS ACCT-KEY
+           IF WS-STATUS NOT = '00'
+               DISPLAY 'ERROR|FINAL-READ|30003|' WS-STATUS
+               MOVE 8 TO RETURN-CODE
+               EXIT PARAGRAPH
+           END-IF
+           IF ACCT-RECORD NOT = WS-SAVED-RECORD
+               DISPLAY 'ERROR|FINAL-CONTENT|30003'
+               MOVE 8 TO RETURN-CODE
+               EXIT PARAGRAPH
+           END-IF
+           DISPLAY 'RESTORED|30003|' ACCT-CENTS.
+       REPORT-CHECKED-STATUS.
+           IF WS-STATUS = WS-EXPECTED
+               DISPLAY FUNCTION TRIM(WS-OPERATION)
+                    '|30003|' WS-STATUS
+           ELSE
+               DISPLAY 'ERROR|' FUNCTION TRIM(WS-OPERATION)
+                    '|30003|' WS-STATUS '|' WS-EXPECTED
+               MOVE 8 TO RETURN-CODE
+           END-IF.

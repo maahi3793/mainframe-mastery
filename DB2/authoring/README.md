@@ -24,4 +24,8 @@ The `access-path` packs pair a locally checked banking result with a Db2 EXPLAIN
 
 The `utilities` checks parse the DSNUTILB decks and compare the private objects, DD bindings and COPY-to-RECOVER handoff. The original banking account records provide the expected balance snapshot. Utility placement, listings, statistics and recovery require installed Db2 for z/OS and disposable training storage.
 
+The `capstone-sql` labs run in one isolated SQLite database. The builder generates the clean-input setup from the original JCL clean file and verifies its lineage against the held source rows. The checker follows the committed Module 16 tables into Module 17, compares proposal balances to the COBOL and JCL reference outputs, checks the rollback observation and signed ledger legs, and confirms zero writes on replay. The authorizer permits writes only in the current module’s private namespace. Native behavior needs a Db2 training run. [Capstone evidence guide](../Practice/bank-capstone/README.md)
+
+Module 18 reads three role packs from `DB2/content/module18/` and generates the interactive workshop and printable Markdown question bank. Each role pack has four scenarios in each of the three experience bands. Use `reported_basis` to state the topic confirmed by a linked public candidate account. Link technical references separately from candidate accounts. The Db2 workshop shares the JCL filter controls and card renderer.
+
 [Db2 roadmap](../index.html) · [Shared fixture guide](../Practice/bank-fixture/README.md)

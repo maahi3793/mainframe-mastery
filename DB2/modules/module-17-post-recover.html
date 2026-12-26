@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Db2 Module 17 · Banking Capstone II · Post &amp; Recover · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · Db2</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All Db2 Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">Db2 Module 17</div>
+  <h1 class="main-title">Banking Capstone II<br>Post &amp; Recover</h1>
+  <p class="subtitle">Gate the clean banking run, prove a complete rollback and commit exactly one private posting.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#handoff">Start from the banking handoff</a><a href="#setup">Prepare the private posting area</a><a href="#precommit">Observe the failure before a commit</a><a href="#uncertainty">Handle a lost commit response</a><a href="#scaling">State the rehearsal assumptions</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Training setup</strong>
+    <p>Use the shared banking fixture before running any SQL in the lab. The supplied tables show the expected logical results.</p>
+    <a href="../Practice/bank-fixture/README.md">Banking fixture guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Require the complete independent clean input and keep the mixed run denied.</li><li>Bind posting to exact source positions, payloads, accepted disposition and proposal balances.</li><li>Preserve both transfer legs and commit receipts, effects and the marker as one unit of work.</li><li>Verify rollback and resume only from a durable state.</li><li>Prove an exact replay changes zero financial rows and reconcile every account against both capstone proposals.</li></ul></section>
+<section id="handoff"><h2>Start from the banking handoff</h2><p>Begin with the durable results of Module 16. The opening account snapshot carries the same three account keys and balances as COBOL Module 15. The stage carries both input populations, their fixed-width transaction records and the recorded validation outcomes. The control and proposal tables give Db2 a compact place to verify those results before writing any private balance. Keep the stage and proposal frozen while this lesson runs.</p><p>The COBOL program built the proposed balances and produced separate audit and reject evidence. JCL Module 17 ran the mixed fixture through a held path and the independent clean fixture through a candidate path. Use those output contracts to compare the training result. The Db2 rehearsal consumes the verified outcomes. Its signed-leg calculation rests on accepted transactions that the earlier capstone already adjudicated.</p><p>Keep the identities of the source runs in the execution record. HELD contains twelve rows and eight rejects. CLEAN contains four separately supplied input rows. Its four transactions match the held run&#x27;s accepted subset at held ordinals 1, 2, 3 and 11. The proposed balances happen to match across both runs, which creates a useful test of whether the release gate uses the disposition instead of only the total.</p></section>
+<section id="classification"><h2>Give eligibility its own gate</h2><p>The Module 16 decision, the private permission to rehearse, and the completed-posting marker answer different questions. HOLD keeps the mixed input from posting. CANDIDATE says the clean evidence passed the Module 16 checks and warrants review. In Module 17, verify the clean population, positive accepted amounts, the independently reconciled proposal and all movement targets. A single training operator may then approve creation of the durable READY marker.</p><p>Lab 1 saves both decisions in the gate table. The eligible condition explicitly selects CLEAN with four input rows, four accepted, zero rejected and a three-account proposal. Certify that the four staged rows and their source identity match the documented clean file. Preserve the eight held rejects and compare the historical record alongside the expected clean outcomes. This makes a mistaken switch to the held run visible before the training account table changes.</p><p>A job return code summarizes a prior step. Consult the JCL application output, reject stream, audit rows and proposal before giving its candidate status any operational meaning. Training permission is limited to the M17 objects and the single approved run. For a live release the authorized business decision and normal deployment process would be additional prerequisites.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Run</th><th>Input / accepted / rejected</th><th>Module 16</th><th>Module 17</th></tr></thead><tbody><tr><td>HELD</td><td>12 / 4 / 8</td><td>HOLD</td><td>Denied</td></tr><tr><td>CLEAN</td><td>4 / 4 / 0</td><td>CANDIDATE</td><td>One separately approved READY marker</td></tr></tbody></table></div></section>
+<section id="identity"><h2>Bind the write to the exact input</h2><p>A clean feed line number is a position in the four-row file. The held position points into the twelve-row source. Store both in the working snapshot and receipt. Hold on to the raw record and its parsed values so that a repeated key can be compared with the original content. The guard for the pending posting unit checks the current accepted stage against the durable input snapshot before granting APPLYING.</p><p>A repeated filename or identical row count gives weak evidence of identity. A different transaction can replace a record at the same ordinal while the file still contains four rows. A changed outcome can also appear while the fixed source bytes remain unchanged. A good retry check looks for missing rows in both directions, and compares the original lineage, payload and outcome for matched positions.</p><p>Each reload of the stage needs a decision about whether the preserved identity still describes that input. Production ledgers commonly need a durable composite identity covering feed version, business scope and source item. M17_RECEIPT uses SOURCE_LINE because this private rehearsal authorizes precisely one clean input and keeps a single CLEAN marker. Never reuse these private receipt keys for another release or file.</p></section>
+<section id="setup"><h2>Prepare the private posting area</h2><p>Run Lab 1 after all three Module 16 labs are complete. Use the same private training schema, keep autocommit disabled and use one operator. The preflight builds the gate, opening balance copy, immutable input snapshot, intended movements, batch marker, receipts, posted movements and rollback observation table. Only the M17 tables are writable in this exercise. Preserve the opening account identifiers and all resulting source mappings.</p><p>At the first gate, observe two copied route decisions, three balances, four clean inputs and five intended movements. The one READY marker belongs to CLEAN. Both receipts and posted movements are still empty. If a required object already exists, confirm its state and keep its evidence. Set up a different fresh private schema for a new end-to-end exercise rather than resetting an existing posted training area.</p><p>Check every affected-row count before the setup commit. In addition to count, verify the account destination for every intended movement and the 200.00 credit expected on the destination of the transfer. The marker creation checks every movement target. A missing account would leave the run uninitialized even if the candidate decision survived the upstream checks. A real operator investigates that difference before any payment effects.</p></section>
+<section id="amounts"><h2>Expand events into signed movements</h2><p>Four accepted events produce five balance movements. Source line 1 of CLEAN is the 200.00 transfer from account 10001 to account 20002. Its first leg subtracts 200.00 from the origin. Its second leg adds 200.00 to the destination. Use two explicit rows so that an incomplete transfer can be found by leg count and by comparing account balances.</p><p>The two deposits contribute 223.45 in total, and the withdrawal removes 50.00. The transfer contributes zero to the portfolio. Adding 173.45 of net movement to 1500.00 in opening funds gives 1673.45. Check the account-level results as well because two wrong amounts could cancel each other in the portfolio total. The expected balances are 900.00, 650.00 and 123.45.</p><p>The rehearsal uses a set-based calculation after the COBOL program has validated the input. The COBOL audit reflects processing in transaction ID order. CLEAN source order reflects the actual four-line file. Keep those two interpretations in the execution record. This exercise compares accepted movement and final totals. Eligibility decisions that depend on order, such as an insufficient-funds rule, were already made by the original program.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Clean / held line</th><th>Operation</th><th>Signed legs</th></tr></thead><tbody><tr><td>1 / 1</td><td>Transfer</td><td>10001 −200.00 and 20002 +200.00</td></tr><tr><td>2 / 2</td><td>Deposit</td><td>10001 +100.00</td></tr><tr><td>3 / 3</td><td>Withdrawal</td><td>20002 −50.00</td></tr><tr><td>4 / 11</td><td>Deposit</td><td>30003 +123.45</td></tr></tbody></table></div></section>
+<section id="uow"><h2>Keep every posting effect in one unit</h2><p>Claim the batch in READY before lowering the guard on any write. The pending APPLYING marker authorizes writing receipts, writing the leg rows, updating account balances and advancing the marker to POSTED. Run these statements using a single manual-commit connection. The allowed connection owns every write in this controlled exercise, so the marker and the dependent row sets can be checked in one unit.</p><p>Verify one claim, four receipts, five legs, three balances and one completion marker. Capture the statement&#x27;s diagnostic and affected count before running the next statement. Db2 for z/OS supports SQL diagnostics and affected-row evidence in the application context. A successful statement at the wrong count can still indicate that this business unit is incomplete. Stop and roll back the pending unit in that case.</p><p>The balance statement is guarded by the same APPLYING phase as the receipts. A unique receipt key by itself would leave a separate additive update able to write again. The training script computes an absolute balance from the preserved opening plus the signed ledger sum and still requires the pending claim. That gives a clear way to trace both financial and state effects as one commit.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=made-units-recovery-points-consistency">IBM Db2 13 for z/OS · Units of recovery and points of consistency</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit">IBM Db2 13 for z/OS · COMMIT statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=statements-get-diagnostics">IBM Db2 for z/OS · GET DIAGNOSTICS statement</a></p></section>
+<section id="precommit"><h2>Observe the failure before a commit</h2><p>Lab 2 deliberately abandons a fully prepared posting attempt before committing it. The first attempt can move the marker to POSTED within the current unit, but another unit should rely on previously committed state when assessing recovery. Record its completion statement and expected pending counts separately from the later ROLLBACK. That distinction gives the operator an accurate description of the failure point.</p><p>The supplied rehearsal uses an explicit ROLLBACK for observability. It ends the pending unit and returns the private balances and marker to their durable opening state. Verify the returned diagnostic and perform the readback before resuming. The rollback probe stores READY, zero receipts, zero legs and zero balance differences. It is committed in its own short evidence unit after the failed attempt is gone.</p><p>Any missing proof stops the retry. A surviving receipt might point to an early commit or a different prior run. A balance outside its opening value could indicate that a change escaped the transaction or someone wrote to the private target. Diagnose the actual evidence and recover through the authorized process before continuing. An exact zero receipt count alone gives limited assurance if the marker or balances disagree.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback">IBM Db2 13 for z/OS · ROLLBACK statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=made-units-recovery-points-consistency">IBM Db2 13 for z/OS · Units of recovery and points of consistency</a></p></section>
+<section id="retry"><h2>Retry once from the restored checkpoint</h2><p>Use the same statements and the same source identities for the retry. Reconfirm CLEAN was eligible, the private input still matches the staged input and the current control still records the four accepted clean transactions. The durable phase remains READY, so the single pending claim can be granted again. The rollback probe comes from the previous evidence unit and remains visible throughout the new attempt.</p><p>The first write changes one READY row. Four receipts under the original clean ordinals then permit five leg rows. The balance update touches all three account IDs. The final guarded marker update requires the receipt count, leg count and exact match to each Module 16 clean proposal. Check each count and diagnostic manually. A zero marker update with otherwise unexpected write counts is a stop condition.</p><p>Allow a single posting COMMIT only after the retry has matched all expectations. Read the committed result in a fresh unit and record the unit boundary and evidence. The single table supplied for the lab gives the final balance for each named account. It also includes the saved rollback state to demonstrate that the earlier failed attempt did not create a second committed receipt, movement or posting marker.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Write</th><th>First attempt and retry</th><th>POSTED repeat</th></tr></thead><tbody><tr><td>Claim</td><td>1</td><td>0</td></tr><tr><td>Receipts</td><td>4</td><td>0</td></tr><tr><td>Legs</td><td>5</td><td>0</td></tr><tr><td>Balances</td><td>3</td><td>0</td></tr><tr><td>Completion marker</td><td>1</td><td>0</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=statements-get-diagnostics">IBM Db2 for z/OS · GET DIAGNOSTICS statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit">IBM Db2 13 for z/OS · COMMIT statement</a></p></section>
+<section id="replay"><h2>Rehearse a clean repeat after commit</h2><p>Lab 3 executes the same five candidate posting statements after POSTED is durable. The initial claim predicate requires READY, so it affects zero rows. Each dependent write requires APPLYING, so all four of those statements also affect zero rows. Record those five values before the concluding ROLLBACK ends the empty retry unit. The verified posting committed in the earlier lab remains durable.</p><p>Zero affects is an ambiguous observation in isolation. The input could have changed, a prerequisite could be missing, or the marker could be wrong. Compare the current stage against the saved receipt positions and payloads in both directions and verify that every matched input is still accepted. Check the current clean decision and the saved held eligibility separately. If the repeated file is changed, preserve the conflicting evidence and suspend the rerun.</p><p>Review the full table after the repeat. Posted amounts still agree with both Module 16 proposals on all three accounts. The identical held amounts remain non-authorizing because the recorded held route has eight rejects. Confirm the marker, counts and identity mismatches as well as the values. A duplicate check that sees four receipts for three delivered records can now report the missing source identity even when the repeated statements wrote nothing.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback">IBM Db2 13 for z/OS · ROLLBACK statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=statements-get-diagnostics">IBM Db2 for z/OS · GET DIAGNOSTICS statement</a></p></section>
+<section id="uncertainty"><h2>Handle a lost commit response</h2><p>A connection can fail after the application sends COMMIT and before it receives a result. Treat the outcome as unknown until committed evidence is read from a suitable session. Preserve the connection identity, the batch key and the last diagnostic. Avoid restarting the SQL from the top or replacing the original marker while the prior unit is still in doubt.</p><p>If a fresh check shows a consistent POSTED marker, all four exact receipts, five complete legs and matching balances, use the replay route for verification. If the state is READY and has no effects, the controlled retry route can be considered after confirming that no earlier unit is active or recovering. A mixed or unavailable result has a different meaning. Escalate with the actual evidence and use the site&#x27;s resolution process first.</p><p>The training module models two clear durable states and one transient state. A production design can require reconciliation with network, scheduler and transaction-coordinator evidence. Outstanding commit resolution can need specialized support. Keep the incoming file reference and the output publication status alongside database evidence, because a downstream copy could have been created outside this transaction and survive even when the database unit was rolled back.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Committed readback</th><th>Next decision</th></tr></thead><tbody><tr><td>READY and exact opening values with no effects</td><td>Confirm resolution and use the controlled retry route</td></tr><tr><td>POSTED and every expected effect agrees</td><td>Verify the no-change replay route</td></tr><tr><td>Unavailable, APPLYING or partial/inconsistent effects</td><td>Hold further writes and investigate</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=made-units-recovery-points-consistency">IBM Db2 13 for z/OS · Units of recovery and points of consistency</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit">IBM Db2 13 for z/OS · COMMIT statement</a></p></section>
+<section id="order"><h2>Connect scheduler restart to database restart</h2><p>JCL can decide whether a job step is allowed to start and can select a restart point for a later submission. The database unit controls what Db2 committed before the failure. Mark these independently in a restart worksheet. Starting at a posting step with the wrong input version or an unknown previous commit outcome can threaten an otherwise correct balance algorithm.</p><p>Use the original JCL held and clean paths as examples. Capture which job output shows the eight rejects or the clean acceptance population. Record the exact clean input identifier and the record count used to prepare M16. Recreate predecessor files or data sets only under an approved recovery plan and verify their identity before allowing a training rerun. A good restart decision references both source versions and the durable batch row.</p><p>The account proposals, receipts and output can follow different boundaries when a full batch also writes external data sets. Decide how that external publication will be matched to the completed database unit. Either store the approval and publish later under a controlled identifier, or establish another site-approved coordination mechanism. The examples here keep financial writes in Db2 and compare source evidence that has already been staged.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=statement-restart-parameter">IBM z/OS 3.2 · RESTART parameter</a></p></section>
+<section id="committed"><h2>Choose recovery based on the boundary</h2><p>Uncommitted work can be backed out with ROLLBACK in this Db2 training connection. A previously committed posting remains after a subsequent rollback because its work belongs to an earlier unit. If a completed payment is wrong, follow the authorized application correction process and record new compensating evidence where appropriate. Retain the original receipts so that the audit can explain both the original event and its correction.</p><p>A utility recovery restores defined Db2 objects and has a separate impact on all changes within the recovery scope. Determine the target object list, copy and log prerequisites, consistency obligations and dependent data before initiating recovery under site authority. Module 14 rehearsed that workflow on a disposable table space. Here the term recover refers to proving which work survived a transactional backout, then recovering the application flow from that evidence.</p><p>Keep the recovery choice attached to the actual incident. A single statement error may require a statement-specific response, while an unresolved Db2 unit needs the actual subsystem and attachment semantics. Use the reported SQL code and reason, and preserve the failure outcome before retrying any batch operation. In the supplied exercise the deliberate pre-commit ROLLBACK makes the safe recovery route specific and observable.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback">IBM Db2 13 for z/OS · ROLLBACK statement</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-point-in-time-recovery">IBM Db2 13 for z/OS · Point-in-time recovery</a></p></section>
+<section id="scaling"><h2>State the rehearsal assumptions</h2><p>The fixture is intentionally small and frozen, and the SQL is stepped by one learner in one manual-commit connection. The four payments and five movements fit into one unit. The scripts use direct statements and operator checkpoints so the state can be observed with ordinary Db2 facilities. Keep those assumptions visible when explaining why the replay protects the private business tables.</p><p>A live multi-worker posting process needs an explicit concurrency design, durable claim ownership and an agreed response to contention, timeouts and incomplete attempts. Lock management, appropriate isolation and key design must align with the validated business units. Changes in batch size can also affect commit frequency, recovery time and downstream publication contracts. Test those changes in approved environments using realistic distribution and concurrent workload evidence.</p><p>A write gate designed for this one clean training case does not authorize later inputs. If an attempt changes dependency order, key scope or commit boundaries, preserve the previous artifacts and rehearse interruption at each new boundary. Include the attempt before commit, after a lost response and after verified commit. Confirm that source, audit, ledger and balances continue to agree under each observed route.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=concurrency-controls-locking">IBM Db2 13 for z/OS · Concurrency and locking controls</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=made-units-recovery-points-consistency">IBM Db2 13 for z/OS · Units of recovery and points of consistency</a></p></section>
+<section id="signoff"><h2>Sign off the whole evidence chain</h2><p>Build the final evidence packet from four layers. Preserve the held and clean source identities, including the original held positions. Add the Module 16 stage and route counts and both proposed masters. Add the Module 17 expected and observed statements, rollback probe, unchanged held gate and final receipt and balance checks. Keep the scope of local replay separate from a native z/OS execution record.</p><p>On Db2, record the exact subsystem, qualification, connection attributes, authorized operator and commit checks. A later maintainer should be able to retrieve the decision, the approved original input version, the last durable state and the expected held reason without assuming an earlier step ended normally. If a discrepancy occurs, give the first failing statement and the related identities so the next operator can reproduce the evidence safely.</p><p>An acceptable result closes the chain from three opening accounts and two source runs to four receipts, five movements and 1673.45 in private posted balances. Verify the two original duplicate occurrences remain linked to the held evidence and neither becomes a receipt in the allowed route. A successful replay preserves exactly those effects and preserves the documented denial of the mixed input.</p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <p>Predict the result, then trace the source and compare each row. The first two labs isolate concepts and the third brings them together.</p>
+  <p>Use the same private training schema for all six capstone labs, in order. Keep completed staging tables for Module 17. Run each statement with autocommit off and check affected rows before each commit.</p>
+  <div class="download-row">
+    <a href="../Practice/module17/README.md">Module practice guide</a>
+    <a download href="../Practice/bank-fixture/setup.sql">Download shared setup SQL</a>
+    <a href="../Practice/bank-capstone/README.md">COBOL, JCL and Db2 evidence guide</a>
+    <a href="../Practice/bank-capstone/clean-input.sql">Clean JCL input setup</a>
+  </div>
+  <article class="job-section" id="DB17L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Approve only the clean candidate for the rehearsal</h3>
+  <p class="job-goal">Read the two Module 16 routes, establish private opening balances and preserve the approved clean input identities and five planned legs.</p>
+  <h4>Before you run</h4>
+  <ul><li>Complete Module 16 Labs 1–3 and retain the opening data, both control rows and both proposed masters in the same authorized training schema.</li><li>Use one operator and a manual-commit connection. The M17 objects start empty and are used throughout all three labs.</li><li>Confirm both Module 16 results and exact input identity before allowing the clean candidate to enter the private rehearsal.</li></ul>
+  <div class="download-row"><a download href="../labs/module17/DB17L01_GATE.sql">Download DB17L01_GATE.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB17L01_GATE.sql</span></div>
+  <pre data-source="DB17L01_GATE.sql">-- Use one operator in the private Module 16 training schema.
+CREATE TABLE M17_GATE (
+  RUN_ID VARCHAR(5) NOT NULL PRIMARY KEY,
+  INPUT_ROWS INTEGER NOT NULL,
+  ACCEPTED_ROWS INTEGER NOT NULL,
+  REJECTED_ROWS INTEGER NOT NULL,
+  DECISION VARCHAR(9) NOT NULL,
+  ELIGIBLE CHAR(1) NOT NULL
+);
+CREATE TABLE M17_BALANCE (
+  ACCOUNT_ID CHAR(5) NOT NULL PRIMARY KEY,
+  OPENING_BALANCE DECIMAL(9,2) NOT NULL,
+  BALANCE DECIMAL(9,2) NOT NULL
+);
+CREATE TABLE M17_INPUT (
+  SOURCE_LINE INTEGER NOT NULL PRIMARY KEY,
+  HELD_LINE INTEGER NOT NULL UNIQUE,
+  RAW_RECORD CHAR(28) NOT NULL,
+  TXN_ID CHAR(8) NOT NULL,
+  OPERATION CHAR(1) NOT NULL,
+  FROM_ACCOUNT CHAR(5) NOT NULL,
+  TO_ACCOUNT CHAR(5),
+  AMOUNT DECIMAL(9,2) NOT NULL
+);
+CREATE TABLE M17_INTENT (
+  SOURCE_LINE INTEGER NOT NULL,
+  LEG_NO SMALLINT NOT NULL,
+  ACCOUNT_ID CHAR(5) NOT NULL,
+  DELTA DECIMAL(9,2) NOT NULL,
+  PRIMARY KEY (SOURCE_LINE, LEG_NO)
+);
+CREATE TABLE M17_BATCH (
+  RUN_ID VARCHAR(5) NOT NULL PRIMARY KEY,
+  PHASE VARCHAR(8) NOT NULL
+);
+CREATE TABLE M17_RECEIPT (
+  SOURCE_LINE INTEGER NOT NULL PRIMARY KEY,
+  HELD_LINE INTEGER NOT NULL,
+  RAW_RECORD CHAR(28) NOT NULL
+);
+CREATE TABLE M17_LEG (
+  SOURCE_LINE INTEGER NOT NULL,
+  LEG_NO SMALLINT NOT NULL,
+  ACCOUNT_ID CHAR(5) NOT NULL,
+  DELTA DECIMAL(9,2) NOT NULL,
+  PRIMARY KEY (SOURCE_LINE, LEG_NO)
+);
+CREATE TABLE M17_PROBE (
+  RUN_ID VARCHAR(5) NOT NULL PRIMARY KEY,
+  PHASE VARCHAR(8) NOT NULL,
+  RECEIPTS INTEGER NOT NULL,
+  LEGS INTEGER NOT NULL,
+  BALANCE_DIFFS INTEGER NOT NULL
+);
+INSERT INTO M17_GATE (RUN_ID, INPUT_ROWS, ACCEPTED_ROWS,
+                      REJECTED_ROWS, DECISION, ELIGIBLE)
+SELECT C.RUN_ID, C.INPUT_ROWS, C.ACCEPTED_ROWS, C.REJECTED_ROWS,
+       C.DECISION,
+       CASE WHEN C.RUN_ID = &#x27;CLEAN&#x27; AND C.DECISION = &#x27;CANDIDATE&#x27;
+             AND C.INPUT_ROWS = 4 AND C.ACCEPTED_ROWS = 4
+             AND C.REJECTED_ROWS = 0
+             AND (SELECT COUNT(*) FROM M16_STAGE AS S
+                  WHERE S.RUN_ID = C.RUN_ID AND S.STATUS = &#x27;A&#x27;
+                    AND S.AMOUNT &gt; 0.00) = 4
+             AND (SELECT COUNT(*) FROM M16_PROPOSAL AS P
+                  WHERE P.RUN_ID = C.RUN_ID) = 3
+            THEN &#x27;Y&#x27; ELSE &#x27;N&#x27; END
+FROM M16_CONTROL AS C;
+INSERT INTO M17_BALANCE (ACCOUNT_ID, OPENING_BALANCE, BALANCE)
+SELECT ACCOUNT_ID, OPENING_BALANCE, OPENING_BALANCE
+FROM M16_ACCOUNT;
+INSERT INTO M17_INPUT (SOURCE_LINE, HELD_LINE, RAW_RECORD,
+                       TXN_ID, OPERATION, FROM_ACCOUNT,
+                       TO_ACCOUNT, AMOUNT)
+SELECT S.SOURCE_LINE, S.HELD_LINE, S.RAW_RECORD,
+       S.TXN_ID, S.OPERATION, S.FROM_ACCOUNT,
+       S.TO_ACCOUNT, S.AMOUNT
+FROM M16_STAGE AS S
+JOIN M17_GATE AS G ON G.RUN_ID = S.RUN_ID
+WHERE S.RUN_ID = &#x27;CLEAN&#x27; AND S.STATUS = &#x27;A&#x27; AND G.ELIGIBLE = &#x27;Y&#x27;;
+INSERT INTO M17_INTENT (SOURCE_LINE, LEG_NO, ACCOUNT_ID, DELTA)
+SELECT SOURCE_LINE, 1, FROM_ACCOUNT,
+       CASE WHEN OPERATION = &#x27;D&#x27; THEN AMOUNT ELSE -AMOUNT END
+FROM M17_INPUT
+WHERE OPERATION IN (&#x27;D&#x27;, &#x27;W&#x27;, &#x27;T&#x27;)
+UNION ALL
+SELECT SOURCE_LINE, 2, TO_ACCOUNT, AMOUNT
+FROM M17_INPUT WHERE OPERATION = &#x27;T&#x27;;
+-- Check the 2, 3, 4 and 5 row counts before approving READY.
+INSERT INTO M17_BATCH (RUN_ID, PHASE)
+SELECT RUN_ID, &#x27;READY&#x27; FROM M17_GATE
+WHERE RUN_ID = &#x27;CLEAN&#x27; AND ELIGIBLE = &#x27;Y&#x27;
+  AND (SELECT COUNT(*) FROM M17_INTENT) = 5
+  AND NOT EXISTS (
+      SELECT 1 FROM M17_INTENT AS I
+      WHERE NOT EXISTS (SELECT 1 FROM M17_BALANCE AS B
+                        WHERE B.ACCOUNT_ID = I.ACCOUNT_ID)
+  );
+-- Confirm one READY marker before committing initialization.
+COMMIT;
+SELECT G.RUN_ID, G.INPUT_ROWS, G.ACCEPTED_ROWS, G.REJECTED_ROWS,
+       G.DECISION, G.ELIGIBLE,
+       COALESCE(B.PHASE, &#x27;DENIED&#x27;) AS PHASE
+FROM M17_GATE AS G LEFT JOIN M17_BATCH AS B
+  ON B.RUN_ID = G.RUN_ID
+ORDER BY G.RUN_ID;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB17L01_GATE.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Use one operator in the private Module 16 training schema.</td><td>Continue in the same authorized training schema with a single writer.</td></tr><tr><td>2</td><td class="source-line">CREATE TABLE M17_GATE (</td><td>Store the two independent posting route decisions.</td></tr><tr><td>3</td><td class="source-line">  RUN_ID VARCHAR(5) NOT NULL PRIMARY KEY,</td><td>Identify each run with the same key used in Module 16.</td></tr><tr><td>4</td><td class="source-line">  INPUT_ROWS INTEGER NOT NULL,</td><td>Preserve the input population delivered to the earlier stage.</td></tr><tr><td>5</td><td class="source-line">  ACCEPTED_ROWS INTEGER NOT NULL,</td><td>Record the agreed acceptance count.</td></tr><tr><td>6</td><td class="source-line">  REJECTED_ROWS INTEGER NOT NULL,</td><td>Preserve the held run&#x27;s original reject count.</td></tr><tr><td>7</td><td class="source-line">  DECISION VARCHAR(9) NOT NULL,</td><td>Carry the Module 16 decision into the rehearsal.</td></tr><tr><td>8</td><td class="source-line">  ELIGIBLE CHAR(1) NOT NULL</td><td>Store the posting preflight outcome apart from the decision.</td></tr><tr><td>9</td><td class="source-line">);</td><td>Finish the route table definition.</td></tr><tr><td>10</td><td class="source-line">CREATE TABLE M17_BALANCE (</td><td>Create the private account target for the posting rehearsal.</td></tr><tr><td>11</td><td class="source-line">  ACCOUNT_ID CHAR(5) NOT NULL PRIMARY KEY,</td><td>Require a single balance row per account.</td></tr><tr><td>12</td><td class="source-line">  OPENING_BALANCE DECIMAL(9,2) NOT NULL,</td><td>Preserve the exact opening amount for later comparison.</td></tr><tr><td>13</td><td class="source-line">  BALANCE DECIMAL(9,2) NOT NULL</td><td>Store the rehearsed posted balance.</td></tr><tr><td>14</td><td class="source-line">);</td><td>Finish the balance table definition.</td></tr><tr><td>15</td><td class="source-line">CREATE TABLE M17_INPUT (</td><td>Create a stable private snapshot of approved clean inputs.</td></tr><tr><td>16</td><td class="source-line">  SOURCE_LINE INTEGER NOT NULL PRIMARY KEY,</td><td>Use the unique ordinal from the clean input file.</td></tr><tr><td>17</td><td class="source-line">  HELD_LINE INTEGER NOT NULL UNIQUE,</td><td>Record the same original transaction&#x27;s held-file ordinal.</td></tr><tr><td>18</td><td class="source-line">  RAW_RECORD CHAR(28) NOT NULL,</td><td>Retain the exact original bytes represented by the fixed-width text.</td></tr><tr><td>19</td><td class="source-line">  TXN_ID CHAR(8) NOT NULL,</td><td>Retain the supplied transaction identity as text.</td></tr><tr><td>20</td><td class="source-line">  OPERATION CHAR(1) NOT NULL,</td><td>Keep the operation that determines how to derive legs.</td></tr><tr><td>21</td><td class="source-line">  FROM_ACCOUNT CHAR(5) NOT NULL,</td><td>Keep the debit or origin account key.</td></tr><tr><td>22</td><td class="source-line">  TO_ACCOUNT CHAR(5),</td><td>Allow SQL NULL for operations without a destination.</td></tr><tr><td>23</td><td class="source-line">  AMOUNT DECIMAL(9,2) NOT NULL</td><td>Require a usable amount for the clean posting scope.</td></tr><tr><td>24</td><td class="source-line">);</td><td>Finish the working input snapshot definition.</td></tr><tr><td>25</td><td class="source-line">CREATE TABLE M17_INTENT (</td><td>Record one row per planned signed account movement.</td></tr><tr><td>26</td><td class="source-line">  SOURCE_LINE INTEGER NOT NULL,</td><td>Associate a leg with its clean transaction ordinal.</td></tr><tr><td>27</td><td class="source-line">  LEG_NO SMALLINT NOT NULL,</td><td>Distinguish the origin leg from the transfer credit.</td></tr><tr><td>28</td><td class="source-line">  ACCOUNT_ID CHAR(5) NOT NULL,</td><td>Associate the signed leg with its intended account.</td></tr><tr><td>29</td><td class="source-line">  DELTA DECIMAL(9,2) NOT NULL,</td><td>Store a positive credit or negative debit at the original scale.</td></tr><tr><td>30</td><td class="source-line">  PRIMARY KEY (SOURCE_LINE, LEG_NO)</td><td>Permit exactly one row for each planned leg position.</td></tr><tr><td>31</td><td class="source-line">);</td><td>Finish the intent table definition.</td></tr><tr><td>32</td><td class="source-line">CREATE TABLE M17_BATCH (</td><td>Store the durable state that governs a posting attempt.</td></tr><tr><td>33</td><td class="source-line">  RUN_ID VARCHAR(5) NOT NULL PRIMARY KEY,</td><td>Scope the durable state to one authorized run.</td></tr><tr><td>34</td><td class="source-line">  PHASE VARCHAR(8) NOT NULL</td><td>Record READY, transient APPLYING or completed POSTED.</td></tr><tr><td>35</td><td class="source-line">);</td><td>Finish the batch marker definition.</td></tr><tr><td>36</td><td class="source-line">CREATE TABLE M17_RECEIPT (</td><td>Record the clean inputs that committed with their account effects.</td></tr><tr><td>37</td><td class="source-line">  SOURCE_LINE INTEGER NOT NULL PRIMARY KEY,</td><td>Prevent a second receipt for a clean source position in this rehearsal.</td></tr><tr><td>38</td><td class="source-line">  HELD_LINE INTEGER NOT NULL,</td><td>Retain the original held position for reconciliation.</td></tr><tr><td>39</td><td class="source-line">  RAW_RECORD CHAR(28) NOT NULL</td><td>Retain the immutable input representation used by the rehearsal.</td></tr><tr><td>40</td><td class="source-line">);</td><td>Finish the receipt table definition.</td></tr><tr><td>41</td><td class="source-line">CREATE TABLE M17_LEG (</td><td>Record the actual movements included in a posting unit.</td></tr><tr><td>42</td><td class="source-line">  SOURCE_LINE INTEGER NOT NULL,</td><td>Bind the leg to the corresponding clean input.</td></tr><tr><td>43</td><td class="source-line">  LEG_NO SMALLINT NOT NULL,</td><td>Preserve its position from the signed plan.</td></tr><tr><td>44</td><td class="source-line">  ACCOUNT_ID CHAR(5) NOT NULL,</td><td>Identify the adjusted account.</td></tr><tr><td>45</td><td class="source-line">  DELTA DECIMAL(9,2) NOT NULL,</td><td>Preserve the sign and value that reached the balance calculation.</td></tr><tr><td>46</td><td class="source-line">  PRIMARY KEY (SOURCE_LINE, LEG_NO)</td><td>Prevent replay from duplicating a leg key.</td></tr><tr><td>47</td><td class="source-line">);</td><td>Finish the posted movements definition.</td></tr><tr><td>48</td><td class="source-line">CREATE TABLE M17_PROBE (</td><td>Create a private record for the observed state after rollback.</td></tr><tr><td>49</td><td class="source-line">  RUN_ID VARCHAR(5) NOT NULL PRIMARY KEY,</td><td>Allow one recorded rollback observation for this training run.</td></tr><tr><td>50</td><td class="source-line">  PHASE VARCHAR(8) NOT NULL,</td><td>Save the durable phase seen immediately after backout of pending work.</td></tr><tr><td>51</td><td class="source-line">  RECEIPTS INTEGER NOT NULL,</td><td>Save the count of receipts that survived the rollback.</td></tr><tr><td>52</td><td class="source-line">  LEGS INTEGER NOT NULL,</td><td>Save the count of committed posting legs seen after rollback.</td></tr><tr><td>53</td><td class="source-line">  BALANCE_DIFFS INTEGER NOT NULL</td><td>Save the count of rows no longer at the original opening value.</td></tr><tr><td>54</td><td class="source-line">);</td><td>Finish the rollback evidence definition.</td></tr><tr><td>55</td><td class="source-line">INSERT INTO M17_GATE (RUN_ID, INPUT_ROWS, ACCEPTED_ROWS,</td><td>Begin copying both run populations and the derived eligibility flag.</td></tr><tr><td>56</td><td class="source-line">                      REJECTED_ROWS, DECISION, ELIGIBLE)</td><td>Specify the remaining destination fields explicitly.</td></tr><tr><td>57</td><td class="source-line">SELECT C.RUN_ID, C.INPUT_ROWS, C.ACCEPTED_ROWS, C.REJECTED_ROWS,</td><td>Preserve the counts associated with the actual Module 16 route.</td></tr><tr><td>58</td><td class="source-line">       C.DECISION,</td><td>Preserve the source decision as evidence.</td></tr><tr><td>59</td><td class="source-line">       CASE WHEN C.RUN_ID = &#x27;CLEAN&#x27; AND C.DECISION = &#x27;CANDIDATE&#x27;</td><td>Restrict the rehearsal&#x27;s positive gate to the independent clean run.</td></tr><tr><td>60</td><td class="source-line">             AND C.INPUT_ROWS = 4 AND C.ACCEPTED_ROWS = 4</td><td>Require the complete clean input and four accepted records.</td></tr><tr><td>61</td><td class="source-line">             AND C.REJECTED_ROWS = 0</td><td>Exclude a batch that contains rejects.</td></tr><tr><td>62</td><td class="source-line">             AND (SELECT COUNT(*) FROM M16_STAGE AS S</td><td>Verify the accepted clean identities also exist in the durable stage.</td></tr><tr><td>63</td><td class="source-line">                  WHERE S.RUN_ID = C.RUN_ID AND S.STATUS = &#x27;A&#x27;</td><td>Use only accepted rows of the same run.</td></tr><tr><td>64</td><td class="source-line">                    AND S.AMOUNT &gt; 0.00) = 4</td><td>Require four positive usable amounts.</td></tr><tr><td>65</td><td class="source-line">             AND (SELECT COUNT(*) FROM M16_PROPOSAL AS P</td><td>Verify that the balance proposal exists at account grain.</td></tr><tr><td>66</td><td class="source-line">                  WHERE P.RUN_ID = C.RUN_ID) = 3</td><td>Require one proposal for every opening account in the fixture.</td></tr><tr><td>67</td><td class="source-line">            THEN &#x27;Y&#x27; ELSE &#x27;N&#x27; END</td><td>Default every other route to denied.</td></tr><tr><td>68</td><td class="source-line">FROM M16_CONTROL AS C;</td><td>Read both stored control rows from Module 16.</td></tr><tr><td>69</td><td class="source-line">INSERT INTO M17_BALANCE (ACCOUNT_ID, OPENING_BALANCE, BALANCE)</td><td>Create the starting balance copy.</td></tr><tr><td>70</td><td class="source-line">SELECT ACCOUNT_ID, OPENING_BALANCE, OPENING_BALANCE</td><td>Set both private balance columns to the original opening amount.</td></tr><tr><td>71</td><td class="source-line">FROM M16_ACCOUNT;</td><td>Read the frozen opening account set.</td></tr><tr><td>72</td><td class="source-line">INSERT INTO M17_INPUT (SOURCE_LINE, HELD_LINE, RAW_RECORD,</td><td>Begin capturing a dedicated clean input snapshot.</td></tr><tr><td>73</td><td class="source-line">                       TXN_ID, OPERATION, FROM_ACCOUNT,</td><td>List the fields needed for mapping and signed leg calculation.</td></tr><tr><td>74</td><td class="source-line">                       TO_ACCOUNT, AMOUNT)</td><td>Complete the explicit target field list.</td></tr><tr><td>75</td><td class="source-line">SELECT S.SOURCE_LINE, S.HELD_LINE, S.RAW_RECORD,</td><td>Copy source ordinals and exact raw identity into the snapshot.</td></tr><tr><td>76</td><td class="source-line">       S.TXN_ID, S.OPERATION, S.FROM_ACCOUNT,</td><td>Preserve the transaction key, kind and source account.</td></tr><tr><td>77</td><td class="source-line">       S.TO_ACCOUNT, S.AMOUNT</td><td>Preserve the destination and usable parsed amount.</td></tr><tr><td>78</td><td class="source-line">FROM M16_STAGE AS S</td><td>Read the staged capstone evidence.</td></tr><tr><td>79</td><td class="source-line">JOIN M17_GATE AS G ON G.RUN_ID = S.RUN_ID</td><td>Apply the route recorded for the corresponding run.</td></tr><tr><td>80</td><td class="source-line">WHERE S.RUN_ID = &#x27;CLEAN&#x27; AND S.STATUS = &#x27;A&#x27; AND G.ELIGIBLE = &#x27;Y&#x27;;</td><td>Select exactly the eligible accepted clean inputs.</td></tr><tr><td>81</td><td class="source-line">INSERT INTO M17_INTENT (SOURCE_LINE, LEG_NO, ACCOUNT_ID, DELTA)</td><td>Expand approved events into a precise five-row movement plan.</td></tr><tr><td>82</td><td class="source-line">SELECT SOURCE_LINE, 1, FROM_ACCOUNT,</td><td>All three operation types have an origin leg.</td></tr><tr><td>83</td><td class="source-line">       CASE WHEN OPERATION = &#x27;D&#x27; THEN AMOUNT ELSE -AMOUNT END</td><td>Treat a deposit as a credit and a withdrawal or transfer origin as a debit.</td></tr><tr><td>84</td><td class="source-line">FROM M17_INPUT</td><td>Read from the approved immutable input snapshot.</td></tr><tr><td>85</td><td class="source-line">WHERE OPERATION IN (&#x27;D&#x27;, &#x27;W&#x27;, &#x27;T&#x27;)</td><td>Limit origin legs to documented operation codes.</td></tr><tr><td>86</td><td class="source-line">UNION ALL</td><td>Keep every individual movement even if two values happen to match.</td></tr><tr><td>87</td><td class="source-line">SELECT SOURCE_LINE, 2, TO_ACCOUNT, AMOUNT</td><td>Add a distinct positive destination leg for a transfer.</td></tr><tr><td>88</td><td class="source-line">FROM M17_INPUT WHERE OPERATION = &#x27;T&#x27;;</td><td>Restrict the second leg to transfer events.</td></tr><tr><td>89</td><td class="source-line">-- Check the 2, 3, 4 and 5 row counts before approving READY.</td><td>Confirm gate rows, accounts, inputs and legs in the actual diagnostic stream.</td></tr><tr><td>90</td><td class="source-line">INSERT INTO M17_BATCH (RUN_ID, PHASE)</td><td>Create only the batch marker approved for this rehearsal.</td></tr><tr><td>91</td><td class="source-line">SELECT RUN_ID, &#x27;READY&#x27; FROM M17_GATE</td><td>Set its first durable phase before a posting transaction starts.</td></tr><tr><td>92</td><td class="source-line">WHERE RUN_ID = &#x27;CLEAN&#x27; AND ELIGIBLE = &#x27;Y&#x27;</td><td>Allow only the clean eligible run.</td></tr><tr><td>93</td><td class="source-line">  AND (SELECT COUNT(*) FROM M17_INTENT) = 5</td><td>Require all five expected signed legs.</td></tr><tr><td>94</td><td class="source-line">  AND NOT EXISTS (</td><td>Decline any movement whose target account is absent.</td></tr><tr><td>95</td><td class="source-line">      SELECT 1 FROM M17_INTENT AS I</td><td>Test each intended account key.</td></tr><tr><td>96</td><td class="source-line">      WHERE NOT EXISTS (SELECT 1 FROM M17_BALANCE AS B</td><td>Compare against the prepared private account target.</td></tr><tr><td>97</td><td class="source-line">                        WHERE B.ACCOUNT_ID = I.ACCOUNT_ID)</td><td>Require an exact key match.</td></tr><tr><td>98</td><td class="source-line">  );</td><td>Finish eligibility with all accounts accounted for.</td></tr><tr><td>99</td><td class="source-line">-- Confirm one READY marker before committing initialization.</td><td>Require the correct marker and write counts as the first manual commit gate.</td></tr><tr><td>100</td><td class="source-line">COMMIT;</td><td>Make only the empty posting area and its validated input and plan durable.</td></tr><tr><td>101</td><td class="source-line">SELECT G.RUN_ID, G.INPUT_ROWS, G.ACCEPTED_ROWS, G.REJECTED_ROWS,</td><td>Display the original populations side by side.</td></tr><tr><td>102</td><td class="source-line">       G.DECISION, G.ELIGIBLE,</td><td>Show both prior review status and explicit training eligibility.</td></tr><tr><td>103</td><td class="source-line">       COALESCE(B.PHASE, &#x27;DENIED&#x27;) AS PHASE</td><td>Represent the absent held marker as a denied route.</td></tr><tr><td>104</td><td class="source-line">FROM M17_GATE AS G LEFT JOIN M17_BATCH AS B</td><td>Preserve both route rows even though one has no batch marker.</td></tr><tr><td>105</td><td class="source-line">  ON B.RUN_ID = G.RUN_ID</td><td>Match state to its own run key.</td></tr><tr><td>106</td><td class="source-line">ORDER BY G.RUN_ID;</td><td>Present clean and held evidence in stable order.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The independent CLEAN run is eligible with four accepted and zero rejected. HELD remains denied with twelve inputs, four accepted and eight rejected.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-gate.txt</span></div>
+  <pre data-expected="expected-gate.txt">RUN_ID|INPUT_ROWS|ACCEPTED_ROWS|REJECTED_ROWS|DECISION|ELIGIBLE|PHASE
+CLEAN|4|4|0|CANDIDATE|Y|READY
+HELD|12|4|8|HOLD|N|DENIED
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module17/expected-gate.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>The route copy inserts two rows. The account copy, input snapshot and intent insert affect 3, 4 and 5 rows respectively.</li><li>Before COMMIT require one clean READY marker. There must be no held marker and no financial receipts or legs.</li><li>If SQL diagnostics or counts differ from the stated route, stop and roll back the pending initialization.</li></ul>
+</article>
+<article class="job-section" id="DB17L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Roll back a clean posting attempt and commit one retry</h3>
+  <p class="job-goal">Post the complete clean unit in private tables, back out a fault before commit, preserve evidence of rollback and retry from the durable ready state.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use the durable initialization from Lab 1. Keep the Module 16 evidence frozen for the entire rehearsal.</li><li>Allow one writer and disable autocommit. Step through each statement and check affected row counts before either boundary.</li><li>Intentionally roll back the first completed pending attempt. A committed attempt is always a separate operation.</li></ul>
+  <div class="download-row"><a download href="../labs/module17/DB17L02_POST_RECOVER.sql">Download DB17L02_POST_RECOVER.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB17L02_POST_RECOVER.sql</span></div>
+  <pre data-source="DB17L02_POST_RECOVER.sql">-- First attempt. Retain the diagnostics before the rollback.
+UPDATE M17_BATCH
+SET PHASE = &#x27;APPLYING&#x27;
+WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;READY&#x27;
+  AND EXISTS (SELECT 1 FROM M16_CONTROL AS C
+              WHERE C.RUN_ID = &#x27;CLEAN&#x27; AND C.INPUT_ROWS = 4
+                AND C.ACCEPTED_ROWS = 4 AND C.REJECTED_ROWS = 0
+                AND C.DECISION = &#x27;CANDIDATE&#x27;)
+  AND NOT EXISTS (SELECT 1 FROM M17_RECEIPT)
+  AND NOT EXISTS (SELECT 1 FROM M17_LEG)
+  AND NOT EXISTS (
+      SELECT 1 FROM M17_INPUT AS I
+      LEFT JOIN M16_STAGE AS S ON S.RUN_ID = &#x27;CLEAN&#x27;
+        AND S.SOURCE_LINE = I.SOURCE_LINE
+      WHERE S.SOURCE_LINE IS NULL OR S.HELD_LINE &lt;&gt; I.HELD_LINE
+         OR S.RAW_RECORD &lt;&gt; I.RAW_RECORD OR S.TXN_ID &lt;&gt; I.TXN_ID
+         OR S.OPERATION &lt;&gt; I.OPERATION OR S.STATUS &lt;&gt; &#x27;A&#x27;
+         OR S.FROM_ACCOUNT &lt;&gt; I.FROM_ACCOUNT
+         OR COALESCE(S.TO_ACCOUNT, &#x27;-&#x27;) &lt;&gt; COALESCE(I.TO_ACCOUNT, &#x27;-&#x27;)
+         OR S.AMOUNT IS NULL OR S.AMOUNT &lt;&gt; I.AMOUNT
+  )
+  AND (SELECT COUNT(*) FROM M16_STAGE WHERE RUN_ID = &#x27;CLEAN&#x27;) = 4;
+INSERT INTO M17_RECEIPT (SOURCE_LINE, HELD_LINE, RAW_RECORD)
+SELECT SOURCE_LINE, HELD_LINE, RAW_RECORD FROM M17_INPUT
+WHERE EXISTS (SELECT 1 FROM M17_BATCH
+              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;);
+INSERT INTO M17_LEG (SOURCE_LINE, LEG_NO, ACCOUNT_ID, DELTA)
+SELECT I.SOURCE_LINE, I.LEG_NO, I.ACCOUNT_ID, I.DELTA
+FROM M17_INTENT AS I
+JOIN M17_RECEIPT AS R ON R.SOURCE_LINE = I.SOURCE_LINE
+WHERE EXISTS (SELECT 1 FROM M17_BATCH
+              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;);
+UPDATE M17_BALANCE
+SET BALANCE = OPENING_BALANCE + (
+    SELECT SUM(L.DELTA) FROM M17_LEG AS L
+    WHERE L.ACCOUNT_ID = M17_BALANCE.ACCOUNT_ID
+)
+WHERE EXISTS (SELECT 1 FROM M17_BATCH
+              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;)
+  AND EXISTS (SELECT 1 FROM M17_LEG AS L
+              WHERE L.ACCOUNT_ID = M17_BALANCE.ACCOUNT_ID);
+UPDATE M17_BATCH
+SET PHASE = &#x27;POSTED&#x27;
+WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;
+  AND (SELECT COUNT(*) FROM M17_RECEIPT) = 4
+  AND (SELECT COUNT(*) FROM M17_LEG) = 5
+  AND NOT EXISTS (
+      SELECT 1 FROM M17_BALANCE AS B
+      LEFT JOIN M16_PROPOSAL AS P ON P.RUN_ID = &#x27;CLEAN&#x27;
+        AND P.ACCOUNT_ID = B.ACCOUNT_ID
+      WHERE P.ACCOUNT_ID IS NULL OR P.PROPOSED_BALANCE &lt;&gt; B.BALANCE
+  );
+-- Expect 1, 4, 5, 3, 1 writes in the preceding attempt.
+ROLLBACK;
+INSERT INTO M17_PROBE (RUN_ID, PHASE, RECEIPTS, LEGS,
+                       BALANCE_DIFFS)
+SELECT RUN_ID, PHASE, (SELECT COUNT(*) FROM M17_RECEIPT),
+       (SELECT COUNT(*) FROM M17_LEG),
+       (SELECT COUNT(*) FROM M17_BALANCE
+        WHERE BALANCE &lt;&gt; OPENING_BALANCE)
+FROM M17_BATCH
+WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;READY&#x27;
+  AND EXISTS (SELECT 1 FROM M16_CONTROL AS C
+              WHERE C.RUN_ID = &#x27;CLEAN&#x27; AND C.INPUT_ROWS = 4
+                AND C.ACCEPTED_ROWS = 4 AND C.REJECTED_ROWS = 0
+                AND C.DECISION = &#x27;CANDIDATE&#x27;)
+  AND NOT EXISTS (SELECT 1 FROM M17_RECEIPT)
+  AND NOT EXISTS (SELECT 1 FROM M17_LEG)
+  AND NOT EXISTS (SELECT 1 FROM M17_BALANCE
+                  WHERE BALANCE &lt;&gt; OPENING_BALANCE);
+-- Require one rollback probe row before retrying in this session.
+COMMIT;
+-- Retry the same gated unit after the rollback evidence is saved.
+UPDATE M17_BATCH
+SET PHASE = &#x27;APPLYING&#x27;
+WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;READY&#x27;
+  AND EXISTS (SELECT 1 FROM M16_CONTROL AS C
+              WHERE C.RUN_ID = &#x27;CLEAN&#x27; AND C.INPUT_ROWS = 4
+                AND C.ACCEPTED_ROWS = 4 AND C.REJECTED_ROWS = 0
+                AND C.DECISION = &#x27;CANDIDATE&#x27;)
+  AND NOT EXISTS (SELECT 1 FROM M17_RECEIPT)
+  AND NOT EXISTS (SELECT 1 FROM M17_LEG)
+  AND NOT EXISTS (
+      SELECT 1 FROM M17_INPUT AS I
+      LEFT JOIN M16_STAGE AS S ON S.RUN_ID = &#x27;CLEAN&#x27;
+        AND S.SOURCE_LINE = I.SOURCE_LINE
+      WHERE S.SOURCE_LINE IS NULL OR S.HELD_LINE &lt;&gt; I.HELD_LINE
+         OR S.RAW_RECORD &lt;&gt; I.RAW_RECORD OR S.TXN_ID &lt;&gt; I.TXN_ID
+         OR S.OPERATION &lt;&gt; I.OPERATION OR S.STATUS &lt;&gt; &#x27;A&#x27;
+         OR S.FROM_ACCOUNT &lt;&gt; I.FROM_ACCOUNT
+         OR COALESCE(S.TO_ACCOUNT, &#x27;-&#x27;) &lt;&gt; COALESCE(I.TO_ACCOUNT, &#x27;-&#x27;)
+         OR S.AMOUNT IS NULL OR S.AMOUNT &lt;&gt; I.AMOUNT
+  )
+  AND (SELECT COUNT(*) FROM M16_STAGE WHERE RUN_ID = &#x27;CLEAN&#x27;) = 4;
+INSERT INTO M17_RECEIPT (SOURCE_LINE, HELD_LINE, RAW_RECORD)
+SELECT SOURCE_LINE, HELD_LINE, RAW_RECORD FROM M17_INPUT
+WHERE EXISTS (SELECT 1 FROM M17_BATCH
+              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;);
+INSERT INTO M17_LEG (SOURCE_LINE, LEG_NO, ACCOUNT_ID, DELTA)
+SELECT I.SOURCE_LINE, I.LEG_NO, I.ACCOUNT_ID, I.DELTA
+FROM M17_INTENT AS I
+JOIN M17_RECEIPT AS R ON R.SOURCE_LINE = I.SOURCE_LINE
+WHERE EXISTS (SELECT 1 FROM M17_BATCH
+              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;);
+UPDATE M17_BALANCE
+SET BALANCE = OPENING_BALANCE + (
+    SELECT SUM(L.DELTA) FROM M17_LEG AS L
+    WHERE L.ACCOUNT_ID = M17_BALANCE.ACCOUNT_ID
+)
+WHERE EXISTS (SELECT 1 FROM M17_BATCH
+              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;)
+  AND EXISTS (SELECT 1 FROM M17_LEG AS L
+              WHERE L.ACCOUNT_ID = M17_BALANCE.ACCOUNT_ID);
+UPDATE M17_BATCH
+SET PHASE = &#x27;POSTED&#x27;
+WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;
+  AND (SELECT COUNT(*) FROM M17_RECEIPT) = 4
+  AND (SELECT COUNT(*) FROM M17_LEG) = 5
+  AND NOT EXISTS (
+      SELECT 1 FROM M17_BALANCE AS B
+      LEFT JOIN M16_PROPOSAL AS P ON P.RUN_ID = &#x27;CLEAN&#x27;
+        AND P.ACCOUNT_ID = B.ACCOUNT_ID
+      WHERE P.ACCOUNT_ID IS NULL OR P.PROPOSED_BALANCE &lt;&gt; B.BALANCE
+  );
+-- Verify retry writes 1, 4, 5, 3, 1 before the one posting commit.
+COMMIT;
+SELECT B.ACCOUNT_ID, B.OPENING_BALANCE, B.BALANCE,
+       P.PHASE AS ROLLBACK_PHASE, P.RECEIPTS AS ROLLBACK_RECEIPTS,
+       P.LEGS AS ROLLBACK_LEGS, P.BALANCE_DIFFS AS ROLLBACK_DIFFS,
+       C.PHASE AS FINAL_PHASE,
+       (SELECT COUNT(*) FROM M17_RECEIPT) AS FINAL_RECEIPTS,
+       (SELECT COUNT(*) FROM M17_LEG) AS FINAL_LEGS
+FROM M17_BALANCE AS B CROSS JOIN M17_PROBE AS P
+CROSS JOIN M17_BATCH AS C
+WHERE C.RUN_ID = &#x27;CLEAN&#x27; AND P.RUN_ID = C.RUN_ID
+ORDER BY B.ACCOUNT_ID;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB17L02_POST_RECOVER.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- First attempt. Retain the diagnostics before the rollback.</td><td>Begin an explicit rehearsal of a pre-commit interruption.</td></tr><tr><td>2</td><td class="source-line">UPDATE M17_BATCH</td><td>Claim the only possible ready unit before any posting writes.</td></tr><tr><td>3</td><td class="source-line">SET PHASE = &#x27;APPLYING&#x27;</td><td>Use this state only inside the pending unit of work.</td></tr><tr><td>4</td><td class="source-line">WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;READY&#x27;</td><td>Require the previously approved batch and its starting state.</td></tr><tr><td>5</td><td class="source-line">  AND EXISTS (SELECT 1 FROM M16_CONTROL AS C</td><td>Reconfirm the durable Module 16 gate before claiming the unit.</td></tr><tr><td>6</td><td class="source-line">              WHERE C.RUN_ID = &#x27;CLEAN&#x27; AND C.INPUT_ROWS = 4</td><td>Require the same independent four-row population.</td></tr><tr><td>7</td><td class="source-line">                AND C.ACCEPTED_ROWS = 4 AND C.REJECTED_ROWS = 0</td><td>Check the current recorded outcome counts for the same clean run.</td></tr><tr><td>8</td><td class="source-line">                AND C.DECISION = &#x27;CANDIDATE&#x27;)</td><td>Prevent a suspended or changed clean decision from authorizing a write.</td></tr><tr><td>9</td><td class="source-line">  AND NOT EXISTS (SELECT 1 FROM M17_RECEIPT)</td><td>Decline a contradictory ready state that has durable receipts.</td></tr><tr><td>10</td><td class="source-line">  AND NOT EXISTS (SELECT 1 FROM M17_LEG)</td><td>Decline a contradictory ready state that has durable legs.</td></tr><tr><td>11</td><td class="source-line">  AND NOT EXISTS (</td><td>Reject any mismatch between the captured input and the frozen handoff.</td></tr><tr><td>12</td><td class="source-line">      SELECT 1 FROM M17_INPUT AS I</td><td>Begin the captured-to-stage identity comparison.</td></tr><tr><td>13</td><td class="source-line">      LEFT JOIN M16_STAGE AS S ON S.RUN_ID = &#x27;CLEAN&#x27;</td><td>Match each snapshot row to the correct run.</td></tr><tr><td>14</td><td class="source-line">        AND S.SOURCE_LINE = I.SOURCE_LINE</td><td>Use the ordinal inside the clean run as the lookup key.</td></tr><tr><td>15</td><td class="source-line">      WHERE S.SOURCE_LINE IS NULL OR S.HELD_LINE &lt;&gt; I.HELD_LINE</td><td>Catch a missing staged row or changed lineage.</td></tr><tr><td>16</td><td class="source-line">         OR S.RAW_RECORD &lt;&gt; I.RAW_RECORD OR S.TXN_ID &lt;&gt; I.TXN_ID</td><td>Reject changed raw identity or business ID for the same key.</td></tr><tr><td>17</td><td class="source-line">         OR S.OPERATION &lt;&gt; I.OPERATION OR S.STATUS &lt;&gt; &#x27;A&#x27;</td><td>Require the same operation and accepted disposition.</td></tr><tr><td>18</td><td class="source-line">         OR S.FROM_ACCOUNT &lt;&gt; I.FROM_ACCOUNT</td><td>Reject a different originating account.</td></tr><tr><td>19</td><td class="source-line">         OR COALESCE(S.TO_ACCOUNT, &#x27;-&#x27;) &lt;&gt; COALESCE(I.TO_ACCOUNT, &#x27;-&#x27;)</td><td>Compare destinations with an explicit representation for NULL.</td></tr><tr><td>20</td><td class="source-line">         OR S.AMOUNT IS NULL OR S.AMOUNT &lt;&gt; I.AMOUNT</td><td>Reject an amount that is missing or differs from the snapshot.</td></tr><tr><td>21</td><td class="source-line">  )</td><td>Close the identity mismatch test.</td></tr><tr><td>22</td><td class="source-line">  AND (SELECT COUNT(*) FROM M16_STAGE WHERE RUN_ID = &#x27;CLEAN&#x27;) = 4;</td><td>Catch extra rows in the frozen run as well as missing input.</td></tr><tr><td>23</td><td class="source-line">INSERT INTO M17_RECEIPT (SOURCE_LINE, HELD_LINE, RAW_RECORD)</td><td>Record the exact clean source identities being applied.</td></tr><tr><td>24</td><td class="source-line">SELECT SOURCE_LINE, HELD_LINE, RAW_RECORD FROM M17_INPUT</td><td>Read four candidates from the immutable snapshot.</td></tr><tr><td>25</td><td class="source-line">WHERE EXISTS (SELECT 1 FROM M17_BATCH</td><td>Test for the in-flight claim before enabling this insert.</td></tr><tr><td>26</td><td class="source-line">              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;);</td><td>Keep the statement inert if the batch was not claimed.</td></tr><tr><td>27</td><td class="source-line">INSERT INTO M17_LEG (SOURCE_LINE, LEG_NO, ACCOUNT_ID, DELTA)</td><td>Record all actual financial movements for the attempt.</td></tr><tr><td>28</td><td class="source-line">SELECT I.SOURCE_LINE, I.LEG_NO, I.ACCOUNT_ID, I.DELTA</td><td>Preserve the planned position, account and signed amount.</td></tr><tr><td>29</td><td class="source-line">FROM M17_INTENT AS I</td><td>Read the validated movement plan.</td></tr><tr><td>30</td><td class="source-line">JOIN M17_RECEIPT AS R ON R.SOURCE_LINE = I.SOURCE_LINE</td><td>Require a corresponding receipt in the same pending unit.</td></tr><tr><td>31</td><td class="source-line">WHERE EXISTS (SELECT 1 FROM M17_BATCH</td><td>Use the same batch claim as the receipt write.</td></tr><tr><td>32</td><td class="source-line">              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;);</td><td>Decline additional leg writes after the durable marker is posted.</td></tr><tr><td>33</td><td class="source-line">UPDATE M17_BALANCE</td><td>Apply the signed movements to the private account target.</td></tr><tr><td>34</td><td class="source-line">SET BALANCE = OPENING_BALANCE + (</td><td>Compute each final balance from its opening snapshot plus signed movements.</td></tr><tr><td>35</td><td class="source-line">    SELECT SUM(L.DELTA) FROM M17_LEG AS L</td><td>Aggregate posted credits and debits at account grain.</td></tr><tr><td>36</td><td class="source-line">    WHERE L.ACCOUNT_ID = M17_BALANCE.ACCOUNT_ID</td><td>Restrict the aggregate to the account being written.</td></tr><tr><td>37</td><td class="source-line">)</td><td>Finish the value expression.</td></tr><tr><td>38</td><td class="source-line">WHERE EXISTS (SELECT 1 FROM M17_BATCH</td><td>Guard account effects with the same ready-and-claimed batch.</td></tr><tr><td>39</td><td class="source-line">              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;)</td><td>Permit the write only inside the authorized pending attempt.</td></tr><tr><td>40</td><td class="source-line">  AND EXISTS (SELECT 1 FROM M17_LEG AS L</td><td>Require a planned posted movement for this account.</td></tr><tr><td>41</td><td class="source-line">              WHERE L.ACCOUNT_ID = M17_BALANCE.ACCOUNT_ID);</td><td>Avoid writing unrelated account rows.</td></tr><tr><td>42</td><td class="source-line">UPDATE M17_BATCH</td><td>Ready the final marker only after the body of this unit is complete.</td></tr><tr><td>43</td><td class="source-line">SET PHASE = &#x27;POSTED&#x27;</td><td>Update the marker in the same unit as receipts, legs and balances.</td></tr><tr><td>44</td><td class="source-line">WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;</td><td>Use only the active pending claim.</td></tr><tr><td>45</td><td class="source-line">  AND (SELECT COUNT(*) FROM M17_RECEIPT) = 4</td><td>Require four original accepted transaction identities.</td></tr><tr><td>46</td><td class="source-line">  AND (SELECT COUNT(*) FROM M17_LEG) = 5</td><td>Require both transfer sides and all other accepted legs.</td></tr><tr><td>47</td><td class="source-line">  AND NOT EXISTS (</td><td>Refuse completion when a balance is missing or disagrees with the proposal.</td></tr><tr><td>48</td><td class="source-line">      SELECT 1 FROM M17_BALANCE AS B</td><td>Check all three written private accounts.</td></tr><tr><td>49</td><td class="source-line">      LEFT JOIN M16_PROPOSAL AS P ON P.RUN_ID = &#x27;CLEAN&#x27;</td><td>Use the reconciled independent clean proposal as the baseline.</td></tr><tr><td>50</td><td class="source-line">        AND P.ACCOUNT_ID = B.ACCOUNT_ID</td><td>Compare the same account on each side.</td></tr><tr><td>51</td><td class="source-line">      WHERE P.ACCOUNT_ID IS NULL OR P.PROPOSED_BALANCE &lt;&gt; B.BALANCE</td><td>Identify missing or unequal proposal rows before commit.</td></tr><tr><td>52</td><td class="source-line">  );</td><td>Keep the completion marker conditional on an exact proposal match.</td></tr><tr><td>53</td><td class="source-line">-- Expect 1, 4, 5, 3, 1 writes in the preceding attempt.</td><td>Require the expected diagnostics even for the deliberately abandoned attempt.</td></tr><tr><td>54</td><td class="source-line">ROLLBACK;</td><td>Simulate a failure before commit and remove the entire pending posting unit.</td></tr><tr><td>55</td><td class="source-line">INSERT INTO M17_PROBE (RUN_ID, PHASE, RECEIPTS, LEGS,</td><td>Record the real state read after the rollback and before retry.</td></tr><tr><td>56</td><td class="source-line">                       BALANCE_DIFFS)</td><td>Include comparisons of all private balances against openings.</td></tr><tr><td>57</td><td class="source-line">SELECT RUN_ID, PHASE, (SELECT COUNT(*) FROM M17_RECEIPT),</td><td>Save the phase and receipt count as they actually survived.</td></tr><tr><td>58</td><td class="source-line">       (SELECT COUNT(*) FROM M17_LEG),</td><td>Save the surviving leg count.</td></tr><tr><td>59</td><td class="source-line">       (SELECT COUNT(*) FROM M17_BALANCE</td><td>Count the private accounts that would reveal a partial backout.</td></tr><tr><td>60</td><td class="source-line">        WHERE BALANCE &lt;&gt; OPENING_BALANCE)</td><td>Expect zero differences after rollback.</td></tr><tr><td>61</td><td class="source-line">FROM M17_BATCH</td><td>Read the marker in its restored, earlier durable state.</td></tr><tr><td>62</td><td class="source-line">WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;READY&#x27;</td><td>Use the original ready marker as one retry gate.</td></tr><tr><td>63</td><td class="source-line">  AND EXISTS (SELECT 1 FROM M16_CONTROL AS C</td><td>Reconfirm the durable Module 16 gate before claiming the unit.</td></tr><tr><td>64</td><td class="source-line">              WHERE C.RUN_ID = &#x27;CLEAN&#x27; AND C.INPUT_ROWS = 4</td><td>Require the same independent four-row population.</td></tr><tr><td>65</td><td class="source-line">                AND C.ACCEPTED_ROWS = 4 AND C.REJECTED_ROWS = 0</td><td>Check the current recorded outcome counts for the same clean run.</td></tr><tr><td>66</td><td class="source-line">                AND C.DECISION = &#x27;CANDIDATE&#x27;)</td><td>Prevent a suspended or changed clean decision from authorizing a write.</td></tr><tr><td>67</td><td class="source-line">  AND NOT EXISTS (SELECT 1 FROM M17_RECEIPT)</td><td>Require the failed unit to have left no financial receipt.</td></tr><tr><td>68</td><td class="source-line">  AND NOT EXISTS (SELECT 1 FROM M17_LEG)</td><td>Require the failed unit to have left no posted legs.</td></tr><tr><td>69</td><td class="source-line">  AND NOT EXISTS (SELECT 1 FROM M17_BALANCE</td><td>Require all three balances to match the opening state.</td></tr><tr><td>70</td><td class="source-line">                  WHERE BALANCE &lt;&gt; OPENING_BALANCE);</td><td>Check the exact account amounts after rollback.</td></tr><tr><td>71</td><td class="source-line">-- Require one rollback probe row before retrying in this session.</td><td>Stop and investigate rather than executing retry statements after a failed proof.</td></tr><tr><td>72</td><td class="source-line">COMMIT;</td><td>Preserve the rollback observation separately from the posting unit.</td></tr><tr><td>73</td><td class="source-line">-- Retry the same gated unit after the rollback evidence is saved.</td><td>Reuse the identical business statements from the durable ready state.</td></tr><tr><td>74</td><td class="source-line">UPDATE M17_BATCH</td><td>Claim the only possible ready unit before any posting writes.</td></tr><tr><td>75</td><td class="source-line">SET PHASE = &#x27;APPLYING&#x27;</td><td>Use this state only inside the pending unit of work.</td></tr><tr><td>76</td><td class="source-line">WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;READY&#x27;</td><td>Require the previously approved batch and its starting state.</td></tr><tr><td>77</td><td class="source-line">  AND EXISTS (SELECT 1 FROM M16_CONTROL AS C</td><td>Reconfirm the durable Module 16 gate before claiming the unit.</td></tr><tr><td>78</td><td class="source-line">              WHERE C.RUN_ID = &#x27;CLEAN&#x27; AND C.INPUT_ROWS = 4</td><td>Require the same independent four-row population.</td></tr><tr><td>79</td><td class="source-line">                AND C.ACCEPTED_ROWS = 4 AND C.REJECTED_ROWS = 0</td><td>Check the current recorded outcome counts for the same clean run.</td></tr><tr><td>80</td><td class="source-line">                AND C.DECISION = &#x27;CANDIDATE&#x27;)</td><td>Prevent a suspended or changed clean decision from authorizing a write.</td></tr><tr><td>81</td><td class="source-line">  AND NOT EXISTS (SELECT 1 FROM M17_RECEIPT)</td><td>Decline a contradictory ready state that has durable receipts.</td></tr><tr><td>82</td><td class="source-line">  AND NOT EXISTS (SELECT 1 FROM M17_LEG)</td><td>Decline a contradictory ready state that has durable legs.</td></tr><tr><td>83</td><td class="source-line">  AND NOT EXISTS (</td><td>Reject any mismatch between the captured input and the frozen handoff.</td></tr><tr><td>84</td><td class="source-line">      SELECT 1 FROM M17_INPUT AS I</td><td>Begin the captured-to-stage identity comparison.</td></tr><tr><td>85</td><td class="source-line">      LEFT JOIN M16_STAGE AS S ON S.RUN_ID = &#x27;CLEAN&#x27;</td><td>Match each snapshot row to the correct run.</td></tr><tr><td>86</td><td class="source-line">        AND S.SOURCE_LINE = I.SOURCE_LINE</td><td>Use the ordinal inside the clean run as the lookup key.</td></tr><tr><td>87</td><td class="source-line">      WHERE S.SOURCE_LINE IS NULL OR S.HELD_LINE &lt;&gt; I.HELD_LINE</td><td>Catch a missing staged row or changed lineage.</td></tr><tr><td>88</td><td class="source-line">         OR S.RAW_RECORD &lt;&gt; I.RAW_RECORD OR S.TXN_ID &lt;&gt; I.TXN_ID</td><td>Reject changed raw identity or business ID for the same key.</td></tr><tr><td>89</td><td class="source-line">         OR S.OPERATION &lt;&gt; I.OPERATION OR S.STATUS &lt;&gt; &#x27;A&#x27;</td><td>Require the same operation and accepted disposition.</td></tr><tr><td>90</td><td class="source-line">         OR S.FROM_ACCOUNT &lt;&gt; I.FROM_ACCOUNT</td><td>Reject a different originating account.</td></tr><tr><td>91</td><td class="source-line">         OR COALESCE(S.TO_ACCOUNT, &#x27;-&#x27;) &lt;&gt; COALESCE(I.TO_ACCOUNT, &#x27;-&#x27;)</td><td>Compare destinations with an explicit representation for NULL.</td></tr><tr><td>92</td><td class="source-line">         OR S.AMOUNT IS NULL OR S.AMOUNT &lt;&gt; I.AMOUNT</td><td>Reject an amount that is missing or differs from the snapshot.</td></tr><tr><td>93</td><td class="source-line">  )</td><td>Close the identity mismatch test.</td></tr><tr><td>94</td><td class="source-line">  AND (SELECT COUNT(*) FROM M16_STAGE WHERE RUN_ID = &#x27;CLEAN&#x27;) = 4;</td><td>Catch extra rows in the frozen run as well as missing input.</td></tr><tr><td>95</td><td class="source-line">INSERT INTO M17_RECEIPT (SOURCE_LINE, HELD_LINE, RAW_RECORD)</td><td>Record the exact clean source identities being applied.</td></tr><tr><td>96</td><td class="source-line">SELECT SOURCE_LINE, HELD_LINE, RAW_RECORD FROM M17_INPUT</td><td>Read four candidates from the immutable snapshot.</td></tr><tr><td>97</td><td class="source-line">WHERE EXISTS (SELECT 1 FROM M17_BATCH</td><td>Test for the in-flight claim before enabling this insert.</td></tr><tr><td>98</td><td class="source-line">              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;);</td><td>Keep the statement inert if the batch was not claimed.</td></tr><tr><td>99</td><td class="source-line">INSERT INTO M17_LEG (SOURCE_LINE, LEG_NO, ACCOUNT_ID, DELTA)</td><td>Record all actual financial movements for the attempt.</td></tr><tr><td>100</td><td class="source-line">SELECT I.SOURCE_LINE, I.LEG_NO, I.ACCOUNT_ID, I.DELTA</td><td>Preserve the planned position, account and signed amount.</td></tr><tr><td>101</td><td class="source-line">FROM M17_INTENT AS I</td><td>Read the validated movement plan.</td></tr><tr><td>102</td><td class="source-line">JOIN M17_RECEIPT AS R ON R.SOURCE_LINE = I.SOURCE_LINE</td><td>Require a corresponding receipt in the same pending unit.</td></tr><tr><td>103</td><td class="source-line">WHERE EXISTS (SELECT 1 FROM M17_BATCH</td><td>Use the same batch claim as the receipt write.</td></tr><tr><td>104</td><td class="source-line">              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;);</td><td>Decline additional leg writes after the durable marker is posted.</td></tr><tr><td>105</td><td class="source-line">UPDATE M17_BALANCE</td><td>Apply the signed movements to the private account target.</td></tr><tr><td>106</td><td class="source-line">SET BALANCE = OPENING_BALANCE + (</td><td>Compute each final balance from its opening snapshot plus signed movements.</td></tr><tr><td>107</td><td class="source-line">    SELECT SUM(L.DELTA) FROM M17_LEG AS L</td><td>Aggregate posted credits and debits at account grain.</td></tr><tr><td>108</td><td class="source-line">    WHERE L.ACCOUNT_ID = M17_BALANCE.ACCOUNT_ID</td><td>Restrict the aggregate to the account being written.</td></tr><tr><td>109</td><td class="source-line">)</td><td>Finish the value expression.</td></tr><tr><td>110</td><td class="source-line">WHERE EXISTS (SELECT 1 FROM M17_BATCH</td><td>Guard account effects with the same ready-and-claimed batch.</td></tr><tr><td>111</td><td class="source-line">              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;)</td><td>Permit the write only inside the authorized pending attempt.</td></tr><tr><td>112</td><td class="source-line">  AND EXISTS (SELECT 1 FROM M17_LEG AS L</td><td>Require a planned posted movement for this account.</td></tr><tr><td>113</td><td class="source-line">              WHERE L.ACCOUNT_ID = M17_BALANCE.ACCOUNT_ID);</td><td>Avoid writing unrelated account rows.</td></tr><tr><td>114</td><td class="source-line">UPDATE M17_BATCH</td><td>Ready the final marker only after the body of this unit is complete.</td></tr><tr><td>115</td><td class="source-line">SET PHASE = &#x27;POSTED&#x27;</td><td>Update the marker in the same unit as receipts, legs and balances.</td></tr><tr><td>116</td><td class="source-line">WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;</td><td>Use only the active pending claim.</td></tr><tr><td>117</td><td class="source-line">  AND (SELECT COUNT(*) FROM M17_RECEIPT) = 4</td><td>Require four original accepted transaction identities.</td></tr><tr><td>118</td><td class="source-line">  AND (SELECT COUNT(*) FROM M17_LEG) = 5</td><td>Require both transfer sides and all other accepted legs.</td></tr><tr><td>119</td><td class="source-line">  AND NOT EXISTS (</td><td>Refuse completion when a balance is missing or disagrees with the proposal.</td></tr><tr><td>120</td><td class="source-line">      SELECT 1 FROM M17_BALANCE AS B</td><td>Check all three written private accounts.</td></tr><tr><td>121</td><td class="source-line">      LEFT JOIN M16_PROPOSAL AS P ON P.RUN_ID = &#x27;CLEAN&#x27;</td><td>Use the reconciled independent clean proposal as the baseline.</td></tr><tr><td>122</td><td class="source-line">        AND P.ACCOUNT_ID = B.ACCOUNT_ID</td><td>Compare the same account on each side.</td></tr><tr><td>123</td><td class="source-line">      WHERE P.ACCOUNT_ID IS NULL OR P.PROPOSED_BALANCE &lt;&gt; B.BALANCE</td><td>Identify missing or unequal proposal rows before commit.</td></tr><tr><td>124</td><td class="source-line">  );</td><td>Keep the completion marker conditional on an exact proposal match.</td></tr><tr><td>125</td><td class="source-line">-- Verify retry writes 1, 4, 5, 3, 1 before the one posting commit.</td><td>Require all intended row counts plus accepted diagnostics before making posting durable.</td></tr><tr><td>126</td><td class="source-line">COMMIT;</td><td>Commit receipts, legs, balances and the posted marker together.</td></tr><tr><td>127</td><td class="source-line">SELECT B.ACCOUNT_ID, B.OPENING_BALANCE, B.BALANCE,</td><td>Report three original opening amounts and three final private balances.</td></tr><tr><td>128</td><td class="source-line">       P.PHASE AS ROLLBACK_PHASE, P.RECEIPTS AS ROLLBACK_RECEIPTS,</td><td>Report phase and receipt count that survived the failed attempt.</td></tr><tr><td>129</td><td class="source-line">       P.LEGS AS ROLLBACK_LEGS, P.BALANCE_DIFFS AS ROLLBACK_DIFFS,</td><td>Report surviving legs and balance differences before the retry.</td></tr><tr><td>130</td><td class="source-line">       C.PHASE AS FINAL_PHASE,</td><td>Show the committed state after retry.</td></tr><tr><td>131</td><td class="source-line">       (SELECT COUNT(*) FROM M17_RECEIPT) AS FINAL_RECEIPTS,</td><td>Verify four unique receipts after commit.</td></tr><tr><td>132</td><td class="source-line">       (SELECT COUNT(*) FROM M17_LEG) AS FINAL_LEGS</td><td>Verify five signed financial legs after commit.</td></tr><tr><td>133</td><td class="source-line">FROM M17_BALANCE AS B CROSS JOIN M17_PROBE AS P</td><td>Attach the one saved rollback observation to each reported account.</td></tr><tr><td>134</td><td class="source-line">CROSS JOIN M17_BATCH AS C</td><td>Attach the one committed batch marker to the same rows.</td></tr><tr><td>135</td><td class="source-line">WHERE C.RUN_ID = &#x27;CLEAN&#x27; AND P.RUN_ID = C.RUN_ID</td><td>Match the clean marker to its recorded rollback observation.</td></tr><tr><td>136</td><td class="source-line">ORDER BY B.ACCOUNT_ID;</td><td>Report accounts in stable key order.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Rollback restores READY, zero receipts, zero legs and all opening values. After retry, POSTED has four receipts, five legs and the three committed balances.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-post-recover.txt</span></div>
+  <pre data-expected="expected-post-recover.txt">ACCOUNT_ID|OPENING_BALANCE|BALANCE|ROLLBACK_PHASE|ROLLBACK_RECEIPTS|ROLLBACK_LEGS|ROLLBACK_DIFFS|FINAL_PHASE|FINAL_RECEIPTS|FINAL_LEGS
+10001|1000.00|900.00|READY|0|0|0|POSTED|4|5
+20002|500.00|650.00|READY|0|0|0|POSTED|4|5
+30003|0.00|123.45|READY|0|0|0|POSTED|4|5
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module17/expected-post-recover.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>The two attempts each affect 1 marker, 4 receipts, 5 legs, 3 balances and 1 marker. If any write differs, back out and inspect the actual state.</li><li>After the intentional ROLLBACK, require the one probe row at READY with counts 0, 0 and 0. Verify the persisted probe before the retry.</li><li>Use a fresh read unit after the posting COMMIT. Confirm five signed legs and four receipts. The portfolio is 1673.45.</li></ul>
+</article>
+<article class="job-section" id="DB17L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Prove an identical rerun has no posting effect</h3>
+  <p class="job-goal">Replay the same posting statements against the durable completion marker and verify exact receipts, both proposals and final private balances.</p>
+  <h4>Before you run</h4>
+  <ul><li>Begin after the successful Lab 2 commitment. Use the same clean fixture and the same committed M17 marker and evidence.</li><li>Compare the source identity and durable receipts before trusting a result of zero affected rows. Changed or missing evidence is a stop condition.</li><li>Continue using one writer and manual commit. A zero-row gate by itself does not establish whether the batch had already completed.</li></ul>
+  <div class="download-row"><a download href="../labs/module17/DB17L03_REPLAY.sql">Download DB17L03_REPLAY.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">DB17L03_REPLAY.sql</span></div>
+  <pre data-source="DB17L03_REPLAY.sql">-- Repeat the identical posting unit against the durable marker.
+UPDATE M17_BATCH
+SET PHASE = &#x27;APPLYING&#x27;
+WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;READY&#x27;
+  AND EXISTS (SELECT 1 FROM M16_CONTROL AS C
+              WHERE C.RUN_ID = &#x27;CLEAN&#x27; AND C.INPUT_ROWS = 4
+                AND C.ACCEPTED_ROWS = 4 AND C.REJECTED_ROWS = 0
+                AND C.DECISION = &#x27;CANDIDATE&#x27;)
+  AND NOT EXISTS (SELECT 1 FROM M17_RECEIPT)
+  AND NOT EXISTS (SELECT 1 FROM M17_LEG)
+  AND NOT EXISTS (
+      SELECT 1 FROM M17_INPUT AS I
+      LEFT JOIN M16_STAGE AS S ON S.RUN_ID = &#x27;CLEAN&#x27;
+        AND S.SOURCE_LINE = I.SOURCE_LINE
+      WHERE S.SOURCE_LINE IS NULL OR S.HELD_LINE &lt;&gt; I.HELD_LINE
+         OR S.RAW_RECORD &lt;&gt; I.RAW_RECORD OR S.TXN_ID &lt;&gt; I.TXN_ID
+         OR S.OPERATION &lt;&gt; I.OPERATION OR S.STATUS &lt;&gt; &#x27;A&#x27;
+         OR S.FROM_ACCOUNT &lt;&gt; I.FROM_ACCOUNT
+         OR COALESCE(S.TO_ACCOUNT, &#x27;-&#x27;) &lt;&gt; COALESCE(I.TO_ACCOUNT, &#x27;-&#x27;)
+         OR S.AMOUNT IS NULL OR S.AMOUNT &lt;&gt; I.AMOUNT
+  )
+  AND (SELECT COUNT(*) FROM M16_STAGE WHERE RUN_ID = &#x27;CLEAN&#x27;) = 4;
+INSERT INTO M17_RECEIPT (SOURCE_LINE, HELD_LINE, RAW_RECORD)
+SELECT SOURCE_LINE, HELD_LINE, RAW_RECORD FROM M17_INPUT
+WHERE EXISTS (SELECT 1 FROM M17_BATCH
+              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;);
+INSERT INTO M17_LEG (SOURCE_LINE, LEG_NO, ACCOUNT_ID, DELTA)
+SELECT I.SOURCE_LINE, I.LEG_NO, I.ACCOUNT_ID, I.DELTA
+FROM M17_INTENT AS I
+JOIN M17_RECEIPT AS R ON R.SOURCE_LINE = I.SOURCE_LINE
+WHERE EXISTS (SELECT 1 FROM M17_BATCH
+              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;);
+UPDATE M17_BALANCE
+SET BALANCE = OPENING_BALANCE + (
+    SELECT SUM(L.DELTA) FROM M17_LEG AS L
+    WHERE L.ACCOUNT_ID = M17_BALANCE.ACCOUNT_ID
+)
+WHERE EXISTS (SELECT 1 FROM M17_BATCH
+              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;)
+  AND EXISTS (SELECT 1 FROM M17_LEG AS L
+              WHERE L.ACCOUNT_ID = M17_BALANCE.ACCOUNT_ID);
+UPDATE M17_BATCH
+SET PHASE = &#x27;POSTED&#x27;
+WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;
+  AND (SELECT COUNT(*) FROM M17_RECEIPT) = 4
+  AND (SELECT COUNT(*) FROM M17_LEG) = 5
+  AND NOT EXISTS (
+      SELECT 1 FROM M17_BALANCE AS B
+      LEFT JOIN M16_PROPOSAL AS P ON P.RUN_ID = &#x27;CLEAN&#x27;
+        AND P.ACCOUNT_ID = B.ACCOUNT_ID
+      WHERE P.ACCOUNT_ID IS NULL OR P.PROPOSED_BALANCE &lt;&gt; B.BALANCE
+  );
+-- Require zero rows affected on each of the five repeat writes.
+ROLLBACK;
+SELECT B.ACCOUNT_ID, B.BALANCE, P.PROPOSED_BALANCE,
+       H.PROPOSED_BALANCE AS HELD_PROPOSAL,
+       C.PHASE,
+       (SELECT COUNT(*) FROM M17_RECEIPT) AS RECEIPTS,
+       (SELECT COUNT(*) FROM M17_LEG) AS LEGS,
+       (SELECT COUNT(*) FROM M16_STAGE AS S
+        LEFT JOIN M17_RECEIPT AS R ON R.SOURCE_LINE = S.SOURCE_LINE
+        WHERE S.RUN_ID = &#x27;CLEAN&#x27;
+          AND (R.SOURCE_LINE IS NULL OR R.HELD_LINE &lt;&gt; S.HELD_LINE
+               OR R.RAW_RECORD &lt;&gt; S.RAW_RECORD
+               OR S.STATUS &lt;&gt; &#x27;A&#x27;)) +
+       (SELECT COUNT(*) FROM M17_RECEIPT AS R
+        WHERE NOT EXISTS (SELECT 1 FROM M16_STAGE AS S
+                          WHERE S.RUN_ID = &#x27;CLEAN&#x27;
+                            AND S.SOURCE_LINE = R.SOURCE_LINE))
+           AS IDENTITY_DIFFS,
+       K.DECISION AS CLEAN_DECISION,
+       G.ELIGIBLE AS HELD_ELIGIBLE
+FROM M17_BALANCE AS B
+JOIN M16_PROPOSAL AS P ON P.RUN_ID = &#x27;CLEAN&#x27;
+  AND P.ACCOUNT_ID = B.ACCOUNT_ID
+JOIN M16_PROPOSAL AS H ON H.RUN_ID = &#x27;HELD&#x27;
+  AND H.ACCOUNT_ID = B.ACCOUNT_ID
+JOIN M17_BATCH AS C ON C.RUN_ID = &#x27;CLEAN&#x27;
+JOIN M17_GATE AS G ON G.RUN_ID = &#x27;HELD&#x27;
+JOIN M16_CONTROL AS K ON K.RUN_ID = &#x27;CLEAN&#x27;
+ORDER BY B.ACCOUNT_ID;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="DB17L03_REPLAY.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">-- Repeat the identical posting unit against the durable marker.</td><td>Reuse the same business SQL without resetting the persistent state.</td></tr><tr><td>2</td><td class="source-line">UPDATE M17_BATCH</td><td>Claim the only possible ready unit before any posting writes.</td></tr><tr><td>3</td><td class="source-line">SET PHASE = &#x27;APPLYING&#x27;</td><td>Use this state only inside the pending unit of work.</td></tr><tr><td>4</td><td class="source-line">WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;READY&#x27;</td><td>Require the previously approved batch and its starting state.</td></tr><tr><td>5</td><td class="source-line">  AND EXISTS (SELECT 1 FROM M16_CONTROL AS C</td><td>Reconfirm the durable Module 16 gate before claiming the unit.</td></tr><tr><td>6</td><td class="source-line">              WHERE C.RUN_ID = &#x27;CLEAN&#x27; AND C.INPUT_ROWS = 4</td><td>Require the same independent four-row population.</td></tr><tr><td>7</td><td class="source-line">                AND C.ACCEPTED_ROWS = 4 AND C.REJECTED_ROWS = 0</td><td>Check the current recorded outcome counts for the same clean run.</td></tr><tr><td>8</td><td class="source-line">                AND C.DECISION = &#x27;CANDIDATE&#x27;)</td><td>Prevent a suspended or changed clean decision from authorizing a write.</td></tr><tr><td>9</td><td class="source-line">  AND NOT EXISTS (SELECT 1 FROM M17_RECEIPT)</td><td>Decline a contradictory ready state that has durable receipts.</td></tr><tr><td>10</td><td class="source-line">  AND NOT EXISTS (SELECT 1 FROM M17_LEG)</td><td>Decline a contradictory ready state that has durable legs.</td></tr><tr><td>11</td><td class="source-line">  AND NOT EXISTS (</td><td>Reject any mismatch between the captured input and the frozen handoff.</td></tr><tr><td>12</td><td class="source-line">      SELECT 1 FROM M17_INPUT AS I</td><td>Begin the captured-to-stage identity comparison.</td></tr><tr><td>13</td><td class="source-line">      LEFT JOIN M16_STAGE AS S ON S.RUN_ID = &#x27;CLEAN&#x27;</td><td>Match each snapshot row to the correct run.</td></tr><tr><td>14</td><td class="source-line">        AND S.SOURCE_LINE = I.SOURCE_LINE</td><td>Use the ordinal inside the clean run as the lookup key.</td></tr><tr><td>15</td><td class="source-line">      WHERE S.SOURCE_LINE IS NULL OR S.HELD_LINE &lt;&gt; I.HELD_LINE</td><td>Catch a missing staged row or changed lineage.</td></tr><tr><td>16</td><td class="source-line">         OR S.RAW_RECORD &lt;&gt; I.RAW_RECORD OR S.TXN_ID &lt;&gt; I.TXN_ID</td><td>Reject changed raw identity or business ID for the same key.</td></tr><tr><td>17</td><td class="source-line">         OR S.OPERATION &lt;&gt; I.OPERATION OR S.STATUS &lt;&gt; &#x27;A&#x27;</td><td>Require the same operation and accepted disposition.</td></tr><tr><td>18</td><td class="source-line">         OR S.FROM_ACCOUNT &lt;&gt; I.FROM_ACCOUNT</td><td>Reject a different originating account.</td></tr><tr><td>19</td><td class="source-line">         OR COALESCE(S.TO_ACCOUNT, &#x27;-&#x27;) &lt;&gt; COALESCE(I.TO_ACCOUNT, &#x27;-&#x27;)</td><td>Compare destinations with an explicit representation for NULL.</td></tr><tr><td>20</td><td class="source-line">         OR S.AMOUNT IS NULL OR S.AMOUNT &lt;&gt; I.AMOUNT</td><td>Reject an amount that is missing or differs from the snapshot.</td></tr><tr><td>21</td><td class="source-line">  )</td><td>Close the identity mismatch test.</td></tr><tr><td>22</td><td class="source-line">  AND (SELECT COUNT(*) FROM M16_STAGE WHERE RUN_ID = &#x27;CLEAN&#x27;) = 4;</td><td>Catch extra rows in the frozen run as well as missing input.</td></tr><tr><td>23</td><td class="source-line">INSERT INTO M17_RECEIPT (SOURCE_LINE, HELD_LINE, RAW_RECORD)</td><td>Record the exact clean source identities being applied.</td></tr><tr><td>24</td><td class="source-line">SELECT SOURCE_LINE, HELD_LINE, RAW_RECORD FROM M17_INPUT</td><td>Read four candidates from the immutable snapshot.</td></tr><tr><td>25</td><td class="source-line">WHERE EXISTS (SELECT 1 FROM M17_BATCH</td><td>Test for the in-flight claim before enabling this insert.</td></tr><tr><td>26</td><td class="source-line">              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;);</td><td>Keep the statement inert if the batch was not claimed.</td></tr><tr><td>27</td><td class="source-line">INSERT INTO M17_LEG (SOURCE_LINE, LEG_NO, ACCOUNT_ID, DELTA)</td><td>Record all actual financial movements for the attempt.</td></tr><tr><td>28</td><td class="source-line">SELECT I.SOURCE_LINE, I.LEG_NO, I.ACCOUNT_ID, I.DELTA</td><td>Preserve the planned position, account and signed amount.</td></tr><tr><td>29</td><td class="source-line">FROM M17_INTENT AS I</td><td>Read the validated movement plan.</td></tr><tr><td>30</td><td class="source-line">JOIN M17_RECEIPT AS R ON R.SOURCE_LINE = I.SOURCE_LINE</td><td>Require a corresponding receipt in the same pending unit.</td></tr><tr><td>31</td><td class="source-line">WHERE EXISTS (SELECT 1 FROM M17_BATCH</td><td>Use the same batch claim as the receipt write.</td></tr><tr><td>32</td><td class="source-line">              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;);</td><td>Decline additional leg writes after the durable marker is posted.</td></tr><tr><td>33</td><td class="source-line">UPDATE M17_BALANCE</td><td>Apply the signed movements to the private account target.</td></tr><tr><td>34</td><td class="source-line">SET BALANCE = OPENING_BALANCE + (</td><td>Compute each final balance from its opening snapshot plus signed movements.</td></tr><tr><td>35</td><td class="source-line">    SELECT SUM(L.DELTA) FROM M17_LEG AS L</td><td>Aggregate posted credits and debits at account grain.</td></tr><tr><td>36</td><td class="source-line">    WHERE L.ACCOUNT_ID = M17_BALANCE.ACCOUNT_ID</td><td>Restrict the aggregate to the account being written.</td></tr><tr><td>37</td><td class="source-line">)</td><td>Finish the value expression.</td></tr><tr><td>38</td><td class="source-line">WHERE EXISTS (SELECT 1 FROM M17_BATCH</td><td>Guard account effects with the same ready-and-claimed batch.</td></tr><tr><td>39</td><td class="source-line">              WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;)</td><td>Permit the write only inside the authorized pending attempt.</td></tr><tr><td>40</td><td class="source-line">  AND EXISTS (SELECT 1 FROM M17_LEG AS L</td><td>Require a planned posted movement for this account.</td></tr><tr><td>41</td><td class="source-line">              WHERE L.ACCOUNT_ID = M17_BALANCE.ACCOUNT_ID);</td><td>Avoid writing unrelated account rows.</td></tr><tr><td>42</td><td class="source-line">UPDATE M17_BATCH</td><td>Ready the final marker only after the body of this unit is complete.</td></tr><tr><td>43</td><td class="source-line">SET PHASE = &#x27;POSTED&#x27;</td><td>Update the marker in the same unit as receipts, legs and balances.</td></tr><tr><td>44</td><td class="source-line">WHERE RUN_ID = &#x27;CLEAN&#x27; AND PHASE = &#x27;APPLYING&#x27;</td><td>Use only the active pending claim.</td></tr><tr><td>45</td><td class="source-line">  AND (SELECT COUNT(*) FROM M17_RECEIPT) = 4</td><td>Require four original accepted transaction identities.</td></tr><tr><td>46</td><td class="source-line">  AND (SELECT COUNT(*) FROM M17_LEG) = 5</td><td>Require both transfer sides and all other accepted legs.</td></tr><tr><td>47</td><td class="source-line">  AND NOT EXISTS (</td><td>Refuse completion when a balance is missing or disagrees with the proposal.</td></tr><tr><td>48</td><td class="source-line">      SELECT 1 FROM M17_BALANCE AS B</td><td>Check all three written private accounts.</td></tr><tr><td>49</td><td class="source-line">      LEFT JOIN M16_PROPOSAL AS P ON P.RUN_ID = &#x27;CLEAN&#x27;</td><td>Use the reconciled independent clean proposal as the baseline.</td></tr><tr><td>50</td><td class="source-line">        AND P.ACCOUNT_ID = B.ACCOUNT_ID</td><td>Compare the same account on each side.</td></tr><tr><td>51</td><td class="source-line">      WHERE P.ACCOUNT_ID IS NULL OR P.PROPOSED_BALANCE &lt;&gt; B.BALANCE</td><td>Identify missing or unequal proposal rows before commit.</td></tr><tr><td>52</td><td class="source-line">  );</td><td>Keep the completion marker conditional on an exact proposal match.</td></tr><tr><td>53</td><td class="source-line">-- Require zero rows affected on each of the five repeat writes.</td><td>Verify that the repeat does not claim the posted batch or alter a business table.</td></tr><tr><td>54</td><td class="source-line">ROLLBACK;</td><td>End the empty retry unit after checking all five diagnostic counts.</td></tr><tr><td>55</td><td class="source-line">SELECT B.ACCOUNT_ID, B.BALANCE, P.PROPOSED_BALANCE,</td><td>Present actual and clean proposal values at account grain.</td></tr><tr><td>56</td><td class="source-line">       H.PROPOSED_BALANCE AS HELD_PROPOSAL,</td><td>Show that the held proposal can match financially while staying denied.</td></tr><tr><td>57</td><td class="source-line">       C.PHASE,</td><td>Show the durable posted state preserved by the repeat.</td></tr><tr><td>58</td><td class="source-line">       (SELECT COUNT(*) FROM M17_RECEIPT) AS RECEIPTS,</td><td>Confirm that repeat left exactly four original receipts.</td></tr><tr><td>59</td><td class="source-line">       (SELECT COUNT(*) FROM M17_LEG) AS LEGS,</td><td>Confirm that repeat left exactly five original legs.</td></tr><tr><td>60</td><td class="source-line">       (SELECT COUNT(*) FROM M16_STAGE AS S</td><td>Compare original clean positions and payloads against stored receipts.</td></tr><tr><td>61</td><td class="source-line">        LEFT JOIN M17_RECEIPT AS R ON R.SOURCE_LINE = S.SOURCE_LINE</td><td>Preserve a clean input position even if its receipt was missing.</td></tr><tr><td>62</td><td class="source-line">        WHERE S.RUN_ID = &#x27;CLEAN&#x27;</td><td>Scope the input identity check to the posted batch.</td></tr><tr><td>63</td><td class="source-line">          AND (R.SOURCE_LINE IS NULL OR R.HELD_LINE &lt;&gt; S.HELD_LINE</td><td>Count missing receipts and incorrect original held position.</td></tr><tr><td>64</td><td class="source-line">               OR R.RAW_RECORD &lt;&gt; S.RAW_RECORD</td><td>Count any same-key changed raw payload as a failed reconciliation.</td></tr><tr><td>65</td><td class="source-line">               OR S.STATUS &lt;&gt; &#x27;A&#x27;)) +</td><td>Count any changed acceptance as a mismatch and add the reverse check.</td></tr><tr><td>66</td><td class="source-line">       (SELECT COUNT(*) FROM M17_RECEIPT AS R</td><td>Start the separate check from the set of durable receipts.</td></tr><tr><td>67</td><td class="source-line">        WHERE NOT EXISTS (SELECT 1 FROM M16_STAGE AS S</td><td>Look for receipts whose original input identities vanished from the current clean stage.</td></tr><tr><td>68</td><td class="source-line">                          WHERE S.RUN_ID = &#x27;CLEAN&#x27;</td><td>Check the same clean run, independently of held inputs.</td></tr><tr><td>69</td><td class="source-line">                            AND S.SOURCE_LINE = R.SOURCE_LINE))</td><td>Require the matching clean source position to exist for each durable receipt.</td></tr><tr><td>70</td><td class="source-line">           AS IDENTITY_DIFFS,</td><td>Report mismatches in either direction as a single verification count.</td></tr><tr><td>71</td><td class="source-line">       K.DECISION AS CLEAN_DECISION,</td><td>Verify the control decision still agrees with the source batch.</td></tr><tr><td>72</td><td class="source-line">       G.ELIGIBLE AS HELD_ELIGIBLE</td><td>Preserve the explicit denial of the held run after the clean posting.</td></tr><tr><td>73</td><td class="source-line">FROM M17_BALANCE AS B</td><td>Read the private posted balances.</td></tr><tr><td>74</td><td class="source-line">JOIN M16_PROPOSAL AS P ON P.RUN_ID = &#x27;CLEAN&#x27;</td><td>Select the Module 16 clean proposal to validate the effects.</td></tr><tr><td>75</td><td class="source-line">  AND P.ACCOUNT_ID = B.ACCOUNT_ID</td><td>Require the same account key for each clean comparison.</td></tr><tr><td>76</td><td class="source-line">JOIN M16_PROPOSAL AS H ON H.RUN_ID = &#x27;HELD&#x27;</td><td>Also include the held proposal for the same accounts.</td></tr><tr><td>77</td><td class="source-line">  AND H.ACCOUNT_ID = B.ACCOUNT_ID</td><td>Require matching identity across both proposals.</td></tr><tr><td>78</td><td class="source-line">JOIN M17_BATCH AS C ON C.RUN_ID = &#x27;CLEAN&#x27;</td><td>Join the committed marker for the only posting route.</td></tr><tr><td>79</td><td class="source-line">JOIN M17_GATE AS G ON G.RUN_ID = &#x27;HELD&#x27;</td><td>Join the unchanged held gate for evidence.</td></tr><tr><td>80</td><td class="source-line">JOIN M16_CONTROL AS K ON K.RUN_ID = &#x27;CLEAN&#x27;</td><td>Match the current Module 16 decision for the executed route.</td></tr><tr><td>81</td><td class="source-line">ORDER BY B.ACCOUNT_ID;</td><td>Present final reconciliation in original account key order.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>All five business writes affect zero rows. The ordered balance comparison matches both proposals with zero receipt identity differences, unchanged counts and a denied held route.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-replay.txt</span></div>
+  <pre data-expected="expected-replay.txt">ACCOUNT_ID|BALANCE|PROPOSED_BALANCE|HELD_PROPOSAL|PHASE|RECEIPTS|LEGS|IDENTITY_DIFFS|CLEAN_DECISION|HELD_ELIGIBLE
+10001|900.00|900.00|900.00|POSTED|4|5|0|CANDIDATE|N
+20002|650.00|650.00|650.00|POSTED|4|5|0|CANDIDATE|N
+30003|123.45|123.45|123.45|POSTED|4|5|0|CANDIDATE|N
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module17/expected-replay.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Record five zero counts for claim, receipt insert, leg insert, balance update and completion marker.</li><li>The final three-account table must agree on the posted and proposed values. Ensure any existing receipt with a changed payload fails the identity check.</li><li>The repeat ends with ROLLBACK of its empty unit. The earlier committed POSTED marker and its durable effects persist.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Try each task with the banking fixture or on paper before opening its self-check.</p>
+  <article class="practice-item" id="exercise-01">
+  <h3>1. Tie each clean key to the original source occurrence</h3>
+  <p>List the clean feed positions and their held positions in arrival order. Then write the transaction ID order used by the accepted COBOL audit. Identify which two orderings your receipt comparison should use.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>CLEAN positions 1, 2, 3 and 4 map to HELD 1, 2, 3 and 11. The audit order is 00000001, 00000002, 00000003 and 00000010, which maps to held positions 2, 3, 1 and 11. Verify receipts by their clean keys and preserved held positions, independent of audit display order.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-02">
+  <h3>2. Use the release evidence on both proposals</h3>
+  <p>The held and clean proposals both show 900.00, 650.00 and 123.45. Decide which receives a marker, and which counts prevent the other route from proceeding.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The complete clean run may receive one READY marker after review. It has four inputs, four accepted and zero rejects. HELD has twelve inputs, four accepted and eight rejects, so it remains HOLD with eligibility N and no posting marker.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-03">
+  <h3>3. Reconstruct the five signed movements</h3>
+  <p>List the signed amount and destination account of each leg. Include both movements created by the original transfer.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Clean source 1 has 10001 −200.00 and 20002 +200.00. Source 2 has 10001 +100.00. Source 3 has 20002 −50.00. Source 4 has 30003 +123.45. Four receipts describe those five leg rows.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-04">
+  <h3>4. Reconcile account effects and the portfolio</h3>
+  <p>Start with 1000.00, 500.00 and 0.00. Apply the previously accepted legs and state how a missing transfer credit would appear.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The correct account totals are 900.00, 650.00 and 123.45, summing to 1673.45. Omitting the credit leaves 20002 at 450.00 and the portfolio at 1473.45, with just four posted legs. Check both account and portfolio evidence.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-05">
+  <h3>5. Distinguish READY and APPLYING</h3>
+  <p>After setup the candidate has a READY marker. Specify what the first statement changes in the pending unit and what the next four affected counts should be.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The first statement moves one marker from READY to APPLYING. The following statements write four receipts, five legs, three balances and one POSTED marker. Record the counts individually and verify the successful diagnostics before deciding on the unit boundary.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-06">
+  <h3>6. Detect the receipt-only protection gap</h3>
+  <p>A redesign adds a duplicate-insert guard to the receipt table but removes the phase predicate from an additive balance UPDATE. Explain what should change before approving the design.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>A second run could still reach the additive UPDATE when receipt insertion affects zero. Apply the same durable claim to each financial statement and the completion marker, and keep all effects in one unit. Verify zero retries for the balance update as well as for the receipt and leg inserts.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-07">
+  <h3>7. Read the deliberate rollback proof</h3>
+  <p>Predict the exact durable phase, receipt count, leg count and balance difference count after the first Lab 2 ROLLBACK. Say what a committed change would do to this proof.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Expect READY with counts 0, 0 and 0. A prior commit creates a different durable boundary. A surviving receipt or changed balance fails preflight and requires an investigation before retry; it must not be reset to force this expected result.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-08">
+  <h3>8. Find the incomplete retry before commit</h3>
+  <p>The retry produces counts 1, 4, 4, 3 and 0, and its SQL client reports no statement error. Decide what to do and which evidence helps.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The leg insertion should affect five rows, and the completion marker must update once. Roll back the pending unit and retain the actual statement and leg details. Compare the transfer positions and both signed amounts to locate the missing movement.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-09">
+  <h3>9. Interpret the five zero-row results</h3>
+  <p>Lab 3 shows five zero counts. Identify what you still need to check before declaring the same completed batch was safely repeated.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Read POSTED, four receipts, five legs and the same three account balances. Confirm the current clean decision and the exact raw, lineage and accepted status comparisons, with zero identity differences in both directions. A failed prerequisite could also have returned zero writes.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-10">
+  <h3>10. Handle the same line number with changed content</h3>
+  <p>A source position stays at clean line 4, but its raw record changes after the previous commit. State what the unchanged posting marker signifies and how the final comparison responds.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The existing POSTED marker still prevents financial writes. The raw comparison reports one identity mismatch even though counts and keys can agree. Keep the original source version and reject treating this changed input as a verified replay.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-11">
+  <h3>11. Find a removed clean source after posting</h3>
+  <p>After a completed run, an operator sees three stage rows and four original receipts. Tell them which comparison finds the missing source and why the opposite direction can appear clean.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Compare from durable receipts back to the current clean stage using the same SOURCE_LINE. The original receipt without a current row is counted. Walking only the three existing source rows toward the receipts can still match every row it sees.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-12">
+  <h3>12. Investigate a lost commit response</h3>
+  <p>The connection is interrupted immediately after COMMIT was sent. Write the checks before another operator submits a posting step.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Preserve the prior last statement, run identity, subsystem and connection details. Resolve whether the prior unit is active or recovering. Use committed evidence to distinguish intact READY and no effects from POSTED and all exact effects. Escalate ambiguous, partial or unavailable evidence before further writes.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-13">
+  <h3>13. Separate JES restart and Db2 consistency</h3>
+  <p>A scheduler proposes restarting the JCL posting step after a later step failed. Explain how the original clean input and previously committed Db2 effects influence the restart decision.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Identify the original clean job and verify its exact input version and predecessor outputs. Check the Db2 marker, receipts and legs separately from the scheduler step state. A consistent POSTED completion uses a verification route; a controlled retry requires the reconciled READY state with no effects.</p></div></details>
+</article>
+<article class="practice-item" id="exercise-14">
+  <h3>14. Prepare a recovery handoff</h3>
+  <p>Draft the evidence you would give another support analyst when an operator suspects the wrong balance was already committed. State which Module 14 operation is separate from this application&#x27;s pre-commit rollback rehearsal.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Provide held and clean source identity, eligibility, previous and current unit states, actual diagnostics, affected counts, receipt and leg evidence, and per-account proposal differences. A previously committed correction needs an authorized application or recovery process. RECOVER of a table space operates at an object recovery point with a broader scope.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module17/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module17/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>This final rehearsal uses the COBOL Module 15 bank program opening file and accepted evidence, the JCL Module 17 mixed and independent clean runs, and the durable Module 16 Db2 handoff. Both proposal files agree on all three balances. Only the explicitly reviewed clean candidate enters the private posting unit.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>The held run remains denied even though both proposals have the same three balances.</li><li>Rollback restores READY with zero posting effects. The deliberate retry durably writes four receipts, five signed legs and three balances.</li><li>The completed marker gates every repeat write. Byte, lineage and outcome checks establish the identity of the previously posted input.</li></ul><h3>Boundaries to remember</h3><ul><li>Preserve the single approved clean run and single-writer training scope for these scripts.</li><li>The accepted outcomes come from the original COBOL banking evidence. The posting unit consumes those decisions and reconciles final amounts.</li><li>A native Db2 for z/OS execution requires real diagnostics, explicit qualification and an approved training schema.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Describes how a Db2 unit of recovery ends at a commit point. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=made-units-recovery-points-consistency">IBM Db2 13 for z/OS · Units of recovery and points of consistency</a></li><li>Documents the scope of committed changes in a unit of recovery. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-commit">IBM Db2 13 for z/OS · COMMIT statement</a></li><li>Documents explicit transactional backout and separate savepoint behavior. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-rollback">IBM Db2 13 for z/OS · ROLLBACK statement</a></li><li>Defines ROW_COUNT and other evidence associated with a statement. <a href="https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=statements-get-diagnostics">IBM Db2 for z/OS · GET DIAGNOSTICS statement</a></li><li>Explains object recovery points and index considerations. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=recover-point-in-time-recovery">IBM Db2 13 for z/OS · Point-in-time recovery</a></li><li>Describes the separate JCL restart control. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=statement-restart-parameter">IBM z/OS 3.2 · RESTART parameter</a></li><li>Describes Db2 controls that influence concurrency. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=concurrency-controls-locking">IBM Db2 13 for z/OS · Concurrency and locking controls</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-16-stage-reconcile.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 16 · Banking Capstone I · Stage &amp; Reconcile</span></a><a class="next" href="module-18-interviews.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 18 · Db2 Interview Workshop</span></a></nav>
+<footer><p>Mainframe Mastery · Db2 Module 17 · Banking Capstone II · Post &amp; Recover</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,500 @@
+{
+  "module": 5,
+  "slug": "module-05-pseudo-conversational.html",
+  "title": "Pseudo-conversational Programming",
+  "hero_title": [
+    "Pseudo-conversational",
+    "Programming"
+  ],
+  "subtitle": "Build an account inquiry that ends each terminal task, remembers a five-byte key and responds to the next 3270 action.",
+  "objectives": [
+    "Trace the independent tasks that implement a continuous-looking conversation.",
+    "Validate a length and version before reading linkage data, and issue `RETURN TRANSID` with a compact state.",
+    "Receive a BMS field, classify its attention key and validate five digits before searching the account table.",
+    "Compile and deploy BQ05 and demonstrate a new lookup, a business miss, a clear and an exit."
+  ],
+  "preparation": [
+    "Use the accepted B04SET and BKSEED from Module 04 and a region where BQ04 displays the known-good preview.",
+    "Prepare private SOURCE and COPYLIB members and reserve BQ05, BNKQ05 and BNKD05. Check how the emulator sends actual 3270 PF keys and Clear."
+  ],
+  "sections": [
+    {
+      "id": "one-turn",
+      "title": "Follow a request past the first screen",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start at a training counter. The teller brings up the inquiry, reads the panel, pauses to confirm an ID, then presses Enter. During that pause the screen continues to exist on the terminal. The transaction's first task has already finished. When Enter transmits the request, CICS attaches the nominated transaction and gives a new task the history it needs."
+        },
+        {
+          "type": "p",
+          "text": "That is a pseudo-conversation. The operator experiences a series of related screens, while each invocation performs a small piece of work. A task can do one receive for the previous screen, prepare its answer, send it and return. Think time stays at the terminal. To prove this model, collect the task identifiers for the start and one later Enter using the instructor's permitted observations."
+        }
+      ],
+      "source_ids": [
+        "pseudo",
+        "dialog"
+      ]
+    },
+    {
+      "id": "lifecycle",
+      "title": "Trace the first three turns of BQ05",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "In a freshly cleared session the operator types BQ05. The initial task has no inquiry state. It sends the empty banking screen, records a seven-byte continuation and ends. During the wait there is no application loop repeatedly reading the screen. The next Enter resumes the business conversation through another invocation of BNKQ05."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Task entry",
+            "What the task does",
+            "State passed forward"
+          ],
+          "rows": [
+            [
+              "BQ05 at a clear screen",
+              "Display READY",
+              "05-----"
+            ],
+            [
+              "Enter 20002",
+              "Read the key and show Alan Turing",
+              "0520002"
+            ],
+            [
+              "Enter 99999",
+              "Explain the miss and erase Alan's details",
+              "0520002"
+            ],
+            [
+              "PF3",
+              "Send the exit line and return",
+              "No new inquiry"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Task identifiers and clock times will be local. The byte strings and displayed outcomes are the values you can predict from the program. A job ID identifies the host build that produced BNKQ05. It cannot identify one of the many tasks that later execute that program."
+        }
+      ],
+      "source_ids": [
+        "ret",
+        "pseudo"
+      ]
+    },
+    {
+      "id": "field-contract",
+      "title": "Decide what survives the task boundary",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A screen carries text, a mapped input area holds received fields and a communication area, or COMMAREA, carries application state. The terminal field can be overwritten by the user. The lookup table and screen layout already exist in the accepted release. The next task only needs to recognize this version and recover one last successful key."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Bytes",
+            "Copybook field",
+            "Example"
+          ],
+          "rows": [
+            [
+              "1–2",
+              "WS-VERSION",
+              "05 for this release"
+            ],
+            [
+              "3–7",
+              "WS-LAST",
+              "20002 following Alan's match"
+            ],
+            [
+              "All seven",
+              "WS-STATE",
+              "0520002"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The first handoff is `05-----`. Seven display bytes cost the same for any of the three IDs. This design also limits the customer details copied across tasks. A stored balance would become stale when independent writers are introduced. Carry a stable key and check the authoritative record each time the business operation requires fresh data."
+        }
+      ],
+      "source_ids": [
+        "ca",
+        "pass"
+      ]
+    },
+    {
+      "id": "length-check",
+      "title": "Inspect the length before reading linkage storage",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The `LINKAGE SECTION` describes DFHCOMMAREA as seven characters. That declaration tells COBOL how to interpret an address when supplied. EIBCALEN reports how many bytes arrived. A zero length means the initial path for BQ05. The program prepares a welcome prompt without touching a single byte at the incoming address."
+        },
+        {
+          "type": "p",
+          "text": "The entry EVALUATE first tests zero, then rejects any other length unequal to seven. Only when that length is correct does it check the two-byte version. A version mismatch produces STATE RESET and sends the current format with empty history. This is important during a deployment when a terminal could still hold state from the previous release. Test both a short area and a seven-byte older version using a harness or authorized debugger."
+        }
+      ],
+      "source_ids": [
+        "pass",
+        "ret"
+      ]
+    },
+    {
+      "id": "working-storage",
+      "title": "Recreate the task's working data every turn",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Read the first twenty lines of BNKQ05 and identify three independent inputs to its decision. The fixture supplies the opening balances, B04SET supplies the field positions and BQSTATE supplies the data that survives one response. The working index, edited amount and response variables serve the current invocation. Reconstruct the output from the current turn and incoming contract each time."
+        },
+        {
+          "type": "p",
+          "text": "Suppose two tellers choose different accounts at almost the same moment. Each terminal's successor must receive the appropriate previous key. With a single global last-ID slot, one teller could see the other's history. Test this in two private sessions using the same BQ05 release. Record the visible last-good field after each request and compare the two sequences independently."
+        }
+      ],
+      "source_ids": [
+        "ca",
+        "pseudo"
+      ]
+    },
+    {
+      "id": "input-map",
+      "title": "Receive the typed text before building another panel",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The terminal returns modified fields and an attention identifier when it sends input. `RECEIVE MAP` decodes this data according to the physical B04MAP and places values into B04MAPI. The three application checks are the command response, the key used to send the request and the validity of the field length and characters."
+        },
+        {
+          "type": "p",
+          "text": "An untouched input after a fresh full send often produces MAPFAIL when Enter supplies just an AID. An erased or altered field might arrive with zero usable length. The code welcomes either empty case with a clear prompt. An unexpected receive failure takes a separate path. Capture its evidence at the command before any new write to the terminal. Module 06 implements that diagnostic path."
+        }
+      ],
+      "source_ids": [
+        "receive",
+        "formatted"
+      ]
+    },
+    {
+      "id": "aid-order",
+      "title": "Choose the key before demanding account data",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "`COPY DFHAID` gives names to key values in the execution interface block. The emulator must send the 3270 keys mapped to the actions. A workstation Escape, Backspace or function key can be consumed locally. Test the approved emulator profile before changing COBOL to handle a key that never reached CICS."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Decision order",
+            "Condition",
+            "Result"
+          ],
+          "rows": [
+            [
+              "1",
+              "Unexpected RECEIVE failure",
+              "Escalate the input failure"
+            ],
+            [
+              "2",
+              "DFHPF3",
+              "Close the inquiry"
+            ],
+            [
+              "3",
+              "DFHCLEAR",
+              "Reset the last-good key and redraw"
+            ],
+            [
+              "4",
+              "Other non-Enter AID",
+              "Explain the supported keys"
+            ],
+            [
+              "5",
+              "Enter with missing or malformed input",
+              "Prompt for repair"
+            ],
+            [
+              "6",
+              "Enter with a valid ID",
+              "Search the training accounts"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "PF3 can arrive with no modified data. With inline response handling the program inspects EIBAID itself. Looking for data before deciding whether to leave the inquiry would trap the operator in a cycle of empty-input prompts."
+        }
+      ],
+      "source_ids": [
+        "aid",
+        "aidscope",
+        "receive"
+      ]
+    },
+    {
+      "id": "validate",
+      "title": "Validate shape and business membership separately",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "In this exercise the account ID has exactly five display characters. Check KEYINL before trusting KEYINI. With a zero length there is no useful request. A short request such as 12, or a full-width value 20A02, receives USE FIVE DIGITS. Keeping the area alphanumeric allows a clear numeric class test before the key reaches the lookup."
+        },
+        {
+          "type": "p",
+          "text": "When the text is `99999`, both checks succeed. The ID simply has no occurrence in the training snapshot. That produces ACCOUNT NOT FOUND. Record a different test for each outcome so a maintainer can tell a changed screen field, a lost key and an ordinary business miss apart. Screen data is untrusted input even when the teller signed on successfully."
+        }
+      ],
+      "source_ids": [
+        "receive",
+        "formatted"
+      ]
+    },
+    {
+      "id": "table-lookup",
+      "title": "Run the inquiry over a bounded account table",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The input and output map views can overlap. Save KEYINI in WS-KEY immediately after validation and before any clearing of B04MAPO. The search starts with a miss message, visits subscripts 1 through 3, then exits at the matching entry. Only that match updates WS-LAST. The saved subscript determines which row supplies ID, holder and balance."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Typed key",
+            "Displayed holder",
+            "Displayed amount"
+          ],
+          "rows": [
+            [
+              "10001",
+              "Grace Hopper",
+              "1000.00"
+            ],
+            [
+              "20002",
+              "Alan Turing",
+              "500.00"
+            ],
+            [
+              "30003",
+              "Ada Lovelace",
+              "0.00"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Trace a miss past the third record. The loop index reaches 4 as its exit condition. The common display code may touch the table only when a match was recorded. This guard also makes the zero balance on 30003 a success. The presence of a matching identifier supplies the decision even when the edited amount is 0.00."
+        }
+      ],
+      "source_ids": [
+        "receive"
+      ]
+    },
+    {
+      "id": "fresh-panel",
+      "title": "Keep a good key while clearing a rejected result",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Run the most revealing two-turn test. Find Alan using 20002, then send 99999. A teller who sees Alan's name and 500.00 under the second request might assign an amount to the wrong account. The program clears the output group each turn, repopulates LASTOKO from the state and fills the three current result fields only for ACCOUNT FOUND."
+        },
+        {
+          "type": "p",
+          "text": "The full `SEND MAP` uses ERASE, FREEKB and FRSET. The previous result disappears, input is ready for another key, and the modified flags start a fresh cycle. LAST GOOD can still show 20002 while the current holder and amount are empty. This is a useful screen distinction when investigating a report that a failed request displayed an old balance."
+        }
+      ],
+      "source_ids": [
+        "send",
+        "receive"
+      ]
+    },
+    {
+      "id": "successor",
+      "title": "Schedule another turn or finish cleanly",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "`RETURN TRANSID('BQ05')` specifies the transaction for the next input at this terminal. The address is WS-STATE and the supplied length is derived from its layout. A successful highest-level RETURN completes this task. A rejected command that specifies RESP can return to the program, so the statement following it is a failure path."
+        },
+        {
+          "type": "p",
+          "text": "For PF3 the program sends BANK INQUIRY ENDED and then issues a plain RETURN. The text length comes from WS-GOODBYE. This reuse of the halfword happens only on the exit branch. Test a fresh BQ05 entry afterward. Its header must be READY and the history field must again contain five hyphens. Clear within the inquiry resets history and requests another turn, which makes it a useful comparison with PF3."
+        }
+      ],
+      "source_ids": [
+        "ret",
+        "sendtext"
+      ]
+    },
+    {
+      "id": "build-consumer",
+      "title": "Compile the interactive program and route BQ05",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use the map set built in Module 04. Promote its matching generated B04SET and BKSEED with BQSTATE into the private COPYLIB. The compile must also resolve the site's DFHAID member. Check the source member, integrated translator options, expanded library order, actual compile and binder completion, and the BNKQ05 object produced in the private LOAD PDSE."
+        },
+        {
+          "type": "p",
+          "text": "The region owner promotes the approved executable, defines BNKQ05 and the transaction BQ05 within BNKD05, then installs that reviewed group. The running panel already belongs to the Module 04 installation. Check the mapping in the correct region first. A hidden library mismatch can leave a current transaction definition running old bytecode. Confirm the visible BQ05 READY heading and perform a first successful inquiry to prove which behavior ran."
+        }
+      ],
+      "source_ids": [
+        "build",
+        "prog",
+        "rdo"
+      ]
+    },
+    {
+      "id": "distinguish-breaks",
+      "title": "Localize the first incorrect turn",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A stable ticket needs the shortest reproducible terminal sequence. Start with a clear session, enter BQ05, key 20002 and then request 99999. Capture the observed holder, amount and last-good ID after each action. A missing display after the original transaction points you toward the initial send and promotion. A correct prompt followed by an unrecognized next task leads to the continuation ID and terminal state."
+        },
+        {
+          "type": "p",
+          "text": "For a field that accepts input but always prompts for digits, compare the approved generated length and map positions, the emulator's key settings and the command response. Recoverable validation has its own clear screen outcome. A region message, a task abend and a binder failure each require separate evidence. Keep the bank key, fullwords, task identity and actual region together on the authorized test sheet."
+        }
+      ],
+      "source_ids": [
+        "aid",
+        "ret",
+        "send"
+      ]
+    },
+    {
+      "id": "handoff",
+      "title": "Prove a task boundary with a two-session test",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Open two approved terminals. Use 10001 in session A and 20002 in session B, then enter a miss on each one. Both show the same business message. Session A retains 10001 and session B retains 20002. Press PF3 on one and keep the other inquiry usable. This test catches a shared-history defect that a single happy path could never expose."
+        },
+        {
+          "type": "p",
+          "text": "Finish by recording the first entry, a good result, a zero balance, an unmatched key, a malformed key, an unsupported AID, a Clear and an exit. Keep host captures and paper predictions in distinct columns. The next ticket adds response evidence to these same cases and introduces a controlled technical failure under a fresh transaction."
+        }
+      ],
+      "source_ids": [
+        "pseudo",
+        "dialog",
+        "ret"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Review the previous preview, stage BQSTATE and trace the state contract.",
+    "Submit C05L02_BUILD.jcl, check the copybook expansion and binder, and install the authorized BQ05 group.",
+    "Perform the keyboard sequence and retain a before-and-after record for an unsuccessful request."
+  ],
+  "notes": [
+    "Use the private training data and the same 24×80 map pair throughout."
+  ],
+  "recap": [
+    "Explain first entry and reentry without assuming persistence of task storage.",
+    "Safely process the account ID and AID, update history only on success and clear stale result fields.",
+    "Validate a seven-byte handoff and a plain PF3 return using host and screen evidence."
+  ],
+  "limitations": [
+    "Exact task IDs, site panels, observed response details and access to command-level evidence vary by installation. The three-row search still uses the original private snapshot."
+  ],
+  "sources": [
+    {
+      "id": "pseudo",
+      "title": "IBM · Pseudoconversational transactions",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=transactions-pseudoconversational",
+      "context": "Trace successive tasks and the period during which the operator thinks."
+    },
+    {
+      "id": "dialog",
+      "title": "IBM · Processing dialogs with users",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=design-processing-dialogs-users",
+      "context": "Trace the conversation maintained by a series of terminal tasks."
+    },
+    {
+      "id": "ret",
+      "title": "IBM · EXEC CICS RETURN",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return",
+      "context": "Review the top-level TRANSID, COMMAREA and LENGTH options and their conditions."
+    },
+    {
+      "id": "ca",
+      "title": "IBM · The COMMAREA",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=affinity-commarea",
+      "context": "Review the data passed from the top-level program to the next invocation."
+    },
+    {
+      "id": "pass",
+      "title": "IBM · Passing data to other programs by using COMMAREA",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-commarea",
+      "context": "Relate linkage storage and the actual byte count to the data supplied."
+    },
+    {
+      "id": "receive",
+      "title": "IBM · EXEC CICS RECEIVE MAP",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map",
+      "context": "Check mapped input, field length and the MAPFAIL condition."
+    },
+    {
+      "id": "formatted",
+      "title": "IBM · Formatted screen input",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=data-formatted-screen-input",
+      "context": "Understand the terminal's modified data and its effect on BMS input."
+    },
+    {
+      "id": "aid",
+      "title": "IBM · Using the attention identifier",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=data-using-attention-identifier",
+      "context": "Decode the terminal action through EIBAID and the COBOL DFHAID definitions."
+    },
+    {
+      "id": "aidscope",
+      "title": "IBM · Using the HANDLE AID command",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=identifier-using-handle-aid-command",
+      "context": "Recognize how AID handling interacts with response options on terminal input."
+    },
+    {
+      "id": "send",
+      "title": "IBM · EXEC CICS SEND MAP",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-map",
+      "context": "Check complete output, erase behavior, keyboard release, field tags and exception conditions."
+    },
+    {
+      "id": "sendtext",
+      "title": "IBM · EXEC CICS SEND TEXT",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-text",
+      "context": "Check the plain closing message, terminal behavior and halfword length."
+    },
+    {
+      "id": "build",
+      "title": "IBM · Sample JCL to install COBOL application programs",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application",
+      "context": "Match the integrated CICS compiler procedure, source override and binder controls to the local job."
+    },
+    {
+      "id": "prog",
+      "title": "IBM · Installing application programs",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-installing-application-programs",
+      "context": "Connect the accepted executable, active CICS region and program definition."
+    },
+    {
+      "id": "rdo",
+      "title": "IBM · How you can define CICS resources",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=resources-how-you-can-define-cics",
+      "context": "Compare owner-operated resource management, CSD groups and bundle-based deployment."
+    }
+  ],
+  "capstone_connection": "The same five-byte banking key now drives an inquiry across successive tasks. A zero opening balance, a malformed request and a missing account take three different paths. Module 06 keeps this contract visible while introducing diagnostic handling for a separate service failure."
+}

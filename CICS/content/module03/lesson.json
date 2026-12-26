@@ -1,0 +1,484 @@
+{
+  "module": 3,
+  "slug": "module-03-first-build.html",
+  "title": "First COBOL CICS Build",
+  "hero_title": [
+    "First COBOL",
+    "CICS Build"
+  ],
+  "subtitle": "Turn the opening-account fixture into a real CICS COBOL transaction and prove the compile, install and refresh on a training host.",
+  "objectives": [
+    "Read and preserve the three original FB 34 account records within fixed-format COBOL.",
+    "Submit an IBM-style native host build and identify the integrated translation, compiler and binder results.",
+    "Deploy a named program and transaction into an authorized development region and verify the first screen.",
+    "Diagnose a controlled source failure and verify a repaired build with a visible output change."
+  ],
+  "preparation": [
+    "Complete Module 02 or arrange the corresponding authorized source and build libraries. Ask the region owner for the learner's approved runtime library, resource names and deployment path.",
+    "Set the JOB accounting and library prefixes to the approved values. Confirm a 24x80 default training display and the local cataloged CICS compilation procedure.",
+    "Read each walkthrough line before performing it. Lines marked NOTE are instructions to the learner, and the owner bootstrap assets serve Module 01."
+  ],
+  "sections": [
+    {
+      "id": "first-change",
+      "title": "Trace the first change from a request to a terminal",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The development ticket asks for a welcome transaction that shows the original three opening accounts. A learner compiles a COBOL member, reviews the binder output, asks the development region to load that member through its installed program resource and enters BQ03 on 3270. This is the entire route a production-style change follows, shortened to one program and a read-only screen."
+        },
+        {
+          "type": "p",
+          "text": "Start from the correctly functioning BQ01 demonstration introduced in Module 01. BQ01 invokes the instructor's BNKQ01. You build BNKQ03 and test it through BQ03. Both are independent CICS resources, contain the same source record literals and can be managed separately. The flags and exact on-screen positions in this lesson apply to the approved 24x80 development terminal. The owners can install the instructor version using the additional bootstrap job and CEDA session."
+        }
+      ],
+      "source_ids": [
+        "workflow"
+      ]
+    },
+    {
+      "id": "build-identities",
+      "title": "Track the different names in the ticket",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "COBOL PROGRAM-ID identifies the source program. The binder NAME control determines the output member name under PROGLIB. CICS PROGRAM identifies the program resource and the associated lookup name in the active region. CICS TRANSACTION specifies which initial program a terminal transaction starts. The learner uses consistent names for the first three objects so the mapping stays visible through the build and runtime evidence."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Object",
+            "Training example",
+            "Where to verify"
+          ],
+          "rows": [
+            [
+              "Source and local identity",
+              "SOURCE(BNKQ03), PROGRAM-ID BNKQ03",
+              "ISPF source member and compiler listing"
+            ],
+            [
+              "Binder and artifact",
+              "NAME BNKQ03(R), LOAD(BNKQ03)",
+              "Binder report and actual output DSN"
+            ],
+            [
+              "Live program and entry",
+              "PROGRAM(BNKQ03), TRANSACTION(BQ03)",
+              "Authorized CEMT inquiries and the 3270 test"
+            ],
+            [
+              "Resource group",
+              "BNKD03",
+              "CEDA definition and installation evidence"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "If a prefix or runtime name changes, update every point that uses that identity and record the final mapping. Both a stale member and a correctly installed transaction can be present at the same time. The collected version evidence ties their history together."
+        }
+      ],
+      "source_ids": [
+        "loader",
+        "rdo"
+      ]
+    },
+    {
+      "id": "accounts-to-bytes",
+      "title": "Read the original bank records by position",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Each stored record occupies 34 bytes. Columns 1 through 5 contain the key. Columns 6 through 25 hold the space-padded account name. Columns 26 through 34 contain the nine original balance digits. In COBOL the initialized literal group holds the source bytes. REDEFINES views those same bytes as three named records, with no copy and no database connection."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Account",
+            "Stored amount",
+            "Screen amount"
+          ],
+          "rows": [
+            [
+              "10001 · Grace Hopper",
+              "000100000",
+              "1000.00"
+            ],
+            [
+              "20002 · Alan Turing",
+              "000050000",
+              "500.00"
+            ],
+            [
+              "30003 · Ada Lovelace",
+              "000000000",
+              "0.00"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "PIC 9(7)V99 describes seven whole-unit positions and two decimal positions. The decimal point is implied in the source and appears when a numeric MOVE assigns the amount to the edited PIC ZZZ9.99 screen field. This display picture fits the three fixture balances. A larger amount in a later exercise requires a wider display picture and a matching screen layout."
+        },
+        {
+          "type": "p",
+          "text": "These literals are the same bank data prepared from the FB 34 fixture in Module 02. A CICS FILE resource will arrive in a later module when data can be read by account key. The first deployment builds only the formatted fixture response, which makes failures easier to isolate independently of file allocation or database setup."
+        }
+      ],
+      "source_ids": []
+    },
+    {
+      "id": "source-cards",
+      "title": "Prepare fixed-format source on the host",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start with the downloaded BNKQ03.cbl and put it in the approved training source library as member BNKQ03. In fixed format, the indicator occupies column 7, Area A begins in column 8, and the normal source text ends at column 72. Validate that the transfer preserved indentation, apostrophes and the name padding inside the bank record literals."
+        },
+        {
+          "type": "p",
+          "text": "An editor or upload client must convert the text to the host code page according to site policy and preserve fixed record boundaries. Inspect the member in ISPF before submitting the compile job. If the team uses IDz or Z Open Editor and Zowe, the supported tool can submit the same host job. Capture the actual member identity and output from whichever client you use."
+        },
+        {
+          "type": "p",
+          "text": "The first transaction is self-contained, but a real build may rely on application copybooks as well as CICS and Language Environment libraries configured in the procedure. Check the cataloged compiler step and its search concatenations before adding any override. Library order matters if two members share a name."
+        }
+      ],
+      "source_ids": [
+        "compjcl",
+        "zowe"
+      ]
+    },
+    {
+      "id": "bms-without-map",
+      "title": "Build a short text screen before using a mapset",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The program uses SEND TEXT for a terminal output with no input fields. On the approved 80-column 3270 display, BMS reserves the initial attribute position of each line. Each of four 79-byte text payloads fits the remaining width. The heading is padded to its declared size. Every account row includes the key, separator, name, edited amount and explicit right padding."
+        },
+        {
+          "type": "p",
+          "text": "The screen group is therefore 316 bytes. MOVE LENGTH OF WS-SCREEN supplies the actual group size to a halfword binary variable. SEND TEXT passes the buffer and that number of bytes to CICS. The recorded transcript strips the initial attribute position and right padding. A differently configured BMS page width can wrap the same buffer differently, so first check the training profile if the text breaks at unexpected positions."
+        },
+        {
+          "type": "p",
+          "text": "The output uses ERASE for a fresh screen, DEFAULT for the terminal's default configured size, FREEKB to release the keyboard on completion and WAIT to complete the send before examining its outcome. The next lesson's BMS map workflow introduces symbolic field definitions and a separately built physical mapset."
+        }
+      ],
+      "source_ids": [
+        "sendtext",
+        "textwidth"
+      ]
+    },
+    {
+      "id": "exec-command",
+      "title": "Read the CICS command and response contract",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The CICS translation stage processes EXEC CICS verbs and their END-EXEC delimiters. It also processes DFHRESP(NORMAL), the readable name used here for a normal CICS outcome. Compile with the supported CICS option and translator configuration so Enterprise COBOL sees the generated interface for those commands."
+        },
+        {
+          "type": "p",
+          "text": "SEND TEXT uses RESP and RESP2 fields declared as signed fullword native binary items. Check the main response immediately. Secondary detail is meaningful where the command documents a value for that condition. Keep both values available for a training diagnostic observation in the tool supported by the region."
+        },
+        {
+          "type": "p",
+          "text": "For the short example a failed SEND takes a controlled BQER abend path with NODUMP. The fixture sends no second message after a failed terminal send. The production incident workflow still needs the actual region, transaction, command, return information and messages before deciding what happened. Ordinary transactions can apply a different recovery policy appropriate to the application's contract."
+        }
+      ],
+      "source_ids": [
+        "sendtext",
+        "abcode"
+      ]
+    },
+    {
+      "id": "return-to-cics",
+      "title": "Finish the task at a clear boundary",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A terminal entry starts the initial program at the top logical level of the task. When that program issues EXEC CICS RETURN with no continuation, control returns to CICS and the task finishes. The next BQ03 entry starts a new task. This first session has no interaction state passed between entries."
+        },
+        {
+          "type": "p",
+          "text": "Use the correct context when describing a return. A later LINK creates a lower logical program level in the same task, from which RETURN passes control to the caller. Here BQ03 runs directly, so after the one successful display there is no caller program to resume."
+        },
+        {
+          "type": "p",
+          "text": "The first screen uses only compile-time fixture data and has no banking update command. A later update transaction will require an explicit decision about which work belongs in the same recoverable unit and what evidence proves commit or rollback. The first task boundary is the start of that design discussion."
+        }
+      ],
+      "source_ids": [
+        "return"
+      ]
+    },
+    {
+      "id": "job-procedure",
+      "title": "Submit the integrated CICS COBOL build",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The build uses the IBM DFHZITCL procedure shape with PROGLIB selecting the output library, COBOL.SYSIN selecting the source member, and LKED.SYSIN providing NAME BNKQ03(R). In a site variation, the procedure name, internal step names or symbols can differ. Read the site procedure and substitute the appropriate interface before submission."
+        },
+        {
+          "type": "p",
+          "text": "The integrated translator runs as part of compilation under the COBOL CICS option. Check the effective compiler options in the listing, including the installed procedure's handling of RENT and NODYNAM. An older approved pipeline may translate the source as a separate step and feed the result to the compiler. The same conceptual route ends at the binder and an executable in the region's program search path."
+        },
+        {
+          "type": "p",
+          "text": "Submit from the source job member through ISPF or the site's equivalent tool and capture the JES job ID. Open its expanded JCL to confirm the actual SYSIN, resolved output library and procedure options. Use approved site return code criteria and record the step evidence. A functioning local COBOL compiler can rehearse arithmetic and layout, while native CICS translation, linking and terminal execution are verified on the training host."
+        }
+      ],
+      "source_ids": [
+        "compjcl",
+        "zowe"
+      ]
+    },
+    {
+      "id": "binder-evidence",
+      "title": "Read the compiler and binder evidence",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The binder consumes the compiler object and the interface members specified by the procedure. Its output is an executable member in the chosen z/OS program library. Check its return information, entry or member name, messages and map. Record the member and the library qualified name with the job ID. This is the identity that needs to be promoted or made visible to the selected development region."
+        },
+        {
+          "type": "p",
+          "text": "The (R) on the NAME control authorizes this job to replace a directory member in PROGLIB. Because Lab 1 uses an isolated staging library, that flag has a narrow scope. Check which program is in the runtime library and preserve its known-good version before authorizing any update to a previously deployed application."
+        },
+        {
+          "type": "p",
+          "text": "Look for the first relevant compiler diagnostic before investigating binder fallout. A wrong include or compile interface can cause unresolved references at bind time. A bad source statement can prevent an acceptable object. A good return code and matching member are a way to verify the deliverable together, followed by a separate live test."
+        }
+      ],
+      "source_ids": [
+        "binder",
+        "compjcl",
+        "sdsf"
+      ]
+    },
+    {
+      "id": "runtime-library",
+      "title": "Verify where the region searches for the new member",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A completed build can land in a private PROGLIB that the region cannot read or search. Have the approved release process copy or otherwise make the member available in the region's designated program library. Verify its qualification, exact member, version and permissions before installing definitions. A site may supply the library in DFHRPL, an approved dynamic LIBRARY definition, or another managed promotion route."
+        },
+        {
+          "type": "p",
+          "text": "Inspect what has become active with the region owner if you do not have authority to query it yourself. Avoid resolving a search-path problem by writing into an arbitrary existing library. Repeat the inquiry for the target program based on the assigned region and qualify the build evidence with the runtime library. If two libraries contain the same member, retain evidence showing how the program will actually resolve."
+        }
+      ],
+      "source_ids": [
+        "loader",
+        "cemt"
+      ]
+    },
+    {
+      "id": "resource-install",
+      "title": "Install the program and transaction in the development region",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "In the example the owner authorizes a private CSD group named BNKD03. Using CEDA, define PROGRAM(BNKQ03) and TRANSACTION(BQ03) with PROGRAM(BNKQ03), then install the group. The returned panels should show the intended names and values. Resource definition records and installed resource state are different checkpoints, so verify both through the approved interface."
+        },
+        {
+          "type": "p",
+          "text": "Use CEMT INQUIRE TRANSACTION and CEMT INQUIRE PROGRAM for the installed entries where permitted. A program can be enabled before its first load. A test run then validates the association and member resolution together. If the team deploys with CICS Explorer, DFHCSDUP, a bundle or a managed release tool, follow that method and collect the corresponding approval and installed state evidence."
+        },
+        {
+          "type": "p",
+          "text": "Use the trainer-assigned transaction, program and group. A reused group might contain other people's resources. Stop and coordinate if you cannot establish that the group is private to this exercise. The bootstrap procedure uses BNKD01, BNKQ01 and BQ01 under the owner's assignment."
+        }
+      ],
+      "source_ids": [
+        "rdo",
+        "rdo-online"
+      ]
+    },
+    {
+      "id": "screen-smoke-test",
+      "title": "Run a terminal smoke test with exact bank values",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "After the installed program and transaction checks, leave the utility panels, clear the terminal and enter BQ03. Expect the opening caption and the three banking records in the documented order. Record the region and transaction with the observed data. The smallest effective confirmation compares the heading, all three identifiers, all names and all three opening balances."
+        },
+        {
+          "type": "p",
+          "text": "If the transaction cannot start, begin with the installed transaction name, permissions and association. If the transaction starts but a program is unavailable, investigate the live PROGRAM definition and search path. If only the formatting differs, compare the effective screen size, loaded member and compiled literals with the reference. These are separate troubleshooting paths for symptoms that can look similar on a first terminal session."
+        },
+        {
+          "type": "p",
+          "text": "The downloadable expected output is a logical transcript. It deliberately focuses on the visible content because emulator chrome and site messages can differ. For a handover add the job IDs, procedure and resolved data sets, program installation or promotion evidence and the screen result."
+        }
+      ],
+      "source_ids": [
+        "sendtext",
+        "cemt"
+      ]
+    },
+    {
+      "id": "repair-in-scratch",
+      "title": "Isolate a bad edit and recover the build",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Copy the source and the build card into the isolated scratch path in Lab 3. Set the source member, PROGRAM-ID and binder NAME to BNKQBAD. The deliberate MVOE spelling in place of a valid MOVE makes the failure reproducible without connecting a bad member to a transaction. Submit it and locate the first diagnostic tied to the relevant statement."
+        },
+        {
+          "type": "p",
+          "text": "Record the actual step results and whether the binder was skipped or produced any diagnostic output. These can depend on the compiler and procedure gates. Withhold any artifact from this attempt. Correct the verb and rerun the scratch job until its own compiler and binder checks pass. Then restore focus to the actual BNKQ03 member and the approved caption update."
+        },
+        {
+          "type": "p",
+          "text": "This test separates a source error from a release mistake. A learner who starts by changing resource definitions after seeing a compile diagnostic would collect poor evidence. Keep the initial BQ03 output and the exact source line, procedure result and private job identity to show how you resolved the failure."
+        }
+      ],
+      "source_ids": [
+        "compjcl",
+        "sdsf"
+      ]
+    },
+    {
+      "id": "refresh-and-handoff",
+      "title": "Prove the approved refresh and keep backout evidence",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The approved change updates the BNKQ03 caption to VERIFIED BALANCES. Build the real member, retain the known-good version and record the new job and binder identity. Promote it using the site's procedure. For this classic CSD-managed local program, request NEWCOPY only when the program is idle and your training region allows that operation. Check the resulting status and messages before running BQ03 again."
+        },
+        {
+          "type": "p",
+          "text": "Some programs are held or use different deployment mechanisms such as bundles. The correct refresh action depends on the owning procedure and the resource. If refresh is refused or the test still shows the old heading, stop to confirm the current version, resource installation, search path and any active uses with the owner. Rebuilding without that information does not diagnose an old runtime executable."
+        },
+        {
+          "type": "p",
+          "text": "Compare the new heading and the original three bank values, then capture the ticket evidence. Include the accepted source revision, JES job ID, compiler and binder outcomes, promoted artifact, region, resource names, runtime confirmation, and the known-good version and owner to contact for an approved backout. This is the same change delivery record the later screen and file labs extend."
+        }
+      ],
+      "source_ids": [
+        "newcopy",
+        "cdept",
+        "workflow"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Submit C03L01_BUILD.jcl for BNKQ03 and keep the accepted executable and listings.",
+    "Follow C03L02_DEPLOY.txt in the authorized region after approved promotion. Verify BQ03 and its original three balances.",
+    "Follow C03L03_REPAIR.txt in a separate scratch member, then promote the revised BNKQ03 through the approved refresh procedure.",
+    "Record the positive transaction capture, the scratch compile diagnostic and the post-refresh screen as evidence of the complete flow."
+  ],
+  "notes": [
+    "The sample has no CICS FILE resource dependency. It uses the same account images as a compile-time seed.",
+    "Exact JES job IDs, diagnostic wording and region notices depend on the system. Expected files give logical terminal text or expected observations."
+  ],
+  "recap": [
+    "Source translation and binding produce the build artifact, and a separate runtime verification proves the region uses it.",
+    "The direct terminal lookup covers the resource path through TRANSACTION(BQ03), PROGRAM(BNKQ03), and the approved load member.",
+    "The 24x80 training layout uses four 79-byte BMS payload rows to display the three opening account values.",
+    "Withhold a failed scratch build, capture its diagnostic, and sign off each accepted refresh with a real terminal smoke test."
+  ],
+  "limitations": [
+    "The provided JOB, procedure assumptions and resource identifiers are examples to adapt with the training owner. Interactive verification requires an authorized z/OS CICS region and its approved deployment access.",
+    "The introductory program formats fixed seed data. Later modules teach BMS input maps, pseudo-conversational state, and keyed reads from a live training FILE resource."
+  ],
+  "sources": [
+    {
+      "id": "workflow",
+      "title": "IBM CICS TS · Application development workflow",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=development-cics-application-workflow",
+      "context": "Survey of compiling, installing and debugging a CICS application."
+    },
+    {
+      "id": "compjcl",
+      "title": "IBM CICS TS · Sample JCL to install a COBOL application",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application",
+      "context": "IBM's DFHZITCL example, compiler options and binder control stream."
+    },
+    {
+      "id": "binder",
+      "title": "IBM CICS TS · Using your own job streams",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-using-your-own-job-streams",
+      "context": "Role of the binder interface, output library and procedure steps."
+    },
+    {
+      "id": "sendtext",
+      "title": "IBM CICS TS · EXEC CICS SEND TEXT",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-text",
+      "context": "Command options, data types, terminal controls and CICS conditions."
+    },
+    {
+      "id": "textwidth",
+      "title": "IBM CICS TS · BMS text lines",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=output-text-lines",
+      "context": "Screen attribute position, line width and text wrapping."
+    },
+    {
+      "id": "rdo",
+      "title": "IBM CICS TS · How you can define CICS resources",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=resources-how-you-can-define-cics",
+      "context": "RDO, CEDA, DFHCSDUP, CICS Explorer and bundles."
+    },
+    {
+      "id": "rdo-online",
+      "title": "IBM CICS TS · Resource definition online",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=components-resource-definition-online-rdo",
+      "context": "How definition and installation affect CSD and live resources."
+    },
+    {
+      "id": "loader",
+      "title": "IBM CICS TS · Installing application programs",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-installing-application-programs",
+      "context": "Compilation, library visibility and installed program resources."
+    },
+    {
+      "id": "cemt",
+      "title": "IBM CICS TS · CEMT INQUIRE PROGRAM",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-program",
+      "context": "Program state, use, and the runtime program search path."
+    },
+    {
+      "id": "cdept",
+      "title": "IBM CICS TS · CEMT SET commands",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=cemt-set-commands",
+      "context": "Runtime changes and authorized program refresh operations."
+    },
+    {
+      "id": "newcopy",
+      "title": "IBM CICS TS · Developing CICS Applications, program refresh",
+      "url": "https://www.ibm.com/docs/en/SSJL4D_6.x/pdf/application-programming_pdf.pdf#page=737",
+      "context": "NEWCOPY, PHASEIN and deployment caveats for PROGRAM resources."
+    },
+    {
+      "id": "sdsf",
+      "title": "IBM z/OS · Conducting a debugging session",
+      "url": "https://www.ibm.com/docs/en/zos-basic-skills?topic=mainframe-conducting-debugging-session",
+      "context": "Using job listings, source and debugging tools to identify faults."
+    },
+    {
+      "id": "abcode",
+      "title": "IBM CICS TS · EXEC CICS ABEND",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-abend",
+      "context": "Application abend codes and the NODUMP option."
+    },
+    {
+      "id": "return",
+      "title": "IBM CICS TS · EXEC CICS RETURN",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return",
+      "context": "Returning control to the next higher logical level or to CICS."
+    },
+    {
+      "id": "zowe",
+      "title": "IBM Developer for z/OS · Submitting JCL to compile, link and run",
+      "url": "https://www.ibm.com/docs/en/developer-for-zos/16.0.x?topic=tutorial-submitting-jcl-compile-link-run-jobs",
+      "context": "Using Zowe to submit and follow host builds with the same job and listing evidence."
+    }
+  ],
+  "capstone_connection": "This program formats the original three 34-byte account records used by the COBOL, JCL, Db2 and VSAM tracks. The account key, name and implied-cent layout carry into the later CICS banking inquiry, where the same values come from the private KSDS. It also establishes the build and deployment evidence that will accompany the capstone's recovery tests."
+}

@@ -1,0 +1,174 @@
+{
+  "execution": "vsam-refresher",
+  "jobs": [
+    {
+      "id": "V04R01",
+      "member": "V04R01",
+      "filename": "V04R01_ORGS.jcl",
+      "title": "Recognize ESDS, fixed RRDS and LDS in the catalog",
+      "purpose": "Define three empty training objects and compare the catalog evidence for entry sequence, numbered slots and linear storage.",
+      "expected": "DEFORGS and CATORGS finish at RC 0. The three definitions identify a NONINDEXED ESDS, a NUMBERED fixed RRDS and a LINEAR data set. Both record-oriented examples have a 34-byte layout. The expected file is a checklist of catalog properties.",
+      "output_file": "expected-organizations.txt",
+      "preparation": [
+        "Use an authorized test catalog prefix and a fresh version qualifier. Adapt the JOB accounting, spool classes and storage operands to the host policy. The deck assumes locally assigned storage for this training prefix.",
+        "Run this catalog exercise against the three new names. Treat 34 bytes as a familiar size from the banking file. Leave all three clusters empty."
+      ],
+      "observations": [
+        "Read all three DEFINE command messages and both step completion codes. Check each organization in the corresponding catalog entry. Generated component names, physical allocation and display labels can vary by host.",
+        "The equal average and maximum lengths make this NUMBERED example fixed-length. A variable-length RRDS uses different average and maximum lengths.",
+        "A failed definition can leave earlier definitions from the same step in the catalog. Retain the messages and choose a fresh version for a full rerun."
+      ],
+      "explanations": [
+        {"line": 1, "text": "Name the organization comparison job and use the site's training accounting and classes."},
+        {"line": 2, "text": "Identify the allocation and naming prerequisites."},
+        {"line": 3, "text": "Invoke Access Method Services to create the three objects."},
+        {"line": 4, "text": "Send allocation and command messages to the spool."},
+        {"line": 5, "text": "Begin the in-stream IDCAMS control input."},
+        {"line": 6, "text": "Start the definition for the empty events example."},
+        {"line": 7, "text": "Specify ESDS organization, the 34-byte event length, and a small primary and secondary track allocation."},
+        {"line": 8, "text": "Start a separate definition for the empty slots example."},
+        {"line": 9, "text": "Choose RRDS organization. Equal average and maximum lengths make its slots fixed at 34 bytes."},
+        {"line": 10, "text": "Start a separate definition for the empty linear storage example."},
+        {"line": 11, "text": "Allocate one primary and one secondary cylinder for the LDS. Use the host's control-interval defaults without defining a COBOL record layout."},
+        {"line": 12, "text": "Close the definition command input."},
+        {"line": 13, "text": "Enable the catalog check after the complete definition step returns zero."},
+        {"line": 14, "text": "Run a second IDCAMS step to inspect the catalog entries."},
+        {"line": 15, "text": "Route the catalog listing to the spool."},
+        {"line": 16, "text": "Begin the catalog-step command input."},
+        {"line": 17, "text": "Request the events entry and continue the list of exact catalog names."},
+        {"line": 18, "text": "Include the slots and linear entries. Request the full catalog information for the named objects."},
+        {"line": 19, "text": "Close the catalog-step command input."},
+        {"line": 20, "text": "Close the successful-definition branch."}
+      ]
+    },
+    {
+      "id": "V04R02",
+      "member": "V04R02",
+      "filename": "V04R02_PATH.jcl",
+      "title": "Print the banking KSDS through an alternate-name path",
+      "purpose": "Load the three opening records into a new base cluster, build an alternate index on account name and display the original rows in alternate-key order.",
+      "expected": "All five steps finish at RC 0. LOADBASE copies three rows and LISTCAT shows the alternate index and path. The PRINT records appear as Ada Lovelace, Alan Turing and Grace Hopper, with the same keys and balances as the Module 01 baseline.",
+      "output_file": "expected-path.txt",
+      "preparation": [
+        "Use Module 01's verified 34-byte FB .CHECK file as BANKIN. Substitute its actual qualified name there. Keep its three records in ascending prime-key order.",
+        "Use a fresh private Module 04 version for the base, alternate index and path. They must resolve to the same catalog. Check the host's approved IDCAMS, storage allocation and sort-work policy for BLDINDEX. The three-row index build can fit in ordinary sort storage.",
+        "Lab 1 creates different objects. You can run this deck directly once the Module 01 input and private names are ready."
+      ],
+      "observations": [
+        "Check each build step and distinguish the empty AIX definition from BLDINDEX, which populates it. NOREUSE here means a rerun should use a new empty AIX and fresh names.",
+        "The account number stays the unique prime key. The fixed 20-byte name can repeat under NONUNIQUEKEY. Provision AIX maximum record length for the actual largest duplicate group when sizing another workload.",
+        "Compare the three PRINT payloads byte for byte with the fixture in name order. IDCAMS headings, record counters and display formatting can vary. This banking fixture has three different names, so it supplies no tie-order result."
+      ],
+      "explanations": [
+        {"line": 1, "text": "Name the alternate-path job and set site training accounting and spool classes."},
+        {"line": 2, "text": "Identify the verified input and the requirement for a new private base cluster."},
+        {"line": 3, "text": "Start the base cluster definition step."},
+        {"line": 4, "text": "Send its IDCAMS allocation messages to the spool."},
+        {"line": 5, "text": "Begin the base definition control input."},
+        {"line": 6, "text": "Assign the fresh Module 04 account cluster name and continue the definition."},
+        {"line": 7, "text": "Keep the 34-byte format and five-byte prime key at offset zero. Specify NOREUSE for a base that will have an alternate index, and allocate primary and secondary tracks."},
+        {"line": 8, "text": "Close the base definition control input."},
+        {"line": 9, "text": "Allow LOADBASE only after the successful base definition."},
+        {"line": 10, "text": "Start an independent IDCAMS copy step."},
+        {"line": 11, "text": "Send the record count and copy diagnostics to the spool."},
+        {"line": 12, "text": "Allocate the previously checked sequential opening rows as shared input."},
+        {"line": 13, "text": "Allocate the fresh Module 04 cluster exclusively for the load."},
+        {"line": 14, "text": "Begin the load control input."},
+        {"line": 15, "text": "Copy the three account records into the base. A duplicate prime key is not allowed to overwrite an existing record."},
+        {"line": 16, "text": "Close the load control input."},
+        {"line": 17, "text": "Allow alternate-index preparation after the load returns zero."},
+        {"line": 18, "text": "Invoke IDCAMS to create the alternate index and its catalog path."},
+        {"line": 19, "text": "Send the AIX and PATH definition messages to the spool."},
+        {"line": 20, "text": "Begin the definition commands for alternate access."},
+        {"line": 21, "text": "Give the new alternate index its own name."},
+        {"line": 22, "text": "Relate the AIX to the fresh base. The name is 20 bytes at offset five, corresponding to columns 6 through 25 of a display record."},
+        {"line": 23, "text": "Permit duplicate names, include the AIX in the upgrade set and require a fresh index for this build. The 64-byte average and 128-byte maximum accommodate the key and the references for this small fixture."},
+        {"line": 24, "text": "Request primary and secondary track space for the AIX and close the parameter group."},
+        {"line": 25, "text": "Test the previous IDCAMS command inside this step. Run the continued DEFINE PATH only when DEFINE ALTERNATEINDEX returns zero."},
+        {"line": 26, "text": "Create the catalog PATH entry under an application-facing name."},
+        {"line": 27, "text": "Point the path at the AIX that relates back to the KSDS."},
+        {"line": 28, "text": "Close the AIX and PATH definition control input."},
+        {"line": 29, "text": "Allow BLDINDEX after the definitions return zero."},
+        {"line": 30, "text": "Start the separate IDCAMS build step."},
+        {"line": 31, "text": "Preserve BLDINDEX diagnostics and condition-code evidence."},
+        {"line": 32, "text": "Begin the build control input."},
+        {"line": 33, "text": "Scan the loaded base cluster to obtain alternate-key values and their corresponding prime keys."},
+        {"line": 34, "text": "Write the generated index records into the fresh alternate index."},
+        {"line": 35, "text": "Close the build control input."},
+        {"line": 36, "text": "Allow the catalog and path check after BLDINDEX returns zero."},
+        {"line": 37, "text": "Start the IDCAMS verification step."},
+        {"line": 38, "text": "Route both the catalog listing and the logical record display to the spool."},
+        {"line": 39, "text": "Begin the verification commands."},
+        {"line": 40, "text": "Request the alternate-index catalog entry and continue the list."},
+        {"line": 41, "text": "Include its PATH entry and request the full catalog attributes and associations."},
+        {"line": 42, "text": "Open the PATH for PRINT and display the base records as characters in alternate-name order."},
+        {"line": 43, "text": "Close the verification control input."},
+        {"line": 44, "text": "Close the successful BLDINDEX branch."},
+        {"line": 45, "text": "Close the successful AIX and PATH definition branch."},
+        {"line": 46, "text": "Close the successful initial load branch."},
+        {"line": 47, "text": "Close the successful base definition branch."}
+      ]
+    },
+    {
+      "id": "V04R03",
+      "member": "V04R03",
+      "filename": "V04R03_DIAG.jcl",
+      "title": "Separate catalog evidence from KSDS structural evidence",
+      "purpose": "Inspect the private base cluster's recorded attributes with LISTCAT, then ask EXAMINE to check its index and data components.",
+      "expected": "CATBASE and EXAMINE finish at RC 0 for the normally closed fixture. The catalog shows the original record and prime-key settings. EXAMINE reports no errors for the index and data tests.",
+      "output_file": "expected-diagnostics.txt",
+      "preparation": [
+        "Use the populated private base KSDS from the completed Lab 2, with the same version name and normal close. Wait until people and jobs have finished using the training file.",
+        "Use the host's normal IDCAMS authorization and allocation procedures. Review the results from this healthy fixture. If the previous run was interrupted, retain its output and work with the host's recovery procedure."
+      ],
+      "observations": [
+        "In CATBASE SYSPRINT, confirm the exact DSN, RECORDSIZE values, key length and offset, and the associated data and index components.",
+        "In EXAMINE SYSPRINT, check both structural tests and record the step result and explanatory messages. Use Lab 2's expected record images to verify the business data separately.",
+        "Retain any nonzero result with the corresponding command messages. EXAMINE measures structure and is distinct from catalog repair, VERIFY RECOVER, REPRO and the batch recovery procedure from Module 03."
+      ],
+      "explanations": [
+        {"line": 1, "text": "Name the diagnostics job and use the site's authorized training accounting and classes."},
+        {"line": 2, "text": "Identify the private, successfully closed base cluster as the exercise target."},
+        {"line": 3, "text": "Start the IDCAMS catalog lookup."},
+        {"line": 4, "text": "Route the catalog listing and allocation messages to the spool."},
+        {"line": 5, "text": "Begin the catalog-step control input."},
+        {"line": 6, "text": "Get the full catalog attributes for the base cluster by exact name."},
+        {"line": 7, "text": "Close the catalog-step control input."},
+        {"line": 8, "text": "Allow the structural check when LISTCAT finishes successfully."},
+        {"line": 9, "text": "Run IDCAMS in a distinct step so its completion can be inspected separately."},
+        {"line": 10, "text": "Send the structural report and utility messages to the spool."},
+        {"line": 11, "text": "Begin the structural-check control input."},
+        {"line": 12, "text": "Inspect the base cluster by name. INDEXTEST examines its index and DATATEST examines its data component."},
+        {"line": 13, "text": "Close the structural-check control input."},
+        {"line": 14, "text": "Close the successful catalog check branch."}
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "IBM DFSMS DEFINE CLUSTER parameters",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=dcp-optional-parameters",
+      "context": "The organization, record size and space allocation operands used in the first lab."
+    },
+    {
+      "title": "IBM DFSMS alternate index and path commands",
+      "url": "https://www.ibm.com/docs/en/zos/2.5.0?topic=paths-commands",
+      "context": "How DEFINE ALTERNATEINDEX, DEFINE PATH, BLDINDEX and PRINT work together."
+    },
+    {
+      "title": "IBM DFSMS defining alternate indexes",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=sets-defining-alternate-indexes",
+      "context": "Base cluster restrictions, including the prohibition on a reusable base."
+    },
+    {
+      "title": "IBM DFSMS printing the contents of data sets",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=sets-printing-contents-data",
+      "context": "Printing the full base records through a path in alternate-key sequence."
+    },
+    {
+      "title": "IBM DFSMS Access Method Services Commands, EXAMINE",
+      "url": "https://www.ibm.com/docs/en/SSLTBW_2.4.0/pdf/idai200_v2r4.pdf#page=281",
+      "context": "EXAMINE's separate index and data tests and its prerequisites."
+    }
+  ]
+}

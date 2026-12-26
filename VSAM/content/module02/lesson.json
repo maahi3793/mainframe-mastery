@@ -1,0 +1,661 @@
+{
+  "module": 2,
+  "slug": "module-02-cobol.html",
+  "title": "KSDS with COBOL",
+  "hero_title": [
+    "Read, Browse and Update a KSDS"
+  ],
+  "subtitle": "Use the banking master to practice keyed access, range positioning, file-status handling and a verified update on a private copy.",
+  "objectives": [
+    "Connect a matching Enterprise COBOL record layout to the cataloged account KSDS through its JCL DD.",
+    "Choose keyed READ or START followed by READ NEXT and predict the result of each operation.",
+    "Interpret successful I/O, a missing key, end of file and a duplicate prime key in their specific contexts.",
+    "Update, delete and restore one account in a private cluster and verify the complete resulting record set."
+  ],
+  "preparation": [
+    "Complete the Module 01 load and review its read-back of the three original account records. Keep the verified cluster and its FB34 proof file available.",
+    "Open Practice/banking/README.md for the record layout, compile and run instructions, and the shared VS02RUN.jcl deck.",
+    "Use your authorized training prefix. Prepare your private FB80 source library, program-object library and an empty separate cluster for VS02MUT. Plan the DD bindings before submitting any jobs."
+  ],
+  "sections": [
+    {
+      "id": "three-file-identities",
+      "title": "Trace the COBOL name to the cluster",
+      "source_ids": [
+        "assign",
+        "file-statements"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start with the three names you need to trace on a batch run. ACCT-KSDS is the COBOL file name. It appears in SELECT, FD and the executable statements. BANKKSDS is the eight-character assignment name in SELECT and the matching DD name at the run step. The JCL DSN is the cataloged cluster that this particular execution opens. The relation lets the same program connect to training data under a site-specific high-level qualifier without changing its COBOL source."
+        },
+        {
+          "type": "p",
+          "text": "Read the execution step in the expanded JCL to prove the mapping. VS02GET and VS02BRW use the Module 01 account master. VS02MUT uses its own private copy. A step can compile cleanly because the compiler reads the source member, and still fail to open the file because the execution step has a missing or incorrect DD allocation. Record the selected source member, bound executable and effective cluster name as three separate pieces of evidence."
+        },
+        {
+          "type": "p",
+          "text": "Use the base cluster name shown in the Module 01 evidence. The components named with .DATA and .INDEX belong to the cluster definition. The application opens the cluster through its DD so the access method can use both components. Write the relationship down before your first submission and confirm it against the expanded allocation."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Location",
+            "Example",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "SELECT and FD",
+              "ACCT-KSDS",
+              "Program's indexed file"
+            ],
+            [
+              "ASSIGN TO and run DD",
+              "BANKKSDS",
+              "Name used to resolve the allocation"
+            ],
+            [
+              "Run DD DSN",
+              "ZUSER.VS01.V001.ACCTS",
+              "Cataloged baseline cluster for input"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "match-record-bytes",
+      "title": "Match the record contract byte for byte",
+      "source_ids": [
+        "ksds-definition",
+        "records"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The COBOL FD describes a 34-character record. ACCT-KEY occupies positions 1–5 as PIC X(5), ACCT-NAME uses positions 6–25 as PIC X(20) and ACCT-CENTS occupies positions 26–34 as unsigned PIC 9(9) with implied DISPLAY usage. The account identifier is a fixed five-character code. Keep leading zeros if the contract later includes them. The name is space-padded on the right and the numeric field contains whole cents as nine digits."
+        },
+        {
+          "type": "p",
+          "text": "IDCAMS describes the same key as KEYS(5 0). The first number is the five-byte length and the next is the zero-based offset. RECORDSIZE(34 34) gives equal average and maximum lengths for this fixed record. The COBOL record contains only application bytes. An editor's line breaks belong to the text transport and must not appear in the host record. When a new copybook changes the width of a field, check both the total record size and every positional boundary before replacing a load member."
+        },
+        {
+          "type": "p",
+          "text": "A payload can have the right record count and still be wrongly decoded. Take the read-back for 20002 and count five key characters, the name area and the final nine digits. If the file was transferred to the host, also verify the host encoding and physical record size before diagnosing the COBOL layout."
+        },
+        {
+          "type": "callout",
+          "level": "info",
+          "title": "Read the cents field as stored",
+          "text": "Grace Hopper's 000100000 is 100000 cents, or 1000.00 currency units. A percentage calculation or edited money display can use a different working-storage field while preserving the on-disk layout."
+        }
+      ]
+    },
+    {
+      "id": "select-access-mode",
+      "title": "Choose access according to the operation",
+      "source_ids": [
+        "access-mode",
+        "vsam-reads",
+        "file-statements"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "ORGANIZATION IS INDEXED describes the file's structure. ACCESS MODE describes how the program requests records from it. With RANDOM access, set a key and issue the keyed verb for each request. With SEQUENTIAL access, process indexed records in ascending key order in this primary-key-only cluster. DYNAMIC combines the two access patterns under one SELECT. It lets a program position and browse a run of records or go directly to a known key."
+        },
+        {
+          "type": "p",
+          "text": "Choose the least general mode that expresses the work. VS02GET is a simple keyed inquiry with no browse state. VS02BRW explicitly combines START with the sequential form READ NEXT under DYNAMIC access. VS02MUT also declares DYNAMIC and uses ordinary primary-key operations to update its own copy. An account statement inquiry can select a single ID. An inquiry that produces an ordered list starting at an input bound needs positioning, explicit termination and ordered result checks."
+        },
+        {
+          "type": "p",
+          "text": "Access mode is a compile-time declaration for the logical file. A run can choose a new search key or move from START into READ NEXT under DYNAMIC mode without changing that declaration. A source change that adds a browse to a RANDOM file must also bring the SELECT and I/O logic into agreement."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Work",
+            "Choice in this module",
+            "Reason"
+          ],
+          "rows": [
+            [
+              "Check a provided account ID",
+              "RANDOM",
+              "A key drives each individual READ"
+            ],
+            [
+              "Read keys within an ordered range",
+              "DYNAMIC with START and READ NEXT",
+              "One key establishes the lower bound and next reads advance"
+            ],
+            [
+              "Modify and verify one existing key",
+              "DYNAMIC with keyed I/O",
+              "REWRITE, DELETE and immediate direct read-back are available under I-O"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "check-file-status",
+      "title": "Interpret file status beside its operation",
+      "source_ids": [
+        "file-status-clause",
+        "status-values"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "FILE STATUS IS WS-STATUS directs Enterprise COBOL to record each I/O result in the two-character status field. The value belongs to the operation that just executed. Check it before issuing the next I/O request on the file. For diagnosis preserve the operation name, attempted key or bound, actual code and the program's disposition. If cleanup follows, log or copy the earlier status before CLOSE updates the same field."
+        },
+        {
+          "type": "p",
+          "text": "In these primary-key drills, 00 permits the expected successful branch, and only a successful READ permits reading the payload. EOF after a sequential READ is status 10. The deliberate duplicate WRITE produces 22. The absent 99999 key and a START with no qualifying record produce 23 in their respective operations. Site-specific OPEN errors can have several causes. Status 35 covers an unavailable nonoptional file, and 39 can identify conflicting file attributes. Begin OPEN diagnosis with the actual DD and definition."
+        },
+        {
+          "type": "p",
+          "text": "Name the code you intend to handle in the specific operation branch. For example, a 23 after looking for 99999 is a known drill outcome, while a 23 looking for the valid 10001 shows a failed test. A single condition that suppresses 23 for every lookup would hide a missing baseline record."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Code",
+            "Example",
+            "Lab response"
+          ],
+          "rows": [
+            [
+              "00",
+              "Direct READ of 30003",
+              "Use returned name and cents"
+            ],
+            [
+              "10",
+              "READ NEXT past 30003",
+              "End the sequential loop"
+            ],
+            [
+              "22",
+              "WRITE with existing prime key 30003",
+              "Confirm the duplicate was refused"
+            ],
+            [
+              "23",
+              "START at or above absent upper bound 99999",
+              "Leave the browse closed to READ NEXT until a successful positioning operation"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lookup-by-key",
+      "title": "Handle a known key, a zero and a miss",
+      "source_ids": [
+        "vsam-reads",
+        "status-values"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "In VS02GET, WS-WANTED owns the requested ID. Move it into ACCT-KEY before READ ACCT-KSDS KEY IS ACCT-KEY. When the request succeeds, the record area supplies the complete stored row. The program prints the stable requested key and both return fields. Its first probe exercises a valid positive balance. Its second proves an account can exist with zero cents. Compare the status of both with the third probe, where the master lacks the requested account entirely."
+        },
+        {
+          "type": "p",
+          "text": "On the controlled miss the output is READ|99999|23, with no name or number. The working-storage request value survives changes in the file area, so it still identifies what the program asked for. An application can use this result to classify an unknown destination and retain the attempted key in its reject evidence. A failed read must leave downstream amount calculations untouched. For unrelated unexpected results the lab records RC 8, while independent keyed probes can still complete for diagnosis."
+        },
+        {
+          "type": "p",
+          "text": "A useful comparison starts with the result shape. The first two lines contain five fields when split on the pipe and the missing-key line contains three. Check the number of fields before checking name and cents. That catches a common coding error where data from the previous successful lookup leaks into the missing-key output."
+        },
+        {
+          "type": "code",
+          "title": "Separate the requested key from the returned payload",
+          "text": "READ|10001|00|Grace Hopper|000100000\nREAD|30003|00|Ada Lovelace|000000000\nREAD|99999|23"
+        }
+      ]
+    },
+    {
+      "id": "position-at-bound",
+      "title": "Position at an inclusive lower bound",
+      "source_ids": [
+        "start",
+        "vsam-reads"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "In VS02BRW, move 20002 to ACCT-KEY and use START with KEY IS NOT LESS THAN ACCT-KEY. The comparison is inclusive. START finds a position at the first qualifying primary key, and the next READ NEXT fetches that record. The START line reports the supplied bound and a positioning status. It does not display a name or balance because START establishes a position for the read that follows."
+        },
+        {
+          "type": "p",
+          "text": "A lower bound can fall between stored keys. Use 20001 and the first qualifying key is still 20002. Choose a strict greater-than comparison with bound 20002 and the first qualifying key becomes 30003. At 99999 the supplied fixture has no key that meets an inclusive bound. START returns 23 and the program goes straight to its cleanup path. Logging the bound using a literal in this exercise keeps it independent of the file record returned by later reads. A program taking user input could save the bound in working storage."
+        },
+        {
+          "type": "p",
+          "text": "The five-character fixture has one stable primary-key order for its digit-only keys. All comparisons in the browse use the file's key ordering. Format any supplied bound to the intended five-character account representation before moving it to the key field. Spaces or an unintended length can change the starting position even if the application prints a familiar-looking numeric ID."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Requested bound",
+            "Comparison",
+            "First retrieved key"
+          ],
+          "rows": [
+            [
+              "20002",
+              "At or above",
+              "20002"
+            ],
+            [
+              "20001",
+              "At or above",
+              "20002"
+            ],
+            [
+              "20002",
+              "Strictly above",
+              "30003"
+            ],
+            [
+              "99999",
+              "At or above",
+              "No qualifying record, START 23"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "browse-to-eof",
+      "title": "Read and stop at the expected boundary",
+      "source_ids": [
+        "start",
+        "vsam-reads",
+        "status-values"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "After a successful START, READ NEXT fetches in ascending prime-key order through this cluster. The first row is 20002 for Alan Turing. The next is 30003 for Ada Lovelace. Grace Hopper's 10001 is below the bound and does not enter the stream. Each successful read supplies the key that was actually found. After the second row, the next invocation returns 10 and causes the PERFORM loop to finish without reporting a third record."
+        },
+        {
+          "type": "p",
+          "text": "A real range report may also stop at an explicit upper bound. After a successful read, compare its returned key with the maximum before displaying that row. With lower and upper bound 20002, the report emits only Alan, and the first fetched key beyond the maximum proves the business boundary. The supplied program intentionally runs to the physical end of its logical sequence so you can see status 10. Termination by a business bound is a separate result you can label explicitly in a report."
+        },
+        {
+          "type": "p",
+          "text": "A successful second START would establish a new range independently of the previous EOF. The supplied high-bound probe demonstrates a case where that new position cannot be established. Control the next read with the result of the current positioning request. A flag left by the earlier, successful START would be stale for this second request."
+        },
+        {
+          "type": "flow",
+          "nodes": [
+            {
+              "title": "Position",
+              "text": "START at 20002 returns 00."
+            },
+            {
+              "title": "Fetch",
+              "text": "READ NEXT delivers 20002 and 30003 in key order."
+            },
+            {
+              "title": "End the browse",
+              "text": "READ NEXT returns EOF 10 on the next request."
+            },
+            {
+              "title": "Try a new bound",
+              "text": "START at 99999 returns 23."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "open-and-bind",
+      "title": "Combine OPEN intent with the correct allocation",
+      "source_ids": [
+        "file-statements",
+        "disp"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The read-only jobs request OPEN INPUT and select the verified Module 01 cluster with DISP=SHR. The mutation job requests OPEN I-O and uses DISP=OLD on the private cluster, which requests exclusive allocation. The COBOL mode governs which verbs the run can issue on the opened file. The JCL disposition governs the allocation request. Write authorization and site sharing rules also apply. A correct file mode by itself cannot establish any of those other conditions."
+        },
+        {
+          "type": "p",
+          "text": "Before building the mutation program, define an empty indexed cluster such as ZUSER.VS02.R001.MUTKSDS with the same key and record size as the baseline. Use IDCAMS REPRO to seed it from the verified ZUSER.VS01.V001.CHECK fixed 34-byte file. Compare all three records before assigning that cluster to BANKKSDS. The program's baseline content check examines Ada's existing record. Its intended private-copy identity comes from the resolved JCL, so audit the effective DSN independently of the program's successful open."
+        },
+        {
+          "type": "p",
+          "text": "If OPEN fails, first confirm that the deck reached the RUN step and inspect its DD allocation. Then compare the cataloged cluster against INDEXED, KEYS(5 0) and RECORDSIZE(34 34). Keep a missing allocation distinct from a selected data set with an incompatible definition. Both investigations start with the exact actual status and allocated names."
+        },
+        {
+          "type": "code",
+          "title": "Use the matching DD name at the selected run step",
+          "text": "//BANKKSDS DD DSN=ZUSER.VS01.V001.ACCTS,DISP=SHR\n//BANKKSDS DD DSN=ZUSER.VS02.R001.MUTKSDS,DISP=OLD"
+        }
+      ]
+    },
+    {
+      "id": "rewrite-existing-key",
+      "title": "Preserve the identity of a rewritten record",
+      "source_ids": [
+        "file-statements",
+        "rewrite"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "VS02MUT retrieves the existing row for 30003 and checks for its original name and zero balance. Before any update it saves the entire record in an independent 34-byte working-storage field. Preparing the change in the FD record preserves the ID and name and replaces the cents with 12345. REWRITE ACCT-RECORD then uses the record's primary key to replace the existing record in the private cluster. The successful operation returns 00."
+        },
+        {
+          "type": "p",
+          "text": "In a keyed rewrite the primary key supplied in the record identifies which existing record receives the supplied data. If faulty code changed 30003 to 10001, it could target Grace's record with Ada's fields. If it chose an absent key, the rewrite would fail because the destination record does not exist. Treat changes to account identifiers as a data migration with a defined impact on dependent data. The exercise changes only the balance and compares the before image with the restored record."
+        },
+        {
+          "type": "p",
+          "text": "Keep testing the key after a change in how the new balance is calculated. A routine that populates an entire replacement record from an initialized working-storage group can also affect the key or the name. Re-read after REWRITE and compare the payload expected for the selected key before issuing any destructive operation in this drill."
+        },
+        {
+          "type": "callout",
+          "level": "info",
+          "title": "Keep the full before image",
+          "text": "The 34 characters include the five-byte key, every name byte and the nine cents digits. A saved whole-record image preserves field padding and supports a byte comparison after restoring the row."
+        }
+      ]
+    },
+    {
+      "id": "duplicate-delete-restore",
+      "title": "Prove duplicate refusal, delete and restoration",
+      "source_ids": [
+        "write",
+        "delete",
+        "status-values"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "After rewriting 30003, the lab attempts a WRITE with the original 34 bytes and the same key. WRITE attempts an insertion. The key already exists, so expect 22. An immediate keyed read must still report 000012345 cents. Together, the failure status and the subsequent read show what happened to the saved record. A test that prints only 22 misses the evidence that the already stored balance survived the rejected insertion."
+        },
+        {
+          "type": "p",
+          "text": "DELETE with key 30003 should return 00. A direct read then checks for 23, which means the private cluster has no record under that key at that point. Move the before image back to ACCT-RECORD and use WRITE to fill the vacant key. The next successful read must equal the before image across all 34 bytes. Check the target's read-back in the program and compare all three records after the run to cover the two accounts outside this rehearsal."
+        },
+        {
+          "type": "p",
+          "text": "The two successful uses of WRITE have different starting conditions. An attempt to insert the original bytes while the key exists is a controlled failure. Once deletion is confirmed, the restoration WRITE can succeed because there is room for that key in the index. The expected messages make the transition observable without changing any of the other accounts."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Check",
+            "Evidence"
+          ],
+          "rows": [
+            [
+              "Duplicate insertion refused",
+              "WRITE 22 and a successful read showing 000012345"
+            ],
+            [
+              "Key removed",
+              "DELETE 00 and subsequent keyed READ 23"
+            ],
+            [
+              "Key restored",
+              "WRITE 00 and full-byte equality in a successful read"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "step-code-and-cleanup",
+      "title": "Separate the file result from batch completion",
+      "source_ids": [
+        "status-values",
+        "return-code"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Each file instruction has its own status. The run step receives the program's application-level RETURN-CODE when it returns to its caller. RC 0 in these drills means the program observed all of its planned I/O outcomes and closed successfully. The deliberately provoked 22 and 23 can therefore appear in a passing run. A surprise anywhere in the exercise makes the program set RC 8. This lesson assigns that meaning to RC 8 explicitly in its source."
+        },
+        {
+          "type": "p",
+          "text": "Check the open before moving into the drill. If it fails, return directly to the caller with an error. Once the file is acquired, the drill paragraphs return to MAIN for CLOSE even when something unexpected occurs. A failed CLOSE has its own ERROR line. A successful CLOSE can set WS-STATUS back to 00, while RETURN-CODE keeps any earlier failure. Review the application messages and completion code together to find the first failed operation."
+        },
+        {
+          "type": "p",
+          "text": "Outer JCL decisions should test the application return code of the RUN step after the build gates. A build warning has its own completion code from the compiler or binder. Once execution has begun, examine the program's ERROR lines for the operative detail. This keeps deployment failures and file I/O failures tied to their actual steps."
+        },
+        {
+          "type": "callout",
+          "level": "info",
+          "title": "Capture the operation before checking the final code",
+          "text": "A report such as ERROR|READ-AFTER-DELETE|30003|00|23 identifies the verb context, key, actual 00 and expected 23. RC 8 alone cannot identify which check failed."
+        }
+      ]
+    },
+    {
+      "id": "compile-run-review",
+      "title": "Compile, bind and verify the resolved run step",
+      "source_ids": [
+        "compile-link",
+        "assign"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use the shared VS02RUN.jcl recipe with your installation's compilation and binder procedure. Put each source in the corresponding FB80 member. The code begins at the fixed-format source areas and fits into columns 8–72. Preserve its indentation and the literals when editing. Set COBMEM to VS02GET, VS02BRW or VS02MUT and point the run at the intended cluster through BANKDS. The binder output must resolve to the intended load member in the private library used by the run step."
+        },
+        {
+          "type": "p",
+          "text": "Check compilation, link-edit and execution separately. The provided deck gates execution on its build condition. Compare the DISPLAY lines from the site's application output DD to the expected pipe-delimited lines, retaining the same value order and all leading zeros in the cents digits. Compiler listings and JES allocation messages supply build and environment evidence and may vary by site. If output differs, start with the first unexpected application record and check the effective fixture and program member before editing any source."
+        },
+        {
+          "type": "p",
+          "text": "When a change to the source produces identical application output against the three-row baseline, record the build identity alongside your evidence. In a maintenance scenario, comparing the program member or build listing avoids a false pass caused by rerunning a stale executable. Comparing the output still has value once the correct load member has been established."
+        },
+        {
+          "type": "list",
+          "items": [
+            "Capture job ID, member and resolved BANKKSDS DSN.",
+            "Check compiler and binder outcomes before run output.",
+            "Capture the application messages and step return code.",
+            "For VS02MUT, also capture the final three-record comparison."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "recover-private-state",
+      "title": "Recover a private copy after an interrupted drill",
+      "source_ids": [
+        "file-statements",
+        "delete",
+        "rewrite"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The mutation run exercises a sequence of individual file operations. Its before image lives in working storage and disappears when the run ends. This program has no multi-operation rollback and a failure after a change can leave the cluster in an intermediate state. For example, interruption after REWRITE can leave 12345 cents on 30003. Interruption after a completed DELETE can leave only the other two records. Capture the last confirmed operation and inspect the data set before deciding how to continue."
+        },
+        {
+          "type": "p",
+          "text": "Keep the failed private copy as an inspection target and create a new empty, versioned private cluster from the verified FB34 proof. A record count plus a key and content comparison establish that the new attempt begins from the original three rows. The successful exercise restores 30003 by design and uses the baseline proof as the external control. Module 03 expands this pattern to a stopped batch proposal and a rebuild using a separately retained input."
+        },
+        {
+          "type": "p",
+          "text": "Consider the case where the final read succeeds, but CLOSE fails. The output can already contain RESTORED while the step ends at RC 8. Preserve both observations and compare an independent read-back of the actual cluster. The original .CHECK file provides a stable reference when deciding whether the copy is valid for another rehearsal."
+        },
+        {
+          "type": "flow",
+          "nodes": [
+            {
+              "title": "Preserve",
+              "text": "Keep the failed run's listing and private cluster."
+            },
+            {
+              "title": "Inspect",
+              "text": "Read what remains in the partial copy."
+            },
+            {
+              "title": "Rebuild",
+              "text": "Seed a separate cluster from the verified FB34 file."
+            },
+            {
+              "title": "Verify",
+              "text": "Rerun the drill and compare all three records."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "connect-banking-runs",
+      "title": "Connect the KSDS symptoms to the banking capstone",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The banking capstone uses the same opening identities and amounts. Its unknown-destination case supplies 99999, which VS02GET tests directly against the KSDS. Its zero opening balance for Ada explains how a valid key can return nine zero digits. The capstone's accepted deposit of 123.45 to Ada provides the amount for the update rehearsal. VS02MUT writes that absolute amount to a private cluster temporarily and restores the opening row at the end."
+        },
+        {
+          "type": "p",
+          "text": "Trace evidence at the right layer when you compare the tracks. The KSDS operations verify account identity, ordered access and persistence of specific bytes. The original COBOL bank report and JCL routing show how inputs were validated, which rows were accepted and where a proposal was sent. A file status of 00 shows a successful read of an account. The original batch still has its own business checks and release conditions. The next module builds on the verified account records and the capstone's proposed values."
+        },
+        {
+          "type": "p",
+          "text": "Review the proposed amounts for 10001 and 20002 alongside Ada's amount in the shared guide. This lab changes only 30003 and therefore cannot reproduce the three-account proposed state. The next module is where a versioned proposal incorporates the known values for all three keys and a full comparison becomes the recovery control."
+        },
+        {
+          "type": "callout",
+          "level": "info",
+          "title": "Compare the original records again after the drill",
+          "text": "The resulting private copy should contain 10001 with 000100000, 20002 with 000050000 and 30003 with 000000000. Compare names and spaces as well as those balances."
+        }
+      ]
+    }
+  ],
+  "run_steps": [
+    "Confirm the three original records against the Module 01 verification output. Check the name, specification and record count of the baseline cluster and its FB34 proof.",
+    "Run VS02GET against the baseline. Compare the two successful read lines and the key-only missing line. Verify RC 0.",
+    "Run VS02BRW against the same baseline. Compare START status, the two delivered keys, EOF and the separate high-bound miss.",
+    "Define and seed the private mutation cluster. Resolve BANKKSDS to that private DSN with DISP=OLD before running VS02MUT. Compare its eight messages, RC and the complete private cluster after CLOSE.",
+    "Work through the 14 exercises. Predict the output or write down the diagnosis before using the self-check."
+  ],
+  "notes": [
+    "The edited names in the console output have trailing spaces trimmed. The records retain twenty name characters and all 34 record bytes.",
+    "All sample DSNs are under the illustrative ZUSER prefix. Use the corresponding real site-approved training names when running on z/OS.",
+    "Local indexed-file output can be compared against the same program messages. IBM z/OS allocation, VSAM diagnostics and JES completion evidence require host execution."
+  ],
+  "recap": [
+    "Bind the COBOL file to the run-step DD and verify the selected cluster's key and record shape.",
+    "A keyed READ fetches a known ID. Use START and READ NEXT to scan in primary-key order.",
+    "Check each operation's status before interpreting its data or moving to a dependent operation.",
+    "Use a separately seeded cluster to rehearse updates. Verify its state before retrying and compare complete records after restoration."
+  ],
+  "limitations": [
+    "The walkthrough uses single-job batch access and only the unique primary key. Its results describe the shared three-record fixture.",
+    "Expected results contain normalized application DISPLAY lines. Installation-specific compiler, binder and allocation messages vary by site."
+  ],
+  "sources": [
+    {
+      "id": "assign",
+      "title": "IBM Enterprise COBOL — ASSIGN clause",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=section-assign-clause",
+      "context": "File name and external allocation-name mapping."
+    },
+    {
+      "id": "ksds-definition",
+      "title": "IBM z/OS — Define a key-sequenced cluster in a catalog",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=dce-define-key-sequenced-cluster-in-catalog-example-7",
+      "context": "Indexed cluster definition, key position and data attributes."
+    },
+    {
+      "id": "records",
+      "title": "IBM Enterprise COBOL — File organization and input-output devices",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=files-file-organization-input-output-devices",
+      "context": "VSAM indexed files and supported record-access modes."
+    },
+    {
+      "id": "access-mode",
+      "title": "IBM Enterprise COBOL — ACCESS MODE clause",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=section-access-mode-clause",
+      "context": "Sequential, random and dynamic access."
+    },
+    {
+      "id": "file-status-clause",
+      "title": "IBM Enterprise COBOL — FILE STATUS clause",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=section-file-status-clause",
+      "context": "File status storage and updates."
+    },
+    {
+      "id": "status-values",
+      "title": "IBM Enterprise COBOL — Common processing facilities",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=operations-common-processing-facilities",
+      "context": "Table of file-status values and their context."
+    },
+    {
+      "id": "vsam-reads",
+      "title": "IBM Enterprise COBOL — Reading records from a VSAM file",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=files-reading-records-from-vsam-file",
+      "context": "Direct and sequential record retrieval."
+    },
+    {
+      "id": "start",
+      "title": "IBM Enterprise COBOL — START statement",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=statements-start-statement",
+      "context": "Positioning conditions and the comparison phrase."
+    },
+    {
+      "id": "file-statements",
+      "title": "IBM Enterprise COBOL — Coding input and output statements for VSAM files",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=files-coding-input-output-statements-vsam",
+      "context": "Usable VSAM verbs by organization, access and OPEN mode."
+    },
+    {
+      "id": "disp",
+      "title": "IBM z/OS — DISP parameter",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=statement-disp-parameter",
+      "context": "Data set allocation and disposition."
+    },
+    {
+      "id": "rewrite",
+      "title": "IBM Enterprise COBOL — Replacing records in a VSAM file",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-replacing-records-in-vsam-file",
+      "context": "How REWRITE identifies the existing record under indexed access."
+    },
+    {
+      "id": "write",
+      "title": "IBM Enterprise COBOL — WRITE for indexed files",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=statement-write-indexed-files",
+      "context": "Insertion and duplicate primary-key conditions."
+    },
+    {
+      "id": "delete",
+      "title": "IBM Enterprise COBOL — Deleting records from a VSAM file",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=files-deleting-records-from-vsam-file",
+      "context": "Keyed deletion under random or dynamic access."
+    },
+    {
+      "id": "return-code",
+      "title": "IBM Enterprise COBOL — Using the RETURN-CODE special register",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.5.0?topic=information-using-return-code-special-register",
+      "context": "Passing the application return value to its caller."
+    },
+    {
+      "id": "compile-link",
+      "title": "IBM Enterprise COBOL — Compile and link-edit with IGYWCL",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=procedure-compile-link-edit-igywcl",
+      "context": "Supplied compilation and link-edit procedure."
+    }
+  ],
+  "capstone_connection": "The original COBOL bank accounts form the read-only VSAM master. The missing-account and zero-balance examples use the same identities as COBOL Module 15. The reversible update rehearses Ada's proposed 123.45 on a new cluster, preserving the JCL Module 17 evidence for Module 03's proposal recovery."
+}

@@ -1,0 +1,96 @@
+{
+  "execution": "cics-terminal",
+  "jobs": [
+    {
+      "id": "C01L01",
+      "member": "C01L01",
+      "filename": "C01L01_SIGNON.txt",
+      "title": "Open 3270 and run the first banking transaction",
+      "purpose": "Run a prepared display transaction from a cleared training terminal, then reconcile its screen with the original bank-account fixture.",
+      "expected": "The prepared BQ01 transaction displays the opening-balances heading and accounts 10001, 20002 and 30003. The expected file contains the logical display text. Sign-on pages, cursor positions and terminal framing vary by site.",
+      "output_file": "expected-sign-on.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Obtain the emulator connection and assigned nonproduction region from the trainer. Ask the region owner to confirm that BQ01 and its initial program BNKQ01 are installed and enabled. Module 03 supplies the bootstrap build and resource instructions.",
+        "Select the approved 80-column 3270 profile, use the site's sign-on, and learn which key is mapped to 3270 Clear. Start from a CICS screen available for transaction entry. Each line is a terminal action or observation. Type only the text following a TYPE marker.",
+        "Without a host login or a prepared transaction, use the expected panel to practise fixture comparison and label the evidence as a reference."
+      ],
+      "observations": [
+        "A mainframe sign-on menu or TSO READY prompt alone does not identify the CICS region. Use the connection or site-specific region indication assigned for the lesson.",
+        "Read the key, name and amount together. All three rows must match the opening fixture. The screen's leading attribute column looks blank and is omitted in the expected text. The amount 0.00 is the starting balance for account 30003.",
+        "Keep the message as seen, including any message ID. For a live capture retain the region identifier, session time and time zone. Exclude credentials from evidence."
+      ],
+      "explanations": [
+        {"line":1,"text":"Open the approved emulator profile that leads to the training system. The profile is supplied by your installation."},
+        {"line":2,"text":"Verify the destination using the assigned region identifier or site indicator before using the transaction."},
+        {"line":3,"text":"Complete the site's authentication flow. A site may provide a menu or a sign-on transaction such as CESN."},
+        {"line":4,"text":"Reach a CICS terminal ready to attach work. Use the mapped Clear key where instructed by the site."},
+        {"line":5,"text":"Press Enter with the four-character transaction ID. On the prepared local route, CICS attaches a task for BQ01 and starts BNKQ01."},
+        {"line":6,"text":"Check the actual output against the exact bank names, account IDs and opening balances provided in the expected file."},
+        {"line":7,"text":"Record where and when the trial ran and what appeared. These fields let another person compare your evidence with the assigned region."}
+      ]
+    },
+    {
+      "id": "C01L02",
+      "member": "C01L02",
+      "filename": "C01L02_INQUIRE.txt",
+      "title": "Trace the live transaction and its initial program",
+      "purpose": "Use two narrowly scoped runtime inquiries to connect a transaction ID with an installed program and distinguish their state from the banking response.",
+      "expected": "The transaction inquiry gives BQ01 and its enabled state. Its detailed fields identify BNKQ01 as the initial program in the prepared region. The program inquiry identifies BNKQ01 as enabled. Use the expected file as a normalized checklist.",
+      "output_file": "expected-resource-inquiry.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Use the same region as Lab 1. Confirm that your training role permits both CEMT INQUIRE operations before entering them.",
+        "If CEMT is unavailable to your role, ask the trainer for approved read-only evidence of those two named resources. Record the evidence as trainer-observed."
+      ],
+      "observations": [
+        "Position the cursor against the transaction entry and press Enter to expand it when needed. Leave the fields as displayed. Labels can be abbreviated, so retain the exact displayed labels in the run notes.",
+        "A broader installed group and a particular past task are outside these two inquiries. An enabled program row gives runtime resource state, while Lab 1 provides the screen behavior.",
+        "If the prepared transaction names differ in your training region, use the owner-supplied values consistently in both inquiries and your notes."
+      ],
+      "explanations": [
+        {"line":1,"text":"Check that your account has the read-only permissions for these two scoped inquiries in this region."},
+        {"line":2,"text":"Start a new entry on a cleared CICS terminal screen."},
+        {"line":3,"text":"Ask the supplied CEMT transaction for the installed TRANSACTION resource whose ID is BQ01."},
+        {"line":4,"text":"Check the four-character name and enabled status, then use the detailed display to read the initial program."},
+        {"line":5,"text":"End the supplied inquiry using the control documented by the screen or site."},
+        {"line":6,"text":"Begin from a ready CICS screen so the next line starts a fresh CEMT invocation."},
+        {"line":7,"text":"Ask CEMT for the installed PROGRAM resource named by the BQ01 mapping."},
+        {"line":8,"text":"Record the program identity and status separately from the transaction result."},
+        {"line":9,"text":"Keep both views with the same region and time so the mapping can be checked later."}
+      ]
+    },
+    {
+      "id": "C01L03",
+      "member": "C01L03",
+      "filename": "C01L03_EVIDENCE.txt",
+      "title": "Capture a controlled terminal failure and a good rerun",
+      "purpose": "Document a successful run before and after a training-only unrecognized transaction example. Classify the middle response by the actual evidence.",
+      "expected": "Both BQ01 runs display the same three opening records. The approved live BQ00 trial reports unrecognized transaction in the prepared test, with wording subject to site handling. Use the labelled reference for the middle step when live permission is absent.",
+      "output_file": "expected-operator-evidence.txt",
+      "decimal_columns": [],
+      "preparation": [
+        "Confirm BQ01 is working. Use BQ00 only when the training owner confirms it is uninstalled, will not be routed to another application, and is approved for the controlled negative case.",
+        "For an offline comparison or a region without an approved negative, use the expected message as the middle example. Follow the BQ01 steps at the host if available."
+      ],
+      "observations": [
+        "Keep the exact wording of a live BQ00 response. A security or routing message is a distinct outcome. Record it and stop the negative trial at that point.",
+        "A wrong balance on the good path is an application observation independent of the negative request. Reconcile to the opening records and include the mismatching field if one appears.",
+        "Record the order of the tests and timestamps with a time zone. Add a task number only when an approved trace or owner-supplied record identifies it."
+      ],
+      "explanations": [
+        {"line":1,"text":"Verify the destination and whether the owner permits the reserved BQ00 trial. Use the labelled sample for the middle case if approval is unavailable."},
+        {"line":2,"text":"Prepare the terminal for a fresh CICS transaction entry."},
+        {"line":3,"text":"Start the known working training transaction before testing the controlled negative."},
+        {"line":4,"text":"Log the first observation and reconcile all displayed accounts and amounts."},
+        {"line":5,"text":"Clear the finished BQ01 screen only if the middle case will be run live."},
+        {"line":6,"text":"Enter the assigned uninstalled transaction ID only under the lab's confirmed routing and permission conditions."},
+        {"line":7,"text":"Keep the literal response and its source. Use the sample text when the negative case is a reference."},
+        {"line":8,"text":"Reestablish the ordinary entry point after the expected message or the completed baseline screen."},
+        {"line":9,"text":"Attach another BQ01 task to confirm that the known path still runs after the controlled example."},
+        {"line":10,"text":"Compare the second panel with the same three opening records and identify the second trial by its timestamp."},
+        {"line":11,"text":"End your training session using the approved site flow, for example the designated sign-off function."}
+      ]
+    }
+  ]
+}

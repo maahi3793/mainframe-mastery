@@ -1,0 +1,1096 @@
+{
+  "execution": "ksds-cobol",
+  "jobs": [
+    {
+      "id": "VS02GET",
+      "member": "VS02GET",
+      "filename": "VS02GET.cbl",
+      "title": "Read exact account keys and handle a missing account",
+      "purpose": "Use RANDOM access and test file status before consuming the buffer returned by a direct READ.",
+      "expected": "Three READ lines. Known keys 10001 and 30003 return 00 with 000100000 and 000000000 cents. The absent key 99999 returns 23 without data. RC 0 confirms all three planned outcomes and clean close.",
+      "output_file": "expected-keyed-read.txt",
+      "decimal_columns": [],
+      "expected_return_code": 0,
+      "preparation": [
+        "Use the Module 01 read-back to verify ZUSER.VS01.V001.ACCTS and all three 34-byte records before this lab.",
+        "Compile and link the supplied source with your site COBOL procedure. Run the member with BANKKSDS DD DSN=ZUSER.VS01.V001.ACCTS,DISP=SHR, substituting your approved training prefix."
+      ],
+      "observations": [
+        "Record the requested key in the error and miss forms. The READ buffer is only a valid source of data on status 00.",
+        "The leading zeros belong to a fixed-width cents value. A nine-digit zero is data on an existing account.",
+        "Unexpected OPEN, READ or CLOSE status emits an ERROR line and makes the program return 8. The deliberate READ 23 is a passing test."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the program identification at column 8 in fixed-format Area A."
+        },
+        {
+          "line": 2,
+          "text": "Name the external batch program and its expected load-library member."
+        },
+        {
+          "line": 3,
+          "text": "Describe the program's external file connection."
+        },
+        {
+          "line": 4,
+          "text": "Group declarations related to file I/O."
+        },
+        {
+          "line": 5,
+          "text": "Begin the association between the COBOL file and the assigned DD."
+        },
+        {
+          "line": 6,
+          "text": "Name the logical file ACCT-KSDS and use the z/OS DD name BANKKSDS to find the allocated cluster."
+        },
+        {
+          "line": 7,
+          "text": "Use an index keyed by the account ID for file operations."
+        },
+        {
+          "line": 8,
+          "text": "Choose keyed access for all reads in this program."
+        },
+        {
+          "line": 9,
+          "text": "Identify the first five record bytes as the primary key, matching IDCAMS KEYS(5 0)."
+        },
+        {
+          "line": 10,
+          "text": "Store the two-character status for each file operation in working storage."
+        },
+        {
+          "line": 11,
+          "text": "Begin the record and working-storage definitions."
+        },
+        {
+          "line": 12,
+          "text": "Describe the record buffer associated with the selected file."
+        },
+        {
+          "line": 13,
+          "text": "Connect the File Description to the same logical file named in SELECT."
+        },
+        {
+          "line": 14,
+          "text": "Match the fixed minimum and maximum record size of the allocated cluster."
+        },
+        {
+          "line": 15,
+          "text": "Group the whole 34-byte file record and make it available as a complete byte image."
+        },
+        {
+          "line": 16,
+          "text": "Preserve the five-character identifier and any leading zeros."
+        },
+        {
+          "line": 17,
+          "text": "Reserve twenty bytes for the name, with space padding on the right."
+        },
+        {
+          "line": 18,
+          "text": "Represent whole cents as nine unsigned display digits with no decimal-point byte."
+        },
+        {
+          "line": 19,
+          "text": "Begin program-owned storage that survives changes to the file record buffer."
+        },
+        {
+          "line": 20,
+          "text": "Keep the latest file I/O result as two characters, including leading zeros."
+        },
+        {
+          "line": 21,
+          "text": "Preserve the lookup ID independently of the indexed record area."
+        },
+        {
+          "line": 22,
+          "text": "Configure the expected status for each training probe."
+        },
+        {
+          "line": 23,
+          "text": "Start executable code after the record layouts and program-owned fields."
+        },
+        {
+          "line": 24,
+          "text": "Enter the batch program through the top-level paragraph."
+        },
+        {
+          "line": 25,
+          "text": "Start with the successful batch-step return code."
+        },
+        {
+          "line": 26,
+          "text": "Open the verified cluster with read access for this program."
+        },
+        {
+          "line": 27,
+          "text": "Gate the entire lab on a successful open of the allocated cluster."
+        },
+        {
+          "line": 28,
+          "text": "Report the operation and actual status for a failure to acquire the file."
+        },
+        {
+          "line": 29,
+          "text": "Return a failing step code for the unexpected open result."
+        },
+        {
+          "line": 30,
+          "text": "End immediately because the program never acquired an open file."
+        },
+        {
+          "line": 31,
+          "text": "End the open gate before running any data operation."
+        },
+        {
+          "line": 32,
+          "text": "Run this lab's operations and decide whether its observed results meet the drill."
+        },
+        {
+          "line": 33,
+          "text": "Close the successfully opened file, even after a handled error in the drill."
+        },
+        {
+          "line": 34,
+          "text": "Evaluate close separately because it replaces the previous file status."
+        },
+        {
+          "line": 35,
+          "text": "Emit the status of the close that failed."
+        },
+        {
+          "line": 36,
+          "text": "Ensure a close failure makes the step unsuccessful."
+        },
+        {
+          "line": 37,
+          "text": "End the close check without resetting a prior failure."
+        },
+        {
+          "line": 38,
+          "text": "Return control and the accumulated application code to the batch caller."
+        },
+        {
+          "line": 39,
+          "text": "Issue independent direct reads against the same immutable fixture."
+        },
+        {
+          "line": 40,
+          "text": "Use the existing baseline account for Grace Hopper."
+        },
+        {
+          "line": 41,
+          "text": "Require success for the existing key and leave this expectation for the second known key."
+        },
+        {
+          "line": 42,
+          "text": "Execute and report the lookup for 10001."
+        },
+        {
+          "line": 43,
+          "text": "Use Ada Lovelace to show that a zero balance can belong to an existing account."
+        },
+        {
+          "line": 44,
+          "text": "Apply the same successful-read expectation to 30003."
+        },
+        {
+          "line": 45,
+          "text": "Use the absent account ID from the banking capstone's unknown-destination case."
+        },
+        {
+          "line": 46,
+          "text": "Treat a record-not-found result as the expected outcome of this particular probe."
+        },
+        {
+          "line": 47,
+          "text": "Report the controlled miss with its requested key and file status."
+        },
+        {
+          "line": 48,
+          "text": "Place one requested primary key in the file buffer and issue a keyed READ."
+        },
+        {
+          "line": 49,
+          "text": "Supply the current lookup key in the field declared by RECORD KEY."
+        },
+        {
+          "line": 50,
+          "text": "Retrieve the record at the primary key and place the result in WS-STATUS."
+        },
+        {
+          "line": 51,
+          "text": "Compare the actual status to the outcome expected for this probe."
+        },
+        {
+          "line": 52,
+          "text": "Identify a surprising I/O result without examining the file record buffer."
+        },
+        {
+          "line": 53,
+          "text": "Record the unexpected result even if a later independent probe succeeds."
+        },
+        {
+          "line": 54,
+          "text": "Return to the other independently keyed probes without printing stale record data."
+        },
+        {
+          "line": 55,
+          "text": "End the exception path before interpreting a planned result."
+        },
+        {
+          "line": 56,
+          "text": "Permit name and balance to be used only after a successful retrieval."
+        },
+        {
+          "line": 57,
+          "text": "Begin the evidence line with the original lookup ID and successful status."
+        },
+        {
+          "line": 58,
+          "text": "Trim name padding for the report and display the full nine digits of cents."
+        },
+        {
+          "line": 59,
+          "text": "Handle the expected missing result for the deliberately absent key."
+        },
+        {
+          "line": 60,
+          "text": "Report the miss using only program-owned key and status fields."
+        },
+        {
+          "line": 61,
+          "text": "End the status-driven report for the current probe."
+        }
+      ]
+    },
+    {
+      "id": "VS02BRW",
+      "member": "VS02BRW",
+      "filename": "VS02BRW.cbl",
+      "title": "Browse primary keys from an inclusive lower bound",
+      "purpose": "Use DYNAMIC access, position with START and process records with READ NEXT while distinguishing a normal EOF from a failed position or read.",
+      "expected": "The START at 20002 returns 00. Next reads return 20002 and 30003 in that order, then EOF 10. A separate START at 99999 returns 23. The successful drill closes at RC 0.",
+      "output_file": "expected-browse.txt",
+      "decimal_columns": [],
+      "expected_return_code": 0,
+      "preparation": [
+        "Use the Module 01 read-back to verify ZUSER.VS01.V001.ACCTS and all three 34-byte records before this lab.",
+        "Compile and link the supplied source with your site COBOL procedure. Run the member with BANKKSDS DD DSN=ZUSER.VS01.V001.ACCTS,DISP=SHR, substituting your approved training prefix."
+      ],
+      "observations": [
+        "An inclusive lower bound at 20002 omits Grace Hopper. The first READ NEXT supplies the record at the selected position.",
+        "The EOF marker is printed once at 10. The 23 from the high-bound START is a separate, expected positioning result.",
+        "A failed initial START suppresses READ NEXT. Unexpected read or close failures emit ERROR and return 8."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the program identification at column 8 in fixed-format Area A."
+        },
+        {
+          "line": 2,
+          "text": "Name the external batch program and its expected load-library member."
+        },
+        {
+          "line": 3,
+          "text": "Describe the program's external file connection."
+        },
+        {
+          "line": 4,
+          "text": "Group declarations related to file I/O."
+        },
+        {
+          "line": 5,
+          "text": "Begin the association between the COBOL file and the assigned DD."
+        },
+        {
+          "line": 6,
+          "text": "Name the logical file ACCT-KSDS and use the z/OS DD name BANKKSDS to find the allocated cluster."
+        },
+        {
+          "line": 7,
+          "text": "Use an index keyed by the account ID for file operations."
+        },
+        {
+          "line": 8,
+          "text": "Allow both direct primary-key access and positioning followed by sequential access."
+        },
+        {
+          "line": 9,
+          "text": "Identify the first five record bytes as the primary key, matching IDCAMS KEYS(5 0)."
+        },
+        {
+          "line": 10,
+          "text": "Store the two-character status for each file operation in working storage."
+        },
+        {
+          "line": 11,
+          "text": "Begin the record and working-storage definitions."
+        },
+        {
+          "line": 12,
+          "text": "Describe the record buffer associated with the selected file."
+        },
+        {
+          "line": 13,
+          "text": "Connect the File Description to the same logical file named in SELECT."
+        },
+        {
+          "line": 14,
+          "text": "Match the fixed minimum and maximum record size of the allocated cluster."
+        },
+        {
+          "line": 15,
+          "text": "Group the whole 34-byte file record and make it available as a complete byte image."
+        },
+        {
+          "line": 16,
+          "text": "Preserve the five-character identifier and any leading zeros."
+        },
+        {
+          "line": 17,
+          "text": "Reserve twenty bytes for the name, with space padding on the right."
+        },
+        {
+          "line": 18,
+          "text": "Represent whole cents as nine unsigned display digits with no decimal-point byte."
+        },
+        {
+          "line": 19,
+          "text": "Begin program-owned storage that survives changes to the file record buffer."
+        },
+        {
+          "line": 20,
+          "text": "Keep the latest file I/O result as two characters, including leading zeros."
+        },
+        {
+          "line": 21,
+          "text": "Start executable code after the record layouts and program-owned fields."
+        },
+        {
+          "line": 22,
+          "text": "Enter the batch program through the top-level paragraph."
+        },
+        {
+          "line": 23,
+          "text": "Start with the successful batch-step return code."
+        },
+        {
+          "line": 24,
+          "text": "Open the verified cluster with read access for this program."
+        },
+        {
+          "line": 25,
+          "text": "Gate the entire lab on a successful open of the allocated cluster."
+        },
+        {
+          "line": 26,
+          "text": "Report the operation and actual status for a failure to acquire the file."
+        },
+        {
+          "line": 27,
+          "text": "Return a failing step code for the unexpected open result."
+        },
+        {
+          "line": 28,
+          "text": "End immediately because the program never acquired an open file."
+        },
+        {
+          "line": 29,
+          "text": "End the open gate before running any data operation."
+        },
+        {
+          "line": 30,
+          "text": "Run this lab's operations and decide whether its observed results meet the drill."
+        },
+        {
+          "line": 31,
+          "text": "Close the successfully opened file, even after a handled error in the drill."
+        },
+        {
+          "line": 32,
+          "text": "Evaluate close separately because it replaces the previous file status."
+        },
+        {
+          "line": 33,
+          "text": "Emit the status of the close that failed."
+        },
+        {
+          "line": 34,
+          "text": "Ensure a close failure makes the step unsuccessful."
+        },
+        {
+          "line": 35,
+          "text": "End the close check without resetting a prior failure."
+        },
+        {
+          "line": 36,
+          "text": "Return control and the accumulated application code to the batch caller."
+        },
+        {
+          "line": 37,
+          "text": "Demonstrate a lower-bound browse, expected EOF and a separate failed START."
+        },
+        {
+          "line": 38,
+          "text": "Use Alan Turing's primary key as the inclusive lower bound."
+        },
+        {
+          "line": 39,
+          "text": "Position the indexed file at the first qualifying key using a greater-than-or-equal comparison."
+        },
+        {
+          "line": 40,
+          "text": "Require a usable starting position for this known fixture."
+        },
+        {
+          "line": 41,
+          "text": "Identify the lower bound and actual status of an unexpected START result."
+        },
+        {
+          "line": 42,
+          "text": "Mark the positioning failure at batch-step scope."
+        },
+        {
+          "line": 43,
+          "text": "Return to CLOSE without issuing READ NEXT against an unestablished position."
+        },
+        {
+          "line": 44,
+          "text": "End the positioning guard."
+        },
+        {
+          "line": 45,
+          "text": "Show the requested START bound and successful status before fetching any records."
+        },
+        {
+          "line": 46,
+          "text": "Fetch one record at a time while the preceding START or READ was successful."
+        },
+        {
+          "line": 47,
+          "text": "Require normal sequential EOF after the completed range."
+        },
+        {
+          "line": 48,
+          "text": "Preserve the unexpected termination status instead of describing it as EOF."
+        },
+        {
+          "line": 49,
+          "text": "Mark an early browse failure at batch-step scope."
+        },
+        {
+          "line": 50,
+          "text": "Return to the open-file cleanup before attempting the independent high-bound case."
+        },
+        {
+          "line": 51,
+          "text": "End the distinction between expected EOF and another unsuccessful READ."
+        },
+        {
+          "line": 52,
+          "text": "Emit the single expected end-of-file line."
+        },
+        {
+          "line": 53,
+          "text": "Set a new independent lower bound higher than every supplied primary key."
+        },
+        {
+          "line": 54,
+          "text": "Try to establish a new position at or above the high bound after the previous browse ended."
+        },
+        {
+          "line": 55,
+          "text": "Require record not found when no key satisfies this second START."
+        },
+        {
+          "line": 56,
+          "text": "Identify a different result that can indicate fixture drift."
+        },
+        {
+          "line": 57,
+          "text": "Record failure if the second START does not have the expected disposition."
+        },
+        {
+          "line": 58,
+          "text": "Handle the deliberately unsuccessful positioning case."
+        },
+        {
+          "line": 59,
+          "text": "Report the high-bound miss. The paragraph ends without a READ NEXT."
+        },
+        {
+          "line": 60,
+          "text": "End the separate START probe and return for CLOSE."
+        },
+        {
+          "line": 61,
+          "text": "Fetch and conditionally report one record in prime-key sequence."
+        },
+        {
+          "line": 62,
+          "text": "Read from the position established by START or advanced by the previous successful READ."
+        },
+        {
+          "line": 63,
+          "text": "Inspect the record buffer only when a record was successfully fetched."
+        },
+        {
+          "line": 64,
+          "text": "Display the actual returned key and its status."
+        },
+        {
+          "line": 65,
+          "text": "Complete the same report line with name and nine cents digits."
+        },
+        {
+          "line": 66,
+          "text": "Leave the status for the loop and EOF checks in the caller."
+        }
+      ]
+    },
+    {
+      "id": "VS02MUT",
+      "member": "VS02MUT",
+      "filename": "VS02MUT.cbl",
+      "title": "Rehearse and reverse key-preserving updates on a private cluster",
+      "purpose": "Exercise REWRITE, duplicate WRITE, DELETE and WRITE restoration for 30003. Check individual I/O outcomes, the effect of a rejected insert and the complete restored record.",
+      "expected": "The balance changes from 000000000 to 000012345 and returns to zero. Duplicate WRITE produces 22 and READ after DELETE produces 23. The restore read matches all 34 original bytes. After a successful close the private copy has all three original account records and RC 0.",
+      "output_file": "expected-mutation.txt",
+      "decimal_columns": [],
+      "expected_return_code": 0,
+      "preparation": [
+        "Define the new private training cluster ZUSER.VS02.R001.MUTKSDS with INDEXED, KEYS(5 0) and RECORDSIZE(34 34) under an authorized prefix. Keep the Module 01 master as your baseline.",
+        "Use IDCAMS REPRO INDATASET(ZUSER.VS01.V001.CHECK) OUTDATASET(ZUSER.VS02.R001.MUTKSDS) to seed the empty private cluster from the verified FB34 read-back. Confirm three original records before compiling and running the exercise.",
+        "Bind BANKKSDS DD DSN=ZUSER.VS02.R001.MUTKSDS,DISP=OLD and verify the allocation in the expanded run deck. Run only with exclusive ownership of the lab copy."
+      ],
+      "observations": [
+        "The seeded account starts at zero. 000012345 is 123.45 in currency units because the stored field is whole cents.",
+        "The duplicate insert uses the original full row. Reading 000012345 after status 22 proves the failed insert preserved the rewritten row.",
+        "If the program stops with RC 8, keep the private copy for diagnosis. Rebuild a fresh private copy from the read-back before attempting the drill again."
+      ],
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the program identification at column 8 in fixed-format Area A."
+        },
+        {
+          "line": 2,
+          "text": "Name the external batch program and its expected load-library member."
+        },
+        {
+          "line": 3,
+          "text": "Describe the program's external file connection."
+        },
+        {
+          "line": 4,
+          "text": "Group declarations related to file I/O."
+        },
+        {
+          "line": 5,
+          "text": "Begin the association between the COBOL file and the assigned DD."
+        },
+        {
+          "line": 6,
+          "text": "Name the logical file ACCT-KSDS and use the z/OS DD name BANKKSDS to find the allocated cluster."
+        },
+        {
+          "line": 7,
+          "text": "Use an index keyed by the account ID for file operations."
+        },
+        {
+          "line": 8,
+          "text": "Allow both direct primary-key access and positioning followed by sequential access."
+        },
+        {
+          "line": 9,
+          "text": "Identify the first five record bytes as the primary key, matching IDCAMS KEYS(5 0)."
+        },
+        {
+          "line": 10,
+          "text": "Store the two-character status for each file operation in working storage."
+        },
+        {
+          "line": 11,
+          "text": "Begin the record and working-storage definitions."
+        },
+        {
+          "line": 12,
+          "text": "Describe the record buffer associated with the selected file."
+        },
+        {
+          "line": 13,
+          "text": "Connect the File Description to the same logical file named in SELECT."
+        },
+        {
+          "line": 14,
+          "text": "Match the fixed minimum and maximum record size of the allocated cluster."
+        },
+        {
+          "line": 15,
+          "text": "Group the whole 34-byte file record and make it available as a complete byte image."
+        },
+        {
+          "line": 16,
+          "text": "Preserve the five-character identifier and any leading zeros."
+        },
+        {
+          "line": 17,
+          "text": "Reserve twenty bytes for the name, with space padding on the right."
+        },
+        {
+          "line": 18,
+          "text": "Represent whole cents as nine unsigned display digits with no decimal-point byte."
+        },
+        {
+          "line": 19,
+          "text": "Begin program-owned storage that survives changes to the file record buffer."
+        },
+        {
+          "line": 20,
+          "text": "Keep the latest file I/O result as two characters, including leading zeros."
+        },
+        {
+          "line": 21,
+          "text": "Save a complete baseline record independently of the file area."
+        },
+        {
+          "line": 22,
+          "text": "Store a step label for evidence or error output."
+        },
+        {
+          "line": 23,
+          "text": "Store the expected result for the current controlled operation."
+        },
+        {
+          "line": 24,
+          "text": "Start executable code after the record layouts and program-owned fields."
+        },
+        {
+          "line": 25,
+          "text": "Enter the batch program through the top-level paragraph."
+        },
+        {
+          "line": 26,
+          "text": "Start with the successful batch-step return code."
+        },
+        {
+          "line": 27,
+          "text": "Open the private, preseeded copy for read and update access."
+        },
+        {
+          "line": 28,
+          "text": "Gate the entire lab on a successful open of the allocated cluster."
+        },
+        {
+          "line": 29,
+          "text": "Report the operation and actual status for a failure to acquire the file."
+        },
+        {
+          "line": 30,
+          "text": "Return a failing step code for the unexpected open result."
+        },
+        {
+          "line": 31,
+          "text": "End immediately because the program never acquired an open file."
+        },
+        {
+          "line": 32,
+          "text": "End the open gate before running any data operation."
+        },
+        {
+          "line": 33,
+          "text": "Run this lab's operations and decide whether its observed results meet the drill."
+        },
+        {
+          "line": 34,
+          "text": "Close the successfully opened file, even after a handled error in the drill."
+        },
+        {
+          "line": 35,
+          "text": "Evaluate close separately because it replaces the previous file status."
+        },
+        {
+          "line": 36,
+          "text": "Emit the status of the close that failed."
+        },
+        {
+          "line": 37,
+          "text": "Ensure a close failure makes the step unsuccessful."
+        },
+        {
+          "line": 38,
+          "text": "End the close check without resetting a prior failure."
+        },
+        {
+          "line": 39,
+          "text": "Return control and the accumulated application code to the batch caller."
+        },
+        {
+          "line": 40,
+          "text": "Change and restore one existing account on the preseeded private cluster."
+        },
+        {
+          "line": 41,
+          "text": "Select the original Ada Lovelace record for the rehearsal."
+        },
+        {
+          "line": 42,
+          "text": "Retrieve the existing record before measuring or changing its content."
+        },
+        {
+          "line": 43,
+          "text": "Verify that the baseline record was accessible before using its bytes."
+        },
+        {
+          "line": 44,
+          "text": "Report the read failure using the supplied target ID."
+        },
+        {
+          "line": 45,
+          "text": "Record the baseline failure before any write or delete."
+        },
+        {
+          "line": 46,
+          "text": "Leave the acquired cluster for CLOSE without attempting the mutation."
+        },
+        {
+          "line": 47,
+          "text": "End the initial availability guard."
+        },
+        {
+          "line": 48,
+          "text": "Check that the successful read found the expected named account at its baseline balance."
+        },
+        {
+          "line": 49,
+          "text": "Identify a content mismatch independently of the successful read status."
+        },
+        {
+          "line": 50,
+          "text": "Mark the mismatched starting record as a failed rehearsal."
+        },
+        {
+          "line": 51,
+          "text": "Leave the existing record available for investigation."
+        },
+        {
+          "line": 52,
+          "text": "End the content guard before saving a record and writing."
+        },
+        {
+          "line": 53,
+          "text": "Capture every original character of the 34-byte record, including name padding."
+        },
+        {
+          "line": 54,
+          "text": "Show the verified initial balance in whole cents."
+        },
+        {
+          "line": 55,
+          "text": "Set the replacement balance to 123.45 while preserving the retrieved primary key."
+        },
+        {
+          "line": 56,
+          "text": "Replace the record whose unchanged key is 30003."
+        },
+        {
+          "line": 57,
+          "text": "Give the rewrite its own evidence label."
+        },
+        {
+          "line": 58,
+          "text": "Require a successful replacement."
+        },
+        {
+          "line": 59,
+          "text": "Compare the rewrite status and emit the labeled result."
+        },
+        {
+          "line": 60,
+          "text": "Stop further changes when the rewrite did not meet the expected result."
+        },
+        {
+          "line": 61,
+          "text": "Return to the caller for CLOSE."
+        },
+        {
+          "line": 62,
+          "text": "End the rewrite result guard."
+        },
+        {
+          "line": 63,
+          "text": "Populate the full input area for a duplicate insertion attempt using the same original key."
+        },
+        {
+          "line": 64,
+          "text": "Try to insert a record whose primary key already exists."
+        },
+        {
+          "line": 65,
+          "text": "Label the uniqueness test independently of the later restoration WRITE."
+        },
+        {
+          "line": 66,
+          "text": "Expect the duplicate prime-key status for this deliberate insert."
+        },
+        {
+          "line": 67,
+          "text": "Confirm that uniqueness blocked the insertion."
+        },
+        {
+          "line": 68,
+          "text": "Require the expected refusal before proceeding."
+        },
+        {
+          "line": 69,
+          "text": "Return to CLOSE after unexpected behavior."
+        },
+        {
+          "line": 70,
+          "text": "End the duplicate test guard."
+        },
+        {
+          "line": 71,
+          "text": "Supply the lookup key again following the failed WRITE."
+        },
+        {
+          "line": 72,
+          "text": "Retrieve the current saved record from the cluster after the rejected duplicate."
+        },
+        {
+          "line": 73,
+          "text": "Verify the read has produced data before comparing the value."
+        },
+        {
+          "line": 74,
+          "text": "Identify an unexpected post-write retrieval failure."
+        },
+        {
+          "line": 75,
+          "text": "Mark the failing validation."
+        },
+        {
+          "line": 76,
+          "text": "Keep the rehearsal from deleting without verified content."
+        },
+        {
+          "line": 77,
+          "text": "End the post-write retrieval guard."
+        },
+        {
+          "line": 78,
+          "text": "Require the previously rewritten balance to have survived the duplicate attempt."
+        },
+        {
+          "line": 79,
+          "text": "Report the failed persistence check as a content error."
+        },
+        {
+          "line": 80,
+          "text": "Mark the failed content check independently of the I/O code."
+        },
+        {
+          "line": 81,
+          "text": "Leave the record in place for private-copy investigation."
+        },
+        {
+          "line": 82,
+          "text": "Finish validation of the rewrite and uniqueness result."
+        },
+        {
+          "line": 83,
+          "text": "Show the nine persisted digits read back from the cluster."
+        },
+        {
+          "line": 84,
+          "text": "Explicitly set the primary key for deletion."
+        },
+        {
+          "line": 85,
+          "text": "Remove the selected record by prime key."
+        },
+        {
+          "line": 86,
+          "text": "Label the destructive operation against the private copy."
+        },
+        {
+          "line": 87,
+          "text": "Require a successful deletion."
+        },
+        {
+          "line": 88,
+          "text": "Check the deletion result before interpreting a later lookup."
+        },
+        {
+          "line": 89,
+          "text": "Stop if the expected deletion was not confirmed."
+        },
+        {
+          "line": 90,
+          "text": "Return for CLOSE after the unexpected result."
+        },
+        {
+          "line": 91,
+          "text": "End the delete result guard."
+        },
+        {
+          "line": 92,
+          "text": "Reset the lookup key after DELETE, whose record area must not be reused as data."
+        },
+        {
+          "line": 93,
+          "text": "Probe the key just removed from the private cluster."
+        },
+        {
+          "line": 94,
+          "text": "Distinguish this lookup from the first successful READ."
+        },
+        {
+          "line": 95,
+          "text": "Require the key to be absent after the delete."
+        },
+        {
+          "line": 96,
+          "text": "Verify the controlled lookup miss without accessing the record buffer."
+        },
+        {
+          "line": 97,
+          "text": "Stop if the delete cannot be confirmed by the lookup."
+        },
+        {
+          "line": 98,
+          "text": "Return to close the file and retain evidence of the private-copy failure."
+        },
+        {
+          "line": 99,
+          "text": "End the missing-after-delete guard."
+        },
+        {
+          "line": 100,
+          "text": "Rebuild the entire original record from the program-owned before image."
+        },
+        {
+          "line": 101,
+          "text": "Insert that before image now that the primary key is absent."
+        },
+        {
+          "line": 102,
+          "text": "Label the insertion that restores the original account."
+        },
+        {
+          "line": 103,
+          "text": "Expect success when inserting into the vacant key."
+        },
+        {
+          "line": 104,
+          "text": "Compare the result before attempting the final read-back."
+        },
+        {
+          "line": 105,
+          "text": "Stop after any unexpected restoration result."
+        },
+        {
+          "line": 106,
+          "text": "Return to the batch caller through the normal file close."
+        },
+        {
+          "line": 107,
+          "text": "End the restoration status guard."
+        },
+        {
+          "line": 108,
+          "text": "Supply the restored key for a final independent lookup."
+        },
+        {
+          "line": 109,
+          "text": "Read the restored record through ordinary keyed access."
+        },
+        {
+          "line": 110,
+          "text": "Require that the restoration be readable before comparing bytes."
+        },
+        {
+          "line": 111,
+          "text": "Record any failed final lookup using the stable target key."
+        },
+        {
+          "line": 112,
+          "text": "Make an unreadable restored record a batch-step failure."
+        },
+        {
+          "line": 113,
+          "text": "Keep the unreadable record area out of the comparison."
+        },
+        {
+          "line": 114,
+          "text": "End the final successful-read gate."
+        },
+        {
+          "line": 115,
+          "text": "Compare all 34 retrieved characters with the before image."
+        },
+        {
+          "line": 116,
+          "text": "Identify a restoration that produced different record bytes."
+        },
+        {
+          "line": 117,
+          "text": "Set a failed application code for any difference in the record."
+        },
+        {
+          "line": 118,
+          "text": "Omit the successful restoration evidence for a mismatched record."
+        },
+        {
+          "line": 119,
+          "text": "End the full-record equality check."
+        },
+        {
+          "line": 120,
+          "text": "Show the original zero balance after successful complete-record comparison."
+        },
+        {
+          "line": 121,
+          "text": "Report an operation's status from program-owned fields without relying on the file data area."
+        },
+        {
+          "line": 122,
+          "text": "Decide whether this operation produced its specific expected result."
+        },
+        {
+          "line": 123,
+          "text": "Start an evidence line with the operation label without trailing padding."
+        },
+        {
+          "line": 124,
+          "text": "Add the fixed target key and verb-specific status to the same line."
+        },
+        {
+          "line": 125,
+          "text": "Preserve any unexpected result with its operation context."
+        },
+        {
+          "line": 126,
+          "text": "Preface the operation with an error marker."
+        },
+        {
+          "line": 127,
+          "text": "Show both actual and intended status for a failed operation."
+        },
+        {
+          "line": 128,
+          "text": "Set batch-step failure so the caller stops further mutations."
+        },
+        {
+          "line": 129,
+          "text": "End the status comparison and return to the checking paragraph."
+        }
+      ]
+    }
+  ]
+}
