@@ -295,6 +295,10 @@ def build_seo_block(
     ]
     if ld:
         lines.append(f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>')
+    lines.append(
+        "<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>"
+    )
+    lines.append('<script defer src="/_vercel/insights/script.js"></script>')
     lines.append(SEO_END)
     return "\n".join(lines)
 
