@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CICS Module 09 · Updates, Locks, and Recovery · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+<!-- MM-SEO-START -->
+<meta name="description" content="Move 100.00 from Grace to Alan, interrupt the transfer after the debit and prove what the next teller can safely do when the screen goes blank." />
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="https://mainframe-mastery.vercel.app/CICS/modules/module-09-updates-locks-recovery.html" />
+<link rel="icon" type="image/png" href="../../assets/favicon.png" />
+<link rel="apple-touch-icon" href="../../assets/favicon.png" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Mainframe Mastery" />
+<meta property="og:title" content="CICS Module 09 · Updates, Locks, and Recovery · Mainframe Mastery" />
+<meta property="og:description" content="Move 100.00 from Grace to Alan, interrupt the transfer after the debit and prove what the next teller can safely do when the screen goes blank." />
+<meta property="og:url" content="https://mainframe-mastery.vercel.app/CICS/modules/module-09-updates-locks-recovery.html" />
+<meta property="og:image" content="https://mainframe-mastery.vercel.app/assets/og-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="CICS Module 09 · Updates, Locks, and Recovery · Mainframe Mastery" />
+<meta name="twitter:description" content="Move 100.00 from Grace to Alan, interrupt the transfer after the debit and prove what the next teller can safely do when the screen goes blank." />
+<meta name="twitter:image" content="https://mainframe-mastery.vercel.app/assets/og-card.png" />
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Updates, Locks, and Recovery", "description": "Move 100.00 from Grace to Alan, interrupt the transfer after the debit and prove what the next teller can safely do when the screen goes blank.", "url": "https://mainframe-mastery.vercel.app/CICS/modules/module-09-updates-locks-recovery.html", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Mainframe Mastery", "url": "https://mainframe-mastery.vercel.app/"}, "author": {"@type": "Organization", "name": "Mainframe Mastery"}, "educationalLevel": "Intermediate to Senior", "keywords": "CICS, mainframe, Updates, Locks, and Recovery, interview preparation"}</script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<!-- MM-SEO-END -->
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · CICS</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All CICS Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">CICS Module 09</div>
+  <h1 class="main-title">Updates, Locks,<br>and Recovery</h1>
+  <p class="subtitle">Move 100.00 from Grace to Alan, interrupt the transfer after the debit and prove what the next teller can safely do when the screen goes blank.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#transfer-proof">Decide what a completed transfer looks like</a><a href="#receipt">Recognize the same request across sessions</a><a href="#locks">Distinguish exclusive control from a recovery lock</a><a href="#commit">Commit all three changes before reporting success</a><a href="#exception">Escalate an incomplete recovery</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Banking fixture and host setup</strong>
+    <p>Use a pair of fresh local training clusters. Get the owner’s confirmation of effective backout protection on both files and of the transaction settings before PF6 or PF5. Record the reference and independent before and after images.</p>
+    <a href="../Practice/banking/README.md">Banking data and host guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Detect a stale balance and read the current account for update within a single task.</li><li>Prepare two private recoverable KSDS files, bind BNKQ09 and verify the installed training resources.</li><li>Keep the request marker, debit and credit together through a syncpoint or a controlled rollback.</li><li>Use a second session, independent record checks and region evidence to distinguish contention, replay and incomplete recovery.</li></ul></section>
+<section id="transfer-proof"><h2>Decide what a completed transfer looks like</h2><p>Grace asks the teller to move 100.00 to Alan. The teller presses a function key and loses the session before the answer appears. A second teller sees 900.00 in Grace’s account. Should the second teller repeat the transfer? Start by writing down exactly which changes prove that this request completed. A debit alone leaves another 100.00 to account for.</p><p>Use the opening records from the inquiry labs. Grace Hopper owns 10001 with 1000.00, Alan Turing owns 20002 with 500.00 and Ada Lovelace owns 30003 with 0.00. Keep Ada in the comparison because an accidental rewrite of the wrong key can leave the total looking plausible.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Point of observation</th><th>10001</th><th>20002</th><th>30003</th><th>Total</th><th>Request flag</th></tr></thead><tbody><tr><td>Fresh seed</td><td>1000.00</td><td>500.00</td><td>0.00</td><td>1500.00</td><td>N</td></tr><tr><td>Verified drill backout</td><td>1000.00</td><td>500.00</td><td>0.00</td><td>1500.00</td><td>N</td></tr><tr><td>Verified first posting</td><td>900.00</td><td>600.00</td><td>0.00</td><td>1500.00</td><td>Y</td></tr><tr><td>Verified replay</td><td>900.00</td><td>600.00</td><td>0.00</td><td>1500.00</td><td>Y</td></tr></tbody></table></div><p>A total of 1500.00 catches a missing leg. Checking individual balances and the request flag catches a second complete transfer, which would pass the total test.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=processing-unit-work-recovery">IBM · Unit of work recovery</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=recovery-transaction-backout">IBM · Transaction backout</a></p></section>
+<section id="turn"><h2>Draw the boundary around one key press</h2><p>Module 08 returned a page and remembered a continuation key. Here an Enter request still lets the teller inquire. A later PF key starts a separate CICS task. A balance on the screen can be minutes out of date. The task that acts on the key must obtain its own current records before making any financial decision.</p><p>Call the interval from task start or a completed syncpoint to the next syncpoint a unit of work, or UOW. Within this interval CICS coordinates participating recoverable resources. Put the request change, debit and credit in the same interval. An explicit syncpoint allows the program to inspect the decision before forming the terminal response. Normal completion of a top-level task also implies a syncpoint.</p><p>Keep the seven bytes of BQSTATE for screen context. Both tasks and terminals can disappear. The next attempt must find the decision by looking up the request on the host.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · EXEC CICS RETURN</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-syncpoint">IBM · EXEC CICS SYNCPOINT</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=processing-unit-work-recovery">IBM · Unit of work recovery</a></p></section>
+<section id="private"><h2>Build and verify two recoverable files</h2><p>Use the opening FB 34 BANKIN rows from Module 02. In Lab 1, substitute your assigned qualifier in the supplied job. Run IDCAMS against fresh private names while the owner confirms that neither target is in online use. Match the accepted step codes, load counts and record images in SDSF. If one load fails, quarantine that pair and agree a clean pair with the owner before continuing.</p><p>Follow the resource from each command to its real cluster. The example resolves <code class="inline">BQ9ACCT</code> to <code class="inline">ZUSER.CICS.TRN.V009.ACCTS</code> and <code class="inline">BQ9ONCE</code> to <code class="inline">ZUSER.CICS.TRN.V009.ONCE</code>. The first contains the three familiar account records and the second holds one preloaded request. A successful inquiry against the read-only Module 07 file would prove very little about the update targets.</p><p>Ask the owner to restrict this training transaction to the assigned user or pair of testers. Reserve one pair of files for each independent run, including a separate pair if the instructor schedules a contention demonstration.</p><p>Before pressing either update key, have the owner verify the effective recovery settings on both files. The local non-RLS exercise needs before-images, the earlier versions CICS uses for backout. On these fresh SMS-managed clusters the job specifies <code class="inline">LOG(UNDO)</code>. That value controls recovery. With no catalog LOG setting, check the applicable non-RLS FILE definition for <code class="inline">RECOVERY(BACKOUTONLY)</code>. Recheck the active settings after open.</p><p>Inspect the access mode, target names, open and enabled status and permission to read and update each existing record. The request already exists, so the program has no business need to add or delete rows. Record the effective settings with the training region and time. A setting on a proposed CSD definition can differ from the version installed today.</p><p>Imagine the marker is recoverable but the accounts are unrecoverable. Backout might restore the unused flag while a debit survives. A new attempt could debit Grace again. Stop at the configuration check if either resource lacks backout coverage. File backup and forward recovery after media damage require a separate operations plan.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=attributes-file-resource-definitions">IBM · FILE resource definitions</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-file">IBM · CEMT INQUIRE FILE</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=resources-vsam-files-accessed-in-non-rls-mode">IBM · VSAM files accessed in non-RLS mode</a> · <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=dcp-optional-parameters">IBM · DEFINE CLUSTER optional parameters</a></p></section>
+<section id="receipt"><h2>Recognize the same request across sessions</h2><p>Split the fixed request into fields before reading the COBOL. Its first eight bytes identify the exercise. Compare every detail, including the participants and amount, before interpreting the last byte. This prevents an unrelated row with the right key from authorizing this particular transfer.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Bytes</th><th>Expected contents</th><th>Meaning</th></tr></thead><tbody><tr><td>1–8</td><td>ONL00001</td><td>Request key at offset zero</td></tr><tr><td>9–13</td><td>10001</td><td>Source account</td></tr><tr><td>14–18</td><td>20002</td><td>Destination account</td></tr><tr><td>19–27</td><td>000010000</td><td>10,000 cents or 100.00</td></tr><tr><td>28</td><td>N or Y</td><td>Available or posted</td></tr></tbody></table></div><p>Read the request with <code class="inline">UPDATE</code> first. A valid Y means the same instruction already posted. A valid N admits one attempt. The program rewrites the flag to Y within that attempt so any later backout covers the flag as well as the money. A missing key or a different payload needs investigation. Creating a replacement on the fly would discard the history we rely on.</p><p>This small design recognizes one prearranged instruction. A general banking service would need authenticated requests, controlled allocation of unique IDs, durable outcome details and a retention policy long enough for legitimate retries.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a> · <a href="https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=summary-rewrite">IBM · EXEC CICS REWRITE</a></p></section>
+<section id="rewrite"><h2>Follow one READ UPDATE into its REWRITE</h2><p>Find <code class="inline">RIDFLD</code> on the update read. It identifies the five-byte account key or the eight-byte request ID. The program receives the selected image, checks the response, validates the record and changes only the approved fields. <code class="inline">REWRITE FROM</code> supplies the replacement for that outstanding update read. A KSDS primary key must stay identical. Preserve the entire holder name and its padding.</p><p>Follow each read through its matching rewrite before starting the next change on that file. This leaves one unambiguous current update in the course program. For the account file, finish the source pair before reusing the same record buffer for the destination. Review a failure at every command boundary. A failed read must never let the preceding buffer enter arithmetic. A second untokened READ UPDATE on the same file while the first is outstanding can produce INVREQ with RESP2 28.</p><p>An <code class="inline">UNLOCK</code> can release exclusive control for an update read when the application abandons that change. Once earlier rewrites have changed recoverable records, abandoning the entire request requires a decision about all of those changes. Trace the rollback path before allowing a normal task exit.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a> · <a href="https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=summary-rewrite">IBM · EXEC CICS REWRITE</a> · <a href="https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=summary-unlock">IBM · EXEC CICS UNLOCK</a></p></section>
+<section id="money"><h2>Check the arithmetic in the stored format</h2><p>Take the first 34-byte account record directly from BANKIN. Count the nine positions after Grace’s padded name. The string <code class="inline">000100000</code> represents one hundred thousand cents. The implied decimal point in <code class="inline">9(7)V99</code> occupies no storage. Subtract exactly 100.00, or ten thousand cents, to get <code class="inline">000090000</code>. Apply the opposite adjustment to Alan’s <code class="inline">000050000</code> to produce <code class="inline">000060000</code>.</p><p>Validate display digits before arithmetic. An all-zero balance is valid data. It also means there is nothing available for a 100.00 debit. Test available funds before subtraction because an unsigned field cannot preserve a negative result. At the other end, a balance of 9999999.99 fits the stored layout but cannot accept another cent. Route an overflow to the same backout decision as a failed credit.</p><p>Formatting belongs at the terminal boundary. The seven-byte balance field in B04MAP covers these examples. A wider production range would need a longer edited picture, a matching map generation and a repeated interface test. A direct inquiry over 9999.99 takes the display-limit path.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a> · <a href="https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=summary-rewrite">IBM · EXEC CICS REWRITE</a></p></section>
+<section id="locks"><h2>Distinguish exclusive control from a recovery lock</h2><p>Picture two terminal tasks, A and B. Task A gets the request for update, rewrites the flag and starts the debit. The file control request for that rewrite has completed. Because the file is recoverable, protection of the changed record extends to the recovery boundary. Task B asking to update that same request must take account of A’s outstanding work.</p><p>After A commits, a waiting B can obtain the current request and see Y. If A backs out normally, B may find N and proceed. B can also encounter a timeout or resource problem while it waits. Collect the actual condition and task evidence. A busy terminal alone cannot identify a record owner. A plain inquiry on this local non-RLS file may see a change that is later backed out.</p><p>Use settled reads after the tasks finish for acceptance. Retain the request and account locks only for the time needed to update the files. Collect confirmation before starting the first update read. A colleague suggests adding <code class="inline">NOSUSPEND</code> to this local non-RLS READ to get a fast busy message. That combination can produce INVREQ with RESP2 55. Check the active access mode before adopting any RLS-only option.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=overview-read-request-processing">IBM · READ request processing</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a> · <a href="https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=summary-unlock">IBM · EXEC CICS UNLOCK</a></p></section>
+<section id="contention"><h2>Read a two-task trace and find a cycle</h2><p>Work through this schedule with a teammate. Take the role of the first task and mark every record it controls. Ask the teammate to follow the second task. A single wait is ordinary contention while the holder is free to complete. A deadlock requires a cycle of dependencies.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Time</th><th>Task A</th><th>Task B</th></tr></thead><tbody><tr><td>T1</td><td>Updates ONL00001</td><td>Starts independently</td></tr><tr><td>T2</td><td>Updates 10001</td><td>Requests ONL00001 for update</td></tr><tr><td>T3</td><td>Finishes 20002 and commits</td><td>Can proceed once ownership clears</td></tr><tr><td>T4</td><td>Sends the outcome</td><td>Sees Y and skips both account changes</td></tr></tbody></table></div><p>Now imagine two different requests. A holds 10001 and needs 20002. B holds 20002 and needs 10001. Neither can finish while the other holds the required record. A general transfer implementation can require every participant to acquire account keys in ascending order, even when money travels in the opposite direction. Keep the same file order across all writers.</p><p>Use the Lab 3 runbook on a separate fresh pair. If the instructor authorizes CEDF on this private transaction, pause task A immediately after the update read on BQ9ONCE. Let B submit the same key with PF5 and release A within the agreed time limit. Capture task numbers, command times, wait evidence and both results. A normal run can finish before you observe a wait. Use an instructor trace when live tracing is unavailable.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=control-transaction-deadlocks">IBM · Transaction deadlocks</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=overview-read-request-processing">IBM · READ request processing</a></p></section>
+<section id="drill"><h2>Stop after the debit and follow the backout</h2><p>In a fresh BQ09 session type <code class="inline">10001</code> and press PF6. This intentionally reaches the point after the marker and source rewrites. The exercise diverts before the destination change. On paper, pause there. Grace’s proposed balance is 900.00 and Alan’s still reads 500.00. The missing 100.00 reflects the unfinished attempt. The new Y is another pending change.</p><p><code class="inline">EXEC CICS SYNCPOINT ROLLBACK</code> requests backout of recoverable changes since the previous syncpoint or task start. In the successful drill, both earlier images return and the terminal reports <code class="inline">DRILL ROLLED BACK</code>. Make new inquiries for 10001 and 20002. Use PF3 to leave. The owner checks recovery, stops entry and releases the files. The first C09CHECK listing must show N for ONL00001, all three opening balances and the original names. Have the owner reopen and check both files before PF5.</p><p>A rollback does not rewind COBOL working storage. After backout the local copy of the debit could still contain 900.00. Build a new output map, suppress any pending account details and obtain the comparison from a fresh read. Preserve the step and response details from any original file failure before issuing another CICS operation.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-syncpoint-rollback">IBM · EXEC CICS SYNCPOINT ROLLBACK</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=recovery-transaction-backout">IBM · Transaction backout</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=processing-unit-work-recovery">IBM · Unit of work recovery</a></p></section>
+<section id="commit"><h2>Commit all three changes before reporting success</h2><p>After the drill has passed, type 10001 again and press PF5. The normal attempt obtains the request, checks its stored instruction and updates both accounts. Trace <code class="inline">REWRITE</code> for Alan to its response check and then to <code class="inline">EXEC CICS SYNCPOINT</code>. Only a successful decision permits the <code class="inline">TRANSFER COMMITTED</code> message. The outgoing BMS map belongs after that decision.</p><p>Look for two maintenance mistakes. A syncpoint immediately after Grace’s debit would close the first unit and make the money loss permanent if the later credit failed. Simply displaying an error and making a normal top-level RETURN after an incomplete transfer could also commit the partial work. Every failure after the first update needs a path that resolves that unit safely.</p><p>Treat a <code class="inline">ROLLEDBACK</code> response to SYNCPOINT as a failed posting decision. IBM documents a remote participant as one cause. Use a desk trace for this case in the local exercise. <code class="inline">B9SP</code> marks an unclassified commit response and <code class="inline">B9RB</code> marks an explicit rollback command failure. Both paths save the original operation and response before ending the task abnormally. Give those details to the region owner. A second syncpoint cannot undo a preceding completed commit.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-syncpoint">IBM · EXEC CICS SYNCPOINT</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-syncpoint-rollback">IBM · EXEC CICS SYNCPOINT ROLLBACK</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · EXEC CICS RETURN</a></p></section>
+<section id="release"><h2>Trace the member from ISPF to the running region</h2><p>Place BNKQ09 in the private SOURCE library and check the COPY search order in the expanded <code class="inline">DFHZITCL</code> job. Pair B04SET with the installed physical map and BKACCT with the 34-byte record. Confirm that the site procedure selected the integrated translator, correct Enterprise COBOL options and CICS interface libraries. Inspect the compiler listing and binder map in SDSF. Verify <code class="inline">NAME BNKQ09(R)</code> and the target LOAD member.</p><p>Record the job ID, revision and accepted step results. Promote the bound program to the runtime search library through the site release process. Review the BNKF09 FILE group first. Have the owner install the BNKD09 application group and check the BQ09 route to BNKQ09, the active executable and both open files in the intended region. Capture the effective values with the change reference.</p><p>Start with Enter inquiries against all three accounts. Compare them with the opening records. A PF5 from another exercise can have a different meaning. Check the actual BQ09 function-key hint, confirm both recovery settings and run the controlled PF6 drill first.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application">IBM · Sample JCL to install COBOL application programs</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install">IBM · The CEDA INSTALL command</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-file">IBM · CEMT INQUIRE FILE</a></p></section>
+<section id="retry"><h2>Recover from a lost confirmation</h2><p>Suppose the credit succeeded, the syncpoint returned normally and the next terminal SEND failed. A subsequent task abend can affect work since that syncpoint. It leaves the earlier committed transfer in place. The teller may have no screen evidence. Ask for the training request ID, terminal, time, task and region before proceeding.</p><p>After a confirmed posting, leave with PF3, open a fresh BQ09 session and submit the same request again with 10001 and PF5. The update read sees the valid Y and reports <code class="inline">ALREADY POSTED</code>. The common BACK-OUT paragraph ends this new attempt without making an account change. The original commit belongs to the previous task. Follow up with separate inquiries for Grace, Alan and Ada. Compare all three balances and the final marker with the run sheet.</p><p>That test demonstrates a replay after a known decision. In an unresolved incident, hold any retry while the owner verifies recovery and the records. A Y paired with opening balances or an N paired with changed balances signals an inconsistent image. Preserve it for diagnosis. A new request ID could defeat the duplicate check.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-syncpoint">IBM · EXEC CICS SYNCPOINT</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-map">IBM · EXEC CICS SEND MAP</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a></p></section>
+<section id="exception"><h2>Escalate an incomplete recovery</h2><p>The command response and the final state answer different questions. A phase-two backout problem can leave a normal response to the application. CICS can set aside the affected work for recovery and retain locks on the affected records. Operations calls this a shunted UOW. A later request can then fail to access a record even though the original terminal task has gone.</p><p>Record the original command, its RESP and defined RESP2 detail, the syncpoint action, task time and region messages. Ask the owner to inspect <code class="inline">CEMT INQUIRE UOW</code> or the authorized equivalent and correlate the local UOW identifier with the file and request. A task number and a UOW identifier serve different purposes. A completed task may already have disappeared from a task inquiry.</p><p>Pause the private route if the balances disagree, a lock persists or the marker is unclear. The owner resolves resource or log problems and verifies recovery completion. Preserve the evidence until both files agree. Refreshing the program changes what future tasks run and leaves the unresolved data question open.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=processing-unit-work-recovery">IBM · Unit of work recovery</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=processing-cics-recovery-following-transaction-failure">IBM · CICS recovery processing following a transaction failure</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-uow">IBM · CEMT INQUIRE UOW</a></p></section>
+<section id="acceptance"><h2>Reconcile records and hand the result to batch support</h2><p>Ask the owner to quiesce entry after the replay, verify that the relevant work has completed and release both private clusters. Submit <code class="inline">C09CHECK</code> only after that handoff. Match its ACCTS and ONCE DD names to the live targets. In the SYSPRINT listing, compare the names, three five-byte keys and nine-byte amounts. Match the request ID, source, destination, amount and Y. Retain the owner’s resource evidence alongside the terminal captures.</p><p>For the handoff, identify the exact opening fixture, request and application release. Include the region, both data set names, JES job IDs, drill observations, first posting and replay. A colleague should be able to determine whether the transfer ran once without relying on a teller’s memory. Mark a prepared trace as a desk exercise and keep live evidence separate.</p><p>Compare with JCL Module 17. The batch proposal processes additional accepted events. This isolated transfer moves 100.00 and leaves the total at 1500.00. Module 10 will move logic behind a program interface. Before moving the first paragraph, decide which caller owns the unit of work and which result tells that caller to stop.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-file">IBM · CEMT INQUIRE FILE</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=processing-unit-work-recovery">IBM · Unit of work recovery</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <div class="download-row"><a href="../Practice/module09/README.md">Module practice guide</a></div>
+  <article class="job-section" id="C09L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Provision a recoverable account and request pair</h3>
+  <p class="job-goal">Load an isolated generation and prove the recovery prerequisites for the two local FILE resources.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use the Module 02 input, two new SMS-managed names and site-approved LOG(UNDO) allocation. Keep BQACCT and the shared capstone master outside the update route.</li><li>Submit C09L01 with your private qualifier, resolve every step in SDSF and compare both PRINTs with the controls below.</li><li>Have the owner approve region logging, resource backout, the isolated transaction profile and data set pairing. Withhold update testing until all evidence agrees.</li></ul>
+  <h4>Private cluster allocation and load</h4>
+  <div class="download-row"><a download href="../labs/module09/C09L01_SEED.jcl">Download C09L01_SEED.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C09L01_SEED.jcl</span></div>
+  <pre data-source="C09L01_SEED.jcl">//C09SEED  JOB (ACCT),&#x27;BANK SEED&#x27;,CLASS=A,MSGCLASS=H
+//* USE NEW SMS NAMES AND THE VERIFIED MODULE 02 BANKIN.
+//DEFBASE  EXEC PGM=IDCAMS
+//SYSPRINT DD SYSOUT=*
+//SYSIN    DD *
+  DEFINE CLUSTER (NAME(ZUSER.CICS.TRN.V009.ACCTS) -
+     INDEXED KEYS(5 0) -
+     RECORDSIZE(34 34) TRACKS(2 1) -
+     LOG(UNDO) -
+     SHAREOPTIONS(2 3)) -
+    DATA (NAME(ZUSER.CICS.TRN.V009.ACCTS.DATA)) -
+    INDEX (NAME(ZUSER.CICS.TRN.V009.ACCTS.INDEX))
+  IF LASTCC = 0 THEN -
+  DEFINE CLUSTER (NAME(ZUSER.CICS.TRN.V009.ONCE) -
+     INDEXED KEYS(8 0) -
+     RECORDSIZE(28 28) TRACKS(2 1) -
+     LOG(UNDO) -
+     SHAREOPTIONS(2 3)) -
+    DATA (NAME(ZUSER.CICS.TRN.V009.ONCE.DATA)) -
+    INDEX (NAME(ZUSER.CICS.TRN.V009.ONCE.INDEX))
+/*
+//DEFOK    IF (DEFBASE.RC = 0) THEN
+//SEED     EXEC PGM=SORT
+//SYSOUT   DD SYSOUT=*
+//SORTIN   DD *
+ONL000011000120002000010000N
+/*
+//SORTOUT  DD DSN=&amp;&amp;ONCE,DISP=(NEW,PASS,DELETE),
+//            UNIT=SYSDA,SPACE=(TRK,(1,1)),
+//            DCB=(RECFM=FB,LRECL=28,BLKSIZE=0)
+//SYSIN    DD *
+  SORT FIELDS=COPY
+  OUTREC BUILD=(1,28)
+/*
+//SEEDOK   IF (SEED.RC = 0) THEN
+//FILL     EXEC PGM=IDCAMS
+//SYSPRINT DD SYSOUT=*
+//BANKIN   DD DSN=ZUSER.CICS.TRN.BANKIN,DISP=SHR
+//ACCTS    DD DSN=ZUSER.CICS.TRN.V009.ACCTS,DISP=OLD
+//ONCEIN   DD DSN=&amp;&amp;ONCE,DISP=(OLD,DELETE)
+//ONCE     DD DSN=ZUSER.CICS.TRN.V009.ONCE,DISP=OLD
+//SYSIN    DD *
+  REPRO INFILE(BANKIN) OUTFILE(ACCTS) NOREPLACE
+  IF MAXCC = 0 THEN PRINT INFILE(ACCTS) CHARACTER
+  IF MAXCC = 0 THEN REPRO INFILE(ONCEIN) OUTFILE(ONCE)
+  IF MAXCC = 0 THEN PRINT INFILE(ONCE) CHARACTER
+  LISTCAT ENTRIES(ZUSER.CICS.TRN.V009.ACCTS) ALL
+  LISTCAT ENTRIES(ZUSER.CICS.TRN.V009.ONCE) ALL
+/*
+//         ENDIF
+//         ENDIF
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C09L01_SEED.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C09SEED  JOB (ACCT),&#x27;BANK SEED&#x27;,CLASS=A,MSGCLASS=H</td><td>Use the approved training JOB card and capture the assigned JES identifier.</td></tr><tr><td>2</td><td class="source-line">//* USE NEW SMS NAMES AND THE VERIFIED MODULE 02 BANKIN.</td><td>Reserve fresh names and check the three opening rows before submission.</td></tr><tr><td>3</td><td class="source-line">//DEFBASE  EXEC PGM=IDCAMS</td><td>Define the private clusters before attempting allocation by a loader.</td></tr><tr><td>4</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Review catalog and allocation messages in the definition step.</td></tr><tr><td>5</td><td class="source-line">//SYSIN    DD *</td><td>Start access method services control statements.</td></tr><tr><td>6</td><td class="source-line">  DEFINE CLUSTER (NAME(ZUSER.CICS.TRN.V009.ACCTS) -</td><td>Reserve a new catalog entry using the approved qualifier for this lab. The dash continues an IDCAMS statement.</td></tr><tr><td>7</td><td class="source-line">     INDEXED KEYS(5 0) -</td><td>Make the first 5 bytes the unique primary key. The second operand counts bytes from zero.</td></tr><tr><td>8</td><td class="source-line">     RECORDSIZE(34 34) TRACKS(2 1) -</td><td>Match both record lengths to the 34-byte buffer and request a small training allocation.</td></tr><tr><td>9</td><td class="source-line">     LOG(UNDO) -</td><td>Request SMS-managed VSAM backout logging. Have the storage owner confirm the resulting catalog attributes.</td></tr><tr><td>10</td><td class="source-line">     SHAREOPTIONS(2 3)) -</td><td>Specify sharing attributes for this private allocation. Quiesce other access before batch work.</td></tr><tr><td>11</td><td class="source-line">    DATA (NAME(ZUSER.CICS.TRN.V009.ACCTS.DATA)) -</td><td>Give the data component a recognizable name under the same generation.</td></tr><tr><td>12</td><td class="source-line">    INDEX (NAME(ZUSER.CICS.TRN.V009.ACCTS.INDEX))</td><td>Name the primary index used to resolve keys in this cluster.</td></tr><tr><td>13</td><td class="source-line">  IF LASTCC = 0 THEN -</td><td>Skip the second definition if the first account cluster could not be allocated.</td></tr><tr><td>14</td><td class="source-line">  DEFINE CLUSTER (NAME(ZUSER.CICS.TRN.V009.ONCE) -</td><td>Reserve a new catalog entry using the approved qualifier for this lab. The dash continues an IDCAMS statement.</td></tr><tr><td>15</td><td class="source-line">     INDEXED KEYS(8 0) -</td><td>Make the first 8 bytes the unique primary key. The second operand counts bytes from zero.</td></tr><tr><td>16</td><td class="source-line">     RECORDSIZE(28 28) TRACKS(2 1) -</td><td>Match both record lengths to the 28-byte buffer and request a small training allocation.</td></tr><tr><td>17</td><td class="source-line">     LOG(UNDO) -</td><td>Request SMS-managed VSAM backout logging. Have the storage owner confirm the resulting catalog attributes.</td></tr><tr><td>18</td><td class="source-line">     SHAREOPTIONS(2 3)) -</td><td>Specify sharing attributes for this private allocation. Quiesce other access before batch work.</td></tr><tr><td>19</td><td class="source-line">    DATA (NAME(ZUSER.CICS.TRN.V009.ONCE.DATA)) -</td><td>Give the data component a recognizable name under the same generation.</td></tr><tr><td>20</td><td class="source-line">    INDEX (NAME(ZUSER.CICS.TRN.V009.ONCE.INDEX))</td><td>Name the primary index used to resolve keys in this cluster.</td></tr><tr><td>21</td><td class="source-line">/*</td><td>End the in-stream definition cards.</td></tr><tr><td>22</td><td class="source-line">//DEFOK    IF (DEFBASE.RC = 0) THEN</td><td>Permit the load only after every requested definition succeeds.</td></tr><tr><td>23</td><td class="source-line">//SEED     EXEC PGM=SORT</td><td>Convert the in-stream request into a fixed 28-byte sequential file.</td></tr><tr><td>24</td><td class="source-line">//SYSOUT   DD SYSOUT=*</td><td>Inspect the sort statistics for a single copied request.</td></tr><tr><td>25</td><td class="source-line">//SORTIN   DD *</td><td>Start the padded card input for the fixed reference.</td></tr><tr><td>26</td><td class="source-line">ONL000011000120002000010000N</td><td>Encode the eight-character reference, both keys, nine amount digits and initial pending indicator.</td></tr><tr><td>27</td><td class="source-line">/*</td><td>End the one-record input stream.</td></tr><tr><td>28</td><td class="source-line">//SORTOUT  DD DSN=&amp;&amp;ONCE,DISP=(NEW,PASS,DELETE),</td><td>Pass the temporary request data set to the load step in this job.</td></tr><tr><td>29</td><td class="source-line">//            UNIT=SYSDA,SPACE=(TRK,(1,1)),</td><td>Request enough work space for the small card conversion.</td></tr><tr><td>30</td><td class="source-line">//            DCB=(RECFM=FB,LRECL=28,BLKSIZE=0)</td><td>Force a fixed record with no trailing columns from the 80-byte input.</td></tr><tr><td>31</td><td class="source-line">//SYSIN    DD *</td><td>Supply the DFSORT copy and projection control statements.</td></tr><tr><td>32</td><td class="source-line">  SORT FIELDS=COPY</td><td>Preserve the single input request without sorting.</td></tr><tr><td>33</td><td class="source-line">  OUTREC BUILD=(1,28)</td><td>Keep exactly the request payload ending in N.</td></tr><tr><td>34</td><td class="source-line">/*</td><td>Finish the DFSORT control stream.</td></tr><tr><td>35</td><td class="source-line">//SEEDOK   IF (SEED.RC = 0) THEN</td><td>Load the pair only after the marker input is ready.</td></tr><tr><td>36</td><td class="source-line">//FILL     EXEC PGM=IDCAMS</td><td>Load the newly defined private training generation offline.</td></tr><tr><td>37</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Collect the copy counts and character dump for reconciliation.</td></tr><tr><td>38</td><td class="source-line">//BANKIN   DD DSN=ZUSER.CICS.TRN.BANKIN,DISP=SHR</td><td>Use the existing sorted FB 34 seed from the Module 02 staging job.</td></tr><tr><td>39</td><td class="source-line">//ACCTS    DD DSN=ZUSER.CICS.TRN.V009.ACCTS,DISP=OLD</td><td>Hold exclusive batch use of the fresh account cluster during initialization.</td></tr><tr><td>40</td><td class="source-line">//ONCEIN   DD DSN=&amp;&amp;ONCE,DISP=(OLD,DELETE)</td><td>Consume the temporary fixed record created by DFSORT.</td></tr><tr><td>41</td><td class="source-line">//ONCE     DD DSN=ZUSER.CICS.TRN.V009.ONCE,DISP=OLD</td><td>Allocate the dedicated request store before the region opens it.</td></tr><tr><td>42</td><td class="source-line">//SYSIN    DD *</td><td>Feed the data movement commands to IDCAMS.</td></tr><tr><td>43</td><td class="source-line">  REPRO INFILE(BANKIN) OUTFILE(ACCTS) NOREPLACE</td><td>Copy all three ascending accounts and reject duplicate insertions.</td></tr><tr><td>44</td><td class="source-line">  IF MAXCC = 0 THEN PRINT INFILE(ACCTS) CHARACTER</td><td>Inspect the three logical images after a clean load.</td></tr><tr><td>45</td><td class="source-line">  IF MAXCC = 0 THEN REPRO INFILE(ONCEIN) OUTFILE(ONCE)</td><td>Seed the single pending request only after the account copy passes.</td></tr><tr><td>46</td><td class="source-line">  IF MAXCC = 0 THEN PRINT INFILE(ONCE) CHARACTER</td><td>Read back all 28 bytes and compare the last byte with N.</td></tr><tr><td>47</td><td class="source-line">  LISTCAT ENTRIES(ZUSER.CICS.TRN.V009.ACCTS) ALL</td><td>Verify the catalog name, data and index components and actual geometry for this account generation.</td></tr><tr><td>48</td><td class="source-line">  LISTCAT ENTRIES(ZUSER.CICS.TRN.V009.ONCE) ALL</td><td>Inspect the request catalog entry independently, including the effective LOG attribute.</td></tr><tr><td>49</td><td class="source-line">/*</td><td>Finish the copy and evidence commands.</td></tr><tr><td>50</td><td class="source-line">//         ENDIF</td><td>Close the temporary fixture conversion gate.</td></tr><tr><td>51</td><td class="source-line">//         ENDIF</td><td>Close the outer fresh-definition gate. Review partial allocations with the owner before any rerun.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Owner FILE definition and open worksheet</h4>
+  <div class="download-row"><a download href="../labs/module09/C09L01_FILES.txt">Download C09L01_FILES.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C09L01_FILES.txt</span></div>
+  <pre data-source="C09L01_FILES.txt">NOTE Owner reviews the completed batch load before CICS file access.
+NOTE Use an unused local group and an approved isolated region.
+NOTE Enter commands separately. NOTE lines describe panel actions.
+CEDA DEFINE FILE(BQ9ACCT) GROUP(BNKF09)
+NOTE DSNAME ZUSER.CICS.TRN.V009.ACCTS, RLSACCESS NO
+NOTE RECORDFORMAT F, STATUS ENABLED, OPENTIME FIRSTREF
+NOTE READ YES, BROWSE NO, UPDATE YES, ADD NO, DELETE NO
+NOTE RECOVERY BACKOUTONLY, verify catalog LOG UNDO
+NOTE Save BQ9ACCT after reviewing the displayed attributes.
+CEDA DEFINE FILE(BQ9ONCE) GROUP(BNKF09)
+NOTE DSNAME ZUSER.CICS.TRN.V009.ONCE, RLSACCESS NO
+NOTE RECORDFORMAT F, STATUS ENABLED, OPENTIME FIRSTREF
+NOTE READ YES, BROWSE NO, UPDATE YES, ADD NO, DELETE NO
+NOTE RECOVERY BACKOUTONLY, verify catalog LOG UNDO
+NOTE Save BQ9ONCE after reviewing the displayed attributes.
+CEDA INSTALL GROUP(BNKF09)
+CEMT SET FILE(BQ9ACCT) OPEN ENABLED
+CEMT INQUIRE FILE(BQ9ACCT)
+CEMT SET FILE(BQ9ONCE) OPEN ENABLED
+CEMT INQUIRE FILE(BQ9ONCE)
+NOTE Require positive backout evidence for both files and BQ09.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C09L01_FILES.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Owner reviews the completed batch load before CICS file access.</td><td>Allow the loader to release its exclusive allocations. Compare every printed field with the opening image.</td></tr><tr><td>2</td><td class="source-line">NOTE Use an unused local group and an approved isolated region.</td><td>Check for existing definitions and conflicting DD statements. Substitute all names as one set.</td></tr><tr><td>3</td><td class="source-line">NOTE Enter commands separately. NOTE lines describe panel actions.</td><td>Use a clear 3270 screen for each transaction and the site procedure for restricted definitions.</td></tr><tr><td>4</td><td class="source-line">CEDA DEFINE FILE(BQ9ACCT) GROUP(BNKF09)</td><td>Start the private BQ9ACCT definition. Complete the attributes below on the expanded panel before accepting it.</td></tr><tr><td>5</td><td class="source-line">NOTE DSNAME ZUSER.CICS.TRN.V009.ACCTS, RLSACCESS NO</td><td>Supply the cataloged cluster name and select local non-RLS processing. Verify the region user has the required authority.</td></tr><tr><td>6</td><td class="source-line">NOTE RECORDFORMAT F, STATUS ENABLED, OPENTIME FIRSTREF</td><td>Read fixed records, allow file requests and plan an explicit owner open for the smoke check.</td></tr><tr><td>7</td><td class="source-line">NOTE READ YES, BROWSE NO, UPDATE YES, ADD NO, DELETE NO</td><td>Grant the operations needed for reading and replacing an existing record. Keep insert and removal outside this lab.</td></tr><tr><td>8</td><td class="source-line">NOTE RECOVERY BACKOUTONLY, verify catalog LOG UNDO</td><td>The owner confirms effective undo logging for this file, the local file-owning region, system log and transaction backout settings.</td></tr><tr><td>9</td><td class="source-line">NOTE Save BQ9ACCT after reviewing the displayed attributes.</td><td>Check the accepted DSNAME, access mode, key length and service permissions for BQ9ACCT.</td></tr><tr><td>10</td><td class="source-line">CEDA DEFINE FILE(BQ9ONCE) GROUP(BNKF09)</td><td>Start the private BQ9ONCE definition. Complete the attributes below on the expanded panel before accepting it.</td></tr><tr><td>11</td><td class="source-line">NOTE DSNAME ZUSER.CICS.TRN.V009.ONCE, RLSACCESS NO</td><td>Supply the cataloged cluster name and select local non-RLS processing. Verify the region user has the required authority.</td></tr><tr><td>12</td><td class="source-line">NOTE RECORDFORMAT F, STATUS ENABLED, OPENTIME FIRSTREF</td><td>Read fixed records, allow file requests and plan an explicit owner open for the smoke check.</td></tr><tr><td>13</td><td class="source-line">NOTE READ YES, BROWSE NO, UPDATE YES, ADD NO, DELETE NO</td><td>Grant the operations needed for reading and replacing an existing record. Keep insert and removal outside this lab.</td></tr><tr><td>14</td><td class="source-line">NOTE RECOVERY BACKOUTONLY, verify catalog LOG UNDO</td><td>The owner confirms effective undo logging for this file, the local file-owning region, system log and transaction backout settings.</td></tr><tr><td>15</td><td class="source-line">NOTE Save BQ9ONCE after reviewing the displayed attributes.</td><td>Check the accepted DSNAME, access mode, key length and service permissions for BQ9ONCE.</td></tr><tr><td>16</td><td class="source-line">CEDA INSTALL GROUP(BNKF09)</td><td>Check each FILE install result separately before enabling the application route.</td></tr><tr><td>17</td><td class="source-line">CEMT SET FILE(BQ9ACCT) OPEN ENABLED</td><td>Ask the owner to open BQ9ACCT now to isolate allocation problems from program failures.</td></tr><tr><td>18</td><td class="source-line">CEMT INQUIRE FILE(BQ9ACCT)</td><td>Expand the runtime information. Match the DSNAME, open status and effective access flags to the accepted definition.</td></tr><tr><td>19</td><td class="source-line">CEMT SET FILE(BQ9ONCE) OPEN ENABLED</td><td>Ask the owner to open BQ9ONCE now to isolate allocation problems from program failures.</td></tr><tr><td>20</td><td class="source-line">CEMT INQUIRE FILE(BQ9ONCE)</td><td>Expand the runtime information. Match the DSNAME, open status and effective access flags to the accepted definition.</td></tr><tr><td>21</td><td class="source-line">NOTE Require positive backout evidence for both files and BQ09.</td><td>Have the owner validate both resources and the local transaction profile, check for unresolved recovery and release the training route only after acceptance.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>One pending instruction accompanies the same three opening balances in the new generation. Capture the effective runtime recovery on both files.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-01.txt</span></div>
+  <pre data-expected="expected-01.txt">DEFBASE / SEED / FILL   RC=0
+BQ9ACCT  key 5 at 0  length 34
+10001Grace Hopper        000100000
+20002Alan Turing         000050000
+30003Ada Lovelace        000000000
+BQ9ONCE  key 8 at 0  length 28
+ONL000011000120002000010000N
+Both local OPEN ENABLED READ UPDATE, effective backout protection verified
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module09/expected-01.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Compare both catalog LOG values and effective FILE attributes. Save the owner confirmation of backout support and operational system log.</li><li>Check bytes 19 through 27 equal 000010000 and byte 28 equals N. Preserve this pair and record the fresh names for every independent trial.</li></ul>
+</article>
+<article class="job-section" id="C09L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Build the posting task and run the debit drill</h3>
+  <p class="job-goal">Follow a protected request through its first two rewrites and an explicit rollback before credit.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use Module 02 private FB 80 libraries, approved JOB parameters and site procedure names. Transfer source as host text once, retaining columns and case.</li><li>Review every expanded step in SDSF, including procedure overrides, diagnostics and binder output. Record the accepted version and release ticket.</li><li>Reuse the Module 04 physical B04SET and its generated COPY, BKACCT, BQSTATE and the site DFHAID. Upload BNKQ09 to SOURCE and submit the build as C09L02.</li><li>Have the owner review the fixed PF5 and PF6 routes, transaction backout facilities, program installation and file pairing. Use a single private terminal for the first trial.</li><li>Test Enter inquiries first. With the approved baseline recorded, retype 10001 and press PF6 once. Obtain owner clearance and independently reread both accounts before Lab 3.</li></ul>
+  <h4>Integrated translation, compile and bind</h4>
+  <div class="download-row"><a download href="../labs/module09/C09L02_BUILD.jcl">Download C09L02_BUILD.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C09L02_BUILD.jcl</span></div>
+  <pre data-source="C09L02_BUILD.jcl">//C09MAKE  JOB (ACCT),&#x27;BANK CICS&#x27;,CLASS=A,MSGCLASS=H
+//* CHECK PROC STEPS AND REPLACE THE SAMPLE CICS LIBRARY PREFIX.
+//BUILD    EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD
+//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BNKQ09),DISP=SHR
+//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR
+//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR
+//LKED.SYSIN DD *
+  NAME BNKQ09(R)
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C09L02_BUILD.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C09MAKE  JOB (ACCT),&#x27;BANK CICS&#x27;,CLASS=A,MSGCLASS=H</td><td>Give this batch build an owner and JES routing. Apply the job-card policy from Module 02.</td></tr><tr><td>2</td><td class="source-line">//* CHECK PROC STEPS AND REPLACE THE SAMPLE CICS LIBRARY PREFIX.</td><td>Find the actual procedure and CICS release in the host&#x27;s expanded JCL before submitting.</td></tr><tr><td>3</td><td class="source-line">//BUILD    EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD</td><td>Run integrated CICS translation, COBOL compilation and link-editing. Direct the binder to the private program-object library.</td></tr><tr><td>4</td><td class="source-line">//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BNKQ09),DISP=SHR</td><td>Compile the reviewed BNKQ09 source member using shared input access.</td></tr><tr><td>5</td><td class="source-line">//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR</td><td>Search the learner&#x27;s generated B04SET and training copybooks first. Inspect the expanded procedure for any other required concatenations.</td></tr><tr><td>6</td><td class="source-line">//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR</td><td>Keep the matching CICS COBOL definitions available. Replace CICSTS63.CICS with the release prefix supplied by the region owner.</td></tr><tr><td>7</td><td class="source-line">//LKED.SYSIN DD *</td><td>Pass the binder control card to the procedure&#x27;s link-edit step.</td></tr><tr><td>8</td><td class="source-line">  NAME BNKQ09(R)</td><td>Name the accepted executable BNKQ09. R allows replacement in the private build library.</td></tr><tr><td>9</td><td class="source-line">/*</td><td>End the in-stream binder input. Verify the compiler options and the new member in JES output.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Online COBOL program</h4>
+  <div class="download-row"><a download href="../labs/module09/BNKQ09.cbl">Download BNKQ09.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">BNKQ09.cbl</span></div>
+  <pre data-source="BNKQ09.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. BNKQ09.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY B04SET.
+       COPY BKACCT.
+       COPY BQSTATE.
+       COPY DFHAID.
+       01  WS-RC        PIC S9(8) COMP.
+       01  WS-R2        PIC S9(8) COMP.
+       01  WS-LEN       PIC S9(4) COMP.
+       01  WS-KEY       PIC X(5).
+       01  WS-SIZE      PIC S9(4) COMP.
+       01  WS-EDIT      PIC ZZZ9.99.
+       01  WS-MESSAGE   PIC X(60).
+       01  WS-QUIT      PIC X VALUE &#x27;N&#x27;.
+       01  WS-GOODBYE   PIC X(18) VALUE &#x27;BANK INQUIRY ENDED&#x27;.
+       01  WS-STEP      PIC X(8).
+       01  WS-SNAPSHOT.
+           05 WS-SAVED-STEP PIC X(8).
+           05 WS-SAVED-RC   PIC -9(8).
+           05 WS-SAVED-R2   PIC -9(8).
+       01  WS-REFERENCE PIC X(8) VALUE &#x27;ONL00001&#x27;.
+       01  WS-REQUEST.
+           05 REQ-ID     PIC X(8).
+           05 REQ-FROM   PIC X(5).
+           05 REQ-TO     PIC X(5).
+           05 REQ-AMOUNT PIC 9(7)V99.
+           05 REQ-FLAG   PIC X.
+       01  WS-OK        PIC X VALUE &#x27;Y&#x27;.
+       01  WS-CANCEL    PIC X VALUE &#x27;N&#x27;.
+       LINKAGE SECTION.
+       01  DFHCOMMAREA  PIC X(7).
+       PROCEDURE DIVISION.
+           MOVE LENGTH OF WS-STATE TO WS-LEN
+           MOVE &#x27;09&#x27; TO WS-VERSION
+           MOVE &#x27;-----&#x27; TO WS-LAST
+           EVALUATE TRUE
+               WHEN EIBCALEN = ZERO
+                   MOVE &#x27;ONL00001 10001 TO 20002 FOR 100.00&#x27;
+                     TO WS-MESSAGE
+               WHEN EIBCALEN NOT = WS-LEN
+                   MOVE &#x27;STATE RESET - ENTER ACCOUNT ID&#x27;
+                     TO WS-MESSAGE
+               WHEN DFHCOMMAREA(1:2) NOT = WS-VERSION
+                   MOVE &#x27;STATE RESET - ENTER ACCOUNT ID&#x27;
+                     TO WS-MESSAGE
+               WHEN OTHER
+                   MOVE DFHCOMMAREA(3:5) TO WS-LAST
+                   PERFORM READ-REQUEST
+           END-EVALUATE
+           IF WS-QUIT = &#x27;Y&#x27;
+               PERFORM FINISH-SESSION
+           ELSE
+               PERFORM SEND-PANEL
+           END-IF.
+       READ-REQUEST.
+           MOVE LOW-VALUES TO B04MAPI
+           MOVE &#x27;RECEIVE&#x27; TO WS-STEP
+           EXEC CICS RECEIVE MAP(&#x27;B04MAP&#x27;)
+               MAPSET(&#x27;B04SET&#x27;) INTO(B04MAPI)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           EVALUATE TRUE
+               WHEN WS-RC NOT = DFHRESP(NORMAL)
+                 AND WS-RC NOT = DFHRESP(MAPFAIL)
+                   PERFORM SAVE-ERROR
+                   MOVE &#x27;INPUT UNAVAILABLE&#x27; TO WS-GOODBYE
+                   MOVE &#x27;Y&#x27; TO WS-QUIT
+               WHEN EIBAID = DFHPF3
+                   MOVE &#x27;Y&#x27; TO WS-QUIT
+               WHEN EIBAID = DFHCLEAR
+                   MOVE &#x27;-----&#x27; TO WS-LAST
+                   MOVE &#x27;CLEARED - ENTER ACCOUNT ID&#x27; TO WS-MESSAGE
+               WHEN EIBAID NOT = DFHENTER AND
+                 EIBAID NOT = DFHPF5 AND EIBAID NOT = DFHPF6
+                   MOVE &#x27;USE ENTER, PF5, PF6 OR PF3&#x27; TO WS-MESSAGE
+               WHEN WS-RC = DFHRESP(MAPFAIL)
+                   MOVE &#x27;ENTER AN ACCOUNT ID&#x27; TO WS-MESSAGE
+               WHEN KEYINL = ZERO
+                   MOVE &#x27;ENTER AN ACCOUNT ID&#x27; TO WS-MESSAGE
+               WHEN KEYINL NOT = 5 OR KEYINI IS NOT NUMERIC
+                   MOVE &#x27;USE FIVE DIGITS&#x27; TO WS-MESSAGE
+               WHEN OTHER
+                   MOVE KEYINI TO WS-KEY
+                   EVALUATE TRUE
+                       WHEN EIBAID = DFHENTER
+                           PERFORM FIND-ACCOUNT
+                       WHEN WS-KEY NOT = &#x27;10001&#x27;
+                           MOVE &#x27;USE 10001 FOR ONL00001&#x27;
+                             TO WS-MESSAGE
+                       WHEN OTHER
+                           PERFORM TRANSFER
+                   END-EVALUATE
+           END-EVALUATE.
+       FIND-ACCOUNT.
+           MOVE &#x27;READ&#x27; TO WS-STEP
+           MOVE LENGTH OF WS-ACCOUNT TO WS-SIZE
+           EXEC CICS READ FILE(&#x27;BQ9ACCT&#x27;)
+               RIDFLD(WS-KEY) KEYLENGTH(5)
+               INTO(WS-ACCOUNT) LENGTH(WS-SIZE)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           EVALUATE WS-RC
+               WHEN DFHRESP(NORMAL)
+                   IF WS-SIZE = 34 AND BANK-ID = WS-KEY
+                     AND BANK-AMOUNT IS NUMERIC
+                       IF BANK-AMOUNT &lt;= 9999.99
+                           MOVE WS-KEY TO WS-LAST
+                           MOVE &#x27;ACCOUNT FOUND&#x27; TO WS-MESSAGE
+                       ELSE
+                           MOVE &#x27;BALANCE EXCEEDS PANEL LIMIT&#x27;
+                             TO WS-MESSAGE
+                       END-IF
+                   ELSE
+                       MOVE &#x27;CHECK ACCOUNT FORMAT&#x27; TO WS-MESSAGE
+                   END-IF
+               WHEN DFHRESP(NOTFND)
+                   MOVE &#x27;ACCOUNT NOT FOUND&#x27; TO WS-MESSAGE
+               WHEN OTHER
+                   PERFORM SAVE-ERROR
+                   MOVE &#x27;SERVICE UNAVAILABLE - REF BQ09F&#x27;
+                     TO WS-MESSAGE
+           END-EVALUATE.
+       TRANSFER.
+           PERFORM CLAIM-REQUEST
+           IF WS-OK = &#x27;Y&#x27;
+               MOVE REQ-FROM TO WS-KEY
+               PERFORM CHANGE-ACCOUNT
+           END-IF
+           IF WS-OK = &#x27;Y&#x27;
+               IF EIBAID = DFHPF6
+                   MOVE &#x27;Y&#x27; TO WS-CANCEL
+               ELSE
+                   MOVE REQ-TO TO WS-KEY
+                   PERFORM CHANGE-ACCOUNT
+               END-IF
+           END-IF
+           IF WS-OK = &#x27;Y&#x27; AND WS-CANCEL = &#x27;N&#x27;
+               PERFORM COMMIT-PAIR
+           ELSE
+               PERFORM BACK-OUT
+           END-IF.
+       CLAIM-REQUEST.
+           MOVE &#x27;GET ONCE&#x27; TO WS-STEP
+           MOVE LENGTH OF WS-REQUEST TO WS-SIZE
+           EXEC CICS READ FILE(&#x27;BQ9ONCE&#x27;) UPDATE
+               RIDFLD(WS-REFERENCE) KEYLENGTH(8)
+               INTO(WS-REQUEST) LENGTH(WS-SIZE)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               PERFORM REJECT-COMMAND
+               EXIT PARAGRAPH
+           END-IF
+           EVALUATE TRUE
+               WHEN WS-SIZE NOT = 28
+               WHEN REQ-ID NOT = WS-REFERENCE
+               WHEN REQ-FROM NOT = &#x27;10001&#x27;
+               WHEN REQ-TO NOT = &#x27;20002&#x27;
+               WHEN REQ-AMOUNT IS NOT NUMERIC
+                   MOVE &#x27;CHECK REQUEST DATA&#x27; TO WS-MESSAGE
+                   MOVE &#x27;N&#x27; TO WS-OK
+               WHEN REQ-AMOUNT NOT = 100.00
+                   MOVE &#x27;CHECK REQUEST AMOUNT&#x27; TO WS-MESSAGE
+                   MOVE &#x27;N&#x27; TO WS-OK
+               WHEN REQ-FLAG = &#x27;Y&#x27;
+                   MOVE &#x27;ALREADY POSTED&#x27; TO WS-MESSAGE
+                   MOVE &#x27;N&#x27; TO WS-OK
+               WHEN REQ-FLAG = &#x27;N&#x27;
+                   MOVE &#x27;Y&#x27; TO REQ-FLAG
+                   MOVE &#x27;PUT ONCE&#x27; TO WS-STEP
+                   EXEC CICS REWRITE FILE(&#x27;BQ9ONCE&#x27;)
+                       FROM(WS-REQUEST) LENGTH(WS-SIZE)
+                       RESP(WS-RC) RESP2(WS-R2)
+                   END-EXEC
+                   IF WS-RC NOT = DFHRESP(NORMAL)
+                       PERFORM REJECT-COMMAND
+                   END-IF
+               WHEN OTHER
+                   MOVE &#x27;CHECK REQUEST FLAG&#x27; TO WS-MESSAGE
+                   MOVE &#x27;N&#x27; TO WS-OK
+           END-EVALUATE.
+       CHANGE-ACCOUNT.
+           MOVE &#x27;GET ACCT&#x27; TO WS-STEP
+           MOVE LENGTH OF WS-ACCOUNT TO WS-SIZE
+           EXEC CICS READ FILE(&#x27;BQ9ACCT&#x27;) UPDATE
+               RIDFLD(WS-KEY) KEYLENGTH(5)
+               INTO(WS-ACCOUNT) LENGTH(WS-SIZE)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               PERFORM REJECT-COMMAND
+               EXIT PARAGRAPH
+           END-IF
+           IF WS-SIZE NOT = 34 OR BANK-ID NOT = WS-KEY
+             OR BANK-AMOUNT IS NOT NUMERIC
+               MOVE &#x27;CHECK ACCOUNT DATA&#x27; TO WS-MESSAGE
+               MOVE &#x27;N&#x27; TO WS-OK
+               EXIT PARAGRAPH
+           END-IF
+           IF WS-KEY = REQ-FROM
+               IF BANK-AMOUNT &lt; REQ-AMOUNT
+                   MOVE &#x27;INSUFFICIENT FUNDS&#x27; TO WS-MESSAGE
+                   MOVE &#x27;N&#x27; TO WS-OK
+                   EXIT PARAGRAPH
+               END-IF
+               SUBTRACT REQ-AMOUNT FROM BANK-AMOUNT
+           ELSE
+               ADD REQ-AMOUNT TO BANK-AMOUNT
+                   ON SIZE ERROR
+                       MOVE &#x27;CREDIT LIMIT EXCEEDED&#x27; TO WS-MESSAGE
+                       MOVE &#x27;N&#x27; TO WS-OK
+                       EXIT PARAGRAPH
+               END-ADD
+           END-IF
+           MOVE &#x27;PUT ACCT&#x27; TO WS-STEP
+           EXEC CICS REWRITE FILE(&#x27;BQ9ACCT&#x27;)
+               FROM(WS-ACCOUNT) LENGTH(WS-SIZE)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               PERFORM REJECT-COMMAND
+           END-IF.
+       REJECT-COMMAND.
+           PERFORM SAVE-ERROR
+           MOVE &#x27;N&#x27; TO WS-OK
+           MOVE &#x27;CHECK ONL00001 WITH SUPPORT&#x27; TO WS-MESSAGE.
+       BACK-OUT.
+           MOVE &#x27;BACKOUT&#x27; TO WS-STEP
+           EXEC CICS SYNCPOINT ROLLBACK
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               PERFORM SAVE-ERROR
+               EXEC CICS ABEND ABCODE(&#x27;B9RB&#x27;) NODUMP END-EXEC
+           END-IF
+           IF WS-CANCEL = &#x27;Y&#x27;
+               MOVE &#x27;DRILL ROLLED BACK&#x27; TO WS-MESSAGE
+           END-IF.
+       COMMIT-PAIR.
+           MOVE &#x27;SYNC&#x27; TO WS-STEP
+           EXEC CICS SYNCPOINT
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           EVALUATE WS-RC
+               WHEN DFHRESP(NORMAL)
+                   MOVE &#x27;TRANSFER COMMITTED&#x27; TO WS-MESSAGE
+               WHEN DFHRESP(ROLLEDBACK)
+                   PERFORM SAVE-ERROR
+                   MOVE &#x27;ROLLED BACK - CHECK ONL00001&#x27; TO WS-MESSAGE
+               WHEN OTHER
+                   PERFORM SAVE-ERROR
+                   EXEC CICS ABEND ABCODE(&#x27;B9SP&#x27;) NODUMP END-EXEC
+           END-EVALUATE.
+       SAVE-ERROR.
+           MOVE WS-STEP TO WS-SAVED-STEP
+           MOVE WS-RC TO WS-SAVED-RC
+           MOVE WS-R2 TO WS-SAVED-R2
+           DISPLAY &#x27;BQ09 &#x27; WS-SAVED-STEP &#x27; RC=&#x27; WS-SAVED-RC
+               &#x27; R2=&#x27; WS-SAVED-R2.
+       SEND-PANEL.
+           MOVE LOW-VALUES TO B04MAPO
+           MOVE WS-LAST TO LASTOKO
+           MOVE WS-MESSAGE TO NARRO
+           MOVE &#x27;ENTER=READ  10001+PF6=DRILL  10001+PF5=POST  PF3=EXIT&#x27;
+             TO HINTO
+           IF WS-MESSAGE = &#x27;ACCOUNT FOUND&#x27;
+               MOVE BANK-ID TO BIDO
+               MOVE BANK-NAME TO BNAMEO
+               MOVE BANK-AMOUNT TO WS-EDIT
+               MOVE WS-EDIT TO BALO
+           END-IF
+           MOVE &#x27;SEND MAP&#x27; TO WS-STEP
+           EXEC CICS SEND MAP(&#x27;B04MAP&#x27;)
+               MAPSET(&#x27;B04SET&#x27;) FROM(B04MAPO)
+               ERASE FREEKB FRSET
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               PERFORM SAVE-ERROR
+               EXEC CICS ABEND ABCODE(&#x27;B9SN&#x27;) NODUMP END-EXEC
+           END-IF
+           MOVE &#x27;RETURN&#x27; TO WS-STEP
+           EXEC CICS RETURN TRANSID(&#x27;BQ09&#x27;)
+               COMMAREA(WS-STATE) LENGTH(WS-LEN)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           PERFORM SAVE-ERROR
+           EXEC CICS ABEND ABCODE(&#x27;B9RT&#x27;) NODUMP END-EXEC.
+       FINISH-SESSION.
+           MOVE LENGTH OF WS-GOODBYE TO WS-LEN
+           MOVE &#x27;SEND END&#x27; TO WS-STEP
+           EXEC CICS SEND TEXT FROM(WS-GOODBYE)
+               LENGTH(WS-LEN) ERASE FREEKB WAIT
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               PERFORM SAVE-ERROR
+               EXEC CICS ABEND ABCODE(&#x27;B9EX&#x27;) NODUMP END-EXEC
+           END-IF
+           EXEC CICS RETURN END-EXEC.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="BNKQ09.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Begin the online COBOL program in the fixed-format identification area.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. BNKQ09.</td><td>Match the source, binder member and initial program installed for BQ09.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Introduce the private data and the caller-supplied area.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Prepare fresh data for a single invocation. The next terminal task receives state explicitly.</td></tr><tr><td>5</td><td class="source-line">       COPY B04SET.</td><td>Use the Module 04 symbolic BMS member matching the physical training map.</td></tr><tr><td>6</td><td class="source-line">       COPY BKACCT.</td><td>Use the same 34-byte record layout as the loaded cluster for each file request.</td></tr><tr><td>7</td><td class="source-line">       COPY BQSTATE.</td><td>Define the seven bytes sent forward, including the two-byte format marker and five-byte history.</td></tr><tr><td>8</td><td class="source-line">       COPY DFHAID.</td><td>Import symbolic attention keys for Enter, PF keys and Clear from the CICS copy library.</td></tr><tr><td>9</td><td class="source-line">       01  WS-RC        PIC S9(8) COMP.</td><td>Receive the primary response in a signed fullword for comparison with DFHRESP.</td></tr><tr><td>10</td><td class="source-line">       01  WS-R2        PIC S9(8) COMP.</td><td>Keep command-specific secondary information in another fullword.</td></tr><tr><td>11</td><td class="source-line">       01  WS-LEN       PIC S9(4) COMP.</td><td>Supply the halfword COMMAREA size on the outgoing RETURN.</td></tr><tr><td>12</td><td class="source-line">       01  WS-KEY       PIC X(5).</td><td>Save exactly five characters from the map before its output view is reset.</td></tr><tr><td>13</td><td class="source-line">       01  WS-SIZE      PIC S9(4) COMP.</td><td>Supply and inspect the file record length in a binary halfword.</td></tr><tr><td>14</td><td class="source-line">       01  WS-EDIT      PIC ZZZ9.99.</td><td>Convert the selected amount to the same seven-character image used by BQ04.</td></tr><tr><td>15</td><td class="source-line">       01  WS-MESSAGE   PIC X(60).</td><td>Give the operator a single, bounded outcome for the turn.</td></tr><tr><td>16</td><td class="source-line">       01  WS-QUIT      PIC X VALUE &#x27;N&#x27;.</td><td>Track whether this turn must end without a successor.</td></tr><tr><td>17</td><td class="source-line">       01  WS-GOODBYE   PIC X(18) VALUE &#x27;BANK INQUIRY ENDED&#x27;.</td><td>Supply a short final screen for PF3. It fits in one line on the training terminal.</td></tr><tr><td>18</td><td class="source-line">       01  WS-STEP      PIC X(8).</td><td>Identify the command being evaluated so a support analyst can associate the saved response with the right API.</td></tr><tr><td>19</td><td class="source-line">       01  WS-SNAPSHOT.</td><td>Retain a diagnostic copy of the first failing command in this task until the protected message is emitted.</td></tr><tr><td>20</td><td class="source-line">           05 WS-SAVED-STEP PIC X(8).</td><td>Store a constant step label without including data entered at the terminal.</td></tr><tr><td>21</td><td class="source-line">           05 WS-SAVED-RC   PIC -9(8).</td><td>Edit the primary fullword to a signed printable value for the site-approved diagnostic stream.</td></tr><tr><td>22</td><td class="source-line">           05 WS-SAVED-R2   PIC -9(8).</td><td>Format the secondary detail separately. Interpret it under the matching command and condition.</td></tr><tr><td>23</td><td class="source-line">       01  WS-REFERENCE PIC X(8) VALUE &#x27;ONL00001&#x27;.</td><td>Use one durable business reference across tasks and terminals.</td></tr><tr><td>24</td><td class="source-line">       01  WS-REQUEST.</td><td>Hold the complete existing 28-byte request for update.</td></tr><tr><td>25</td><td class="source-line">           05 REQ-ID     PIC X(8).</td><td>Keep the primary key unchanged through the status rewrite.</td></tr><tr><td>26</td><td class="source-line">           05 REQ-FROM   PIC X(5).</td><td>Verify the debit account against the fixed training contract.</td></tr><tr><td>27</td><td class="source-line">           05 REQ-TO     PIC X(5).</td><td>Read the credit key from the validated request.</td></tr><tr><td>28</td><td class="source-line">           05 REQ-AMOUNT PIC 9(7)V99.</td><td>Use nine unsigned display digits and implied cents for the transfer.</td></tr><tr><td>29</td><td class="source-line">           05 REQ-FLAG   PIC X.</td><td>N permits a first attempt and Y proves this reference was posted.</td></tr><tr><td>30</td><td class="source-line">       01  WS-OK        PIC X VALUE &#x27;Y&#x27;.</td><td>Permit a subsequent change only after its predecessor succeeds.</td></tr><tr><td>31</td><td class="source-line">       01  WS-CANCEL    PIC X VALUE &#x27;N&#x27;.</td><td>Remember the intentional failure point separately from a rejected request.</td></tr><tr><td>32</td><td class="source-line">       LINKAGE SECTION.</td><td>Describe the area addressed by CICS on a later task.</td></tr><tr><td>33</td><td class="source-line">       01  DFHCOMMAREA  PIC X(7).</td><td>Establish the incoming contract. Test EIBCALEN before touching any of these bytes.</td></tr><tr><td>34</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Start at the top of a new terminal task for every AID.</td></tr><tr><td>35</td><td class="source-line">           MOVE LENGTH OF WS-STATE TO WS-LEN</td><td>Obtain seven from the current layout so the outgoing length agrees with the defined fields.</td></tr><tr><td>36</td><td class="source-line">           MOVE &#x27;09&#x27; TO WS-VERSION</td><td>Give the next turn this release&#x27;s two-byte signature.</td></tr><tr><td>37</td><td class="source-line">           MOVE &#x27;-----&#x27; TO WS-LAST</td><td>Start with an explicit empty history marker until a validated prior key or lookup replaces it.</td></tr><tr><td>38</td><td class="source-line">           EVALUATE TRUE</td><td>Choose an entry path before receiving screen data.</td></tr><tr><td>39</td><td class="source-line">               WHEN EIBCALEN = ZERO</td><td>Recognize the first invocation, entered using the transaction ID.</td></tr><tr><td>40</td><td class="source-line">                   MOVE &#x27;ONL00001 10001 TO 20002 FOR 100.00&#x27;</td><td>Identify both fixed accounts, the reference and the value of the exercise.</td></tr><tr><td>41</td><td class="source-line">                     TO WS-MESSAGE</td><td>Give the learner the request contract before accepting either function key.</td></tr><tr><td>42</td><td class="source-line">               WHEN EIBCALEN NOT = WS-LEN</td><td>Reject a nonzero length that cannot contain exactly this version&#x27;s contract.</td></tr><tr><td>43</td><td class="source-line">                   MOVE &#x27;STATE RESET - ENTER ACCOUNT ID&#x27;</td><td>Explain the reset without reading the incoming area.</td></tr><tr><td>44</td><td class="source-line">                     TO WS-MESSAGE</td><td>Pass the repair instruction to the common screen builder.</td></tr><tr><td>45</td><td class="source-line">               WHEN DFHCOMMAREA(1:2) NOT = WS-VERSION</td><td>Only after validating length, check the format stamp in the first two bytes.</td></tr><tr><td>46</td><td class="source-line">                   MOVE &#x27;STATE RESET - ENTER ACCOUNT ID&#x27;</td><td>Reset the history following an incompatible program change.</td></tr><tr><td>47</td><td class="source-line">                     TO WS-MESSAGE</td><td>Use the same visible recovery outcome for either contract mismatch.</td></tr><tr><td>48</td><td class="source-line">               WHEN OTHER</td><td>A valid area belongs to this transaction version.</td></tr><tr><td>49</td><td class="source-line">                   MOVE DFHCOMMAREA(3:5) TO WS-LAST</td><td>Restore only the last successful ID from bytes 3 through 7.</td></tr><tr><td>50</td><td class="source-line">                   PERFORM READ-REQUEST</td><td>Process the terminal input for this later task.</td></tr><tr><td>51</td><td class="source-line">           END-EVALUATE</td><td>Join all paths at the output decision.</td></tr><tr><td>52</td><td class="source-line">           IF WS-QUIT = &#x27;Y&#x27;</td><td>Choose the exit path after the AID or a serious input failure.</td></tr><tr><td>53</td><td class="source-line">               PERFORM FINISH-SESSION</td><td>Send the final line and return without a new transaction ID.</td></tr><tr><td>54</td><td class="source-line">           ELSE</td><td>Keep a valid inquiry at the terminal for another turn.</td></tr><tr><td>55</td><td class="source-line">               PERFORM SEND-PANEL</td><td>Build one fresh output map and arm the next user action.</td></tr><tr><td>56</td><td class="source-line">           END-IF.</td><td>Close the top-level branch. Each successful route ends inside its own RETURN.</td></tr><tr><td>57</td><td class="source-line">       READ-REQUEST.</td><td>Read and classify this task&#x27;s single terminal event.</td></tr><tr><td>58</td><td class="source-line">           MOVE LOW-VALUES TO B04MAPI</td><td>Clear the symbolic input area before attempting to receive a modified field.</td></tr><tr><td>59</td><td class="source-line">           MOVE &#x27;RECEIVE&#x27; TO WS-STEP</td><td>Tag the input command before issuing it.</td></tr><tr><td>60</td><td class="source-line">           EXEC CICS RECEIVE MAP(&#x27;B04MAP&#x27;)</td><td>Map the input from the prior screen and obtain the current attention key.</td></tr><tr><td>61</td><td class="source-line">               MAPSET(&#x27;B04SET&#x27;) INTO(B04MAPI)</td><td>Use the installed physical layout and the generated symbolic input view.</td></tr><tr><td>62</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Take control of the response locally, including a possible MAPFAIL for an AID without field data.</td></tr><tr><td>63</td><td class="source-line">           END-EXEC</td><td>Read the result before any other CICS command can replace the execution evidence.</td></tr><tr><td>64</td><td class="source-line">           EVALUATE TRUE</td><td>Dispatch by command status first, then by key and finally by field validity.</td></tr><tr><td>65</td><td class="source-line">               WHEN WS-RC NOT = DFHRESP(NORMAL)</td><td>Begin the two-part test for an unexpected receive failure.</td></tr><tr><td>66</td><td class="source-line">                 AND WS-RC NOT = DFHRESP(MAPFAIL)</td><td>Allow MAPFAIL into the key decisions since PF3 and Clear can return no mapped data.</td></tr><tr><td>67</td><td class="source-line">                   PERFORM SAVE-ERROR</td><td>Capture both response fields before attempting a final terminal message.</td></tr><tr><td>68</td><td class="source-line">                   MOVE &#x27;INPUT UNAVAILABLE&#x27; TO WS-GOODBYE</td><td>Return a neutral message that contains no raw technical detail.</td></tr><tr><td>69</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO WS-QUIT</td><td>End this broken conversation and let the learner restart after a diagnosis.</td></tr><tr><td>70</td><td class="source-line">               WHEN EIBAID = DFHPF3</td><td>Recognize the emulator&#x27;s actual PF3 AID even if the input field was untouched.</td></tr><tr><td>71</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO WS-QUIT</td><td>Select plain RETURN after the closing message.</td></tr><tr><td>72</td><td class="source-line">               WHEN EIBAID = DFHCLEAR</td><td>Interpret the 3270 Clear key as a request for a fresh display.</td></tr><tr><td>73</td><td class="source-line">                   MOVE &#x27;-----&#x27; TO WS-LAST</td><td>Reset the remembered success without changing the account file.</td></tr><tr><td>74</td><td class="source-line">                   MOVE &#x27;CLEARED - ENTER ACCOUNT ID&#x27; TO WS-MESSAGE</td><td>Explain the fresh screen and preserve a valid next-task contract.</td></tr><tr><td>75</td><td class="source-line">               WHEN EIBAID NOT = DFHENTER AND</td><td>Accept plain inquiry plus the two controlled request paths.</td></tr><tr><td>76</td><td class="source-line">                 EIBAID NOT = DFHPF5 AND EIBAID NOT = DFHPF6</td><td>Reject unrelated attention keys before validating a transfer.</td></tr><tr><td>77</td><td class="source-line">                   MOVE &#x27;USE ENTER, PF5, PF6 OR PF3&#x27; TO WS-MESSAGE</td><td>Offer only keys implemented by the training transaction.</td></tr><tr><td>78</td><td class="source-line">               WHEN WS-RC = DFHRESP(MAPFAIL)</td><td>Treat an Enter with no mapped data as a prompt for input.</td></tr><tr><td>79</td><td class="source-line">                   MOVE &#x27;ENTER AN ACCOUNT ID&#x27; TO WS-MESSAGE</td><td>Give a corrective instruction without using stale KEYINI bytes.</td></tr><tr><td>80</td><td class="source-line">               WHEN KEYINL = ZERO</td><td>A normal map can still lack a usable field, for example after a field was erased.</td></tr><tr><td>81</td><td class="source-line">                   MOVE &#x27;ENTER AN ACCOUNT ID&#x27; TO WS-MESSAGE</td><td>Provide the same correction as a no-data Enter on this particular screen.</td></tr><tr><td>82</td><td class="source-line">               WHEN KEYINL NOT = 5 OR KEYINI IS NOT NUMERIC</td><td>Reject short entries and nondigit text before any keyed lookup.</td></tr><tr><td>83</td><td class="source-line">                   MOVE &#x27;USE FIVE DIGITS&#x27; TO WS-MESSAGE</td><td>Explain the field contract and leave the prior success intact.</td></tr><tr><td>84</td><td class="source-line">               WHEN OTHER</td><td>After validating the typed ID, route Enter to inquiry and the two permitted PF keys to the fixed transfer checks.</td></tr><tr><td>85</td><td class="source-line">                   MOVE KEYINI TO WS-KEY</td><td>Save the characters before output preparation overwrites the shared map area.</td></tr><tr><td>86</td><td class="source-line">                   EVALUATE TRUE</td><td>Choose a path after validating the five input digits.</td></tr><tr><td>87</td><td class="source-line">                       WHEN EIBAID = DFHENTER</td><td>An inquiry can inspect any training account.</td></tr><tr><td>88</td><td class="source-line">                           PERFORM FIND-ACCOUNT</td><td>Issue a fresh read without update intent.</td></tr><tr><td>89</td><td class="source-line">                       WHEN WS-KEY NOT = &#x27;10001&#x27;</td><td>Only the source of the fixed pair can initiate this request.</td></tr><tr><td>90</td><td class="source-line">                           MOVE &#x27;USE 10001 FOR ONL00001&#x27;</td><td>Reject a different account before taking a lock.</td></tr><tr><td>91</td><td class="source-line">                             TO WS-MESSAGE</td><td>Keep the destination and amount independent of terminal data.</td></tr><tr><td>92</td><td class="source-line">                       WHEN OTHER</td><td>PF5 or PF6 has supplied the expected source key.</td></tr><tr><td>93</td><td class="source-line">                           PERFORM TRANSFER</td><td>Resolve the complete unit of work in this task.</td></tr><tr><td>94</td><td class="source-line">                   END-EVALUATE</td><td>Do not fall through from a lookup into posting.</td></tr><tr><td>95</td><td class="source-line">           END-EVALUATE.</td><td>Finish classifying the terminal event and return to the shared display decision.</td></tr><tr><td>96</td><td class="source-line">       FIND-ACCOUNT.</td><td>Resolve an exact inquiry and publish account fields only after validation.</td></tr><tr><td>97</td><td class="source-line">           MOVE &#x27;READ&#x27; TO WS-STEP</td><td>Tag any service failure before issuing file control.</td></tr><tr><td>98</td><td class="source-line">           MOVE LENGTH OF WS-ACCOUNT TO WS-SIZE</td><td>Restore the destination capacity even if an earlier operation set a smaller length.</td></tr><tr><td>99</td><td class="source-line">           EXEC CICS READ FILE(&#x27;BQ9ACCT&#x27;)</td><td>Select the installed local account FILE for a direct retrieval.</td></tr><tr><td>100</td><td class="source-line">               RIDFLD(WS-KEY) KEYLENGTH(5)</td><td>Use the entire character key. The absence of GTEQ requires equality.</td></tr><tr><td>101</td><td class="source-line">               INTO(WS-ACCOUNT) LENGTH(WS-SIZE)</td><td>Receive the complete record and the actual length returned.</td></tr><tr><td>102</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Capture both response fields in the task work area.</td></tr><tr><td>103</td><td class="source-line">           END-EXEC</td><td>Inspect the READ response before using any returned data.</td></tr><tr><td>104</td><td class="source-line">           EVALUATE WS-RC</td><td>Separate business absence from service failures.</td></tr><tr><td>105</td><td class="source-line">               WHEN DFHRESP(NORMAL)</td><td>Only a successful command supplies a candidate row.</td></tr><tr><td>106</td><td class="source-line">                   IF WS-SIZE = 34 AND BANK-ID = WS-KEY</td><td>Check the layout and the returned account identity.</td></tr><tr><td>107</td><td class="source-line">                     AND BANK-AMOUNT IS NUMERIC</td><td>Require nine valid display digits before decimal comparisons.</td></tr><tr><td>108</td><td class="source-line">                       IF BANK-AMOUNT &lt;= 9999.99</td><td>Protect the seven-column B04MAP balance field from truncation.</td></tr><tr><td>109</td><td class="source-line">                           MOVE WS-KEY TO WS-LAST</td><td>Remember this validated match in the conversation.</td></tr><tr><td>110</td><td class="source-line">                           MOVE &#x27;ACCOUNT FOUND&#x27; TO WS-MESSAGE</td><td>Enable the result moves in SEND-PANEL.</td></tr><tr><td>111</td><td class="source-line">                       ELSE</td><td>The file layout supports larger balances than this screen.</td></tr><tr><td>112</td><td class="source-line">                           MOVE &#x27;BALANCE EXCEEDS PANEL LIMIT&#x27;</td><td>Explain a display constraint without losing leading digits.</td></tr><tr><td>113</td><td class="source-line">                             TO WS-MESSAGE</td><td>Leave all three result fields empty.</td></tr><tr><td>114</td><td class="source-line">                       END-IF</td><td>End the screen-width check.</td></tr><tr><td>115</td><td class="source-line">                   ELSE</td><td>A successful retrieval can still contain malformed business data.</td></tr><tr><td>116</td><td class="source-line">                       MOVE &#x27;CHECK ACCOUNT FORMAT&#x27; TO WS-MESSAGE</td><td>Withhold the row and escalate a layout or data-quality issue.</td></tr><tr><td>117</td><td class="source-line">                   END-IF</td><td>Finish validating the successful read.</td></tr><tr><td>118</td><td class="source-line">               WHEN DFHRESP(NOTFND)</td><td>Recognize the absence of this exact five-byte key.</td></tr><tr><td>119</td><td class="source-line">                   MOVE &#x27;ACCOUNT NOT FOUND&#x27; TO WS-MESSAGE</td><td>Keep the previous good history and present an empty current result.</td></tr><tr><td>120</td><td class="source-line">               WHEN OTHER</td><td>Route disabled, unauthorized and other exceptional reads to support.</td></tr><tr><td>121</td><td class="source-line">                   PERFORM SAVE-ERROR</td><td>Capture the original response before SEND MAP changes it.</td></tr><tr><td>122</td><td class="source-line">                   MOVE &#x27;SERVICE UNAVAILABLE - REF BQ09F&#x27;</td><td>Give support a stable reference while withholding infrastructure details.</td></tr><tr><td>123</td><td class="source-line">                     TO WS-MESSAGE</td><td>Return a recoverable operator message to the inquiry screen.</td></tr><tr><td>124</td><td class="source-line">           END-EVALUATE.</td><td>Finish the exact lookup without altering the KSDS.</td></tr><tr><td>125</td><td class="source-line">       TRANSFER.</td><td>Execute one local top-level unit of work for the fixed reference.</td></tr><tr><td>126</td><td class="source-line">           PERFORM CLAIM-REQUEST</td><td>Serialize this exact request before accessing any account for update.</td></tr><tr><td>127</td><td class="source-line">           IF WS-OK = &#x27;Y&#x27;</td><td>Only a valid pending request whose marker was staged can debit.</td></tr><tr><td>128</td><td class="source-line">               MOVE REQ-FROM TO WS-KEY</td><td>Visit the smaller key first in the shared update order.</td></tr><tr><td>129</td><td class="source-line">               PERFORM CHANGE-ACCOUNT</td><td>Validate and replace the source record under update control.</td></tr><tr><td>130</td><td class="source-line">           END-IF</td><td>Keep every rejected request away from account changes.</td></tr><tr><td>131</td><td class="source-line">           IF WS-OK = &#x27;Y&#x27;</td><td>The debit was accepted but remains provisional.</td></tr><tr><td>132</td><td class="source-line">               IF EIBAID = DFHPF6</td><td>Select the deliberate failure between the two postings.</td></tr><tr><td>133</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO WS-CANCEL</td><td>Request explicit backout of both the marker and debit.</td></tr><tr><td>134</td><td class="source-line">               ELSE</td><td>PF5 requests the full pair in the same task.</td></tr><tr><td>135</td><td class="source-line">                   MOVE REQ-TO TO WS-KEY</td><td>Advance to the second key after the source REWRITE.</td></tr><tr><td>136</td><td class="source-line">                   PERFORM CHANGE-ACCOUNT</td><td>Apply the equal credit with its own READ UPDATE pair.</td></tr><tr><td>137</td><td class="source-line">               END-IF</td><td>Finish the drill or prepare for a commit decision.</td></tr><tr><td>138</td><td class="source-line">           END-IF</td><td>No failed debit can trigger a credit.</td></tr><tr><td>139</td><td class="source-line">           IF WS-OK = &#x27;Y&#x27; AND WS-CANCEL = &#x27;N&#x27;</td><td>Demand a complete pair and no injected interruption.</td></tr><tr><td>140</td><td class="source-line">               PERFORM COMMIT-PAIR</td><td>End the unit before promising the user a transfer.</td></tr><tr><td>141</td><td class="source-line">           ELSE</td><td>Include every controlled rejection and the deliberate debit interruption.</td></tr><tr><td>142</td><td class="source-line">               PERFORM BACK-OUT</td><td>Resolve outstanding update intent and all staged images together.</td></tr><tr><td>143</td><td class="source-line">           END-IF.</td><td>Allow terminal operations only after a defined resolution.</td></tr><tr><td>144</td><td class="source-line">       CLAIM-REQUEST.</td><td>Check durable intent before touching a balance.</td></tr><tr><td>145</td><td class="source-line">           MOVE &#x27;GET ONCE&#x27; TO WS-STEP</td><td>Identify failure while acquiring the request.</td></tr><tr><td>146</td><td class="source-line">           MOVE LENGTH OF WS-REQUEST TO WS-SIZE</td><td>Set the 28-byte receive limit for the marker file.</td></tr><tr><td>147</td><td class="source-line">           EXEC CICS READ FILE(&#x27;BQ9ONCE&#x27;) UPDATE</td><td>Serialize competing requests at one recoverable record.</td></tr><tr><td>148</td><td class="source-line">               RIDFLD(WS-REFERENCE) KEYLENGTH(8)</td><td>Select the complete eight-byte posting reference.</td></tr><tr><td>149</td><td class="source-line">               INTO(WS-REQUEST) LENGTH(WS-SIZE)</td><td>Read the instruction and previous disposition together.</td></tr><tr><td>150</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Keep the lock or service outcome for immediate inspection.</td></tr><tr><td>151</td><td class="source-line">           END-EXEC</td><td>No balance work precedes marker acceptance.</td></tr><tr><td>152</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Even an absent marker prevents posting.</td></tr><tr><td>153</td><td class="source-line">               PERFORM REJECT-COMMAND</td><td>Capture the service evidence and close the update path.</td></tr><tr><td>154</td><td class="source-line">               EXIT PARAGRAPH</td><td>Return to the outer backout decision without interpreting old bytes.</td></tr><tr><td>155</td><td class="source-line">           END-IF</td><td>A returned request is available for contract checks.</td></tr><tr><td>156</td><td class="source-line">           EVALUATE TRUE</td><td>Verify the complete payload before trusting its completion indicator.</td></tr><tr><td>157</td><td class="source-line">               WHEN WS-SIZE NOT = 28</td><td>Reject a changed physical layout.</td></tr><tr><td>158</td><td class="source-line">               WHEN REQ-ID NOT = WS-REFERENCE</td><td>Reject any returned reference mismatch.</td></tr><tr><td>159</td><td class="source-line">               WHEN REQ-FROM NOT = &#x27;10001&#x27;</td><td>Constrain the source to Grace in the private generation.</td></tr><tr><td>160</td><td class="source-line">               WHEN REQ-TO NOT = &#x27;20002&#x27;</td><td>Constrain the destination to Alan in that same generation.</td></tr><tr><td>161</td><td class="source-line">               WHEN REQ-AMOUNT IS NOT NUMERIC</td><td>Guard all arithmetic against invalid display bytes.</td></tr><tr><td>162</td><td class="source-line">                   MOVE &#x27;CHECK REQUEST DATA&#x27; TO WS-MESSAGE</td><td>Report an instruction mismatch to the training operator.</td></tr><tr><td>163</td><td class="source-line">                   MOVE &#x27;N&#x27; TO WS-OK</td><td>Force backout and release the pending update read.</td></tr><tr><td>164</td><td class="source-line">               WHEN REQ-AMOUNT NOT = 100.00</td><td>Allow precisely the amount shown at startup.</td></tr><tr><td>165</td><td class="source-line">                   MOVE &#x27;CHECK REQUEST AMOUNT&#x27; TO WS-MESSAGE</td><td>Decline an altered amount even with a valid numeric layout.</td></tr><tr><td>166</td><td class="source-line">                   MOVE &#x27;N&#x27; TO WS-OK</td><td>Prevent this instruction from reaching account access.</td></tr><tr><td>167</td><td class="source-line">               WHEN REQ-FLAG = &#x27;Y&#x27;</td><td>Recognize a completed reference under the same serialization point.</td></tr><tr><td>168</td><td class="source-line">                   MOVE &#x27;ALREADY POSTED&#x27; TO WS-MESSAGE</td><td>Acknowledge the durable result without a second debit.</td></tr><tr><td>169</td><td class="source-line">                   MOVE &#x27;N&#x27; TO WS-OK</td><td>Release this inquiry through the common cancellation path.</td></tr><tr><td>170</td><td class="source-line">               WHEN REQ-FLAG = &#x27;N&#x27;</td><td>Accept the one seeded pending instruction.</td></tr><tr><td>171</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO REQ-FLAG</td><td>Stage completion in the same unit as both balances.</td></tr><tr><td>172</td><td class="source-line">                   MOVE &#x27;PUT ONCE&#x27; TO WS-STEP</td><td>Identify a failed status replacement independently from the read.</td></tr><tr><td>173</td><td class="source-line">                   EXEC CICS REWRITE FILE(&#x27;BQ9ONCE&#x27;)</td><td>Replace the exact record obtained for update.</td></tr><tr><td>174</td><td class="source-line">                       FROM(WS-REQUEST) LENGTH(WS-SIZE)</td><td>Preserve the original key and all request details.</td></tr><tr><td>175</td><td class="source-line">                       RESP(WS-RC) RESP2(WS-R2)</td><td>Detect any failure before accessing the first account.</td></tr><tr><td>176</td><td class="source-line">                   END-EXEC</td><td>The marker still depends on the final syncpoint.</td></tr><tr><td>177</td><td class="source-line">                   IF WS-RC NOT = DFHRESP(NORMAL)</td><td>An unsuccessful marker blocks both account commands.</td></tr><tr><td>178</td><td class="source-line">                       PERFORM REJECT-COMMAND</td><td>Retain the REWRITE step in support evidence.</td></tr><tr><td>179</td><td class="source-line">                   END-IF</td><td>Leave the successful marker provisional.</td></tr><tr><td>180</td><td class="source-line">               WHEN OTHER</td><td>An unknown disposition cannot authorize a new debit.</td></tr><tr><td>181</td><td class="source-line">                   MOVE &#x27;CHECK REQUEST FLAG&#x27; TO WS-MESSAGE</td><td>Explain that the reference needs manual investigation.</td></tr><tr><td>182</td><td class="source-line">                   MOVE &#x27;N&#x27; TO WS-OK</td><td>Route the unexpected state to rollback.</td></tr><tr><td>183</td><td class="source-line">           END-EVALUATE.</td><td>Give the caller one decision about proceeding.</td></tr><tr><td>184</td><td class="source-line">       CHANGE-ACCOUNT.</td><td>Use one complete read and replacement before changing keys.</td></tr><tr><td>185</td><td class="source-line">           MOVE &#x27;GET ACCT&#x27; TO WS-STEP</td><td>Associate file errors with a lock acquisition.</td></tr><tr><td>186</td><td class="source-line">           MOVE LENGTH OF WS-ACCOUNT TO WS-SIZE</td><td>Restore the 34-byte account capacity after the shorter request.</td></tr><tr><td>187</td><td class="source-line">           EXEC CICS READ FILE(&#x27;BQ9ACCT&#x27;) UPDATE</td><td>Obtain update control over the currently selected account.</td></tr><tr><td>188</td><td class="source-line">               RIDFLD(WS-KEY) KEYLENGTH(5)</td><td>Use the five-byte key selected from the verified request.</td></tr><tr><td>189</td><td class="source-line">               INTO(WS-ACCOUNT) LENGTH(WS-SIZE)</td><td>Load the current account image after gaining update access.</td></tr><tr><td>190</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Check availability and any lock-related command result.</td></tr><tr><td>191</td><td class="source-line">           END-EXEC</td><td>Keep the matching REWRITE within this same task.</td></tr><tr><td>192</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>An unreachable source or destination invalidates the whole pair.</td></tr><tr><td>193</td><td class="source-line">               PERFORM REJECT-COMMAND</td><td>Record the failing read and stop further replacements.</td></tr><tr><td>194</td><td class="source-line">               EXIT PARAGRAPH</td><td>Let the caller back out any earlier request and balance changes.</td></tr><tr><td>195</td><td class="source-line">           END-IF</td><td>Only a successful record may enter business validation.</td></tr><tr><td>196</td><td class="source-line">           IF WS-SIZE NOT = 34 OR BANK-ID NOT = WS-KEY</td><td>Check the buffer contract for the locked record.</td></tr><tr><td>197</td><td class="source-line">             OR BANK-AMOUNT IS NOT NUMERIC</td><td>Reject damaged balance digits before any decimal operation.</td></tr><tr><td>198</td><td class="source-line">               MOVE &#x27;CHECK ACCOUNT DATA&#x27; TO WS-MESSAGE</td><td>Keep malformed data away from arithmetic.</td></tr><tr><td>199</td><td class="source-line">               MOVE &#x27;N&#x27; TO WS-OK</td><td>Mark this unit of work incomplete.</td></tr><tr><td>200</td><td class="source-line">               EXIT PARAGRAPH</td><td>Leave the pending update under rollback control.</td></tr><tr><td>201</td><td class="source-line">           END-IF</td><td>The selected amount is now safe to compare.</td></tr><tr><td>202</td><td class="source-line">           IF WS-KEY = REQ-FROM</td><td>Use the source path on the first call.</td></tr><tr><td>203</td><td class="source-line">               IF BANK-AMOUNT &lt; REQ-AMOUNT</td><td>Protect the unsigned balance from overdraft.</td></tr><tr><td>204</td><td class="source-line">                   MOVE &#x27;INSUFFICIENT FUNDS&#x27; TO WS-MESSAGE</td><td>Identify the business reason for rejecting the debit.</td></tr><tr><td>205</td><td class="source-line">                   MOVE &#x27;N&#x27; TO WS-OK</td><td>Ensure the marker also returns to pending.</td></tr><tr><td>206</td><td class="source-line">                   EXIT PARAGRAPH</td><td>Skip the debit and the later credit.</td></tr><tr><td>207</td><td class="source-line">               END-IF</td><td>Proceed only when funds cover the fixed transfer.</td></tr><tr><td>208</td><td class="source-line">               SUBTRACT REQ-AMOUNT FROM BANK-AMOUNT</td><td>Reduce the locked source by exactly 100.00.</td></tr><tr><td>209</td><td class="source-line">           ELSE</td><td>The only second call receives the verified destination.</td></tr><tr><td>210</td><td class="source-line">               ADD REQ-AMOUNT TO BANK-AMOUNT</td><td>Increase the destination by exactly the same cents.</td></tr><tr><td>211</td><td class="source-line">                   ON SIZE ERROR</td><td>Test the full file capacity before replacing the account.</td></tr><tr><td>212</td><td class="source-line">                       MOVE &#x27;CREDIT LIMIT EXCEEDED&#x27; TO WS-MESSAGE</td><td>Report overflow instead of dropping a leading digit.</td></tr><tr><td>213</td><td class="source-line">                       MOVE &#x27;N&#x27; TO WS-OK</td><td>Invalidate both the provisional debit and marker.</td></tr><tr><td>214</td><td class="source-line">                       EXIT PARAGRAPH</td><td>Skip the target replacement and request full rollback.</td></tr><tr><td>215</td><td class="source-line">               END-ADD</td><td>Complete the representable credit.</td></tr><tr><td>216</td><td class="source-line">           END-IF</td><td>Both valid arithmetic paths join at the paired rewrite.</td></tr><tr><td>217</td><td class="source-line">           MOVE &#x27;PUT ACCT&#x27; TO WS-STEP</td><td>Label a storage failure separately from a read failure.</td></tr><tr><td>218</td><td class="source-line">           EXEC CICS REWRITE FILE(&#x27;BQ9ACCT&#x27;)</td><td>Replace the last account read for update in this task.</td></tr><tr><td>219</td><td class="source-line">               FROM(WS-ACCOUNT) LENGTH(WS-SIZE)</td><td>Return the original key and name with the revised amount.</td></tr><tr><td>220</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Require file-control acceptance at each leg.</td></tr><tr><td>221</td><td class="source-line">           END-EXEC</td><td>Physical acceptance precedes the final unit-of-work decision.</td></tr><tr><td>222</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Detect either failed leg before a possible syncpoint.</td></tr><tr><td>223</td><td class="source-line">               PERFORM REJECT-COMMAND</td><td>Block the success path and preserve the original file response.</td></tr><tr><td>224</td><td class="source-line">           END-IF.</td><td>Return to the coordinator with the leg outcome.</td></tr><tr><td>225</td><td class="source-line">       REJECT-COMMAND.</td><td>Report command failures without claiming recovery.</td></tr><tr><td>226</td><td class="source-line">           PERFORM SAVE-ERROR</td><td>Capture the failing step before rollback changes the response variables.</td></tr><tr><td>227</td><td class="source-line">           MOVE &#x27;N&#x27; TO WS-OK</td><td>Prevent remaining updates and commit.</td></tr><tr><td>228</td><td class="source-line">           MOVE &#x27;CHECK ONL00001 WITH SUPPORT&#x27; TO WS-MESSAGE.</td><td>Use the fixed reference for an independent outcome check.</td></tr><tr><td>229</td><td class="source-line">       BACK-OUT.</td><td>Cancel every provisional change in the current task.</td></tr><tr><td>230</td><td class="source-line">           MOVE &#x27;BACKOUT&#x27; TO WS-STEP</td><td>Differentiate recovery failure from the earlier business or service reason.</td></tr><tr><td>231</td><td class="source-line">           EXEC CICS SYNCPOINT ROLLBACK</td><td>Request coordinated backout of both recoverable files.</td></tr><tr><td>232</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Require an explicit response before returning to the terminal.</td></tr><tr><td>233</td><td class="source-line">           END-EXEC</td><td>The owner must also check completion and any held work.</td></tr><tr><td>234</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>A failed rollback command prevents a normal exit.</td></tr><tr><td>235</td><td class="source-line">               PERFORM SAVE-ERROR</td><td>Send the recovery response to the approved diagnostic stream.</td></tr><tr><td>236</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;B9RB&#x27;) NODUMP END-EXEC</td><td>Terminate abnormally to avoid an implicit successful return of partial work.</td></tr><tr><td>237</td><td class="source-line">           END-IF</td><td>Retain the original rejection text on normal backout.</td></tr><tr><td>238</td><td class="source-line">           IF WS-CANCEL = &#x27;Y&#x27;</td><td>Only a completed debit drill gets this acknowledgement.</td></tr><tr><td>239</td><td class="source-line">               MOVE &#x27;DRILL ROLLED BACK&#x27; TO WS-MESSAGE</td><td>Show the commanded outcome pending independent owner verification.</td></tr><tr><td>240</td><td class="source-line">           END-IF.</td><td>End the rejection path with no further writes.</td></tr><tr><td>241</td><td class="source-line">       COMMIT-PAIR.</td><td>Resolve the three recoverable replacements before confirming.</td></tr><tr><td>242</td><td class="source-line">           MOVE &#x27;SYNC&#x27; TO WS-STEP</td><td>Identify the commit boundary in support output.</td></tr><tr><td>243</td><td class="source-line">           EXEC CICS SYNCPOINT</td><td>Ask CICS to commit the request marker, debit and credit together.</td></tr><tr><td>244</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Capture the coordinator response independently of any later map failure.</td></tr><tr><td>245</td><td class="source-line">           END-EXEC</td><td>A terminal problem after this call needs outcome reconciliation.</td></tr><tr><td>246</td><td class="source-line">           EVALUATE WS-RC</td><td>Distinguish an accepted decision from rollback or an unclassified result.</td></tr><tr><td>247</td><td class="source-line">               WHEN DFHRESP(NORMAL)</td><td>The coordinator accepted the syncpoint.</td></tr><tr><td>248</td><td class="source-line">                   MOVE &#x27;TRANSFER COMMITTED&#x27; TO WS-MESSAGE</td><td>Report one completed fixed request. The owner verifies final images.</td></tr><tr><td>249</td><td class="source-line">               WHEN DFHRESP(ROLLEDBACK)</td><td>The coordinator reports that the requested commit was backed out.</td></tr><tr><td>250</td><td class="source-line">                   PERFORM SAVE-ERROR</td><td>Retain the returned reason for the training investigation.</td></tr><tr><td>251</td><td class="source-line">                   MOVE &#x27;ROLLED BACK - CHECK ONL00001&#x27; TO WS-MESSAGE</td><td>Require reconciliation before any retry.</td></tr><tr><td>252</td><td class="source-line">               WHEN OTHER</td><td>Keep an unexpected outcome away from automatic retry or normal completion.</td></tr><tr><td>253</td><td class="source-line">                   PERFORM SAVE-ERROR</td><td>Preserve the actual syncpoint evidence for recovery staff.</td></tr><tr><td>254</td><td class="source-line">                   EXEC CICS ABEND ABCODE(&#x27;B9SP&#x27;) NODUMP END-EXEC</td><td>Stop the task and have the owner determine the durable outcome.</td></tr><tr><td>255</td><td class="source-line">           END-EVALUATE.</td><td>Finish the decision before handing the result to BMS.</td></tr><tr><td>256</td><td class="source-line">       SAVE-ERROR.</td><td>Format a stable diagnostic before issuing another EXEC CICS command.</td></tr><tr><td>257</td><td class="source-line">           MOVE WS-STEP TO WS-SAVED-STEP</td><td>Preserve the command label. It gives the two numeric codes their meaning.</td></tr><tr><td>258</td><td class="source-line">           MOVE WS-RC TO WS-SAVED-RC</td><td>Convert the primary binary code to signed display digits in the snapshot.</td></tr><tr><td>259</td><td class="source-line">           MOVE WS-R2 TO WS-SAVED-R2</td><td>Retain the observed secondary value. Interpret it only when documented for this primary response.</td></tr><tr><td>260</td><td class="source-line">           DISPLAY &#x27;BQ09 &#x27; WS-SAVED-STEP &#x27; RC=&#x27; WS-SAVED-RC</td><td>Write a diagnostic prefix and the primary code to the authorized COBOL output destination.</td></tr><tr><td>261</td><td class="source-line">               &#x27; R2=&#x27; WS-SAVED-R2.</td><td>Append the secondary number. The event contains no banking payload or terminal credentials.</td></tr><tr><td>262</td><td class="source-line">       SEND-PANEL.</td><td>Build one deterministic full refresh from the result of this turn.</td></tr><tr><td>263</td><td class="source-line">           MOVE LOW-VALUES TO B04MAPO</td><td>Clear the overlay after all needed input has been saved. Reset the previous result, including the old balance.</td></tr><tr><td>264</td><td class="source-line">           MOVE WS-LAST TO LASTOKO</td><td>Paint the last successful lookup separately from the current result.</td></tr><tr><td>265</td><td class="source-line">           MOVE WS-MESSAGE TO NARRO</td><td>Place the decision message into the protected status field.</td></tr><tr><td>266</td><td class="source-line">           MOVE &#x27;ENTER=READ  10001+PF6=DRILL  10001+PF5=POST  PF3=EXIT&#x27;</td><td>Require a freshly keyed source for either update action.</td></tr><tr><td>267</td><td class="source-line">             TO HINTO</td><td>Copy the instruction into the generated output item.</td></tr><tr><td>268</td><td class="source-line">           IF WS-MESSAGE = &#x27;ACCOUNT FOUND&#x27;</td><td>Permit output details only after the search reached a matching row.</td></tr><tr><td>269</td><td class="source-line">               MOVE BANK-ID TO BIDO</td><td>Show the ID from the matched fixture record.</td></tr><tr><td>270</td><td class="source-line">               MOVE BANK-NAME TO BNAMEO</td><td>Show the matching padded account name.</td></tr><tr><td>271</td><td class="source-line">               MOVE BANK-AMOUNT TO WS-EDIT</td><td>Edit the implied cents for display without changing the stored value.</td></tr><tr><td>272</td><td class="source-line">               MOVE WS-EDIT TO BALO</td><td>Publish the edited amount including zero, which is a valid balance.</td></tr><tr><td>273</td><td class="source-line">           END-IF</td><td>For all other outcomes the reset output fields remain empty.</td></tr><tr><td>274</td><td class="source-line">           MOVE &#x27;SEND MAP&#x27; TO WS-STEP</td><td>Prepare to identify a terminal output failure separately from a lookup failure.</td></tr><tr><td>275</td><td class="source-line">           EXEC CICS SEND MAP(&#x27;B04MAP&#x27;)</td><td>Repaint the approved banking panel using its physical map.</td></tr><tr><td>276</td><td class="source-line">               MAPSET(&#x27;B04SET&#x27;) FROM(B04MAPO)</td><td>Transmit the symbolic output group populated for this turn.</td></tr><tr><td>277</td><td class="source-line">               ERASE FREEKB FRSET</td><td>Erase prior values, unlock the keyboard and reset MDT flags for the next independent request.</td></tr><tr><td>278</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Keep the result of this output separate from the earlier input status.</td></tr><tr><td>279</td><td class="source-line">           END-EXEC</td><td>End the display operation and test its primary response immediately.</td></tr><tr><td>280</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Block another screen turn if the display was unsuccessful.</td></tr><tr><td>281</td><td class="source-line">               PERFORM SAVE-ERROR</td><td>Keep the SEND evidence and avoid issuing another attempt on the same failed screen.</td></tr><tr><td>282</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;B9SN&#x27;) NODUMP END-EXEC</td><td>Use the approved training abend code for a failed map send. Confirm the site&#x27;s diagnostic policy.</td></tr><tr><td>283</td><td class="source-line">           END-IF</td><td>A successful terminal update can proceed to the continuation request.</td></tr><tr><td>284</td><td class="source-line">           MOVE &#x27;RETURN&#x27; TO WS-STEP</td><td>Mark a failed request to start the next terminal turn. A successful top-level RETURN ends the task.</td></tr><tr><td>285</td><td class="source-line">           EXEC CICS RETURN TRANSID(&#x27;BQ09&#x27;)</td><td>Associate the next terminal input with this release&#x27;s transaction.</td></tr><tr><td>286</td><td class="source-line">               COMMAREA(WS-STATE) LENGTH(WS-LEN)</td><td>Pass only the seven bytes of validated dialogue state and their halfword length.</td></tr><tr><td>287</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Request local handling if CICS rejects this return operation.</td></tr><tr><td>288</td><td class="source-line">           END-EXEC</td><td>A successful top-level return ends the task. Only a failed return reaches the following statements.</td></tr><tr><td>289</td><td class="source-line">           PERFORM SAVE-ERROR</td><td>Record why the continuation request failed while those response fields are current.</td></tr><tr><td>290</td><td class="source-line">           EXEC CICS ABEND ABCODE(&#x27;B9RT&#x27;) NODUMP END-EXEC.</td><td>Stop after a rejected continuation. Never retry the failed RETURN in a loop.</td></tr><tr><td>291</td><td class="source-line">       FINISH-SESSION.</td><td>End the inquiry on PF3 or an unrecoverable input issue.</td></tr><tr><td>292</td><td class="source-line">           MOVE LENGTH OF WS-GOODBYE TO WS-LEN</td><td>Use the text length for this final SEND instead of the earlier state size.</td></tr><tr><td>293</td><td class="source-line">           MOVE &#x27;SEND END&#x27; TO WS-STEP</td><td>Name the last terminal command so an exit-screen failure is recognizable.</td></tr><tr><td>294</td><td class="source-line">           EXEC CICS SEND TEXT FROM(WS-GOODBYE)</td><td>Display a short closing message on the same terminal.</td></tr><tr><td>295</td><td class="source-line">               LENGTH(WS-LEN) ERASE FREEKB WAIT</td><td>Replace the old map with the closing line, restore the keyboard and wait for output completion.</td></tr><tr><td>296</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Capture the outcome of the final terminal write.</td></tr><tr><td>297</td><td class="source-line">           END-EXEC</td><td>Finish the farewell request.</td></tr><tr><td>298</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Handle an unsuccessful farewell before ending normally.</td></tr><tr><td>299</td><td class="source-line">               PERFORM SAVE-ERROR</td><td>Save the command result without another attempt to use the failed terminal.</td></tr><tr><td>300</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;B9EX&#x27;) NODUMP END-EXEC</td><td>Mark the failed final display for authorized diagnosis.</td></tr><tr><td>301</td><td class="source-line">           END-IF</td><td>Finish the exit guard.</td></tr><tr><td>302</td><td class="source-line">           EXEC CICS RETURN END-EXEC.</td><td>End the task without arming the next turn or supplying any more state.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Region owner deployment worksheet</h4>
+  <div class="download-row"><a download href="../labs/module09/C09L02_DEPLOY.txt">Download C09L02_DEPLOY.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C09L02_DEPLOY.txt</span></div>
+  <pre data-source="C09L02_DEPLOY.txt">NOTE Promote accepted objects through the private release route.
+NOTE Owner checks names and enters each command separately.
+CEDA DEFINE PROGRAM(BNKQ09) GROUP(BNKD09) LANGUAGE(COBOL)
+CEDA DEFINE TRANSACTION(BQ09) GROUP(BNKD09) PROGRAM(BNKQ09)
+CEDA INSTALL GROUP(BNKD09)
+CEMT INQUIRE TRANSACTION(BQ09)
+CEMT INQUIRE PROGRAM(BNKQ09)
+CEMT INQUIRE PROGRAM(B04SET)
+CEMT INQUIRE FILE(BQ9ACCT)
+CEMT INQUIRE FILE(BQ9ONCE)
+NOTE Clear the terminal after leaving the final inquiry.
+BQ09
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C09L02_DEPLOY.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Promote accepted objects through the private release route.</td><td>In SDSF match the accepted step codes, binder name and build timestamp to the region-visible library selected by the owner.</td></tr><tr><td>2</td><td class="source-line">NOTE Owner checks names and enters each command separately.</td><td>Use a clear training screen for each command. Reserve an unused group and review each definition before accepting it.</td></tr><tr><td>3</td><td class="source-line">CEDA DEFINE PROGRAM(BNKQ09) GROUP(BNKD09) LANGUAGE(COBOL)</td><td>Register the accepted COBOL program as the initial entry point in the training group.</td></tr><tr><td>4</td><td class="source-line">CEDA DEFINE TRANSACTION(BQ09) GROUP(BNKD09) PROGRAM(BNKQ09)</td><td>Connect the four-character terminal ID to the binder member and check the local security profile.</td></tr><tr><td>5</td><td class="source-line">CEDA INSTALL GROUP(BNKD09)</td><td>Activate the reviewed definitions together. Inspect individual results for incomplete installation.</td></tr><tr><td>6</td><td class="source-line">CEMT INQUIRE TRANSACTION(BQ09)</td><td>Confirm the transaction is enabled in the intended region and starts the right name.</td></tr><tr><td>7</td><td class="source-line">CEMT INQUIRE PROGRAM(BNKQ09)</td><td>Check the program is usable and the selected release is accessible through the effective library chain.</td></tr><tr><td>8</td><td class="source-line">CEMT INQUIRE PROGRAM(B04SET)</td><td>Check the physical layout loaded by this region against the generated COPY member revision.</td></tr><tr><td>9</td><td class="source-line">CEMT INQUIRE FILE(BQ9ACCT)</td><td>Check that BQ9ACCT is enabled and open against the assigned DSNAME before a customer key is entered.</td></tr><tr><td>10</td><td class="source-line">CEMT INQUIRE FILE(BQ9ONCE)</td><td>Check that BQ9ONCE is enabled and open against the assigned DSNAME before a customer key is entered.</td></tr><tr><td>11</td><td class="source-line">NOTE Clear the terminal after leaving the final inquiry.</td><td>Remove the operator panel so that the next four characters start a new transaction.</td></tr><tr><td>12</td><td class="source-line">BQ09</td><td>Verify the initial screen and transaction with the matching expected result. Use PF3 to end the smoke test.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The pending marker and provisional debit are backed out together on the drill. The expected trace stops before the credit.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-02.txt</span></div>
+  <pre data-expected="expected-02.txt">BQ09                     ONL00001 10001 TO 20002 FOR 100.00
+10001 + ENTER            ACCOUNT FOUND   1000.00
+20002 + ENTER            ACCOUNT FOUND    500.00
+10001 + PF6              DRILL ROLLED BACK
+READ UPDATE ONL00001 -&gt; REWRITE Y -&gt; READ UPDATE 10001 -&gt; REWRITE 900.00
+SYNCPOINT ROLLBACK NORMAL   zero target update calls
+Owner verifies no incomplete backout or outstanding held work.
+10001 + ENTER            ACCOUNT FOUND   1000.00
+20002 + ENTER            ACCOUNT FOUND    500.00
+30003 + ENTER            ACCOUNT FOUND      0.00
+Independent inspection   ONL00001 N
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module09/expected-02.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Compare the compiler COPY listing with the actual record and screen layouts and verify the binder target is in the approved LOAD path.</li><li>Have the owner verify the initial program, file, map and transaction in the serving region. Save the promotion evidence with the smoke result.</li><li>Inspect an authorized trace of the private drill. Check the step sequence and obtain separate evidence of the N marker through the owner-approved read-only view or the Lab 3 offline deck after quiescence.</li><li>If recovery is uncertain, stop entry and preserve task and unit-of-work information for the region owner.</li></ul>
+</article>
+<article class="job-section" id="C09L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Reconcile the drill, post once and challenge a replay</h3>
+  <p class="job-goal">Collect independent request and balance evidence at each boundary. Resolve an apparent lost response using the durable reference.</p>
+  <h4>Before you run</h4>
+  <ul><li>Complete the PF6 drill. For each offline inspection have the owner block entry, drain and check units of work, close and release both files, then run the read-only deck against the exact pair.</li><li>The owner reopens and enables both private files after each accepted inspection and verifies their status before allowing a fresh task. Use only a controlled local training group.</li><li>Run the optional contention branch on its own newly seeded pair under instructor control. Submit C09CHECK only after owner release.</li></ul>
+  <h4>Recovery, retry and contention runbook</h4>
+  <div class="download-row"><a download href="../labs/module09/C09L03_PROVE.txt">Download C09L03_PROVE.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C09L03_PROVE.txt</span></div>
+  <pre data-source="C09L03_PROVE.txt">NOTE Stop entry after PF6. Owner checks recovery and releases the pair.
+NOTE Run C09CHECK and match N plus 1000.00, 500.00 and 0.00.
+NOTE Owner reopens the pair and verifies both FILEs before entry.
+BQ09
+NOTE Type 10001 and press PF5 once. Record the result and press PF3.
+BQ09
+NOTE Retype 10001 and press PF5 once.
+NOTE Enter 10001, 20002 and 30003 separately using Enter.
+NOTE End with PF3. Owner drains, checks and releases both files.
+NOTE Run C09CHECK again. Compare all bytes, Y and total 1500.00.
+NOTE Optional race on a fresh pair under owner supervision only.
+NOTE Pause A just after READ UPDATE on BQ9ONCE during PF5.
+NOTE B requests the same 10001 with PF5 on its own BQ09 panel.
+NOTE Resume A promptly and let both tasks finish.
+NOTE Reconcile this separate race generation with C09CHECK.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C09L03_PROVE.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Stop entry after PF6. Owner checks recovery and releases the pair.</td><td>Review region messages, failed backout or shunted units and file ownership before offline inspection. Escalate any unresolved unit.</td></tr><tr><td>2</td><td class="source-line">NOTE Run C09CHECK and match N plus 1000.00, 500.00 and 0.00.</td><td>Independently read the entire pair after rollback. Require both balances and the original pending instruction.</td></tr><tr><td>3</td><td class="source-line">NOTE Owner reopens the pair and verifies both FILEs before entry.</td><td>Confirm that both files and the private route are ready in the same region. Repeat this release sequence after every batch inspection.</td></tr><tr><td>4</td><td class="source-line">BQ09</td><td>Start from the verified pending generation and the fixed reference on the opening screen.</td></tr><tr><td>5</td><td class="source-line">NOTE Type 10001 and press PF5 once. Record the result and press PF3.</td><td>Request one real posting in the isolated training copy. Correlate its syncpoint with the task ID and region log.</td></tr><tr><td>6</td><td class="source-line">BQ09</td><td>Start a fresh conversation so the prior COMMAREA cannot suppress a second attempt.</td></tr><tr><td>7</td><td class="source-line">NOTE Retype 10001 and press PF5 once.</td><td>Verify ALREADY POSTED. An update read should see a durable Y before any new account change.</td></tr><tr><td>8</td><td class="source-line">NOTE Enter 10001, 20002 and 30003 separately using Enter.</td><td>Read the committed values in three fresh tasks and compare each delta with the request amount.</td></tr><tr><td>9</td><td class="source-line">NOTE End with PF3. Owner drains, checks and releases both files.</td><td>Confirm there is no pending recovery or active online user before taking the final batch image.</td></tr><tr><td>10</td><td class="source-line">NOTE Run C09CHECK again. Compare all bytes, Y and total 1500.00.</td><td>Prove both directions and exact-once handling of this fixed reference. Retain the closed pair until the owner accepts the result.</td></tr><tr><td>11</td><td class="source-line">NOTE Optional race on a fresh pair under owner supervision only.</td><td>Use an isolated second run and two authorized terminals. Ask the instructor for a bounded debugger pause and the site timeout and release procedure.</td></tr><tr><td>12</td><td class="source-line">NOTE Pause A just after READ UPDATE on BQ9ONCE during PF5.</td><td>Hold the shared request key briefly before the first rewrite. Set a short course time limit below the approved task timeout.</td></tr><tr><td>13</td><td class="source-line">NOTE B requests the same 10001 with PF5 on its own BQ09 panel.</td><td>Use the approved task monitor to capture one holder and any wait on the marker. If the wait is too brief, retain the owner&#x27;s trace.</td></tr><tr><td>14</td><td class="source-line">NOTE Resume A promptly and let both tasks finish.</td><td>When A commits and B resumes normally, B sees Y. If either times out, reconcile the pair and consult the region owner before any new action.</td></tr><tr><td>15</td><td class="source-line">NOTE Reconcile this separate race generation with C09CHECK.</td><td>Release the isolated pair as above. Record one completed transfer, the observed wait outcome and both task IDs.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Offline account and request proof</h4>
+  <div class="download-row"><a download href="../labs/module09/C09CHECK.jcl">Download C09CHECK.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C09CHECK.jcl</span></div>
+  <pre data-source="C09CHECK.jcl">//C09CHECK JOB (ACCT),&#x27;BANK VERIFY&#x27;,CLASS=A,MSGCLASS=H
+//* OWNER RELEASES BOTH PRIVATE CLUSTERS BEFORE SUBMISSION.
+//VERIFY   EXEC PGM=IDCAMS
+//SYSPRINT DD SYSOUT=*
+//ACCTS    DD DSN=ZUSER.CICS.TRN.V009.ACCTS,DISP=OLD
+//ONCE     DD DSN=ZUSER.CICS.TRN.V009.ONCE,DISP=OLD
+//SYSIN    DD *
+  PRINT INFILE(ACCTS) CHARACTER
+  PRINT INFILE(ONCE) CHARACTER
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C09CHECK.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C09CHECK JOB (ACCT),&#x27;BANK VERIFY&#x27;,CLASS=A,MSGCLASS=H</td><td>Assign the approved accounting details to a separate post-run inspection job.</td></tr><tr><td>2</td><td class="source-line">//* OWNER RELEASES BOTH PRIVATE CLUSTERS BEFORE SUBMISSION.</td><td>Record full quiescence, successful close and release from the local region before batch allocation.</td></tr><tr><td>3</td><td class="source-line">//VERIFY   EXEC PGM=IDCAMS</td><td>Use access method services solely to inspect the two logical images.</td></tr><tr><td>4</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Restrict the spool to the training team and retain the reconciliation evidence.</td></tr><tr><td>5</td><td class="source-line">//ACCTS    DD DSN=ZUSER.CICS.TRN.V009.ACCTS,DISP=OLD</td><td>Request the quiesced account copy using the exact accepted deployment qualifier.</td></tr><tr><td>6</td><td class="source-line">//ONCE     DD DSN=ZUSER.CICS.TRN.V009.ONCE,DISP=OLD</td><td>Read the companion request from the same generation.</td></tr><tr><td>7</td><td class="source-line">//SYSIN    DD *</td><td>Start the two read-only inspections.</td></tr><tr><td>8</td><td class="source-line">  PRINT INFILE(ACCTS) CHARACTER</td><td>Compare each implied-cent balance and all names with the predicted transfer image.</td></tr><tr><td>9</td><td class="source-line">  PRINT INFILE(ONCE) CHARACTER</td><td>Check the eight-byte reference, both account keys, amount and final disposition.</td></tr><tr><td>10</td><td class="source-line">/*</td><td>End the inspection and wait for the owner to approve reopening both files.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>A 100.00 posting changes two balances exactly once. The marker and all nine-digit balances agree after a new task tries the same reference.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-03.txt</span></div>
+  <pre data-expected="expected-03.txt">After PF6    1000.00  500.00  0.00  ONL00001 N
+10001 + PF5  TRANSFER COMMITTED
+New BQ09     10001 + PF5  ALREADY POSTED
+10001 + ENTER     900.00
+20002 + ENTER     600.00
+30003 + ENTER       0.00
+VERIFY RC=0
+10001Grace Hopper        000090000
+20002Alan Turing         000060000
+30003Ada Lovelace        000000000
+ONL000011000120002000010000Y
+Total 1500.00  successful postings 1
+Optional race: first task posts, waiting task rechecks Y after release.
+A timeout or victim abend requires an owner outcome check first.
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module09/expected-03.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Record both account deltas, unchanged Ada, total and the full request. A balanced total alone would allow duplicate transfers to pass unnoticed.</li><li>Compare the transient lock evidence and stable final rows. For a lost screen capture the task and reference and check the completed outcome before proceeding.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Predict the evidence you will see, then check your reasoning against the worked self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Reconcile the first evidence</h3>
+  <p>At opening you find 1000.00, 500.00 and 0.00. After a session failure you find 800.00, 700.00 and 0.00 with a Y flag. Compute both totals and decide whether one posting is proved.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Both totals equal 1500.00. Grace lost 200.00 and Alan gained 200.00. That is twice the requested movement. A Y only records a posted instruction. Preserve both images, suspend further attempts and ask the owner for the posting history.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Locate the cents and flag</h3>
+  <p>Sketch the field boundaries in the fixed request. Encode its amount and predict what a blank in byte 28 should do.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The key spans 1–8, source 9–13 and destination 14–18. The amount 000010000 occupies 19–27. Byte 28 must contain a valid N or Y. A blank is an invalid instruction. End the attempt safely and have the owner compare the loaded bytes with the approved seed.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Review two different FILE settings</h3>
+  <p>The owner sees RECOVERY(BACKOUTONLY) in a saved definition. The effective catalog setting on the request KSDS is LOG(NONE). Decide whether the PF6 test is ready and predict the business risk.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Hold the update keys. The explicit catalog value controls this case. If the marker persists while money changes back out, a real retry could be refused. Require an approved recoverable pair, verify the active mappings and settings after open and repeat the baseline on fresh data.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Use the actual 3270 keys</h3>
+  <p>In a fresh session run an inquiry for 10001. On the newly painted screen press PF5 without modifying the input. Then propose an invalid five-character test and specify the evidence that must stay intact.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>With no modified account input, MAPFAIL or zero KEYINL leads to ENTER AN ACCOUNT ID. LAST GOOD remains history. Type 10A01 and check USE FIVE DIGITS. Type 20002 with PF5 and expect USE 10001 FOR ONL00001. Each rejection leaves the opening balances and N intact.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Catch a stale inquiry</h3>
+  <p>An inquiry showed 1000.00. Another authorized process has since reduced the source to 75.00. Describe the update decision for a 100.00 request and the fields a support analyst should compare.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Read the source again for update and test 75.00 against 100.00. Reject the debit, back out any pending marker and keep the current 75.00. The evidence should show the key, latest record, unchanged destination and N. The old screen amount cannot restore funds.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Review a mismatched update</h3>
+  <p>A maintainer changes the destination key inside the source buffer after the debit read and executes REWRITE. Draw a correct command sequence that credits Alan.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Keep 10001 on the debit image through its REWRITE. Check the response, obtain 20002 by a fresh READ UPDATE, validate the returned key and digits, add 100.00 and REWRITE that image. One final successful SYNCPOINT covers the marker and both accounts.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Calculate an overflow case</h3>
+  <p>In a desk trace, Alan’s nine digits read 999995000. Compute the attempted credit and decide the outcome if the marker and debit were already rewritten.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The current amount is 9999950.00. Adding 100.00 produces 10000050.00, which needs eight integer digits. The field allows seven. Detect size error and back out the whole attempt. Verify the previous Alan image, original source amount and N. The small map cannot display this edge case accurately.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Check the rollback drill</h3>
+  <p>Predict the tentative images just before the PF6 rollback. Name three independent checks after the terminal returns DRILL ROLLED BACK.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The task proposed Y and 000090000 for Grace. Alan is still at 000050000. Re-read Grace at 1000.00 and Alan at 500.00, then establish N using independent authorized evidence. Also compare Ada with 0.00 and check for outstanding recovery if a resource is unavailable.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Find a dangerous boundary</h3>
+  <p>A change adds SYNCPOINT after Grace’s debit. Alan’s REWRITE then fails. Compute the settled balances if only the second unit backs out and explain the repair.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The first decision can leave Grace at 900.00, Alan at 500.00, Ada at 0.00 and the marker Y. The total is short by 100.00. Remove the early syncpoint so both legs and the marker share one UOW. Escalate any affected historical rows for reconciliation separately from deploying the correction.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Predict two competing outcomes</h3>
+  <p>Two tasks ask to post ONL00001 on the same seed. B waits for A’s update lock. What can B do after a normal commit by A? Repeat with a verified rollback by A.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>When B obtains the request following A’s commit it sees Y and returns ALREADY POSTED. After a clean rollback it can see N and attempt the whole transfer with fresh reads. The schedule assumes B survives the wait. A timeout or error requires its own trace and response check.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Draw the wait cycle</h3>
+  <p>Request A holds 10001 and wants 20002. An independent reverse transfer B holds 20002 and wants 10001. Identify the dependency edges and redesign the acquisition order.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>A waits for B, and B waits for A. Both programs can acquire the lower account key before the higher key while applying the debit and credit according to the instruction. Adopt a common request-file order too. The second operation can still wait, but that specific two-account cycle is removed.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Handle a missing confirmation</h3>
+  <p>The listing shows successful SYNCPOINT followed by a failing SEND MAP. A new session shows 900.00, 600.00 and 0.00. Explain what to check before repeating the test.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Confirm the task and syncpoint evidence with the owner and match ONL00001, both keys, the amount and Y. The later terminal failure leaves the committed unit in place. A controlled replay of this same instruction should show ALREADY POSTED with all balances unchanged. Hold any attempt while recovery remains unclear.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Investigate a misleading normal response</h3>
+  <p>The rollback response was NORMAL, yet one key remains inaccessible and the owner reports a failed backout. Produce a concise operations handoff.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Capture region, transaction, task time, UOW identifier, file and data set, original command responses and recovery messages. A phase-two failure can shunt work and retain locks despite a normal response. Hold the drill while the owner resolves recovery. Require settled records and request evidence before resuming.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Give the release decision</h3>
+  <p>Two SDSF steps passed and a teller screen shows 900.00. A colleague wants to compare the closing total with the JCL Module 17 proposal and sign off. Supply a release checklist and the expected difference.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Verify the loaded BNKQ09 revision, route and both recoverable targets, PF6 baseline, first PF5, replay and all four resulting records. This transfer alone produces 900.00, 600.00 and 0.00 with Y. JCL Module 17 includes additional deposits and a withdrawal. Its reviewed proposal totals 1673.45. Keep each result with its own inputs and attach JES, terminal and owner evidence.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module09/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module09/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>COBOL Module 15 supplies the opening rows. The JCL Module 17 proposal includes other accepted activity. BQ09 isolates one online transfer on fresh copies and adds a recoverable replay check. Carry the before and after images, request ID and unit-of-work decision into the banking capstone.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a> ·
+    <a href="../../VSAM/Practice/banking/README.md">Banking KSDS fixture</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Trace each update read to its replacement and identify every path that can end the unit of work.</li><li>Reconcile the original three records and one durable request across the drill, posting and replay.</li><li>Correlate a wait, a lost reply or a recovery exception with the region owner’s evidence before authorizing the next action.</li></ul><ul><li>The results describe an isolated training case. A host acceptance record requires the actual region, installed file attributes, JES results and recovery evidence. The fixed request covers a single approved transfer.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Check the key, update request and mode-specific read integrity. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a></li><li>Relate the replacement image to its update read and preserve the VSAM key. <a href="https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=summary-rewrite">IBM · EXEC CICS REWRITE</a></li><li>Identify when a pending update read can be released. <a href="https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=summary-unlock">IBM · EXEC CICS UNLOCK</a></li><li>Check the decision, exception conditions and limits of the response. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-syncpoint">IBM · EXEC CICS SYNCPOINT</a></li><li>Review explicit backout and the phase-two qualification. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-syncpoint-rollback">IBM · EXEC CICS SYNCPOINT ROLLBACK</a></li><li>Trace the end of a terminal task and the next transaction request. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · EXEC CICS RETURN</a></li><li>Determine how a terminal error can follow a completed file change. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-map">IBM · EXEC CICS SEND MAP</a></li><li>Identify the recovery boundary and work that CICS can shunt for later resolution. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=processing-unit-work-recovery">IBM · Unit of work recovery</a></li><li>Check which earlier changes can be restored. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=recovery-transaction-backout">IBM · Transaction backout</a></li><li>Compare access, update capability and recovery attributes with catalog values. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=attributes-file-resource-definitions">IBM · FILE resource definitions</a></li><li>Identify the before-images used for backout. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=resources-vsam-files-accessed-in-non-rls-mode">IBM · VSAM files accessed in non-RLS mode</a></li><li>Inspect the installed file after opening it. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-file">IBM · CEMT INQUIRE FILE</a></li><li>Compare control-interval access and recoverable record locking. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=overview-read-request-processing">IBM · READ request processing</a></li><li>Trace a circular wait and review consistent resource order. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=control-transaction-deadlocks">IBM · Transaction deadlocks</a></li><li>Connect the translation, compilation and binder listings to the promoted member. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application">IBM · Sample JCL to install COBOL application programs</a></li><li>Inspect the resources activated by a group installation. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install">IBM · The CEDA INSTALL command</a></li><li>Recognize a failed backout and retained locks. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=processing-cics-recovery-following-transaction-failure">IBM · CICS recovery processing following a transaction failure</a></li><li>Identify the unit and the resource involved in a recovery exception. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-uow">IBM · CEMT INQUIRE UOW</a></li><li>Verify the LOG setting for the SMS-managed KSDS pair. <a href="https://www.ibm.com/docs/en/zos/3.2.0?topic=dcp-optional-parameters">IBM · DEFINE CLUSTER optional parameters</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-08-browse-accounts.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 08 · Browse and Page Through Accounts</span></a><a class="next" href="module-10-program-structure-data-passing.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 10 · Program Structure and Data Passing</span></a></nav>
+<footer><p>Mainframe Mastery · CICS Module 09 · Updates, Locks, and Recovery</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

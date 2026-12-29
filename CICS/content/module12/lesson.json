@@ -1,0 +1,603 @@
+{
+  "module": 12,
+  "slug": "module-12-cobol-cics-db2.html",
+  "title": "COBOL, CICS, and Db2",
+  "hero_title": [
+    "COBOL, CICS,",
+    "and Db2"
+  ],
+  "subtitle": "Investigate a repeated transaction number at the teller screen. Follow an online history request through the Db2 attachment, then build, bind and release the inquiry on a training host.",
+  "objectives": [
+    "Reproduce the original hold decisions without changing account balances.",
+    "Match COBOL storage and null indicators to the fixture and interpret SQLCA at statement boundaries.",
+    "Carry a five-digit account and four-digit position across terminal turns while closing each cursor.",
+    "Translate CICS, process static SQL, compile and bind the matched program and DBRM.",
+    "Identify the effective program, Db2 plan, package and execution identity when a release fails."
+  ],
+  "preparation": [
+    "Bring the approved physical B04SET and its matching COPY member from CICS Module 04, along with the terminal workflow from Modules 05 and 08.",
+    "Use the Db2 Module 01 bank fixture and review Db2 Modules 07–09 for embedded SQL, JCL and cursor basics. Arrange private program and package names with the region and Db2 owners."
+  ],
+  "sections": [
+    {
+      "id": "history-question",
+      "title": "What did the bank actually receive?",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Grace remembers typing a deposit twice. The teller needs to see whether either attempt passed validation. Ask which screen can answer that question. The direct inquiry in Module 07 tells us how much the opening account holds. The isolated transfer in Module 09 records a different online instruction. Both can return plausible figures while leaving Grace’s question unanswered."
+        },
+        {
+          "type": "p",
+          "text": "Start with the held batch input from COBOL Module 15. Follow transaction 00000008. Position 8 carries a deposit and position 9 carries a withdrawal under the same ID. Both requests were rejected. If you pick a single row by transaction number, one of those attempts vanishes. Our screen identifies each physical input position and shows the original decision alongside it."
+        },
+        {
+          "type": "p",
+          "text": "Run BQ12 as the teller. Type 10001 and press Enter, then use PF8 for each later occurrence. The line number is a position in the training input. The account balance field stays empty. A rejected operation can carry an amount without contributing a single cent to the held run."
+        }
+      ],
+      "source_ids": [
+        "cursor",
+        "fetch"
+      ]
+    },
+    {
+      "id": "control-population",
+      "title": "Prove the population before blaming the screen",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Open the shared Db2 fixture under your training schema. BANK_ACCOUNT contains the original three accounts. BANK_TXN preserves every input line, including failed conversions and unknown customers. BANK_OUTCOME supplies one decision per source line. The database permits enough awkward data to reproduce the incident."
+        },
+        {
+          "type": "p",
+          "text": "Take counts before joining anything. An inner join can look plausible after dropping an input whose decision never arrived. The anti-join in Lab 1 must return no gaps. When the two full tables also have equal row counts and unique source keys, the two sets agree. Ask the fixture owner for the load ID and commit evidence so the online and independent answers describe the same generation."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Control",
+            "Opening result",
+            "What it proves"
+          ],
+          "rows": [
+            [
+              "BANK_ACCOUNT",
+              "3 rows, 1500.00",
+              "Identity and starting total"
+            ],
+            [
+              "BANK_TXN",
+              "12 rows, 11 IDs",
+              "A repeated ID must remain visible"
+            ],
+            [
+              "COUNT(AMOUNT)",
+              "11",
+              "One amount lacks a parsed value"
+            ],
+            [
+              "BANK_OUTCOME",
+              "4 A, 8 R",
+              "All decisions together cover twelve records"
+            ],
+            [
+              "Unknown account 99999",
+              "No master",
+              "An attempted destination can exist only in the input"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "host",
+        "cursor"
+      ]
+    },
+    {
+      "id": "attachment",
+      "title": "Follow Enter from the 3270 into Db2",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Write the live identifiers across a notebook page. Type BQ12 on the left and write BNKQ12 beside it. CICS resolves the installed transaction to the initial COBOL program. The first task sends the screen before any executable SQL. A successful welcome message therefore proves the initial route, physical map and return path, while an inquiry is still needed to exercise the attachment."
+        },
+        {
+          "type": "p",
+          "text": "When a valid Enter reaches its first SQL statement, the CICS Db2 attachment obtains the required thread service. DB2CONN describes the region’s attachment and pool defaults. A DB2ENTRY can select a particular plan and thread policy. A DB2TRAN association connects the transaction to the entry. In the worksheet a TRANSID on the entry creates that association. Some installations use explicit DB2TRAN definitions or a dynamic plan exit."
+        },
+        {
+          "type": "p",
+          "text": "Ask the owner to trace a task on the actual application-owning region. A front-end routing region can accept the terminal while a different region executes BNKQ12. Collect the region, target subsystem, matching entry, effective plan and time together."
+        }
+      ],
+      "source_ids": [
+        "entry",
+        "route"
+      ]
+    },
+    {
+      "id": "business-key",
+      "title": "Use a stable event key and show both directions",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Read the first record aloud. Grace sent 200.00 to Alan on source line 1, even though the input transaction ID ends in 03. The audit file records successful actions in its processing order. Input history follows arrival. Explain to the teller which order is being shown before comparing two screens."
+        },
+        {
+          "type": "p",
+          "text": "The range condition applies to either side of a transaction. Parentheses matter here. Without them the target predicate can bypass the lower bound, so Alan’s first received transfer could appear again on PF8. An OR predicate qualifies a source row once, even when the selected key matches both columns. A UNION ALL of two independent searches would need its own self-transfer rule."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Account",
+            "Source lines in display order",
+            "Rows"
+          ],
+          "rows": [
+            [
+              "10001",
+              "1, 2, 5, 6, 7, 8, 9, 10, 12",
+              "9"
+            ],
+            [
+              "20002",
+              "1, 3",
+              "2"
+            ],
+            [
+              "30003",
+              "4, 11",
+              "2"
+            ],
+            [
+              "99999",
+              "Missing master despite the attempt on 5",
+              "0"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The total of the first three counts is thirteen. Line 1 belongs to two valid holders. Only one row exists for the rejected self-transfer on line 6. Add the account to the line number when reconciling terminal views across customers."
+        }
+      ],
+      "source_ids": [
+        "cursor",
+        "fetch"
+      ]
+    },
+    {
+      "id": "sql-shape",
+      "title": "Match COBOL storage to SQL types",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Take each column from the cursor projection and point to the corresponding FETCH target. With static SQL the order is fixed. Swapping two five-character IDs may compile and run while reversing the displayed direction. Test Alan first because he receives line 1 and initiates line 3. The expected roles differ."
+        },
+        {
+          "type": "p",
+          "text": "Use a signed four-byte binary item for the INTEGER position, a packed decimal value for cents and an independent signed two-byte indicator per nullable column. Keep the five-byte account and eight-byte transaction ID as character data. Converting them to integers would drop leading zeroes and force reconstruction at the terminal boundary."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Db2 result",
+            "COBOL layout",
+            "Evidence"
+          ],
+          "rows": [
+            [
+              "SOURCE_LINE",
+              "S9(9) COMP-5",
+              "1 becomes 0001 for display"
+            ],
+            [
+              "TXN_ID",
+              "X(8)",
+              "Both 00000008 entries survive"
+            ],
+            [
+              "TO_ACCOUNT",
+              "X(5) and short indicator",
+              "A deposit can have no target"
+            ],
+            [
+              "AMOUNT",
+              "S9(7)V99 COMP-3 and short indicator",
+              "Zero on 7, missing on 12"
+            ],
+            [
+              "STATUS",
+              "X(1)",
+              "A or R comes directly from the stored decision"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "host",
+        "fetch"
+      ]
+    },
+    {
+      "id": "null-versus-zero",
+      "title": "Keep unknown values out of arithmetic",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Inspect 000000000 in RAW_AMOUNT on line 7. Parsing succeeded, so AMOUNT is zero. A business rule rejected that deposit. On line 12 an X prevented decimal conversion and Db2 stored NULL in AMOUNT. Both outcomes are R for different reasons. A blanket COALESCE to zero would hide the evidence needed to explain this pair."
+        },
+        {
+          "type": "p",
+          "text": "After a clean fetch, inspect the associated indicator before touching the host field. A negative indicator on this fixture produces MISSING. The target indicator is equally important on deposits and withdrawals. Using yesterday’s destination bytes after an absent target could label a transaction as an incoming transfer. The formatting paragraph only examines the destination on a zero indicator."
+        },
+        {
+          "type": "p",
+          "text": "A support case with SQLCODE -305 calls for checking the result column and indicator pairing in the deployed statement. Identify the statement and position from approved diagnostics. Route the repair through preparation and bind so the active program and package keep the same contract."
+        }
+      ],
+      "source_ids": [
+        "host",
+        "305"
+      ]
+    },
+    {
+      "id": "continuation",
+      "title": "Design a short continuation for PF8",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A pseudo-conversational terminal releases its task while the operator reads a result. Save the selected account and the last line that actually reached the send path. A Db2 cursor belongs to the SQL execution context of its task. Saving a cursor name cannot resume that position in a fresh terminal task."
+        },
+        {
+          "type": "p",
+          "text": "Read the 11-byte value 12100010002 from left to right. It contains version 12, holder 10001 and lower bound 0002. PF8 should return source line 5, because intervening lines 3 and 4 concern other people. A new Enter starts at 0000. The simple four-digit position is valid only for this frozen input and the program rejects an out-of-range result."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Positions",
+            "Purpose",
+            "Recovery rule"
+          ],
+          "rows": [
+            [
+              "1–2",
+              "Layout version 12",
+              "Check EIBCALEN before comparing text"
+            ],
+            [
+              "3–7",
+              "Selected account",
+              "Five dashes mean no validated holder"
+            ],
+            [
+              "8–11",
+              "Prior source line",
+              "Check numeric text before conversion"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "PF8 uses the continuation after an unmodified input turn. If the operator also types a different ID, ask for Enter and leave the old continuation available. PF3 ends the session. Clear resets the token, including its position."
+        }
+      ],
+      "source_ids": [
+        "map",
+        "return"
+      ]
+    },
+    {
+      "id": "cursor-turn",
+      "title": "Close the cursor inside the task",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Treat Enter as a new inquiry. Validate the five digits and use COUNT against the master primary key. The aggregate yields one row with a count of zero for 99999. A known master can still have no matching history. In that case the master count is one and the cursor reaches its end on the first fetch."
+        },
+        {
+          "type": "p",
+          "text": "OPEN captures the bound and holder. The next FETCH retrieves one ordered result. A single-row screen saves the latency and memory of moving a whole case history into the task. It can still incur access-path work to find the first qualifying row. CLOSE releases this cursor before sending the map. PF8 issues a new OPEN using the updated bound without rechecking the master in this immutable exercise."
+        },
+        {
+          "type": "p",
+          "text": "A failed OPEN has no usable page. A failed FETCH still reaches the cleanup of a successfully opened cursor. The first failure is logged before CLOSE. The program advances WS-AFTER only when both the staged row and cleanup have passed. A failed cleanup therefore leaves the previous bound available to the next attempt."
+        }
+      ],
+      "source_ids": [
+        "cursor",
+        "fetch",
+        "return"
+      ]
+    },
+    {
+      "id": "codes",
+      "title": "Interpret two response systems in one task",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "RESP and RESP2 tell you how a CICS command finished. SQLCODE, SQLSTATE and SQLWARN0 describe the most recent SQL statement in this program. A clean SEND can display the service-error message perfectly. A clean CLOSE can follow a failing FETCH. Keep the original operation with the original result before the next call changes your evidence."
+        },
+        {
+          "type": "p",
+          "text": "Test for the operation that issued the code. The example treats +100 at FETCH with a clear warning flag as ordinary exhaustion. It requires clean success for other stages. Positive warnings deserve a reviewed policy. This training inquiry uses a strict policy so truncated values cannot advance the page key."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Observed result",
+            "Meaning in this lab",
+            "Next action"
+          ],
+          "rows": [
+            [
+              "MAPFAIL with PF8",
+              "Operator requested navigation",
+              "Validate the continuation"
+            ],
+            [
+              "COUNT returns 0 with SQLCODE 0",
+              "No master",
+              "Clear selection and show a miss"
+            ],
+            [
+              "FETCH +100",
+              "No next history line",
+              "Clear detail and keep the bound"
+            ],
+            [
+              "FETCH -305 then CLOSE 0",
+              "Null handling failed",
+              "Keep the FETCH diagnostic"
+            ],
+            [
+              "CLOSE fails after a row",
+              "Tentative page is unconfirmed",
+              "Hold the bound and log CLOSE"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "status",
+        "fetch",
+        "map"
+      ]
+    },
+    {
+      "id": "compile",
+      "title": "Find the two products of a single compile",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Open the Lab 2 job in ISPF beside the accepted procedure listing from your site. The posted sample calls Enterprise COBOL directly with the CICS and SQL options. The integrated translator handles terminal commands and the SQL coprocessor extracts static statements into a database request module, or DBRM. Check that the copy concatenation resolves the matched B04SET and CICS definitions."
+        },
+        {
+          "type": "p",
+          "text": "Read the expanded job in SDSF, then inspect the effective options, translator diagnostics, SQL messages and generated object. Track the temporary object into the binder. In the sample route DFHELII supports CICS and DSNCLI connects the Db2 calls to the online attachment. Verify the actual entry point and the module names in the map. A batch Db2 build from Module 08 uses a different execution environment."
+        },
+        {
+          "type": "p",
+          "text": "Save a build manifest containing the source revision, matched symbolic map, object listing and DBRM. Saving just the program name loses the evidence needed when a later build produces a member with the same name and a new consistency token."
+        }
+      ],
+      "source_ids": [
+        "prep",
+        "cics",
+        "link"
+      ]
+    },
+    {
+      "id": "binding",
+      "title": "Bind the package and release one plan route",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Treat the binder and BIND PACKAGE as two distinct steps. The binder resolves code into the region-loadable program. The Db2 package bind resolves the DBRM’s SQL, checks the objects, determines the access path and records a package identity. In this example QUALIFIER(ZTRAIN) determines which owner supplies the unqualified BANK tables. The interactive control session needs to resolve to the same dataset."
+        },
+        {
+          "type": "p",
+          "text": "The plan’s PKLIST names B12C001.BNKQ12. The CICS resource selects B12P001. The package owner needs the appropriate object privileges and the runtime route needs authorization to execute the plan and resolve its packages. Ask the DBA to check those identities separately even if a developer can run every SPUFI control query."
+        },
+        {
+          "type": "p",
+          "text": "Use the sample ACTION(ADD) only for a new private identity. A second build requires a coordinated promotion or a newly reserved release identity. Inspect the actual consistency token, version and collection before exposing the new transaction. Incomplete bind evidence is a reason to hold release."
+        }
+      ],
+      "source_ids": [
+        "bind",
+        "auth"
+      ]
+    },
+    {
+      "id": "activation",
+      "title": "Rehearse the application-owner handoff",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Follow one task from transaction to SQL. CICS uses the active PROGRAM definition and region library path. The attachment selects a thread and plan for the transaction. The package selected through that plan must match the loaded object. A source member can be correct even when a stale library earlier in the search path supplies yesterday’s program."
+        },
+        {
+          "type": "p",
+          "text": "Use the first-install group only in an isolated space. Ask the owner to confirm the target attachment, enabled entry, identity policy and transaction association in the installed region. Then try BQ12 followed by 10001 Enter and PF8. Capture one screen at each stage. The initial prompt exercises CICS alone. Enter exercises the count and cursor. PF8 proves the token and a fresh task."
+        },
+        {
+          "type": "p",
+          "text": "An unsuccessful activation calls for a release decision. Freeze private entry, retain output, restore the prior approved matched program and package route through the site process, and replay two known keys. A first installation can be withdrawn. Leave the earlier batch and banking generations available for their owners."
+        }
+      ],
+      "source_ids": [
+        "route",
+        "entry",
+        "auth"
+      ]
+    },
+    {
+      "id": "failure",
+      "title": "Diagnose a failure that appears after Enter",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A tester sees the title at 09:15, then the support reference after entering Grace’s ID. Start with the task and region. If there is no CICS receive error, find MASTER or OPEN in the protected application stream. Compare the first failing SQL operation with the active plan and package information. A -805 investigation needs the requested collection, program, token, location and package list."
+        },
+        {
+          "type": "p",
+          "text": "Consider a record of -818 as a separate consistency diagnostic. Follow the message’s exact timestamps, program and preparation route. Static package mismatches can appear as -805, so ask for the full diagnostic before selecting a repair. A program refresh cannot supply a missing bind, and a package alone cannot replace a stale program."
+        },
+        {
+          "type": "p",
+          "text": "Keep a short incident record with region, subsystem, task number, release, failing statement, first SQLCODE and SQLSTATE, close result and business impact. Share the confidential fields through the approved support route. Use an ordinary customer message on B04SET and reconcile the first visible row after recovery."
+        }
+      ],
+      "source_ids": [
+        "805",
+        "818",
+        "status"
+      ]
+    },
+    {
+      "id": "economics",
+      "title": "Measure the price of one row per turn",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Grace has nine rows. A successful Enter runs one master count and one OPEN, FETCH and CLOSE. Eight normal PF8 actions reach the ninth row. A final PF8 proves exhaustion. This path issues one count and ten cursor cycles. DECLARE contributes no executable request. The initial panel adds another terminal turn before input."
+        },
+        {
+          "type": "p",
+          "text": "Ask the DBA for an explain plan and task statistics before tuning. The OR predicate may favor different paths for each account distribution. Validate read counts, sort work, thread wait and elapsed time separately. A low terminal throughput can reflect operator delay, a constrained thread pool, map generation or repeated SQL work. Match task intervals to the Db2 accounting evidence before choosing which part to change."
+        },
+        {
+          "type": "p",
+          "text": "One row per turn keeps this exercise easy to trace. A larger screen could fetch multiple rows in one task and use the last shown key. A live mutable history also needs a stable run or snapshot identifier. A prior source position alone cannot promise the same population across two requests on changing data."
+        }
+      ],
+      "source_ids": [
+        "cursor",
+        "entry",
+        "bind"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Record the control totals, three per-account source sequences and route sheet before compilation.",
+    "Inspect the expanded compile, binder, package and plan results. Record the DBRM revision and approved executable as one release.",
+    "Have the owner install the matched runtime route. Run the 3270 acceptance sequence and the three desk incidents. Attach operator and database evidence separately."
+  ],
+  "notes": [
+    "This private region uses a local, connected CICS Db2 attachment. Adapt prefixes, job cards, step names and deployment authority to the host.",
+    "The terminal reuses the protected B04MAP fields. Read the decision in the narrative and the selected holder under Last Good. The balance is deliberately blank.",
+    "The lab keeps the original fixture committed and stable during the test. PF8 starts a new statement against the current rows."
+  ],
+  "recap": [
+    "Explain both occurrences of 00000008 and reconcile the single accepted transfer on both holder screens.",
+    "Read the eleven state bytes and demonstrate that no cursor survives a task boundary.",
+    "Give a support analyst sufficient evidence to distinguish a release pairing error from a bad amount or a routing fault."
+  ],
+  "limitations": [
+    "The four-digit continuation assumes a frozen source generation with positive positions through 9999. The amount editor covers the nonnegative training amounts.",
+    "Expected outputs are reference results. Obtain actual translator, binder, authorization, region and Db2 measurements for host sign-off."
+  ],
+  "capstone_connection": "Use COBOL Module 15 and the JCL held input to prove what arrived. Db2’s original outcome table supplies the audit decision for each record. The Module 09 online transfer uses separate recoverable files. Its status is outside this history. At capstone handover, label each piece of evidence by business reference and run generation.",
+  "sources": [
+    {
+      "id": "prep",
+      "title": "IBM · CICS Db2 program preparation",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=production-cics-db2-program-preparation",
+      "context": "Check the online preparation sequence for the language and translator installed at your site."
+    },
+    {
+      "id": "cics",
+      "title": "IBM · Using the integrated CICS translator",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=translator-using-integrated-cics",
+      "context": "Check the compiler integration, release libraries and online interfaces."
+    },
+    {
+      "id": "link",
+      "title": "IBM · Using your own job streams",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-using-your-own-job-streams",
+      "context": "Compare the order of the CICS interface and object deck with the private binder job."
+    },
+    {
+      "id": "bind",
+      "title": "IBM · Binding application packages and plans",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=zos-binding-application-packages-plans",
+      "context": "Trace static SQL from the DBRM to a package and a plan."
+    },
+    {
+      "id": "auth",
+      "title": "IBM · Authorization checking for executing packages",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=applications-authorization-checking-executing-packages",
+      "context": "Check the differing package and plan execution contexts."
+    },
+    {
+      "id": "entry",
+      "title": "IBM · CEMT INQUIRE DB2ENTRY",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-db2entry",
+      "context": "Look up the installed entry, plan and thread settings."
+    },
+    {
+      "id": "route",
+      "title": "IBM · DB2TRAN resource definitions",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=attributes-db2tran-resource-definitions",
+      "context": "Resolve an individual transaction association and understand routing to a dedicated entry."
+    },
+    {
+      "id": "map",
+      "title": "IBM · EXEC CICS RECEIVE MAP",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map",
+      "context": "Check how terminal input length and the current attention key affect a new task."
+    },
+    {
+      "id": "return",
+      "title": "IBM · EXEC CICS RETURN",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return",
+      "context": "Review how the next task receives the saved bytes after terminal output."
+    },
+    {
+      "id": "cursor",
+      "title": "IBM · Row retrieval with a cursor",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=applications-row-retrieval-cursor",
+      "context": "Follow the declaration, open, fetch and close sequence on Db2 for z/OS."
+    },
+    {
+      "id": "fetch",
+      "title": "IBM · Db2 FETCH statement",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch",
+      "context": "Check target order, indicators and end-of-data rules."
+    },
+    {
+      "id": "host",
+      "title": "IBM · Db2 host variables",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=v-host-variables",
+      "context": "Match external COBOL storage to SQL types and nullable values."
+    },
+    {
+      "id": "status",
+      "title": "IBM · SQLCODE and warning conditions",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=conditions-sqlcode",
+      "context": "Read statement status and the SQL warning byte before executing cleanup."
+    },
+    {
+      "id": "805",
+      "title": "IBM · Db2 message for SQLCODE -805",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-805",
+      "context": "Compare package resolution, collection, token and effective plan evidence."
+    },
+    {
+      "id": "818",
+      "title": "IBM · Db2 message for SQLCODE -818",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=codes-818",
+      "context": "Interpret incompatible preparation timestamps when this code is reported."
+    },
+    {
+      "id": "305",
+      "title": "IBM · Db2 message for SQLCODE -305",
+      "url": "https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=codes-305",
+      "context": "Check why a nullable expression needs an indicator before displaying it."
+    }
+  ]
+}

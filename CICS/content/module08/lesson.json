@@ -1,0 +1,472 @@
+{
+  "module": 8,
+  "slug": "module-08-browse-accounts.html",
+  "title": "Browse and Page Through Accounts",
+  "hero_title": [
+    "Browse and Page",
+    "Through Accounts"
+  ],
+  "subtitle": "Give the teller two accounts per screen, start from a typed key and resume on PF8. Use the command trace to prove why Ada appears exactly once.",
+  "objectives": [
+    "Position a read-only KSDS browse with a five-byte lower bound and follow its request ID through cleanup.",
+    "Generate both versions of B08SET, compile BNKQ08 with the matching layouts and verify the installed BQ08 route.",
+    "Build two protected output rows, save the first unseen key and resume it in a new task.",
+    "Distinguish an empty range, a short last page, invalid input and a failed operation using screen and trace evidence."
+  ],
+  "preparation": [
+    "Repeat BQ07 for the opening accounts. Have the file owner confirm the private BQACCT mapping, browse permission and read-only operating window for the three-record fixture.",
+    "Reserve B08SET, BNKQ08, BQ08 and BNKD08 in the development region. Identify the Module 02 libraries, matching BKACCT and BQSTATE, the site's map and COBOL procedures and a 24 by 80 training terminal."
+  ],
+  "sections": [
+    {
+      "id": "lower-bound",
+      "title": "Find the next account after a gap",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A branch clerk enters 15000 from a partially printed report. The account inquiry in BQ07 answers a precise question about that ID. Its absence is a valid result. The clerk now needs the first two accounts starting at or above 15000. BQ08 gives Alan Turing and Ada Lovelace, even though the requested starting value belongs to neither customer."
+        },
+        {
+          "type": "p",
+          "text": "Draw the three keys in order on paper. Mark 15000 between 10001 and 20002. Place a finger on the first key to its right and read two names. Repeat for 20002 itself, this time starting with the matching account. This inclusive rule matters twice, first for the operator's range and later for the key used to resume a page. The operator can use BQ07 whenever a single exact match matters."
+        }
+      ],
+      "source_ids": [
+        "direct",
+        "start"
+      ]
+    },
+    {
+      "id": "browse-file",
+      "title": "Identify the file and reconcile the opening rows",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Ask the owner to show the effective local FILE definition for `BQACCT`. In this course it resolves to `ZUSER.CICS.TRN.V007.ACCTS`, with the class's private qualifier substituted. Check the active training region and the permitted browse operation. A successful direct inquiry proves access along the inquiry path. Confirm browse separately before the first BQ08 test. A new program install alone cannot grant that permission."
+        },
+        {
+          "type": "p",
+          "text": "Open the BKACCT listing beside the Module 07 load evidence. The first five bytes hold the prime key, the next twenty hold the padded name, and the final nine display digits represent cents. Every record occupies 34 bytes. With equal-width digit keys, the KSDS prime-key order also agrees with the numeric ordering used in the exercise. The third row's zero balance provides a useful final-page test."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Prime key",
+            "Holder",
+            "Stored cents",
+            "Screen amount"
+          ],
+          "rows": [
+            [
+              "10001",
+              "Grace Hopper",
+              "000100000",
+              "1000.00"
+            ],
+            [
+              "20002",
+              "Alan Turing",
+              "000050000",
+              "500.00"
+            ],
+            [
+              "30003",
+              "Ada Lovelace",
+              "000000000",
+              "0.00"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "file",
+        "ident"
+      ]
+    },
+    {
+      "id": "turn-boundary",
+      "title": "Fit one page into one terminal turn",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Think through the pause when a teller leaves to check paperwork. Keeping a task active until the next keypress would tie the program's resource use to that unpredictable delay. BNKQ08 reads just enough records for one screen, closes its browse and sends the result. It then issues a top-level RETURN with the successor transaction and a short COMMAREA. The next action starts a new task."
+        },
+        {
+          "type": "p",
+          "text": "Label the original task A and the PF8 task B on your worksheet. Give each task its own STARTBR, bounded sequence of READNEXT commands and ENDBR. A can send B a five-byte position within the versioned state. The system's live browse belongs to A and ends in A. B positions a new request by key. This structure lets you reason about a user who leaves a terminal idle for several minutes."
+        }
+      ],
+      "source_ids": [
+        "browse",
+        "return"
+      ]
+    },
+    {
+      "id": "build-screen",
+      "title": "Make the two-row map a build dependency",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Read the B08SET source in Lab 1 before submitting its map job. Find `FROMID` on B08MAP and locate the field attribute that stops typing at the next boundary. The input accepts a five-digit starting point. The two protected rows carry formatted account information. The status and keyboard hint belong to separate fields, so a short page can explain what the operator should do next without interfering with a row."
+        },
+        {
+          "type": "p",
+          "text": "Count the display bytes in a row before editing the map. A five-character key, one separator, a twenty-character holder, a second separator and ten display positions use 37 bytes. The picture `ZZZZZZ9.99` reserves seven whole digits, a decimal point and two cents positions. Compare the generated input length FROMIDL with the five positions expected by COBOL and verify the two output areas ROWONEO and ROWTWOO. A stale symbolic member can compile while disagreeing with the installed physical coordinates."
+        }
+      ],
+      "source_ids": [
+        "maps",
+        "install",
+        "send"
+      ]
+    },
+    {
+      "id": "build-release",
+      "title": "Follow the host build from source to BQ08",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "In ISPF, check the SOURCE library for B08SET and submit the adapted Lab 1 JCL through the site's approved map procedure. The example uses DFHMAPS. In SDSF, expand the procedure and identify the symbolic generation, physical assembly and link-edit results. Save the job ID and listings. Locate the resulting B08SET copy member and corresponding map object in the intended libraries before submitting the program job."
+        },
+        {
+          "type": "p",
+          "text": "Compile BNKQ08 with the resulting symbolic member, BKACCT, BQSTATE and the site's CICS copy library. Check integrated translation, COBOL diagnostics and the link-edit target in the DFHZITCL example. Hand the approved program and physical map to the deployment owner. Check the BNKD08 definitions for the map set, program and transaction. After installation confirm that BQ08 resolves to BNKQ08 and the expected B08SET is accessible. On a promotion mismatch, pause and restore the last matched release through the site procedure."
+        }
+      ],
+      "source_ids": [
+        "maps",
+        "build",
+        "install",
+        "group"
+      ]
+    },
+    {
+      "id": "keys",
+      "title": "Decide the screen action before browsing",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "On first entry the program can prepare the first page from `00000`. During a continuation, receive B08MAP and classify both the response and EIBAID. An unchanged field can accompany a PF key. If RECEIVE MAP returns MAPFAIL for that turn, the program still needs to recognize the requested key. A technical failure on RECEIVE requires its own handling before any field is trusted."
+        },
+        {
+          "type": "p",
+          "text": "Use PF7 to return to the beginning from any page. A new range can start with Enter at 15000 or 20002. For that path verify a length of five and numeric characters before building the search key. Type 20A02 to exercise `USE FIVE DIGITS` and check that the application avoids file I/O. PF3 ends the session. A trace of user input should include the AID, since an empty Enter and an empty PF8 can produce different decisions."
+        }
+      ],
+      "source_ids": [
+        "receive",
+        "return"
+      ]
+    },
+    {
+      "id": "start-position",
+      "title": "Position the first read with STARTBR",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Look for `STARTBR` in the COBOL listing. `FILE` supplies the logical name, `RIDFLD` points at the search argument and `GTEQ` asks for an equal key or the next greater key. The five-character field contains the full prime key in the same format used in the KSDS. A halfword request identifier associates this start with later operations on this browse. A task with several concurrent browses needs distinct identifiers."
+        },
+        {
+          "type": "p",
+          "text": "On NORMAL, mark the browse as started. At this point there is a position, with no row ready for display. The first READNEXT retrieves the qualifying record. If the lower bound is 40000 in the opening fixture, the highest key is already behind the requested start. A STARTBR returning NOTFND means there is no qualifying position. Leave both rows blank and report NO ACCOUNTS IN RANGE. Only a successful start creates the obligation to end this browse."
+        }
+      ],
+      "source_ids": [
+        "start",
+        "ident"
+      ]
+    },
+    {
+      "id": "read-record",
+      "title": "Treat the returned key and record as one result",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Before each READNEXT set a halfword length from the size of the BKACCT area. INTO supplies the record buffer, LENGTH gives its capacity and receives the actual length, and RIDFLD receives the key. Use the same FILE and REQID as the successful STARTBR. A NORMAL result allows validation of the current bytes. A failed read may leave old values accessible in working storage, so test the response before copying a name."
+        },
+        {
+          "type": "p",
+          "text": "Trace a normal read for Alan. The returned identifier is 20002, the first five record bytes agree and the nine balance digits edit to 500.00. Copy the completed row before the next READNEXT reuses the area. Leave the returned RIDFLD alone while advancing within this task. Changing it between commands can reposition the browse and cause a jump. Keep the future page's restart value in separate storage."
+        }
+      ],
+      "source_ids": [
+        "next",
+        "length"
+      ]
+    },
+    {
+      "id": "third-read",
+      "title": "Read ahead once to decide whether PF8 can help",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Imagine a page that fits exactly two customers. With only the first two successes, a program cannot tell if the file contains two customers or three. Announcing PF8 unconditionally would send the clerk to a blank page for the exact-fit case. BNKQ08 asks for one more record. If the third read succeeds, save its key as the next starting position. The current map shows the first two customers and `PF8 FOR MORE`."
+        },
+        {
+          "type": "p",
+          "text": "Walk the initial task from 00000. Grace fills the first row, Alan fills the second and Ada supplies the saved key 30003. Ada is still unseen by the operator. On PF8, task B positions inclusively at 30003, displays Ada and encounters ENDFILE on the second read. No extra record is needed once the end has been observed. Reading a boundary record twice costs one extra retrieval per continued page while keeping the transmitted state small."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Starting key",
+            "READNEXT results in order",
+            "Rows sent",
+            "Next key"
+          ],
+          "rows": [
+            [
+              "00000",
+              "10001, 20002, 30003",
+              "10001 and 20002",
+              "30003"
+            ],
+            [
+              "15000",
+              "20002, 30003, ENDFILE",
+              "20002 and 30003",
+              "-----"
+            ],
+            [
+              "30003",
+              "30003, ENDFILE",
+              "30003 alone",
+              "-----"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "next",
+        "start"
+      ]
+    },
+    {
+      "id": "close-page",
+      "title": "End an established browse on every return path",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Find the common ENDBR path in the program. Circle the point where STARTBR first succeeded. From there follow three routes to cleanup. The lookahead can supply a third record, a normal page can run into ENDFILE, or a read can fail before the page is complete. Each route attempts ENDBR with the matching file and request ID. A failed STARTBR has no new browse to close."
+        },
+        {
+          "type": "p",
+          "text": "Preserve the first failing operation and its RESP and RESP2 before executing cleanup. For example, READNEXT can signal LENGERR and the cleanup can succeed. A support note showing only NORMAL on ENDBR would conceal the field-size issue. If cleanup also fails, record the second operation separately. A close error invalidates the page for this inquiry, even if all three reads appeared normal. Show BROWSE UNAVAILABLE and withhold a continuation key."
+        }
+      ],
+      "source_ids": [
+        "end",
+        "next",
+        "resp"
+      ]
+    },
+    {
+      "id": "seven-bytes",
+      "title": "Prove what the next task receives",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Lay out BQSTATE on paper with two boxes followed by five. `WS-VERSION` identifies the current contract as 08. The five positions named `WS-LAST` now hold the first unseen key, or five dashes when forward paging is exhausted. The name came from a last-good inquiry screen. A programmer copying its earlier meaning could easily store Alan's displayed key and accidentally repeat Alan at the top of page two."
+        },
+        {
+          "type": "p",
+          "text": "After the opening page, the bytes spell `0830003`. After Ada's page, they spell `08-----`. First examine EIBCALEN and guard any reference to DFHCOMMAREA with the expected length. Then verify the version before interpreting a saved key. An older seven-byte inquiry area can pass the size test while carrying a very different meaning. For the saved end marker, PF8 can answer NO MORE - PF7 FIRST without opening the file."
+        }
+      ],
+      "source_ids": [
+        "return",
+        "start"
+      ]
+    },
+    {
+      "id": "screen-evidence",
+      "title": "Clear the second row and prove the result",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Put the two screenshots side by side. Grace's 1000.00 and Alan's 500.00 fill the opening screen. The continuation shows Ada's 0.00 in the first row with an empty second row and END OF ACCOUNTS. A lingering Alan under Ada is a screen defect even if every file command succeeded. Clear the page areas before filling them and send a complete erased screen using the physical map and matching generated layout."
+        },
+        {
+          "type": "p",
+          "text": "Check the two other end cases separately. A search above the high key produces NO ACCOUNTS IN RANGE. PF8 after the known last page produces NO MORE - PF7 FIRST. Entering a new five-digit lower bound or pressing PF7 starts another search. Record row contents alongside the status. A plausible message can accompany stale bytes if the program reused output storage or updated only part of the previous display."
+        }
+      ],
+      "source_ids": [
+        "send",
+        "next"
+      ]
+    },
+    {
+      "id": "changing-range",
+      "title": "Explain what can change during the terminal pause",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use a paper copy of the ordered keys for this thought experiment. Between the opening page and PF8, another task deletes 30003 and inserts 35000. Because the saved position is 30003 and the new request uses GTEQ, 35000 now qualifies. A separate insertion at 25000 would fall before the saved position and could be missed until the operator restarts. Keep the private host fixture unchanged while solving this case."
+        },
+        {
+          "type": "p",
+          "text": "The screen offers a convenient traversal of current data. A reconciled report needs an agreed data cut and matching controls. Within one live browse RESETBR can change position or search characteristics. A reverse traversal would need a deliberate READPREV design with appropriate boundaries and display order. Here PF7 means first page, so there is no previous-page stack to maintain and no active request to reposition across tasks."
+        }
+      ],
+      "source_ids": [
+        "browse",
+        "reset",
+        "prev"
+      ]
+    },
+    {
+      "id": "support-trace",
+      "title": "Use a trace to diagnose a repeated account",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "With an approved CEDF session or an instructor trace, capture the starting key, each returned key and response, ENDBR result and outgoing seven bytes. Mark task boundaries and compare the sequence with the expected worksheet. For the normal first two turns, count two successful starts and two matching ends. Five READNEXT calls produce four successful rows in buffers and one ENDFILE. Only three distinct customers should appear on screen."
+        },
+        {
+          "type": "p",
+          "text": "If Alan appears twice, inspect task A's COMMAREA first. A value of 0820002 explains the duplicate immediately. If A sent 0830003, check the state received by B, its actual initial RIDFLD, file mapping and the generated output layout. Distinguish a correct read painted into the wrong field from a bad starting key. Attach sanitized task IDs, region, build and observed command sequence to the handoff. Prove the correction by repeating PF8, PF7 and the gap search before the owner accepts the release."
+        }
+      ],
+      "source_ids": [
+        "next",
+        "end",
+        "resp",
+        "cedf"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Assemble B08SET in Lab 1 and compare the symbolic field lengths with the two physical row positions.",
+    "Build BNKQ08 in Lab 2, check the compile and binder listings and have the region owner activate the accepted map and program together.",
+    "Follow Lab 3 on a fresh BQ08 terminal. Record the keys, responses, saved next key, rows and end of each browse. Recheck BQ07 and exit."
+  ],
+  "notes": [
+    "PF7 restarts at the lowest training key. This screen supports forward paging and a new starting key."
+  ],
+  "recap": [
+    "Position a browse, consume successful reads, and issue one matching ENDBR after every successful start.",
+    "Explain the key held across the terminal wait and predict the reads for both pages of the fixture.",
+    "Use the generated screen layout, task sequence and command responses to isolate a paging defect."
+  ],
+  "limitations": [
+    "The expected screens assume the unchanged Module 07 training copy. Actual map procedures, installed names, access and trace facilities depend on the training region."
+  ],
+  "sources": [
+    {
+      "id": "direct",
+      "title": "IBM · Direct reading",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command",
+      "context": "Compare the exact-key inquiry with positioning at a lower bound."
+    },
+    {
+      "id": "start",
+      "title": "IBM · EXEC CICS STARTBR",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-startbr",
+      "context": "Review full-key positioning, GTEQ, REQID and the conditions raised when starting."
+    },
+    {
+      "id": "file",
+      "title": "IBM · FILE resource definitions",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=attributes-file-resource-definitions",
+      "context": "Confirm browse permission on the installed training resource."
+    },
+    {
+      "id": "ident",
+      "title": "IBM · Identifying VSAM records",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=rrds-identifying-vsam-records",
+      "context": "Match the complete RIDFLD area to the KSDS prime key."
+    },
+    {
+      "id": "browse",
+      "title": "IBM · Sequential reading (browsing)",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-sequential-reading-browsing",
+      "context": "Trace the lifetime of a browse and the consequences of changing its position."
+    },
+    {
+      "id": "return",
+      "title": "IBM · EXEC CICS RETURN",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return",
+      "context": "Check how the next transaction and its COMMAREA are associated with a terminal."
+    },
+    {
+      "id": "maps",
+      "title": "IBM · Installing map sets and partition sets",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-installing-map-sets-partition-sets",
+      "context": "Follow the physical and symbolic map generation paths."
+    },
+    {
+      "id": "install",
+      "title": "IBM · Installing physical map sets",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=sets-installing-physical-map",
+      "context": "Verify the map object selected at run time."
+    },
+    {
+      "id": "send",
+      "title": "IBM · EXEC CICS SEND MAP",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-map",
+      "context": "Review output areas, erase and keyboard control."
+    },
+    {
+      "id": "build",
+      "title": "IBM · Sample JCL to install COBOL application programs",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application",
+      "context": "Compare the supplied COBOL procedure with the site's build job."
+    },
+    {
+      "id": "group",
+      "title": "IBM · The CEDA INSTALL command",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install",
+      "context": "Check which group members are installed together."
+    },
+    {
+      "id": "receive",
+      "title": "IBM · EXEC CICS RECEIVE MAP",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map",
+      "context": "Inspect input length, no-data keys and MAPFAIL."
+    },
+    {
+      "id": "next",
+      "title": "IBM · EXEC CICS READNEXT",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-readnext",
+      "context": "Check returned keys, record areas and end-of-file behavior."
+    },
+    {
+      "id": "length",
+      "title": "IBM · Using CICS commands to read records",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=operations-reading-records",
+      "context": "Validate the fixed record and receiving capacity."
+    },
+    {
+      "id": "end",
+      "title": "IBM · EXEC CICS ENDBR",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-endbr",
+      "context": "Identify a browse for cleanup and inspect its independent responses."
+    },
+    {
+      "id": "resp",
+      "title": "IBM · RESP and RESP2 options",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options",
+      "context": "Preserve the initial failure before testing cleanup."
+    },
+    {
+      "id": "reset",
+      "title": "IBM · EXEC CICS RESETBR",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-resetbr",
+      "context": "Study repositioning within an active request."
+    },
+    {
+      "id": "prev",
+      "title": "IBM · EXEC CICS READPREV",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-readprev",
+      "context": "Explore the requirements of backward traversal."
+    },
+    {
+      "id": "cedf",
+      "title": "IBM · CEDF",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=cedy-cedf",
+      "context": "Inspect application commands and responses in an authorized test session."
+    }
+  ],
+  "capstone_connection": "A teller can now find an account by range and verify its exact ID in BQ07. In Module 09, the transfer program works against private recoverable files and reads each selected account again for update. A balance observed during a browse may have changed before a transfer starts."
+}

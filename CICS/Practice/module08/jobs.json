@@ -1,0 +1,1179 @@
+{
+  "execution": "cics-browse",
+  "jobs": [
+    {
+      "id": "C08L01",
+      "member": "C08L01",
+      "title": "Build the two-row account map",
+      "purpose": "Give a range request one editable starting ID and two protected lines with enough space for full account balances.",
+      "preparation": [
+        "Verify the BQACCT load and browse permission from Module 07. Reserve B08SET and stage the macro cards as SOURCE(B08SET) with no tab expansion.",
+        "Submit the site-adjusted map job in ISPF, then use SDSF to check both DFHMAPS passes, assembler messages and the physical link step."
+      ],
+      "expected": "One build supplies the physical display and the interface needed by BNKQ08. The generated field names are checked in the listing.",
+      "output_file": "expected-01.txt",
+      "observations": [
+        "Compare the initial cursor attribute, input stop and two protected output positions with your map listing.",
+        "Record the physical member and symbolic copybook as one release. The screen becomes visible when Lab 2 installs its consumer."
+      ],
+      "filename": "B08SET.bms",
+      "source_label": "Range and paging map source",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Generate symbolic and physical members from the same COBOL input and output map definition."
+        },
+        {
+          "line": 2,
+          "text": "Reserve the standard terminal prefix and choose a model 2 display."
+        },
+        {
+          "line": 3,
+          "text": "Use a full-screen map with absolute home coordinates."
+        },
+        {
+          "line": 4,
+          "text": "Use a bright, protected title area away from the input field."
+        },
+        {
+          "line": 5,
+          "text": "Identify the range inquiry on the first display."
+        },
+        {
+          "line": 6,
+          "text": "Place a protected lower-bound prompt before the cursor."
+        },
+        {
+          "line": 7,
+          "text": "Indicate that a valid key can begin a new range."
+        },
+        {
+          "line": 8,
+          "text": "Accept five bytes at the initial cursor position and generate FROMIDL and FROMIDI."
+        },
+        {
+          "line": 9,
+          "text": "Stop typing at the account boundary and skip the protected area."
+        },
+        {
+          "line": 10,
+          "text": "Align the three headings with the protected record fields below."
+        },
+        {
+          "line": 11,
+          "text": "Label the key, holder and edited balance in display order."
+        },
+        {
+          "line": 12,
+          "text": "Reserve 5 plus 1 plus 20 plus 1 plus 10 bytes for the first row."
+        },
+        {
+          "line": 13,
+          "text": "Use an identical width for the optional second record."
+        },
+        {
+          "line": 14,
+          "text": "Show page status independently of the returned rows."
+        },
+        {
+          "line": 15,
+          "text": "Keep the navigation keys visible on the last page."
+        },
+        {
+          "line": 16,
+          "text": "Close macro generation for both map products."
+        },
+        {
+          "line": 17,
+          "text": "End the assembler member after the final map-set definition."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "C08L01_MAP.jcl",
+          "source_label": "Two-pass BMS build",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Adapt the job card to the training system and note the assigned JES identifier."
+            },
+            {
+              "line": 2,
+              "text": "Compare the cataloged procedure with this exercise's PROC symbols and input DD."
+            },
+            {
+              "line": 3,
+              "text": "Request both assemblies under the map set name used on the first DFHMSD line."
+            },
+            {
+              "line": 4,
+              "text": "Direct the linked physical map set to the private staging library. Check the actual binder target in JES."
+            },
+            {
+              "line": 5,
+              "text": "Send the generated COBOL member to the copy library. The next lab must find this exact revision."
+            },
+            {
+              "line": 6,
+              "text": "Supply FB 80 macro records to the procedure's input step. Confirm the site input override name in the expanded procedure."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C08L02",
+      "member": "C08L02",
+      "title": "Build a bounded browse per terminal task",
+      "purpose": "Read at most three records, save a five-byte continuation and release the browse before sending the panel.",
+      "preparation": [
+        "Use Module 02 private FB 80 libraries, approved JOB parameters and site procedure names. Transfer source as host text once, retaining columns and case.",
+        "Review every expanded step in SDSF, including procedure overrides, diagnostics and binder output. Record the accepted version and release ticket.",
+        "Compile SOURCE(BNKQ08) with B08SET from Lab 1, BKACCT from Module 07, BQSTATE and site DFHAID. Install B08SET and BNKQ08 together in the private development group.",
+        "Compare the active BQACCT with Module 07 and ensure READ and BROWSE are enabled. Submit C08L02 and use the region owner sheet after release."
+      ],
+      "expected": "The opening task displays two rows and retains the first undisplayed key for the next task.",
+      "output_file": "expected-02.txt",
+      "observations": [
+        "Compare the compiler COPY listing with the actual record and screen layouts and verify the binder target is in the approved LOAD path.",
+        "Have the owner verify the initial program, file, map and transaction in the serving region. Save the promotion evidence with the smoke result.",
+        "Verify the third key in the outgoing state at RETURN and the matching request ID on all browse commands."
+      ],
+      "filename": "C08L02_BUILD.jcl",
+      "source_label": "Integrated translation, compile and bind",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Give this batch build an owner and JES routing. Apply the job-card policy from Module 02."
+        },
+        {
+          "line": 2,
+          "text": "Find the actual procedure and CICS release in the host's expanded JCL before submitting."
+        },
+        {
+          "line": 3,
+          "text": "Run integrated CICS translation, COBOL compilation and link-editing. Direct the binder to the private program-object library."
+        },
+        {
+          "line": 4,
+          "text": "Compile the reviewed BNKQ08 source member using shared input access."
+        },
+        {
+          "line": 5,
+          "text": "Search the learner's generated B08SET and training copybooks first. Inspect the expanded procedure for any other required concatenations."
+        },
+        {
+          "line": 6,
+          "text": "Keep the matching CICS COBOL definitions available. Replace CICSTS63.CICS with the release prefix supplied by the region owner."
+        },
+        {
+          "line": 7,
+          "text": "Pass the binder control card to the procedure's link-edit step."
+        },
+        {
+          "line": 8,
+          "text": "Name the accepted executable BNKQ08. R allows replacement in the private build library."
+        },
+        {
+          "line": 9,
+          "text": "End the in-stream binder input. Verify the compiler options and the new member in JES output."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "BNKQ08.cbl",
+          "source_label": "Online COBOL program",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Begin the online COBOL program in the fixed-format identification area."
+            },
+            {
+              "line": 2,
+              "text": "Match the source, binder member and initial program installed for BQ08."
+            },
+            {
+              "line": 3,
+              "text": "Introduce the private data and the caller-supplied area."
+            },
+            {
+              "line": 4,
+              "text": "Prepare fresh data for a single invocation. The next terminal task receives state explicitly."
+            },
+            {
+              "line": 5,
+              "text": "Use the paired symbolic layout for the browse screen."
+            },
+            {
+              "line": 6,
+              "text": "Use the same 34-byte record layout as the loaded cluster for each file request."
+            },
+            {
+              "line": 7,
+              "text": "Reuse the two-byte version and five-byte state slot. Version 08 gives that slot the meaning of an inclusive lower bound."
+            },
+            {
+              "line": 8,
+              "text": "Import symbolic attention keys for Enter, PF keys and Clear from the CICS copy library."
+            },
+            {
+              "line": 9,
+              "text": "Receive the primary response in a signed fullword for comparison with DFHRESP."
+            },
+            {
+              "line": 10,
+              "text": "Keep command-specific secondary information in another fullword."
+            },
+            {
+              "line": 11,
+              "text": "Supply the halfword COMMAREA size on the outgoing RETURN."
+            },
+            {
+              "line": 12,
+              "text": "Share the five-byte lower bound with file control. Each successful READNEXT replaces it with the actual key."
+            },
+            {
+              "line": 13,
+              "text": "Supply and inspect the file record length in a binary halfword."
+            },
+            {
+              "line": 14,
+              "text": "Reserve ten columns to display every valid unsigned balance from the account file."
+            },
+            {
+              "line": 15,
+              "text": "Give the operator a single, bounded outcome for the turn."
+            },
+            {
+              "line": 16,
+              "text": "Track whether this turn must end without a successor."
+            },
+            {
+              "line": 17,
+              "text": "Supply a short final screen for PF3. It fits in one line on the training terminal."
+            },
+            {
+              "line": 18,
+              "text": "Identify the command being evaluated so a support analyst can associate the saved response with the right API."
+            },
+            {
+              "line": 19,
+              "text": "Retain a diagnostic copy of the first failing command in this task until the protected message is emitted."
+            },
+            {
+              "line": 20,
+              "text": "Store a constant step label without including data entered at the terminal."
+            },
+            {
+              "line": 21,
+              "text": "Edit the primary fullword to a signed printable value for the site-approved diagnostic stream."
+            },
+            {
+              "line": 22,
+              "text": "Format the secondary detail separately. Interpret it under the matching command and condition."
+            },
+            {
+              "line": 23,
+              "text": "Use one fullword request identity on every command in this task."
+            },
+            {
+              "line": 24,
+              "text": "Count up to two display rows and a third lookahead."
+            },
+            {
+              "line": 25,
+              "text": "Stop reading when the range ends, the page fills or a read fails."
+            },
+            {
+              "line": 26,
+              "text": "Remember a failure even if cleanup later succeeds."
+            },
+            {
+              "line": 27,
+              "text": "Keep the first row outside the overlaid input and output maps."
+            },
+            {
+              "line": 28,
+              "text": "Initialize the optional second row independently for this task."
+            },
+            {
+              "line": 29,
+              "text": "Build one fixed-width row before another read replaces the record."
+            },
+            {
+              "line": 30,
+              "text": "Use the full returned account key."
+            },
+            {
+              "line": 31,
+              "text": "Separate the display ID from the name."
+            },
+            {
+              "line": 32,
+              "text": "Retain all padded holder bytes to keep the amount aligned."
+            },
+            {
+              "line": 33,
+              "text": "Leave one gutter before the numeric field."
+            },
+            {
+              "line": 34,
+              "text": "Allow all seven whole digits and always print cents."
+            },
+            {
+              "line": 35,
+              "text": "Describe the area addressed by CICS on a later task."
+            },
+            {
+              "line": 36,
+              "text": "Establish the incoming contract. Test EIBCALEN before touching any of these bytes."
+            },
+            {
+              "line": 37,
+              "text": "Start at the top of a new terminal task for every AID."
+            },
+            {
+              "line": 38,
+              "text": "Obtain seven from the current layout so the outgoing length agrees with the defined fields."
+            },
+            {
+              "line": 39,
+              "text": "Give the next turn this release's two-byte signature."
+            },
+            {
+              "line": 40,
+              "text": "Initialize the continuation to five dashes before restoring or deriving a new page boundary."
+            },
+            {
+              "line": 41,
+              "text": "Choose an entry path before receiving screen data."
+            },
+            {
+              "line": 42,
+              "text": "Recognize the first invocation, entered using the transaction ID."
+            },
+            {
+              "line": 43,
+              "text": "Start at the lowest five-digit key on the first visit."
+            },
+            {
+              "line": 44,
+              "text": "Show the opening page immediately, even before the user types a lower bound."
+            },
+            {
+              "line": 45,
+              "text": "Reject a nonzero length that cannot contain exactly this version's contract."
+            },
+            {
+              "line": 46,
+              "text": "Explain the reset without reading the incoming area."
+            },
+            {
+              "line": 47,
+              "text": "Pass the repair instruction to the common screen builder."
+            },
+            {
+              "line": 48,
+              "text": "Only after validating length, check the format stamp in the first two bytes."
+            },
+            {
+              "line": 49,
+              "text": "Reset the saved lower bound following an incompatible program change."
+            },
+            {
+              "line": 50,
+              "text": "Use the same visible recovery outcome for either contract mismatch."
+            },
+            {
+              "line": 51,
+              "text": "A valid area belongs to this transaction version."
+            },
+            {
+              "line": 52,
+              "text": "Restore the first undisplayed account ID or the exhausted marker from bytes 3 through 7."
+            },
+            {
+              "line": 53,
+              "text": "Process the terminal input for this later task."
+            },
+            {
+              "line": 54,
+              "text": "Join all paths at the output decision."
+            },
+            {
+              "line": 55,
+              "text": "Choose the exit path after the AID or a serious input failure."
+            },
+            {
+              "line": 56,
+              "text": "Send the final line and return without a new transaction ID."
+            },
+            {
+              "line": 57,
+              "text": "Keep the page request at the terminal for another turn."
+            },
+            {
+              "line": 58,
+              "text": "Build one fresh output map and arm the next user action."
+            },
+            {
+              "line": 59,
+              "text": "Close the top-level branch. Each successful route ends inside its own RETURN."
+            },
+            {
+              "line": 60,
+              "text": "Read and classify this task's single terminal event."
+            },
+            {
+              "line": 61,
+              "text": "Clear the symbolic input area before attempting to receive a modified field."
+            },
+            {
+              "line": 62,
+              "text": "Tag the input command before issuing it."
+            },
+            {
+              "line": 63,
+              "text": "Map the input from the prior screen and obtain the current attention key."
+            },
+            {
+              "line": 64,
+              "text": "Use the installed physical layout and the generated symbolic input view."
+            },
+            {
+              "line": 65,
+              "text": "Take control of the response locally, including a possible MAPFAIL for an AID without field data."
+            },
+            {
+              "line": 66,
+              "text": "Read the result before any other CICS command can replace the execution evidence."
+            },
+            {
+              "line": 67,
+              "text": "Dispatch by command status first, then by key and finally by field validity."
+            },
+            {
+              "line": 68,
+              "text": "Begin the two-part test for an unexpected receive failure."
+            },
+            {
+              "line": 69,
+              "text": "Allow MAPFAIL into the key decisions since PF3 and Clear can return no mapped data."
+            },
+            {
+              "line": 70,
+              "text": "Capture both response fields before attempting a final terminal message."
+            },
+            {
+              "line": 71,
+              "text": "Return a neutral message that contains no raw technical detail."
+            },
+            {
+              "line": 72,
+              "text": "End this broken conversation and let the learner restart after a diagnosis."
+            },
+            {
+              "line": 73,
+              "text": "Recognize the emulator's actual PF3 AID even if the input field was untouched."
+            },
+            {
+              "line": 74,
+              "text": "Select plain RETURN after the closing message."
+            },
+            {
+              "line": 75,
+              "text": "Allow either reset key even when BMS reports no modified fields."
+            },
+            {
+              "line": 76,
+              "text": "Choose the opening range regardless of the incoming continuation."
+            },
+            {
+              "line": 77,
+              "text": "Reposition a new browse and replace the previous page."
+            },
+            {
+              "line": 78,
+              "text": "A next-page request can arrive without any map data."
+            },
+            {
+              "line": 79,
+              "text": "Use the saved first undisplayed key only when the token is valid."
+            },
+            {
+              "line": 80,
+              "text": "Copy the inclusive bound before the next page clears the state."
+            },
+            {
+              "line": 81,
+              "text": "Start a fresh browse owned by the current task."
+            },
+            {
+              "line": 82,
+              "text": "The last page supplied no usable continuation."
+            },
+            {
+              "line": 83,
+              "text": "Render an empty page with a way back to the first account."
+            },
+            {
+              "line": 84,
+              "text": "Keep an exhausted token away from file control."
+            },
+            {
+              "line": 85,
+              "text": "Catch unsupported keys before applying Enter-specific validation."
+            },
+            {
+              "line": 86,
+              "text": "Explain the valid browse AIDs while retaining a pending continuation."
+            },
+            {
+              "line": 87,
+              "text": "Treat an Enter with no mapped data as a prompt for input."
+            },
+            {
+              "line": 88,
+              "text": "Give a corrective instruction without using stale FROMIDI bytes."
+            },
+            {
+              "line": 89,
+              "text": "Reject an untouched lower bound before comparing its five display bytes."
+            },
+            {
+              "line": 90,
+              "text": "Provide the same correction as a no-data Enter on this particular screen."
+            },
+            {
+              "line": 91,
+              "text": "Reject short entries and nondigit text before any keyed range request."
+            },
+            {
+              "line": 92,
+              "text": "Explain the field contract and leave the previous continuation available."
+            },
+            {
+              "line": 93,
+              "text": "Treat a valid five-digit Enter as a new inclusive starting key."
+            },
+            {
+              "line": 94,
+              "text": "Save the characters before output preparation overwrites the shared map area."
+            },
+            {
+              "line": 95,
+              "text": "Position at the entered full lower bound and fetch up to two rows."
+            },
+            {
+              "line": 96,
+              "text": "Finish classifying the terminal event and return to the shared display decision."
+            },
+            {
+              "line": 97,
+              "text": "Gather a complete page and close the browse in one task."
+            },
+            {
+              "line": 98,
+              "text": "Clear the outgoing continuation until a third valid record proves there is another page."
+            },
+            {
+              "line": 99,
+              "text": "Identify positioning failures separately from sequential read failures."
+            },
+            {
+              "line": 100,
+              "text": "Position on the same read-only account cluster used for exact queries."
+            },
+            {
+              "line": 101,
+              "text": "Choose the first key at or above the full five-byte lower bound."
+            },
+            {
+              "line": 102,
+              "text": "Identify this task-local browse with request number 81."
+            },
+            {
+              "line": 103,
+              "text": "Keep the positioning outcome separate from subsequent reads."
+            },
+            {
+              "line": 104,
+              "text": "A successful position still requires a READNEXT to get the first row."
+            },
+            {
+              "line": 105,
+              "text": "Only an accepted start creates a browse for this task to close."
+            },
+            {
+              "line": 106,
+              "text": "The lower bound can lie past the last available record."
+            },
+            {
+              "line": 107,
+              "text": "Return an empty range without an unmatched ENDBR."
+            },
+            {
+              "line": 108,
+              "text": "The task now owns exactly one active request."
+            },
+            {
+              "line": 109,
+              "text": "Read at most two visible records and one continuation candidate."
+            },
+            {
+              "line": 110,
+              "text": "Advance once, interpreting the command response immediately."
+            },
+            {
+              "line": 111,
+              "text": "Every loop exit joins the same cleanup path."
+            },
+            {
+              "line": 112,
+              "text": "Tag a possible close failure independently of the first error."
+            },
+            {
+              "line": 113,
+              "text": "Release file-control browse resources before screen I/O."
+            },
+            {
+              "line": 114,
+              "text": "Close the same browse that STARTBR established."
+            },
+            {
+              "line": 115,
+              "text": "Save cleanup evidence even after a failed read."
+            },
+            {
+              "line": 116,
+              "text": "The continuation key is now the only possible next-task position."
+            },
+            {
+              "line": 117,
+              "text": "Treat a failed close as a page failure even with two good rows."
+            },
+            {
+              "line": 118,
+              "text": "Log the close result and suppress any partial screen."
+            },
+            {
+              "line": 119,
+              "text": "Keep a prior failure when the close succeeds."
+            },
+            {
+              "line": 120,
+              "text": "Derive end-of-page messages only for complete reads and cleanup."
+            },
+            {
+              "line": 121,
+              "text": "Distinguish a gap, a final page and a full page with more data."
+            },
+            {
+              "line": 122,
+              "text": "End of file occurred before any account was fetched."
+            },
+            {
+              "line": 123,
+              "text": "Explain why both display slots are empty."
+            },
+            {
+              "line": 124,
+              "text": "Send the no-range outcome to the BMS narrative."
+            },
+            {
+              "line": 125,
+              "text": "A third row supplies a valid inclusive resume key."
+            },
+            {
+              "line": 126,
+              "text": "Offer the continuation while withholding the extra row."
+            },
+            {
+              "line": 127,
+              "text": "One or two rows arrived before ENDFILE."
+            },
+            {
+              "line": 128,
+              "text": "Declare the final page without offering a duplicate."
+            },
+            {
+              "line": 129,
+              "text": "Finish choosing the successful page status."
+            },
+            {
+              "line": 130,
+              "text": "Preserve service failures regardless of the earlier count."
+            },
+            {
+              "line": 131,
+              "text": "A positioning exception supplies no valid browse to close."
+            },
+            {
+              "line": 132,
+              "text": "Return a clean error screen and diagnostic for STARTBR."
+            },
+            {
+              "line": 133,
+              "text": "End file work before SEND and RETURN."
+            },
+            {
+              "line": 134,
+              "text": "Read one logical record or terminate the current page."
+            },
+            {
+              "line": 135,
+              "text": "Identify failures during the ordered read."
+            },
+            {
+              "line": 136,
+              "text": "Reinitialize the full halfword input capacity for each row."
+            },
+            {
+              "line": 137,
+              "text": "Advance in primary key order in the private cluster."
+            },
+            {
+              "line": 138,
+              "text": "Receive the full key and the record together. Leave the key intact between reads."
+            },
+            {
+              "line": 139,
+              "text": "Use request 81 and obtain the actual record length."
+            },
+            {
+              "line": 140,
+              "text": "Check the response before formatting this slot."
+            },
+            {
+              "line": 141,
+              "text": "Discard any old buffer contents on an exceptional return."
+            },
+            {
+              "line": 142,
+              "text": "Route exhaustion separately from operational faults."
+            },
+            {
+              "line": 143,
+              "text": "An ordered read ran past the last key."
+            },
+            {
+              "line": 144,
+              "text": "Keep the zero, one or two rows already accepted."
+            },
+            {
+              "line": 145,
+              "text": "The buffer is eligible for record validation."
+            },
+            {
+              "line": 146,
+              "text": "Ensure that file control and the record agree on the full key."
+            },
+            {
+              "line": 147,
+              "text": "Check the resume key and balance bytes before editing."
+            },
+            {
+              "line": 148,
+              "text": "Copy the visible row or retain just the next lower bound."
+            },
+            {
+              "line": 149,
+              "text": "A malformed image invalidates the whole page."
+            },
+            {
+              "line": 150,
+              "text": "Distinguish a record check from a failed CICS command."
+            },
+            {
+              "line": 151,
+              "text": "Suppress the partial page and route the loop through ENDBR."
+            },
+            {
+              "line": 152,
+              "text": "End the record contract checks."
+            },
+            {
+              "line": 153,
+              "text": "Treat every unexpected sequential response as a service error."
+            },
+            {
+              "line": 154,
+              "text": "Preserve the failed READNEXT evidence before cleanup."
+            },
+            {
+              "line": 155,
+              "text": "Return control to the bounded loop."
+            },
+            {
+              "line": 156,
+              "text": "Place only the first two records on the current screen."
+            },
+            {
+              "line": 157,
+              "text": "Count a validated record exactly once."
+            },
+            {
+              "line": 158,
+              "text": "Detect the first record that cannot fit on this page."
+            },
+            {
+              "line": 159,
+              "text": "Save that unshown key in the version 08 continuation."
+            },
+            {
+              "line": 160,
+              "text": "Stop at the lookahead without a fourth read."
+            },
+            {
+              "line": 161,
+              "text": "Format either of the two visible slots."
+            },
+            {
+              "line": 162,
+              "text": "Copy the record ID before READNEXT can replace the input buffer."
+            },
+            {
+              "line": 163,
+              "text": "Preserve the holder including its field padding."
+            },
+            {
+              "line": 164,
+              "text": "Edit the implied decimal into a ten-character display."
+            },
+            {
+              "line": 165,
+              "text": "Use the full ten columns for the edited amount."
+            },
+            {
+              "line": 166,
+              "text": "Select the first available page line."
+            },
+            {
+              "line": 167,
+              "text": "Freeze a complete first result independent of later reads."
+            },
+            {
+              "line": 168,
+              "text": "The only remaining visible position is row two."
+            },
+            {
+              "line": 169,
+              "text": "Stage the second complete account for SEND MAP."
+            },
+            {
+              "line": 170,
+              "text": "Finish placing the visible record."
+            },
+            {
+              "line": 171,
+              "text": "Return after staging a row or securing a lower bound."
+            },
+            {
+              "line": 172,
+              "text": "Provide a common error route for positioning, reading and cleanup."
+            },
+            {
+              "line": 173,
+              "text": "Write the original step and response pair before another file command can replace them."
+            },
+            {
+              "line": 174,
+              "text": "Stop further reads and prevent a successful cleanup from masking the error."
+            },
+            {
+              "line": 175,
+              "text": "Remove any partially collected results."
+            },
+            {
+              "line": 176,
+              "text": "Invalidate continuation so the next request cannot silently skip a failed row."
+            },
+            {
+              "line": 177,
+              "text": "Direct the operator to the support trail."
+            },
+            {
+              "line": 178,
+              "text": "Format a stable diagnostic before issuing another EXEC CICS command."
+            },
+            {
+              "line": 179,
+              "text": "Preserve the command label. It gives the two numeric codes their meaning."
+            },
+            {
+              "line": 180,
+              "text": "Convert the primary binary code to signed display digits in the snapshot."
+            },
+            {
+              "line": 181,
+              "text": "Retain the observed secondary value. Interpret it only when documented for this primary response."
+            },
+            {
+              "line": 182,
+              "text": "Write a diagnostic prefix and the primary code to the authorized COBOL output destination."
+            },
+            {
+              "line": 183,
+              "text": "Append the secondary number. The event contains no banking payload or terminal credentials."
+            },
+            {
+              "line": 184,
+              "text": "Build one deterministic full refresh from the result of this turn."
+            },
+            {
+              "line": 185,
+              "text": "Clear the overlay after all needed input has been saved. Reset the previous result, including the old balance."
+            },
+            {
+              "line": 186,
+              "text": "Copy only the first validated and formatted row to the protected display."
+            },
+            {
+              "line": 187,
+              "text": "Keep the second slot blank when end of file arrives early."
+            },
+            {
+              "line": 188,
+              "text": "Place the decision message into the protected status field."
+            },
+            {
+              "line": 189,
+              "text": "Show Enter for a new range, PF7 for the opening page, PF8 for the next page and PF3 for exit."
+            },
+            {
+              "line": 190,
+              "text": "Copy the instruction into the generated output item."
+            },
+            {
+              "line": 191,
+              "text": "Prepare to identify a terminal output failure separately from a range request failure."
+            },
+            {
+              "line": 192,
+              "text": "Repaint the approved banking panel using its physical map."
+            },
+            {
+              "line": 193,
+              "text": "Transmit the symbolic output group populated for this turn."
+            },
+            {
+              "line": 194,
+              "text": "Erase prior values, unlock the keyboard and reset MDT flags for the next independent request."
+            },
+            {
+              "line": 195,
+              "text": "Keep the result of this output separate from the earlier input status."
+            },
+            {
+              "line": 196,
+              "text": "End the display operation and test its primary response immediately."
+            },
+            {
+              "line": 197,
+              "text": "Block another screen turn if the display was unsuccessful."
+            },
+            {
+              "line": 198,
+              "text": "Keep the SEND evidence and avoid issuing another attempt on the same failed screen."
+            },
+            {
+              "line": 199,
+              "text": "Use the approved training abend code for a failed map send. Confirm the site's diagnostic policy."
+            },
+            {
+              "line": 200,
+              "text": "A successful terminal update can proceed to the continuation request."
+            },
+            {
+              "line": 201,
+              "text": "Mark a failed request to start the next terminal turn. A successful top-level RETURN ends the task."
+            },
+            {
+              "line": 202,
+              "text": "Associate the next terminal input with this release's transaction."
+            },
+            {
+              "line": 203,
+              "text": "Pass only the seven bytes of validated dialogue state and their halfword length."
+            },
+            {
+              "line": 204,
+              "text": "Request local handling if CICS rejects this return operation."
+            },
+            {
+              "line": 205,
+              "text": "A successful top-level return ends the task. Only a failed return reaches the following statements."
+            },
+            {
+              "line": 206,
+              "text": "Record why the continuation request failed while those response fields are current."
+            },
+            {
+              "line": 207,
+              "text": "Stop after a rejected continuation. Never retry the failed RETURN in a loop."
+            },
+            {
+              "line": 208,
+              "text": "End the inquiry on PF3 or an unrecoverable input issue."
+            },
+            {
+              "line": 209,
+              "text": "Use the text length for this final SEND instead of the earlier state size."
+            },
+            {
+              "line": 210,
+              "text": "Name the last terminal command so an exit-screen failure is recognizable."
+            },
+            {
+              "line": 211,
+              "text": "Display a short closing message on the same terminal."
+            },
+            {
+              "line": 212,
+              "text": "Replace the old map with the closing line, restore the keyboard and wait for output completion."
+            },
+            {
+              "line": 213,
+              "text": "Capture the outcome of the final terminal write."
+            },
+            {
+              "line": 214,
+              "text": "Finish the farewell request."
+            },
+            {
+              "line": 215,
+              "text": "Handle an unsuccessful farewell before ending normally."
+            },
+            {
+              "line": 216,
+              "text": "Save the command result without another attempt to use the failed terminal."
+            },
+            {
+              "line": 217,
+              "text": "Mark the failed final display for authorized diagnosis."
+            },
+            {
+              "line": 218,
+              "text": "Finish the exit guard."
+            },
+            {
+              "line": 219,
+              "text": "End the task without arming the next turn or supplying any more state."
+            }
+          ]
+        },
+        {
+          "filename": "C08L02_DEPLOY.txt",
+          "source_label": "Region owner deployment worksheet",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "In SDSF match the accepted step codes, binder name and build timestamp to the region-visible library selected by the owner."
+            },
+            {
+              "line": 2,
+              "text": "Use a clear training screen for each command. Reserve an unused group and review each definition before accepting it."
+            },
+            {
+              "line": 3,
+              "text": "Install the physical member produced by the same build as the B08SET copybook used in the compile."
+            },
+            {
+              "line": 4,
+              "text": "Register the accepted COBOL program as the initial entry point in the training group."
+            },
+            {
+              "line": 5,
+              "text": "Connect the four-character terminal ID to the binder member and check the local security profile."
+            },
+            {
+              "line": 6,
+              "text": "Activate the reviewed definitions together. Inspect individual results for incomplete installation."
+            },
+            {
+              "line": 7,
+              "text": "Confirm the transaction is enabled in the intended region and starts the right name."
+            },
+            {
+              "line": 8,
+              "text": "Check the program is usable and the selected release is accessible through the effective library chain."
+            },
+            {
+              "line": 9,
+              "text": "Check the physical layout loaded by this region against the generated COPY member revision."
+            },
+            {
+              "line": 10,
+              "text": "Check that BQACCT is enabled and open against the assigned DSNAME before a customer key is entered."
+            },
+            {
+              "line": 11,
+              "text": "Remove the operator panel so that the next four characters start a new transaction."
+            },
+            {
+              "line": 12,
+              "text": "Verify the initial screen and transaction with the matching expected result. Use PF3 to end the smoke test."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C08L03",
+      "member": "C08L03",
+      "title": "Page, seek and inspect the browse lifetime",
+      "purpose": "Use an approved execution trace to relate PF actions to task boundaries and returned keys.",
+      "preparation": [
+        "Start from an empty screen. Where allowed, use CEDF on your own terminal to inspect the CICS calls, then run the same sequence at normal speed.",
+        "Record the task number, requested bound, returned keys including lookahead, ENDBR and seven bytes at RETURN for each page."
+      ],
+      "expected": "A fresh task repositions for each page. Exhaustion, a gap and input rejection have different command sequences.",
+      "output_file": "expected-03.txt",
+      "observations": [
+        "For 15000 count two good reads plus ENDFILE. At 40000 record whether positioning already returned NOTFND or a started browse exhausted on the first read.",
+        "Check that ENDBR runs once per successful STARTBR and that an extra PF8 after exhaustion issues no file command."
+      ],
+      "filename": "C08L03_PAGE.txt",
+      "source_label": "Terminal paging and trace cards",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Launch the installed browse from a clear terminal. Compare the opening two rows against the immutable seed."
+        },
+        {
+          "line": 2,
+          "text": "Read the task change and verify the first record returned equals the prior hidden key 30003."
+        },
+        {
+          "line": 3,
+          "text": "Exhaustion must not reposition to the beginning or show the previous page again."
+        },
+        {
+          "line": 4,
+          "text": "Use the reset action to return to the two lowest IDs."
+        },
+        {
+          "line": 5,
+          "text": "GTEQ includes the next higher account. Inspect the two results and observe exhaustion."
+        },
+        {
+          "line": 6,
+          "text": "Check how the host signals an upper-bound miss. Close only a browse whose start succeeded."
+        },
+        {
+          "line": 7,
+          "text": "Confirm the mixed key is rejected before file control and both results are empty."
+        },
+        {
+          "line": 8,
+          "text": "Expect first-page repositioning and then a final task with no outstanding browse."
+        },
+        {
+          "line": 9,
+          "text": "Check that the read failure remains visible in support evidence and that both rows and the continuation are discarded."
+        }
+      ],
+      "additional_sources": []
+    }
+  ]
+}

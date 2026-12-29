@@ -1,0 +1,607 @@
+{
+  "module": 10,
+  "slug": "module-10-program-structure-data-passing.html",
+  "title": "Program Structure and Data Passing",
+  "hero_title": [
+    "Program Structure",
+    "and Data Passing"
+  ],
+  "subtitle": "Trace one bank inquiry across a local service call, a display handoff and a channel adapter. Identify which program owns the answer at each step.",
+  "objectives": [
+    "Use a command line to distinguish a transaction ID from a program name and a five-byte business key.",
+    "Calculate a shared area down to its actual byte positions and guard every incoming area with EIBCALEN.",
+    "Predict where control resumes after LINK, XCTL and RETURN.",
+    "Carry a named request and reply through a channel while reusing the same account service.",
+    "Build the members and explain an installed route using terminal, listing and trace evidence."
+  ],
+  "preparation": [
+    "Verify BQACCT against the opening accounts in the Module 07 region and retain the agreed BKACCT member.",
+    "Reserve three terminal IDs and four program names in the private region. Use a clear unformatted 3270 with an approved translation and binding route."
+  ],
+  "sections": [
+    {
+      "id": "one-reader",
+      "title": "Give three inquiry routes the same account reader",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A teller sees Ada’s account showing 0.00. A second teller looks up a missing customer and sees the very same 0.00. Which paragraph should you fix? Start at the boundary between record retrieval and display. If the first call returns a valid zero balance and the second reports a missing record, the formatter must test status before it touches the amount."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Key",
+            "Holder",
+            "Nine display digits",
+            "Visible balance"
+          ],
+          "rows": [
+            [
+              "10001",
+              "Grace Hopper",
+              "000100000",
+              "1000.00"
+            ],
+            [
+              "20002",
+              "Alan Turing",
+              "000050000",
+              "500.00"
+            ],
+            [
+              "30003",
+              "Ada Lovelace",
+              "000000000",
+              "0.00"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "In Module 07 the screen program performed validation, file access and presentation. Keep that resource and separate the duties. BNKQ10 accepts the command and chooses a route. BKR10 owns the keyed READ and declares what the bytes mean. BKT10 can take over the display. BKC10 adapts named inputs to a fixed layout."
+        },
+        {
+          "type": "p",
+          "text": "Every lab starts with the opening balances in BQACCT. Use the read-only V007.ACCTS cluster. A learner who completed Module 09 can still predict these three screens because the transfer used a separate pair of files."
+        }
+      ],
+      "source_ids": [
+        "read",
+        "link"
+      ]
+    },
+    {
+      "id": "one-line",
+      "title": "Understand the first terminal message",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Clear the training terminal. Type BQ10, a single space and 10001, then press Enter. The transaction definition attaches BNKQ10. This exercise uses an unformatted 3270 command line so that one input operation can demonstrate a complete task. The installed BMS panels from earlier lessons are unnecessary here."
+        },
+        {
+          "type": "p",
+          "text": "Count from the left. Positions one through four contain BQ10, five is the separator and six through ten form the key. Check the actual returned length before reference modification. The controller accepts an input area of 80 bytes and allows exactly ten as the command. An eleven-byte line can be a normal RECEIVE and a syntax failure at the same time."
+        },
+        {
+          "type": "p",
+          "text": "Compare BQ10 1000 with BQ10 12A45. The short line is rejected locally. The second line reaches the reader, which rejects the letter before file access. Capture each boundary so support can explain why neither case had a READ. Clear the screen before each new command to remove old response text."
+        }
+      ],
+      "source_ids": [
+        "input",
+        "screen"
+      ]
+    },
+    {
+      "id": "contract",
+      "title": "Draw the interface by byte position",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Count each elementary item in BK10REQ. Group names contribute no bytes. The two-character version is followed by a five-character account ID. The caller reserves the reply in the same storage before invoking the reader. Under implicit DISPLAY usage the unsigned amount occupies nine character positions. V places the decimal in arithmetic without inserting punctuation into the packet."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "COBOL field",
+            "Positions from 1",
+            "Offset from 0",
+            "Width",
+            "Example"
+          ],
+          "rows": [
+            [
+              "Q-FORMAT",
+              "1–2",
+              "0",
+              "2",
+              "01"
+            ],
+            [
+              "Q-KEY",
+              "3–7",
+              "2",
+              "5",
+              "10001"
+            ],
+            [
+              "Q-STATUS",
+              "8–9",
+              "7",
+              "2",
+              "OK"
+            ],
+            [
+              "Q-HOLDER",
+              "10–29",
+              "9",
+              "20",
+              "Grace Hopper plus padding"
+            ],
+            [
+              "Q-BAL",
+              "30–38",
+              "29",
+              "9",
+              "000100000"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The first seven bytes constitute Q-IN. The remaining 31 bytes constitute Q-OUT. Keep the input group unchanged throughout a call so the caller can tie a result to the request. Clear the output group on entry so the new status controls every display."
+        },
+        {
+          "type": "p",
+          "text": "When comparing two listings, find the starting offset of Q-BAL as well as the total. Two different copybooks can both occupy 38 bytes while disagreeing on the order of the final fields. Match the offsets, pictures, versions and returned sample value before promoting a pair."
+        }
+      ],
+      "source_ids": [
+        "area",
+        "size"
+      ]
+    },
+    {
+      "id": "local-call",
+      "title": "Follow LINK down and RETURN back",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Think of a logical level as a point where another program can wait for a result. At level one BNKQ10 has a request and a terminal. Its LINK suspends that path and starts BKR10 at level two. BKR10 reads and classifies the account. Its plain RETURN sends control back to the instruction after the waiting LINK."
+        },
+        {
+          "type": "p",
+          "text": "Mark the task number before and after this local call. Both programs take part in a single task. BKR10 has its own local data and can update the caller’s packet through DFHCOMMAREA. The caller supplies halfword LENGTH(38), including the unused reply area. The service owns the layout checks and fills only Q-OUT."
+        },
+        {
+          "type": "p",
+          "text": "An ordinary local program boundary introduces no independent commit. If a future release adds updates, both programs must agree on who owns completion. Here every account request is read-only. The second plain RETURN occurs at the top level after the terminal send and ends the task."
+        }
+      ],
+      "source_ids": [
+        "link",
+        "return",
+        "area"
+      ]
+    },
+    {
+      "id": "length",
+      "title": "Validate storage before reading version or key",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A common failure arrives during a staged release. An older caller still supplies seven input bytes. The current reader expects room for 31 more. A COPY statement describes how the compiler should address fields. It cannot reserve missing storage in an already running caller."
+        },
+        {
+          "type": "p",
+          "text": "BKR10 compares EIBCALEN with LENGTH OF DFHCOMMAREA. This comparison uses the declared group length and avoids fetching a field through a short interface. The exercise uses a deliberate A1LN abend when the lengths differ because even writing the two-byte status would touch bytes eight and nine. Work through that case on paper."
+        },
+        {
+          "type": "p",
+          "text": "With 38 bytes supplied it is safe to inspect the two-byte format. An unknown version returns VR with cleared output. The caller can now display a compatibility message. Keep those failures separate in your incident note. One is an unsafe physical length. The other is an unsupported logical contract that arrived in a correctly sized area."
+        }
+      ],
+      "source_ids": [
+        "area",
+        "size",
+        "abend"
+      ]
+    },
+    {
+      "id": "two-results",
+      "title": "Make transport and business results independent",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "When Grace’s account exists, the LINK response is NORMAL and Q-STATUS is OK. Now try 15000. That key is between the first two IDs and has no record. File control reports NOTFND. BKR10 translates the response into NF and returns normally. The enclosing LINK is still successful."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Evidence",
+            "Status used by display",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "READ NORMAL with valid row",
+              "OK",
+              "Show the returned record"
+            ],
+            [
+              "READ NOTFND",
+              "NF",
+              "Leave name and amount unpublished"
+            ],
+            [
+              "Wrong version or invalid key",
+              "VR or IV",
+              "No file request was issued"
+            ],
+            [
+              "Malformed record",
+              "FM",
+              "READ completed but the contract failed"
+            ],
+            [
+              "Unexpected file response",
+              "FS",
+              "Preserve reader diagnostics"
+            ],
+            [
+              "Rejected call or failed container operation",
+              "ER",
+              "Discard uncertain output"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "If the program cannot be resolved, the controller might see PGMIDERR before BKR10 can execute. In that path an old OK could show another holder’s amount if the controller used it. FAULT discards the reply, records the stage and response pair, and selects ER. Always identify the failing command before looking up the secondary reason."
+        },
+        {
+          "type": "p",
+          "text": "The caller’s local step tag distinguishes two LINK operations from PUT and GET. The reader records its own unexpected READ response. A shared investigation therefore needs the task ID, region, timestamp and ordered command path along with the pair of status values."
+        }
+      ],
+      "source_ids": [
+        "link",
+        "read"
+      ]
+    },
+    {
+      "id": "service",
+      "title": "Prove the lookup is safe to reuse",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The service accepts a five-byte display key. It asks the installed FILE BQACCT for an exact match. The row length is 34 and the packet length is 38. They serve different purposes. Sending the packet size as the READ length would tell CICS that the 34-byte input buffer has more capacity than its definition allows."
+        },
+        {
+          "type": "p",
+          "text": "After a normal response, validate the returned byte count, the record key and the nine balance digits. Only then populate the holder and money fields. A missing row returns NF, while a format problem returns FM. Both suppress balance editing. Keep the zero-balance case in the test list because it is easy to mistake initialized numeric zero for a legitimate retrieval."
+        },
+        {
+          "type": "p",
+          "text": "Trace the division of work. The reader has no SEND command, terminal field or function-key test. The adapter and display routines have no authority in their code to update the account file. Check the effective FILE and user permissions independently before entry."
+        }
+      ],
+      "source_ids": [
+        "read",
+        "size"
+      ]
+    },
+    {
+      "id": "replace",
+      "title": "Find the owner after XCTL succeeds",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Type BQ1X 20002. The controller still LINKs the reader and regains control with Alan’s result. The controller then uses XCTL to transfer that result to BKT10. Draw the level-one box again with BKT10 in place of BNKQ10. The reader has already returned. BKT10 owns the terminal reply and the end of the task."
+        },
+        {
+          "type": "p",
+          "text": "CICS may copy an area during transfer. BKT10 uses its own DFHCOMMAREA definition and checks EIBCALEN before inspecting the group. A pointer into the old program’s storage would rely on a program that has already given up control. The explicit 38-byte packet carries only self-contained data."
+        },
+        {
+          "type": "p",
+          "text": "On a normal hit, the operator sees HANDOFF. On a miss, the controller skips the transfer and issues the message itself. If XCTL is rejected, its RESP option permits local processing. A trace entering FAULT immediately after XCTL gives you a reason to inspect the requested program and the installed route."
+        }
+      ],
+      "source_ids": [
+        "xctl",
+        "return",
+        "area"
+      ]
+    },
+    {
+      "id": "state",
+      "title": "Compare three places a RETURN can go",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Follow the return destination by drawing one box per waiting caller. A successful LINK adds a waiting box. An XCTL changes the current box’s program name. Plain RETURN removes the current box. Once the initial program level finishes, there is no application caller left to resume."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Current point",
+            "Current level",
+            "Next normal execution"
+          ],
+          "rows": [
+            [
+              "BKR10 exits in BQ10",
+              "2",
+              "BNKQ10 after LINK"
+            ],
+            [
+              "BKR10 exits in BQ1C",
+              "3",
+              "BKC10 after nested LINK"
+            ],
+            [
+              "BKC10 exits",
+              "2",
+              "BNKQ10 before GET ANSWER"
+            ],
+            [
+              "BKT10 exits after successful XCTL",
+              "1",
+              "CICS ends this task"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Contrast this with Module 05. There a top-level RETURN TRANSID supplied enough state for a later terminal task. BNKQ10 handles a complete operation in the current task and uses a plain RETURN. Typing another command begins a fresh task with new input. The last COMMAREA or the last current channel is not a customer session store."
+        },
+        {
+          "type": "p",
+          "text": "A production symptom might be two screens for one key. Check whether the calling program issued a SEND after a linked formatter also sent one. For BQ1X expect a single terminal owner. Count the sends by task, because two separate requests can share a terminal and still be correct."
+        }
+      ],
+      "source_ids": [
+        "return",
+        "link",
+        "xctl"
+      ]
+    },
+    {
+      "id": "names",
+      "title": "Design a channel with two small containers",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A channel groups data objects by name. In BQ1C the first successful PUT creates ASK in BANK10 for this task. BNKQ10 explicitly passes BANK10 on its LINK. BKC10 uses the current channel implicitly when it gets ASK. Name spelling and case matter, and the private channel is different from a transaction ID."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Name",
+            "Written by",
+            "Read by",
+            "Local contract"
+          ],
+          "rows": [
+            [
+              "BANK10 / ASK",
+              "BNKQ10",
+              "BKC10",
+              "7 bytes, version plus key"
+            ],
+            [
+              "BANK10 / ANSWER",
+              "BKC10",
+              "BNKQ10",
+              "31 bytes, result plus holder and balance"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Protect the input object and publish a separate ANSWER. The controller can retain its original Q-IN and fetch only Q-OUT. An owner can add an optional diagnostic container later while maintaining the seven-byte ASK and 31-byte ANSWER contracts. Agree on the default for an absent optional object and test an old consumer against the new provider."
+        },
+        {
+          "type": "p",
+          "text": "These rows are small. The reason to adopt a channel here is the ability to give independent parts meaningful names while preserving an existing reader. The chosen BIT type preserves a fixed local byte contract. A cross-code-page or distributed deployment needs a separate representation review."
+        }
+      ],
+      "source_ids": [
+        "create",
+        "put",
+        "get"
+      ]
+    },
+    {
+      "id": "adapter",
+      "title": "Inspect the two interfaces on either side of BKC10",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Follow one BQ1C request for Ada. BKC10 gets seven bytes containing 0130003. It initializes its own packet, receives ASK into Q-IN and checks the actual length. At this boundary it has no incoming COMMAREA. The nested local LINK to BKR10 supplies the complete 38-byte area from BKC10’s working storage."
+        },
+        {
+          "type": "p",
+          "text": "BKR10 sets OK, Ada Lovelace padded to 20 positions and nine zero digits. On return the adapter publishes just the 31-byte Q-OUT as ANSWER. The adapter’s plain RETURN resumes BNKQ10, which gets the answer and prints 0.00. No second READ is required to reconstruct the balance."
+        },
+        {
+          "type": "p",
+          "text": "Use one business service to compare both routes. A validation fix in BKR10 now benefits terminal callers using either interface. A change limited to channel names affects the controller and adapter. Put the affected consumer names in the release record along with their expanded copybook revisions."
+        }
+      ],
+      "source_ids": [
+        "link",
+        "get",
+        "put"
+      ]
+    },
+    {
+      "id": "faults",
+      "title": "Read the byte count after every GET",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "FLENGTH uses a fullword binary field in these channel commands. Set it to the receiving group’s capacity before GET INTO. On completion check RESP and the returned byte count. For a normal six-byte ASK, the adapter has received too little input. It returns ER without invoking file control. An oversized input can produce a length exception and partial data. The same refusal protects that case."
+        },
+        {
+          "type": "p",
+          "text": "There is another possible failure after a successful read. The adapter may be unable to put ANSWER. It logs the failure and returns. The caller checks its own GET and treats missing output as technical failure. A shopper asking whether the balance was zero should receive a support response until there is a valid answer."
+        },
+        {
+          "type": "p",
+          "text": "Use the five-byte key, command tag and original response only within the permitted diagnostic process. A length check can fail even when both response values look normal. Include the actual size, expected size and container name in your worksheet when recreating that fault."
+        }
+      ],
+      "source_ids": [
+        "get",
+        "put"
+      ]
+    },
+    {
+      "id": "release",
+      "title": "Translate, compile, bind and install in dependency order",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use the private TRN libraries and accepted procedure from Module 03. Stage the COBOL and copy members in ISPF. Preserve columns 8 through 72 and give each source the program name as member name. Submit each lab’s JCL with the approved training card. Record the SDSF job identifier and expand the actual site procedure."
+        },
+        {
+          "type": "p",
+          "text": "Review the integrated translation diagnostics, COBOL listing, COPY expansions and binder map. An accepted caller build proves it contains a valid literal reference. Whether BKR10 can be selected depends on the installed route, security and library search order. Capture the region owner’s installation evidence and run a terminal smoke check."
+        },
+        {
+          "type": "p",
+          "text": "Activate the controller and reader together in Lab 1. Lab 2 adds BKT10 and BQ1X. Lab 3 adds BKC10 and BQ1C. A site using managed release packages can promote the same resources using its authorized process. Verify that every new transaction starts BNKQ10, even when its final SEND runs elsewhere."
+        }
+      ],
+      "source_ids": [
+        "install",
+        "link"
+      ]
+    },
+    {
+      "id": "evidence",
+      "title": "Prove the release with one trace per terminal route",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Build a handover note around one customer question. Enter 10001 through all three IDs and retain the balance and owner of the final SEND. BQ10 and BQ1C show the initiating ID. BQ1X displays HANDOFF. All three must give Grace 1000.00 and exactly one READ each in this isolated setup."
+        },
+        {
+          "type": "p",
+          "text": "Then repeat 15000 and 12A45. Record the final program, application status and file count. The channel flow has more successful commands but the same business decision. A trace that ends before the adapter reads ASK narrows the problem to request preparation or delivery. A trace with an accepted READ and no visible amount moves the investigation to answer handling and the terminal route."
+        },
+        {
+          "type": "p",
+          "text": "During a failed promotion the owner suspends affected private entry points, preserves the failed listing and restores a compatible program and copybook release. Verify effective copies and repeat the same keys after recovery. Remove the private test routes through site control once evidence is accepted."
+        }
+      ],
+      "source_ids": [
+        "install",
+        "input",
+        "screen"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Stage the shared copybook and two programs, submit C10L01 and prove the direct LINK path first.",
+    "Add the Lab 2 formatter and alternate route. Compare the task exit after a hit and after a miss.",
+    "Install the Lab 3 adapter and inspect the returned container length. Repeat Grace, Alan and Ada through the accepted routes."
+  ],
+  "notes": [
+    "Clear the display before each new command. Type the entire ten-byte line and press Enter. Each command starts a new task.",
+    "NOTE entries on the host worksheets are instructions for the learner or owner. CEDA and CEMT commands belong on separate cleared screens.",
+    "The error traces marked as desk cases can be reasoned through without changing a shared region."
+  ],
+  "recap": [
+    "Name the waiting caller for a local LINK and the owner of a successful XCTL exit.",
+    "Reconcile a 34-byte account, 38-byte packet and two containers of 7 and 31 bytes.",
+    "Show the command evidence that separates a business miss from a failed invocation."
+  ],
+  "limitations": [
+    "The expected lines describe logical output. BMS line placement, viewing tools, supported procedures and diagnostics vary by training installation.",
+    "All programs in the example run locally against the original read-only training FILE. The host owner must verify the actual terminal attachment, translated code, installed resources and command sequence."
+  ],
+  "capstone_connection": "Reuse the same opening amounts from COBOL Module 15 and CICS Module 07 across all three routes. This service gives the next banking screens a consistent way to ask for an account. A later posting design must retain the Module 09 recovery and replay rules across program boundaries.",
+  "sources": [
+    {
+      "id": "input",
+      "title": "IBM · RECEIVE for a logical 3270",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-3270-logical",
+      "context": "Review initial input, byte counts and the capacity of the receiving area."
+    },
+    {
+      "id": "screen",
+      "title": "IBM · SEND TEXT",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-text",
+      "context": "Check the screen erase, keyboard and WAIT options."
+    },
+    {
+      "id": "link",
+      "title": "IBM · LINK",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-link",
+      "context": "Trace the suspended caller, logical program level and parameter choices."
+    },
+    {
+      "id": "xctl",
+      "title": "IBM · XCTL",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-xctl",
+      "context": "Follow the change of program at the current logical level."
+    },
+    {
+      "id": "return",
+      "title": "IBM · RETURN",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return",
+      "context": "Distinguish a return to a caller from a top-level return to CICS."
+    },
+    {
+      "id": "area",
+      "title": "IBM · Communication areas",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=transaction-commarea-in-link-xctl-commands",
+      "context": "Review area ownership and the possibility of a copy during transfer."
+    },
+    {
+      "id": "size",
+      "title": "IBM · Lengths of areas passed to CICS commands",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-lengths-areas-passed-cics-commands",
+      "context": "Review binary length formats, capacity and the actual data definition."
+    },
+    {
+      "id": "read",
+      "title": "IBM · Direct reading using READ",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command",
+      "context": "Apply an exact primary-key inquiry to the private account file."
+    },
+    {
+      "id": "abend",
+      "title": "IBM · ABEND",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-abend",
+      "context": "Check the effect of a terminal contract failure with no application abend handler."
+    },
+    {
+      "id": "create",
+      "title": "IBM · Creating a channel",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=channels-creating-channel",
+      "context": "Identify when a task creates a channel and its first named object."
+    },
+    {
+      "id": "put",
+      "title": "IBM · PUT CONTAINER for a channel",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-put-container-channel",
+      "context": "Check the data type, name, source group and fullword size."
+    },
+    {
+      "id": "get",
+      "title": "IBM · GET CONTAINER for a channel",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-get-container-channel",
+      "context": "Compare the INTO capacity and returned length. Examine the missing-container conditions."
+    },
+    {
+      "id": "install",
+      "title": "IBM · CEDA INSTALL",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install",
+      "context": "Review owner-managed resource activation before running the terminal exercises."
+    }
+  ]
+}

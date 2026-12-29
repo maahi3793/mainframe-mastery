@@ -1,0 +1,587 @@
+{
+  "module": 11,
+  "slug": "module-11-data-queues.html",
+  "title": "Temporary and Transient Data Queues",
+  "hero_title": [
+    "Temporary and",
+    "Transient Data Queues"
+  ],
+  "subtitle": "Keep a teller’s three-row selection for a second visit, deliver two review tickets in order and prove when a consumed ticket returns after backout.",
+  "objectives": [
+    "Choose between a temporary storage (TS) item list and a transient data (TD) destination for a concrete banking requirement.",
+    "Follow an FB 34 opening account through a repeatable read, replacement of one item and deletion of the complete list.",
+    "Build and install a private producer and consumer, decode a 16-byte event and distinguish empty, busy and unavailable outcomes.",
+    "Test the same record across two units of work and assemble evidence for an operator who must decide whether to replay."
+  ],
+  "preparation": [
+    "Complete the read-only BQ07 inquiry. Bring the three unchanged BANKIN rows, BKACCT, host library names, SDSF access and a clear training 3270. Use the read-only opening generation throughout.",
+    "Ask the region owner for an isolated local window, fresh private transaction IDs, two dedicated intrapartition destinations and a private main-storage queue name. Arrange access to approved queue counts and unit-of-work evidence."
+  ],
+  "sections": [
+    {
+      "id": "two-requests",
+      "title": "Choose a queue from the next action",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Alan’s teller asks to see the second record again after a supervisor checks the screen. Across the aisle, a review clerk asks for the next unchecked ticket. Both people start with the same account, 20002. Repeating the first request should reproduce Alan’s record. Repeating the second should advance the worklist. Predict the two screens before thinking about a command name."
+        },
+        {
+          "type": "p",
+          "text": "Temporary storage gives a named list of individually addressable items. A read can return the same numbered item on several visits. An intrapartition transient data destination gives the consumer its next available record in arrival order. A successfully completed consumption removes that occurrence. Recovery settings decide whether an interrupted removal can be reversed."
+        },
+        {
+          "type": "p",
+          "text": "All actions here run against the opening image. The producer’s numbers are examples of balances copied for review. No request authorizes moving those balances. Keep BQ09 and its posted generation outside this exercise."
+        }
+      ],
+      "source_ids": [
+        "rts",
+        "rtd"
+      ]
+    },
+    {
+      "id": "compare-choices",
+      "title": "Follow the lifetime of the bytes",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Recall the earlier seven-byte conversation state. It identifies what the next terminal turn needs. If that screen needs to page backwards and forwards through 150 already selected records, passing every byte on each turn would introduce a bulky state contract. Keep a small reference and a position, then load the required stored item. A later task must be able to resolve the reference to the right owner and region."
+        },
+        {
+          "type": "p",
+          "text": "Choose a TD destination when several producer tasks should deliver work to one logical consumer route. A delivery can carry a small event identifier that lets the worker consult current business facts. An account balance copied at 09.00 can have changed by the time a worker begins at 09.05. A review screen should label the time of the snapshot or reread the authoritative file."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Requirement",
+            "Candidate",
+            "Evidence to request"
+          ],
+          "rows": [
+            [
+              "State for the next terminal turn",
+              "COMMAREA or a channel",
+              "Version and incoming length or container contract"
+            ],
+            [
+              "Revisit a selected account",
+              "TS plus explicit item",
+              "Stable key at the saved position"
+            ],
+            [
+              "Hand off work in order",
+              "Intrapartition TD",
+              "Destination, sequence, consumer outcome"
+            ],
+            [
+              "Feed a sequential report",
+              "Extrapartition TD",
+              "DD mapping, direction, record format and close policy"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "models",
+        "intra",
+        "rts"
+      ]
+    },
+    {
+      "id": "queue-identity",
+      "title": "Reserve a name before writing",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The sample TS identifier BT11A001 contains eight characters. QUEUE accepts a name up to eight bytes, while QNAME supports up to sixteen. The program uses only the short form. The name spans tasks and can be visible to other authorized programs. A predictable name or a guessed terminal ID supplies no authorization. Ask the owner for a disposable single-learner route before starting."
+        },
+        {
+          "type": "p",
+          "text": "A TS model can match a prefix and supply location, recovery, sharing or routing attributes. A local queue in one application region might be invisible when the next task runs elsewhere. Identify the serving region and effective model before interpreting QIDERR as a user mistake. A shared pool, a remote owner and a local region have different operating and recovery rules."
+        },
+        {
+          "type": "p",
+          "text": "The training precheck reads item one. Two producers could both see an absent list before either writes. The exclusive window closes that race for these steps. For a multi-user design, allocate a unique conversation identifier under a controlled namespace, authorize each access and serialize publication and cleanup. Plan expiration and abandoned-session handling with the TS owner."
+        }
+      ],
+      "source_ids": [
+        "models",
+        "tsinq"
+      ]
+    },
+    {
+      "id": "stage-opening",
+      "title": "Copy three opening accounts precisely",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Open the Module 07 BKACCT copybook beside the FB 34 opening records. A name occupies twenty bytes even when the holder uses only eleven characters. The implied decimal in the balance consumes zero bytes. The last nine digits 000050000 mean 50,000 cents, or 500.00. If the listing shows a shorter group, stop and find the copy library that won the search order."
+        },
+        {
+          "type": "p",
+          "text": "BQ11 maps ordinals one, two and three to five-character primary keys. The KSDS request selects an exact record into WS-ACCOUNT. File response, byte count, key equality and numeric amount must agree before the append. The code preserves the initial order by issuing one append per validated record. An arbitrary arrival sequence would produce a different item-to-account map."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "TS item",
+            "Key",
+            "Holder after trimming",
+            "Stored digits",
+            "Display value"
+          ],
+          "rows": [
+            [
+              "1",
+              "10001",
+              "Grace Hopper",
+              "000100000",
+              "1000.00"
+            ],
+            [
+              "2",
+              "20002",
+              "Alan Turing",
+              "000050000",
+              "500.00"
+            ],
+            [
+              "3",
+              "30003",
+              "Ada Lovelace",
+              "000000000",
+              "0.00"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "file",
+        "wts"
+      ]
+    },
+    {
+      "id": "ts-add",
+      "title": "Append a record and predict its number",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A fresh WRITEQ TS using the approved name creates a queue when it accepts its first record. A second append extends the same list. No definition of an individual TS entry precedes the first successful write. In a private serial run the three successful appends occupy positions one through three. The optional NUMITEMS field can return the resulting halfword count on an append. An application that needs that number must capture it before any other writer changes the list."
+        },
+        {
+          "type": "p",
+          "text": "Lab 1 requests MAIN and expects a local, nonrecoverable model. A model can affect the effective location. Confirm the result with the owner. For recoverable temporary storage the owner can configure eligible local auxiliary storage and a recoverable matching model. An application requesting AUXILIARY alone has only specified placement. Recovery needs separate evidence."
+        },
+        {
+          "type": "p",
+          "text": "Suppose the second account fails validation. The first item can remain on this main-storage list even if the task later abends. The next BQ11 sees an existing list and refuses to append. Preserve the first failed command and identify the abandoned list. Resume only after the owner has reconciled its contents and authorized cleanup."
+        }
+      ],
+      "source_ids": [
+        "wts",
+        "models"
+      ]
+    },
+    {
+      "id": "indexed-read",
+      "title": "Read twice and diagnose the boundary",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start BV11 twice with the terminal cleared each time. Each action creates new task storage, moves 2 to WS-ITEM and resets the maximum receive length to 34. READQ TS copies the item into the named buffer. Nothing in the command consumes the original. Compare all 34 characters including name padding on both replies."
+        },
+        {
+          "type": "p",
+          "text": "ITEM takes a binary halfword. Supplying a DISPLAY value with a similar-looking digit changes the underlying representation. A length is a separate quantity measured in bytes. On input it protects the receiving area. On completion it gives information about the record. Reset it before reuse and treat a length condition as a format error. A truncated row cannot prove a valid balance."
+        },
+        {
+          "type": "p",
+          "text": "BE11 deliberately requests item four while this list exists. ITEMERR identifies the unavailable position. Requesting item two after the owner-approved deletion produces QIDERR instead. READQ TS NEXT has position state of its own. Explicit positions are easier to reconstruct after a terminal pause and avoid reliance on the last reader’s progress."
+        }
+      ],
+      "source_ids": [
+        "rts"
+      ]
+    },
+    {
+      "id": "change-release",
+      "title": "Replace one item and release the list",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "BU11 first proves item two still represents account 20002, then moves ALAN - REVIEW into the name field of its private image. WRITEQ TS with ITEM and REWRITE replaces that position. A plain append would leave the former item unchanged and put a second picture of Alan at the tail. Read BV11 after replacement and compare the raw cents and the first five bytes."
+        },
+        {
+          "type": "p",
+          "text": "Return to BQ07 for an independent file read. Alan Turing should still be the holder there. This proves where the annotation was written. If the screen disagrees, check the active BQACCT mapping and opening generation. Do not correct the master record just to make a terminal screenshot match."
+        },
+        {
+          "type": "p",
+          "text": "BK11 calls DELETEQ TS on the entire private queue. An exit key on another panel does not guarantee cleanup. A teller may abandon the conversation by closing the emulator. Give the operations team a list owner, a retention window, a safe evidence check and a cleanup route restricted to the intended training name."
+        }
+      ],
+      "source_ids": [
+        "wts",
+        "dts"
+      ]
+    },
+    {
+      "id": "host-lifecycle",
+      "title": "Follow an object from ISPF to the terminal",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "These are three online programs. A batch job translates the CICS command blocks using the approved integrated procedure, compiles COBOL and invokes the binder. JES ends before any terminal action. Locate the expanded procedure in SDSF and verify the actual source member, COPY resolution, translator settings and executable destination. Inspect a warning in its original step, since a later binder listing can still name a replacement after a warning."
+        },
+        {
+          "type": "p",
+          "text": "Match each binder member to the program visible through the training region’s library search path. The release owner records the accepted revision, creates fresh resources, checks each installation result and confirms every transaction points to its intended entry program. For a repeat release, the site owner chooses the approved refresh or bundle procedure after verifying outstanding users. A new build in a learner library is insufficient evidence that a 3270 session loaded it."
+        },
+        {
+          "type": "p",
+          "text": "Each sample chooses its route from EIBTRNID and sends a short SEND TEXT reply. A terminal operator types one action on a clear screen. A new transaction gives a clean boundary for checking the effect of the preceding one. Separate the terminal transcript, diagnostic output and administrative queue observations in the evidence record."
+        },
+        {
+          "type": "p",
+          "text": "Each region has its own effective search order. In a shop using a change-management tool, retain the package, processor listing, approvals and target region as the equivalents of the private commands. On the terminal, CEMT confirms the enabled program and route. Correlate the actual running member with the accepted binder listing before debugging a missing branch. If an old release is still active, preserve the inquiry and ask the owner for the designated refresh and backout plan."
+        }
+      ],
+      "source_ids": [
+        "ceda",
+        "send"
+      ]
+    },
+    {
+      "id": "td-setup",
+      "title": "Identify the destination before delivery",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "BD11 is a four-character symbolic destination. The owner defines and installs it before BW11 runs. Check effective type, location, enabled status, recovery, trigger level and competing readers. An idle queue can be present with zero records. In TD, QIDERR indicates a destination resolution problem and QZERO indicates no available record for this request. These observations call for different actions."
+        },
+        {
+          "type": "p",
+          "text": "An intrapartition destination stores data under CICS control for consumption by another task. An extrapartition destination connects to external sequential data, for example a private report DD. The site specifies the direction, handling and layout in its definition. An indirect destination routes a stable alias to another destination. Resolve the chain before examining recovery or endpoint behavior."
+        },
+        {
+          "type": "p",
+          "text": "Lab 2 chooses local intrapartition RECOVSTATUS(NO) and trigger level zero. One BW11 writes two tickets. As these writes are nonrecoverable, a failed second append can leave just the first ticket pending. The owner must account for that row and the producer invocation before allowing a repeat."
+        }
+      ],
+      "source_ids": [
+        "setup",
+        "inspect",
+        "tddef"
+      ]
+    },
+    {
+      "id": "ticket-layout",
+      "title": "Read the ticket contract from left to right",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Hold the printed 16-byte ticket against the opening rows. Columns one and two carry a demonstration sequence. Positions three through seven carry the entire five-character account ID. Positions eight through sixteen carry nine decimal digits with two implied fractional places. There is no stored punctuation. An all-zero value at the end is a valid amount for Ada. A failed read supplies no usable amount."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Ticket",
+            "Order",
+            "Key",
+            "Cents",
+            "Training use"
+          ],
+          "rows": [
+            [
+              "0110001000100000",
+              "01",
+              "10001",
+              "100000",
+              "First BD11 delivery"
+            ],
+            [
+              "0220002000050000",
+              "02",
+              "20002",
+              "50000",
+              "Second BD11 delivery"
+            ],
+            [
+              "0330003000000000",
+              "03",
+              "30003",
+              "0",
+              "BC11 backout marker"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The TD samples embed these controlled images so the recovery test can be repeated with exactly the same input on a fresh private destination. They do not query live account status. The two-digit sequence distinguishes the demonstration rows. A real posting interface would need a durable business request key, a versioned payload and an independent record of completed processing."
+        },
+        {
+          "type": "p",
+          "text": "For a desk check, total the sequence 01 and 02 amounts as integer cents, then compare the result with a separate BQ07 read of accounts 10001 and 20002. The total is 150000 cents. Keep a second control for the distinct keys. Seeing 150000 alone would miss a missing zero-balance account. The third control occupies its own recovery destination."
+        }
+      ],
+      "source_ids": [
+        "wtd",
+        "rtd"
+      ]
+    },
+    {
+      "id": "drain",
+      "title": "Drain a FIFO and classify exceptions",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "BR11 reads into a cleared 16-byte field. Each successful read removes one eligible record from the local nonrecoverable stream. An operator who needs another look should retain approved evidence before leaving the first reply. Running the read again advances the queue. With one producer, one consumer and no trigger, the remaining count after each completed read moves from two to one to zero."
+        },
+        {
+          "type": "p",
+          "text": "On the third inquiry BR11 expects QZERO. A busy queue with NOSUSPEND can issue QBUSY instead. The consumer exits and requests an owner check. Tight retries inside the task would compete with the unit holding the resource. An unrecognized service response goes to the diagnostic route. Record the program, action, file or queue, task, region and timestamp, plus both response fields where defined."
+        },
+        {
+          "type": "p",
+          "text": "A wrong-length TD record can create a consumption incident. Check whether the record was already removed in the particular command path. With this unprotected destination, preserve the source sequence and contact the producer. Reconstructing an external delivery from partial bytes invites a second error."
+        }
+      ],
+      "source_ids": [
+        "rtd",
+        "intra"
+      ]
+    },
+    {
+      "id": "trigger",
+      "title": "Explain a disappearing queue without guessing",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The operator sees two successful writes and a depth of zero. Before accusing the loader, ask whether automatic transaction initiation, known as ATI, was configured. An eligible intrapartition destination can initiate a task when the queue reaches a configured trigger level. The trigger controls scheduling. A separate transaction actually reads the records. A manual BR11 could therefore find the list empty despite two accepted producer commands."
+        },
+        {
+          "type": "p",
+          "text": "Trigger level zero suppresses threshold initiation for these labs. It cannot stop another authorized program from issuing a read. Obtain a quiet window and identify every reader. In an automated practice design, check the trigger transaction, its program and authority, task capacity and the policy for draining to QZERO. A count collected during active production is an observation at that instant."
+        },
+        {
+          "type": "p",
+          "text": "A failing worker can repeatedly meet a malformed ticket. Decide who quarantines it, what evidence proves its identity and when to stop retries. Keep any intervention in the owner’s controlled route. The lab isolates request bytes so a contaminated item takes the recovery path before any simulated completion."
+        }
+      ],
+      "source_ids": [
+        "trigger",
+        "inspect"
+      ]
+    },
+    {
+      "id": "backout",
+      "title": "Prove recovery at the unit-of-work boundary",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "BC11 uses LOGICAL recovery. BX11 appends sequence 03 and requests an explicit syncpoint in a separate producer task. That decision establishes a single pre-existing ticket. If you inserted the record and then rolled back the insertion and the read together, a resulting empty queue would say very little about restoration of a pre-existing ticket."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Owner setting",
+            "What backs out",
+            "Decision in this drill"
+          ],
+          "rows": [
+            [
+              "MAIN TS in this local route",
+              "The list can outlive a failed task, without coordinated undo.",
+              "Reconcile earlier appends before cleanup."
+            ],
+            [
+              "TD RECOVSTATUS(NO)",
+              "A successful dequeue can persist after application failure.",
+              "Use BD11 only for reproducible practice tickets."
+            ],
+            [
+              "TD RECOVSTATUS(PHYSICAL)",
+              "Physical recovery addresses emergency restart. Dynamic backout does not restore each task’s logical changes.",
+              "Reject this setting for the BY11 restoration experiment."
+            ],
+            [
+              "TD RECOVSTATUS(LOGICAL)",
+              "Recoverable changes participate in transaction backout.",
+              "Use BC11 and confirm the completed unit through region evidence."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "BY11 first checks the response, size and full control image. It issues SYNCPOINT ROLLBACK and sends a message with the bytes held in working storage. Those bytes show what the task saw. The region owner verifies completed backout, recovery logs and the absence of unresolved units. Only a fresh consumer that gets the same ticket without an intervening producer proves the row became available again."
+        },
+        {
+          "type": "p",
+          "text": "BZ11 accepts the exact marker and issues SYNCPOINT. A second BZ11 tests QZERO. On a commit failure, classify ROLLEDBACK separately and obtain independent evidence on unknown outcomes. An ordinary successful top-level RETURN can end and commit a unit of work. Every critical failure path needs an intentional resolution before it returns normally."
+        },
+        {
+          "type": "p",
+          "text": "Treat both queues as protected training resources even though they carry synthetic values. The region owner must check the effective definition after installation. Ask about access profiles, CICS system log health, the region that owns the destination, the transaction’s backout settings and any outstanding shunted units. Hold processing until support clears an unresolved backout. A terminal response can precede the end of a delayed recovery action."
+        }
+      ],
+      "source_ids": [
+        "backout",
+        "rollback",
+        "commit",
+        "tddef"
+      ]
+    },
+    {
+      "id": "support",
+      "title": "Reconcile a lost screen and hand over the result",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Suppose BZ11 completes the syncpoint and the terminal goes offline during SEND. The Q1SN abend belongs to the work after the explicit commit. A retry may now see QZERO. A screen alone cannot prove who consumed the ticket. Compare the reference, producer and consumer task IDs, units of work, return details, protected logs and outcome in the target application. In the controlled lab there is one writer and the ticket is unique by construction."
+        },
+        {
+          "type": "p",
+          "text": "Record the observed state in a short support note. For example, BC11 started empty, one accepted producer wrote 0330003000000000, BY11 requested backout, the owner found no unresolved unit, BZ11 retrieved the same bytes and committed, and a second read reported QZERO. Include the region, timestamps and correlation data from the actual run. Label predicted evidence clearly when working offline."
+        },
+        {
+          "type": "p",
+          "text": "Queue consumption by itself cannot guarantee a single external effect. If a printer, e-mail consumer or remote payment endpoint acts before local rollback, a repeated delivery may repeat its effect. Bring back the Module 09 durable reference and make the receiver check an accepted business key at its own safe boundary."
+        }
+      ],
+      "source_ids": [
+        "send",
+        "rollback",
+        "commit"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Build BNKQ11, complete the five-action installation and compare TS position two with the read-only master before cleanup.",
+    "Build BNKD11 and confirm BD11 is empty, nonrecoverable and untriggered. Produce the two tickets once, then run the consumer three times.",
+    "Build BNKR11. Confirm effective logical recovery on BC11 and perform the committed seed, rollback, second read with commit and final empty read."
+  ],
+  "notes": [
+    "Use the literal IDs only after reservation. If a site changes a queue or transaction ID, update its program literal, owner worksheet, operator action and expected transcript as one reviewed set."
+  ],
+  "recap": [
+    "Explain why two successful reads can return identical bytes for TS and different records for TD.",
+    "Decode the 16-byte contract, diagnose absence, boundary, busy and empty states, and release only the private list.",
+    "Prove backout and committed consumption with fresh tasks and a controlled producer count."
+  ],
+  "limitations": [
+    "The host decks use sample qualifiers and procedures. Effective TSMODEL routing, local TD definitions, log configuration, contention and real backout need acceptance evidence in the authorized training region. All terminal transcripts here are expected results."
+  ],
+  "capstone_connection": "The account snapshot supplies the three original banking balances. A temporary teller selection can be rebuilt, while an accepted transfer notice needs a recoverable route and an independently checked posting reference. Carry the Module 09 replay test forward when designing a real downstream consumer.",
+  "sources": [
+    {
+      "id": "wts",
+      "title": "IBM · EXEC CICS WRITEQ TS",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-writeq-ts",
+      "context": "Check creation, append and the pairing of ITEM with REWRITE."
+    },
+    {
+      "id": "rts",
+      "title": "IBM · EXEC CICS READQ TS",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-readq-ts",
+      "context": "Check receive length, one-based positions and failed item requests."
+    },
+    {
+      "id": "dts",
+      "title": "IBM · EXEC CICS DELETEQ TS",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-deleteq-ts",
+      "context": "Review whole-list deletion and absent-queue responses."
+    },
+    {
+      "id": "models",
+      "title": "IBM · INQUIRE TSMODEL",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-inquire-tsmodel",
+      "context": "Check the configured prefix, location, recovery and sharing information."
+    },
+    {
+      "id": "tsinq",
+      "title": "IBM · CEMT INQUIRE TSQUEUE / TSQNAME",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-tsqueue-tsqname",
+      "context": "Inspect the actual queue and item count through the approved operator route."
+    },
+    {
+      "id": "wtd",
+      "title": "IBM · EXEC CICS WRITEQ TD",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-writeq-td",
+      "context": "Check the destination name and producer record boundary."
+    },
+    {
+      "id": "rtd",
+      "title": "IBM · EXEC CICS READQ TD",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-readq-td",
+      "context": "Interpret QZERO, QBUSY, NOSUSPEND and the length contract."
+    },
+    {
+      "id": "intra",
+      "title": "IBM · Intrapartition transient data queues",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=control-intrapartition-transient-data-queues",
+      "context": "Trace the queue through the local region and its storage."
+    },
+    {
+      "id": "setup",
+      "title": "IBM · Defining intrapartition transient data queues",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=resources-defining-intrapartition-transient-data-queues",
+      "context": "Review the owner’s recovery and trigger attributes."
+    },
+    {
+      "id": "inspect",
+      "title": "IBM · INQUIRE TDQUEUE",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-inquire-tdqueue",
+      "context": "Check how local, remote and indirect destinations expose different information."
+    },
+    {
+      "id": "tddef",
+      "title": "IBM · Transient data queue definitions",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=definitions-transient-data-queue-tdqdef",
+      "context": "Identify the effective recovery policy on the actual destination."
+    },
+    {
+      "id": "trigger",
+      "title": "IBM · Automatic transaction initiation",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=control-automatic-transaction-initiation-ati",
+      "context": "Check trigger cycling, empty handling and task scheduling."
+    },
+    {
+      "id": "commit",
+      "title": "IBM · EXEC CICS SYNCPOINT",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-syncpoint",
+      "context": "Trace the completed unit of work and conditions reported by its coordinator."
+    },
+    {
+      "id": "rollback",
+      "title": "IBM · EXEC CICS SYNCPOINT ROLLBACK",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-syncpoint-rollback",
+      "context": "Check what the controlled consumer asks the recovery manager to do."
+    },
+    {
+      "id": "backout",
+      "title": "IBM · Transaction backout",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=recovery-transaction-backout",
+      "context": "Distinguish restoration of a recoverable resource from other task effects."
+    },
+    {
+      "id": "ceda",
+      "title": "IBM · CEDA transaction",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=transactions-ceda",
+      "context": "Follow the authorized resource-definition route."
+    },
+    {
+      "id": "file",
+      "title": "IBM · EXEC CICS READ",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read",
+      "context": "Check exact primary-key reads of the Module 07 training copy."
+    },
+    {
+      "id": "send",
+      "title": "IBM · The SEND TEXT command",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=output-send-text-command",
+      "context": "Review the single-turn 3270 reply after the queue action."
+    }
+  ]
+}

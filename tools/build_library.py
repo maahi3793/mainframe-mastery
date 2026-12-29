@@ -30,7 +30,7 @@ DATA_DIR = ROOT / "data"
 TOPICS_DIR = ROOT / "assets" / "topics"
 
 SCHEMA_VERSION = 1
-TEXT_EXTS = {".html", ".json", ".md", ".cbl", ".jcl", ".sql", ".cpy", ".sqb", ".css", ".js", ".txt"}
+TEXT_EXTS = {".bms", ".html", ".json", ".md", ".cbl", ".jcl", ".sql", ".cpy", ".sqb", ".css", ".js", ".txt"}
 
 
 def norm_rel(path: Path) -> str:
@@ -335,7 +335,7 @@ def collect_structured_track(
             sorted(
                 norm_rel(p)
                 for p in mod_labs_dir.rglob("*")
-                if p.is_file() and p.suffix in {".sql", ".cbl", ".sqb", ".jcl", ".bms", ".txt"}
+                if p.is_file() and p.suffix in {".sql", ".cbl", ".sqb", ".jcl", ".bms", ".cpy", ".txt"}
             )
             if mod_labs_dir.exists()
             else []

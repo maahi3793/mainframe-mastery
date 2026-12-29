@@ -1,0 +1,517 @@
+{
+  "module": 7,
+  "slug": "module-07-read-ksds.html",
+  "title": "Read the Banking KSDS",
+  "hero_title": [
+    "Read the",
+    "Banking KSDS"
+  ],
+  "subtitle": "Move the 3270 inquiry from a COBOL table to a private VSAM file. Follow one account ID from the keyboard to the index and prove what happens when the lookup misses.",
+  "objectives": [
+    "Build a key-sequenced data set from the three original bank records and reconcile the loaded rows.",
+    "Trace the transaction, program, logical FILE name and cataloged cluster in a development region.",
+    "Use a full five-character key and a fixed 34-byte COBOL area for an exact EXEC CICS READ.",
+    "Promote the inquiry and demonstrate a hit, a missing key, a rejected input and a service incident with separate evidence."
+  ],
+  "preparation": [
+    "Retrieve the Module 02 BANKIN staging results. Verify all three FB 34 rows against the COBOL Module 15 account input and agree on an unused private cluster name such as ZUSER.CICS.TRN.V007.ACCTS.",
+    "Reserve BQACCT and group BNKF07 for the private local FILE. Obtain BQ07, BNKQ07 and BNKD07 for the inquiry. Arrange region access to the cluster and the matched B04SET map pair, BQSTATE, DFHAID and BKACCT."
+  ],
+  "sections": [
+    {
+      "id": "inquiry-path",
+      "title": "Follow one Enter key into the account file",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A teller enters 20002 and expects Alan Turing with a balance of 500.00. You could get that answer from the three rows compiled into BQ06. What happens tomorrow when the account master changes? A copy of yesterday's numbers would still pass today's screenshot test. In this release, each valid inquiry asks CICS file control to retrieve a record from the private account master."
+        },
+        {
+          "type": "p",
+          "text": "Think of the inquiry as one request and one reply. BQ07 starts BNKQ07, which checks the keyboard input, passes five characters to file control and builds the response from the returned record. CICS manages the open file for the application. The program can end the task after presenting each screen. A second Enter starts a new task and makes a fresh request. Keep a trace for one valid inquiry so you can show where the value actually came from."
+        }
+      ],
+      "source_ids": [
+        "direct",
+        "read"
+      ]
+    },
+    {
+      "id": "follow-names",
+      "title": "Trace the names on a host release",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A trainee searches the catalog for BQACCT and finds nothing. The operator then sees BQACCT in the training region. Both observations can be correct because the catalog and the region answer different questions. Ask which transaction ran, which program it selected, which FILE the source named and which data set that installed FILE uses."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Artifact",
+            "Name in the lab",
+            "Where to verify it"
+          ],
+          "rows": [
+            [
+              "Transaction",
+              "BQ07",
+              "Active transaction inquiry and the entry program"
+            ],
+            [
+              "Program",
+              "BNKQ07",
+              "Compiler and binder listings, release library and installed PROGRAM"
+            ],
+            [
+              "CICS FILE",
+              "BQACCT",
+              "Installed local resource and its effective data set name"
+            ],
+            [
+              "Account master",
+              "ZUSER.CICS.TRN.V007.ACCTS",
+              "Catalog details and the approved load job"
+            ],
+            [
+              "Sequential input",
+              "ZUSER.CICS.TRN.BANKIN",
+              "Module 02 staging output and the load job input DD"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The private FILE routes the request to the assigned cluster. The program supplies the short logical name in its READ command. The region owner can therefore map an isolated training build to an assigned data set using the local resource definition. Record the actual region and full target name. A different region can use the same short resource name and return a plausible answer from another class's copy."
+        }
+      ],
+      "source_ids": [
+        "file",
+        "program"
+      ]
+    },
+    {
+      "id": "byte-layout",
+      "title": "Check the record before you check the program",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start with the middle row in ISPF. Use the column ruler and, when needed, hex display. The account occupies five display bytes. The name starts in column 6 and extends through column 25, including spaces. Count the remaining digits before adding a decimal point to the screen. In a fixed-length record each field starts at its agreed position regardless of the number of letters in the holder's name."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Positions",
+            "Meaning",
+            "COBOL view",
+            "Example for Alan"
+          ],
+          "rows": [
+            [
+              "1–5",
+              "Primary key",
+              "PIC X(5)",
+              "20002"
+            ],
+            [
+              "6–25",
+              "Holder",
+              "PIC X(20)",
+              "Alan Turing plus nine spaces"
+            ],
+            [
+              "26–34",
+              "Balance in cents",
+              "PIC 9(7)V99",
+              "000050000 → 500.00"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Add the field sizes to get 34 bytes. The implied decimal point occupies zero bytes. The first byte has offset zero in IDCAMS, so `KEYS(5 0)` starts on the first digit. The size pair `RECORDSIZE(34 34)` describes a fixed layout. A text transfer that strips the blanks following Turing moves the balance left. Padding the resulting line at its end would preserve 34 bytes while corrupting both fields."
+        }
+      ],
+      "source_ids": [
+        "cluster",
+        "rid"
+      ]
+    },
+    {
+      "id": "batch-load",
+      "title": "Create a new training cluster and prove the load",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use Module 02's sequential BANKIN as input to Lab 1. Confirm that the displayed opening values still match the original account file. Read the keys downward before submitting. A fresh KSDS needs input in ascending key order for the initial sequential load. A duplicate or a transposition is a load defect. Preserve the failing job listing and correct the private staging input before requesting a new target."
+        },
+        {
+          "type": "p",
+          "text": "Submit the assignment's IDCAMS deck from ISPF and open its job ID in SDSF. Find the DEFINE result, then make sure the load actually ran. Read the REPRO count, the listed cluster attributes and the records in the verification output. Match 10001, 20002 and 30003 in sequence and compare all nine amount bytes. A successful allocation proves only that the target exists."
+        },
+        {
+          "type": "p",
+          "text": "Finish this batch work while the cluster is under the loader's control. Agree on the handover with the region owner. If the name already exists, pause for ownership and usage checks. A classmate may have a live FILE associated with a similar qualifier. Use a freshly assigned target for a repeat load."
+        }
+      ],
+      "source_ids": [
+        "cluster",
+        "repro"
+      ]
+    },
+    {
+      "id": "file-panel",
+      "title": "Give CICS a local read-only FILE",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The region owner opens the FILE definition for BQACCT in the assigned development group BNKF07. On the panel compare the cluster name against the accepted listing character by character. Ask whether any region allocation overrides the association. Check local VSAM access, the fixed layout, the site's file pool and permission to read the resource. The JCL identity that staged the records and the identity accessing VSAM in CICS can differ."
+        },
+        {
+          "type": "p",
+          "text": "Use the approved non-RLS training definition. Set up direct reading for this module and browsing for the next one. Keep add, update and delete operations disabled. This exercise sends a read request without an update option. The resource operations allowed by the definition and the security decisions made for the task must both support that request."
+        },
+        {
+          "type": "p",
+          "text": "Saving a definition creates the entry in the resource repository. Follow the installation step on the worksheet before inspecting the active region. Record the first-install result and ask the owner to resolve conflicts with any existing private resources before continuing."
+        }
+      ],
+      "source_ids": [
+        "file",
+        "install"
+      ]
+    },
+    {
+      "id": "file-health",
+      "title": "Decide what CLOSED means at first reference",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use `CEMT INQUIRE FILE(BQACCT)` through the authorized operator. On the expanded entry verify the effective DSNAME, access permissions, enabled status and open status. Read them individually. An enabled resource configured for opening on first reference may still show CLOSED before the first task uses it. An open resource can also have its use restricted."
+        },
+        {
+          "type": "p",
+          "text": "Record a before and after comparison. In Lab 1 the owner explicitly opens the file before the first inquiry. Capture the resulting status. At a site using automatic opening, repeat the inquiry after first reference. In either case reconcile the live open resource with the five-byte key and 34-byte record. The installed name alone cannot prove that the file opened against your private data."
+        },
+        {
+          "type": "p",
+          "text": "If opening fails, collect the region message identifier and job-log time. Check the approved data set name, access identity and any outstanding batch allocation with the owner. Rebuilding the COBOL member will have little effect on a cluster still held exclusively by a staging job."
+        }
+      ],
+      "source_ids": [
+        "file",
+        "inspect"
+      ]
+    },
+    {
+      "id": "request-filter",
+      "title": "Decide which terminal turns deserve a READ",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start BQ07 with a clear screen. The initial task paints a form and arranges the next turn. On re-entry check the length of the incoming COMMAREA before inspecting its version. BQSTATE holds two version bytes and five bytes for LAST GOOD. A stale version can arrive during a rehearsal involving old and new releases. Discard that history and prompt again before handling a new request."
+        },
+        {
+          "type": "p",
+          "text": "Now examine B04MAP's generated input fields. `KEYINL` measures the input returned for this field. `KEYINI` holds the characters. An untouched Enter can yield MAPFAIL, and PF3 must still allow exit with no data. Check the AID and input outcome before measuring the number of digits. Entering 1A003 calls for USE FIVE DIGITS. Entering 00001 passes the shape check and makes a genuine lookup, which misses on the supplied data."
+        }
+      ],
+      "source_ids": [
+        "receive",
+        "ret"
+      ]
+    },
+    {
+      "id": "direct-read",
+      "title": "Read one exact account by its full primary key",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Move the validated field to `WS-KEY`. Keep this as five display characters so a leading zero remains a byte of the search key. In the READ statement, FILE chooses the installed resource and `RIDFLD(WS-KEY)` supplies the record identifier. For this local KSDS the identifier is the complete primary key. The five-byte identifier is independent of the 34-byte receiving area. The local READ supplies `KEYLENGTH(5)` to state the fixed key width explicitly."
+        },
+        {
+          "type": "p",
+          "text": "An exact request for 15000 falls in the gap between Grace and Alan. The teller should see ACCOUNT NOT FOUND. A greater-or-equal search could instead select 20002 and create a serious account disclosure if the resulting record went straight to the screen. Reserve that positioning rule for a range inquiry whose screen explicitly asks for a starting point."
+        },
+        {
+          "type": "p",
+          "text": "The direct lookup needs neither a loop over account numbers nor a scan of the preceding records. Review the source listing for one ordinary READ in the successful validation path. The index lets VSAM locate the relevant record even as the account file grows."
+        }
+      ],
+      "source_ids": [
+        "read",
+        "direct",
+        "rid"
+      ]
+    },
+    {
+      "id": "receive-area",
+      "title": "Give the returned bytes a safe home",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Open BKACCT beside the IDCAMS listing. The receiving group `WS-ACCOUNT` describes one account. The `INTO` option directs CICS to copy the returned record into this application area. Its subordinate fields give COBOL a view of the key, padded name and unsigned decimal amount. No OCCURS index is needed because each request asks for a single account."
+        },
+        {
+          "type": "p",
+          "text": "Set `WS-SIZE` to the length of the receiving group immediately before READ. The binary halfword supplies the available capacity on entry and carries length information back. CICS can report LENGERR when the area and fixed record disagree. A short area can contain a truncated prefix. Even if that prefix contains a convincing name, discard the result on the length error."
+        },
+        {
+          "type": "p",
+          "text": "Treat a normal result as permission to validate the returned bytes. Check the expected length, the matching key and the numeric amount before editing a balance. Test the numeric class before doing arithmetic or comparing the amount to a numeric limit. A bad byte in the cents field is a record issue for the application team. BNKQ07 uses CHECK ACCOUNT FORMAT for an invalid record returned on a normal command."
+        }
+      ],
+      "source_ids": [
+        "record",
+        "read"
+      ]
+    },
+    {
+      "id": "response-branches",
+      "title": "Tell a missing key from a missing FILE",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Run 99999 immediately after a successful 10001. You have provided five digits on a working terminal and the private cluster holds exactly three different keys. A local READ returning `DFHRESP(NOTFND)` supports the business answer ACCOUNT NOT FOUND. Now consider a separate instructor trace where the command cannot resolve BQACCT in the region. This concerns the application's route to its data."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Evidence at READ",
+            "Meaning in this fixture",
+            "Next action"
+          ],
+          "rows": [
+            [
+              "NORMAL with a verified record",
+              "Exact account retrieved",
+              "Refresh the current details and LAST GOOD"
+            ],
+            [
+              "13 NOTFND, secondary 80",
+              "No row satisfies the full key",
+              "Show the miss and accept another key"
+            ],
+            [
+              "12 FILENOTFOUND, secondary 1",
+              "Region lacks the named FILE definition",
+              "Check the region and installed definition with the owner"
+            ],
+            [
+              "LENGERR",
+              "File and receiving area disagree",
+              "Compare the active definition, catalog and compiler layout"
+            ],
+            [
+              "NOTAUTH",
+              "Access was denied",
+              "Preserve command evidence for the authorized owner"
+            ],
+            [
+              "DISABLED",
+              "The private resource is disabled",
+              "Obtain the owner’s status and message evidence before a retry"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Use symbolic conditions in the application and look up secondary codes under that specific command. For a technical response the teller sees `SERVICE UNAVAILABLE - REF BQ07F`. Preserve the original READ values before another operation reuses the response fields. The owner can use the correlated task and time to tell an authorization failure from a resource definition problem."
+        }
+      ],
+      "source_ids": [
+        "read",
+        "resp"
+      ]
+    },
+    {
+      "id": "fresh-output",
+      "title": "Protect the next screen from old results",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A successful request for Grace fills the displayed ID, holder and balance. In the next task the teller requests 99999. The screen may still contain Grace's details when the new request arrives, even though the earlier COBOL working storage belonged to a different task. Start with a clean BMS output area and send the complete panel with ERASE. Populate the result fields only on the accepted match."
+        },
+        {
+          "type": "p",
+          "text": "After that miss, LAST GOOD can still read 10001. Explain the distinction to the tester. The last successful key is the only account history retained in the seven-byte dialogue state. It does not authorize the application to repeat a balance. Enter 30003 next. Ada's name and an edited 0.00 must appear together. The zero is a valid value. The program decides whether to display the result from the successful inquiry outcome."
+        }
+      ],
+      "source_ids": [
+        "send",
+        "ret"
+      ]
+    },
+    {
+      "id": "display-limit",
+      "title": "Check the decimal point and the terminal width",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Read `000100000` aloud as 100000 cents. With two implied fractional digits the internal value is 1000.00. COBOL editing supplies a visible point and suppresses unused leading positions. On the inherited B04MAP screen BAL accepts seven characters. A direct alphanumeric move from a wider edited field could silently drop the rightmost digits."
+        },
+        {
+          "type": "p",
+          "text": "Use 9999.99 and 10000.00 as desk checks. The first fits exactly in seven positions. The second requires eight. A valid nine-digit amount can exceed the screen's capacity. The application reports BALANCE EXCEEDS PANEL LIMIT for this larger value. Put a display limitation on the support worksheet when this happens, then route a wider field request through the BMS build and regression process. Keep the three opening records intact for the next module."
+        }
+      ],
+      "source_ids": [
+        "send",
+        "record"
+      ]
+    },
+    {
+      "id": "build-path",
+      "title": "Build the file-backed inquiry on z/OS",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Transfer the fixed-format BNKQ07 source into `ZUSER.CICS.TRN.SOURCE(BNKQ07)` and BKACCT into COPYLIB. Reuse the generated B04SET from the installed physical map's revision, BQSTATE and the site's DFHAID. Confirm that your listing resolves BKACCT to the correct version. A stale copy can compile cleanly while describing an obsolete record layout. The old BKSEED table has no role in the direct inquiry."
+        },
+        {
+          "type": "p",
+          "text": "Submit the Lab 2 job with the approved job statement and CICS prefix. Inspect the expanded DFHZITCL or equivalent procedure in SDSF. Find the integrated CICS translation and Enterprise COBOL compilation, then the binder input and final BNKQ07 target in the private LOAD library. Verify the source READ and copy expansion, condition codes, diagnostics, listing timestamp and binder map. A successful compile followed by a bypassed bind leaves an earlier executable available."
+        },
+        {
+          "type": "p",
+          "text": "Promote the accepted member through the application library route used by this region. Ask the owner to install the assigned BNKD07 definitions using the worksheet and verify BQ07's entry program. In a repeat build coordinate the site's program refresh and check that the loaded revision matches the promoted one. Use a new terminal session for the smoke test."
+        }
+      ],
+      "source_ids": [
+        "build",
+        "program"
+      ]
+    },
+    {
+      "id": "ticket",
+      "title": "Reconcile the inquiry and hand over a fault",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Complete one uninterrupted sequence on the assigned terminal. Look up Grace and Alan, try a gap key and a malformed entry, then retrieve Ada. Keep the current ID, displayed amount and LAST GOOD together on each turn. The successful balances total 1500.00. A swapped pair of balances can still pass this total, so cross-check each edited field against its own input record. Retain the private version as your baseline for ordered browsing."
+        },
+        {
+          "type": "p",
+          "text": "Suppose yesterday's successful 20002 now returns a service reference. Record the region, transaction, time, task correlation, command and saved response pair. Ask the owner for the effective FILE association and status in that region. Attach the accepted batch count, release identifier and last successful lookup time. In the supplied DISABLED desk exercise, check the owner’s evidence for the reason the resource was disabled before requesting a further test. Keep an observed run distinct from a desk exercise."
+        },
+        {
+          "type": "p",
+          "text": "Once the owner confirms the service is ready, enter 20002 again, then repeat a known miss and a genuine zero. End with PF3. These turns test the restored file path, outcome handling and clean session exit. Save the physical cluster name with the release record so the next learner can reproduce your evidence."
+        }
+      ],
+      "source_ids": [
+        "inspect",
+        "resp",
+        "read"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Submit the private allocation and load job. Check the executed steps, the three records and the catalog attributes before handing the file to the region owner.",
+    "Follow the FILE worksheet, build BNKQ07, review the expanded procedure and promote the accepted program object. Confirm installed resource routing in the target region.",
+    "Run 10001, 20002, 15000, 12A45 and 30003 in order. Complete the Clear and PF3 checks, then attach the service trace analysis to your lab evidence."
+  ],
+  "notes": [
+    "The original three accounts have unique, ascending, five-character identifiers."
+  ],
+  "recap": [
+    "Trace an inquiry from the input field through RIDFLD to a specific private KSDS.",
+    "Explain the nine display digits in storage and the seven-character output limit.",
+    "Prove a business miss, a verified balance and a technical handoff using independent evidence."
+  ],
+  "limitations": [
+    "The expected screens describe the supplied opening records. Host allocation policies, installed FILE names and deployment permissions depend on the training region."
+  ],
+  "sources": [
+    {
+      "id": "direct",
+      "title": "IBM · Direct reading using READ",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command",
+      "context": "Compare an exact direct request with a generic key or a lower bound."
+    },
+    {
+      "id": "read",
+      "title": "IBM · EXEC CICS READ",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read",
+      "context": "Check command options, primary responses and documented secondary detail."
+    },
+    {
+      "id": "file",
+      "title": "IBM · FILE resource definitions",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=attributes-file-resource-definitions",
+      "context": "Review local VSAM operations, DSNAME, access mode and opening behavior."
+    },
+    {
+      "id": "program",
+      "title": "IBM · Installing application programs",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-installing-application-programs",
+      "context": "Trace the accepted program into the library searched by the target region."
+    },
+    {
+      "id": "cluster",
+      "title": "IBM · DEFINE CLUSTER options",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=dcp-optional-parameters-1",
+      "context": "Verify key length, byte offset and fixed record size for the account master."
+    },
+    {
+      "id": "rid",
+      "title": "IBM · Identifying VSAM records",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=rrds-identifying-vsam-records",
+      "context": "Match the identifier presented to file control to the primary key."
+    },
+    {
+      "id": "repro",
+      "title": "IBM · IDCAMS REPRO",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=commands-repro",
+      "context": "Review input and output data sets and the restrictions for loading records."
+    },
+    {
+      "id": "install",
+      "title": "IBM · CEDA INSTALL",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install",
+      "context": "Distinguish a saved group from the resources installed in the development region."
+    },
+    {
+      "id": "inspect",
+      "title": "IBM · CEMT INQUIRE FILE",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-file",
+      "context": "Read installed file status and reconcile the effective data set association."
+    },
+    {
+      "id": "receive",
+      "title": "IBM · EXEC CICS RECEIVE MAP",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map",
+      "context": "Distinguish empty mapped input and ordinary input from exceptional receipt."
+    },
+    {
+      "id": "ret",
+      "title": "IBM · EXEC CICS RETURN",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return",
+      "context": "Keep the next inquiry turn tied to a compact versioned COMMAREA."
+    },
+    {
+      "id": "record",
+      "title": "IBM · Using CICS commands to read records",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=operations-reading-records",
+      "context": "Compare fixed record length and the application receiving area."
+    },
+    {
+      "id": "resp",
+      "title": "IBM · RESP and RESP2 options",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options",
+      "context": "Capture a technical result before another command replaces the response fields."
+    },
+    {
+      "id": "send",
+      "title": "IBM · EXEC CICS SEND MAP",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-map",
+      "context": "Follow the complete output screen and its field reset behavior."
+    },
+    {
+      "id": "build",
+      "title": "IBM · Sample JCL to install COBOL application programs",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application",
+      "context": "Compare the local procedure with the sample integrated translator and binder stages."
+    }
+  ],
+  "capstone_connection": "The keyed inquiry gives the project a way to check one balance against the original COBOL opening data. Module 08 follows those same keys in order. The transfer exercise uses a separate recoverable copy so you can compare it with this read-only baseline."
+}

@@ -13,6 +13,7 @@ from check import Page, data_set_name, gate_is_true
 from sort_lab_checks import dfsort_fixture
 from source_checks import parameter_value, read_job
 from verify_dialog import check_dialogue
+from verify_online import check_online
 
 
 BANK = COURSE / "Practice" / "module15" / "bank-accounts.txt"
@@ -236,6 +237,7 @@ def main():
     check_host_preparation(original)
     source = check_bank_transaction(original)
     check_dialogue(TRACK, original, cobc)
+    check_online(TRACK, original, cobc)
     if cobc:
         check_cobol(cobc, source, original)
     else:

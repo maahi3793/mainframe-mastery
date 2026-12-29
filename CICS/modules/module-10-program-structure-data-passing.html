@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CICS Module 10 · Program Structure and Data Passing · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+<!-- MM-SEO-START -->
+<meta name="description" content="Trace one bank inquiry across a local service call, a display handoff and a channel adapter. Identify which program owns the answer at each step." />
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="https://mainframe-mastery.vercel.app/CICS/modules/module-10-program-structure-data-passing.html" />
+<link rel="icon" type="image/png" href="../../assets/favicon.png" />
+<link rel="apple-touch-icon" href="../../assets/favicon.png" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Mainframe Mastery" />
+<meta property="og:title" content="CICS Module 10 · Program Structure and Data Passing · Mainframe Mastery" />
+<meta property="og:description" content="Trace one bank inquiry across a local service call, a display handoff and a channel adapter. Identify which program owns the answer at each step." />
+<meta property="og:url" content="https://mainframe-mastery.vercel.app/CICS/modules/module-10-program-structure-data-passing.html" />
+<meta property="og:image" content="https://mainframe-mastery.vercel.app/assets/og-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="CICS Module 10 · Program Structure and Data Passing · Mainframe Mastery" />
+<meta name="twitter:description" content="Trace one bank inquiry across a local service call, a display handoff and a channel adapter. Identify which program owns the answer at each step." />
+<meta name="twitter:image" content="https://mainframe-mastery.vercel.app/assets/og-card.png" />
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Program Structure and Data Passing", "description": "Trace one bank inquiry across a local service call, a display handoff and a channel adapter. Identify which program owns the answer at each step.", "url": "https://mainframe-mastery.vercel.app/CICS/modules/module-10-program-structure-data-passing.html", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Mainframe Mastery", "url": "https://mainframe-mastery.vercel.app/"}, "author": {"@type": "Organization", "name": "Mainframe Mastery"}, "educationalLevel": "Intermediate to Senior", "keywords": "CICS, mainframe, Program Structure and Data Passing, interview preparation"}</script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<!-- MM-SEO-END -->
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · CICS</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All CICS Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">CICS Module 10</div>
+  <h1 class="main-title">Program Structure<br>and Data Passing</h1>
+  <p class="subtitle">Trace one bank inquiry across a local service call, a display handoff and a channel adapter. Identify which program owns the answer at each step.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#one-reader">Give three inquiry routes the same account reader</a><a href="#local-call">Follow LINK down and RETURN back</a><a href="#service">Prove the lookup is safe to reuse</a><a href="#names">Design a channel with two small containers</a><a href="#release">Translate, compile, bind and install in dependency order</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Banking fixture and host setup</strong>
+    <p>Use the installed read-only BQACCT from Module 07, COPYLIB(BKACCT), the supplied BK10REQ and private Module 02 libraries. Reserve all three terminal routes before installing. Retain each accepted program for the next lab.</p>
+    <a href="../Practice/banking/README.md">Banking data and host guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Use a command line to distinguish a transaction ID from a program name and a five-byte business key.</li><li>Calculate a shared area down to its actual byte positions and guard every incoming area with EIBCALEN.</li><li>Predict where control resumes after LINK, XCTL and RETURN.</li><li>Carry a named request and reply through a channel while reusing the same account service.</li><li>Build the members and explain an installed route using terminal, listing and trace evidence.</li></ul></section>
+<section id="one-reader"><h2>Give three inquiry routes the same account reader</h2><p>A teller sees Ada’s account showing 0.00. A second teller looks up a missing customer and sees the very same 0.00. Which paragraph should you fix? Start at the boundary between record retrieval and display. If the first call returns a valid zero balance and the second reports a missing record, the formatter must test status before it touches the amount.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Key</th><th>Holder</th><th>Nine display digits</th><th>Visible balance</th></tr></thead><tbody><tr><td>10001</td><td>Grace Hopper</td><td>000100000</td><td>1000.00</td></tr><tr><td>20002</td><td>Alan Turing</td><td>000050000</td><td>500.00</td></tr><tr><td>30003</td><td>Ada Lovelace</td><td>000000000</td><td>0.00</td></tr></tbody></table></div><p>In Module 07 the screen program performed validation, file access and presentation. Keep that resource and separate the duties. BNKQ10 accepts the command and chooses a route. BKR10 owns the keyed READ and declares what the bytes mean. BKT10 can take over the display. BKC10 adapts named inputs to a fixed layout.</p><p>Every lab starts with the opening balances in BQACCT. Use the read-only V007.ACCTS cluster. A learner who completed Module 09 can still predict these three screens because the transfer used a separate pair of files.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command">IBM · Direct reading using READ</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-link">IBM · LINK</a></p></section>
+<section id="one-line"><h2>Understand the first terminal message</h2><p>Clear the training terminal. Type BQ10, a single space and 10001, then press Enter. The transaction definition attaches BNKQ10. This exercise uses an unformatted 3270 command line so that one input operation can demonstrate a complete task. The installed BMS panels from earlier lessons are unnecessary here.</p><p>Count from the left. Positions one through four contain BQ10, five is the separator and six through ten form the key. Check the actual returned length before reference modification. The controller accepts an input area of 80 bytes and allows exactly ten as the command. An eleven-byte line can be a normal RECEIVE and a syntax failure at the same time.</p><p>Compare BQ10 1000 with BQ10 12A45. The short line is rejected locally. The second line reaches the reader, which rejects the letter before file access. Capture each boundary so support can explain why neither case had a READ. Clear the screen before each new command to remove old response text.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-3270-logical">IBM · RECEIVE for a logical 3270</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-text">IBM · SEND TEXT</a></p></section>
+<section id="contract"><h2>Draw the interface by byte position</h2><p>Count each elementary item in BK10REQ. Group names contribute no bytes. The two-character version is followed by a five-character account ID. The caller reserves the reply in the same storage before invoking the reader. Under implicit DISPLAY usage the unsigned amount occupies nine character positions. V places the decimal in arithmetic without inserting punctuation into the packet.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>COBOL field</th><th>Positions from 1</th><th>Offset from 0</th><th>Width</th><th>Example</th></tr></thead><tbody><tr><td>Q-FORMAT</td><td>1–2</td><td>0</td><td>2</td><td>01</td></tr><tr><td>Q-KEY</td><td>3–7</td><td>2</td><td>5</td><td>10001</td></tr><tr><td>Q-STATUS</td><td>8–9</td><td>7</td><td>2</td><td>OK</td></tr><tr><td>Q-HOLDER</td><td>10–29</td><td>9</td><td>20</td><td>Grace Hopper plus padding</td></tr><tr><td>Q-BAL</td><td>30–38</td><td>29</td><td>9</td><td>000100000</td></tr></tbody></table></div><p>The first seven bytes constitute Q-IN. The remaining 31 bytes constitute Q-OUT. Keep the input group unchanged throughout a call so the caller can tie a result to the request. Clear the output group on entry so the new status controls every display.</p><p>When comparing two listings, find the starting offset of Q-BAL as well as the total. Two different copybooks can both occupy 38 bytes while disagreeing on the order of the final fields. Match the offsets, pictures, versions and returned sample value before promoting a pair.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=transaction-commarea-in-link-xctl-commands">IBM · Communication areas</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-lengths-areas-passed-cics-commands">IBM · Lengths of areas passed to CICS commands</a></p></section>
+<section id="local-call"><h2>Follow LINK down and RETURN back</h2><p>Think of a logical level as a point where another program can wait for a result. At level one BNKQ10 has a request and a terminal. Its LINK suspends that path and starts BKR10 at level two. BKR10 reads and classifies the account. Its plain RETURN sends control back to the instruction after the waiting LINK.</p><p>Mark the task number before and after this local call. Both programs take part in a single task. BKR10 has its own local data and can update the caller’s packet through DFHCOMMAREA. The caller supplies halfword LENGTH(38), including the unused reply area. The service owns the layout checks and fills only Q-OUT.</p><p>An ordinary local program boundary introduces no independent commit. If a future release adds updates, both programs must agree on who owns completion. Here every account request is read-only. The second plain RETURN occurs at the top level after the terminal send and ends the task.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-link">IBM · LINK</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · RETURN</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=transaction-commarea-in-link-xctl-commands">IBM · Communication areas</a></p></section>
+<section id="length"><h2>Validate storage before reading version or key</h2><p>A common failure arrives during a staged release. An older caller still supplies seven input bytes. The current reader expects room for 31 more. A COPY statement describes how the compiler should address fields. It cannot reserve missing storage in an already running caller.</p><p>BKR10 compares EIBCALEN with LENGTH OF DFHCOMMAREA. This comparison uses the declared group length and avoids fetching a field through a short interface. The exercise uses a deliberate A1LN abend when the lengths differ because even writing the two-byte status would touch bytes eight and nine. Work through that case on paper.</p><p>With 38 bytes supplied it is safe to inspect the two-byte format. An unknown version returns VR with cleared output. The caller can now display a compatibility message. Keep those failures separate in your incident note. One is an unsafe physical length. The other is an unsupported logical contract that arrived in a correctly sized area.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=transaction-commarea-in-link-xctl-commands">IBM · Communication areas</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-lengths-areas-passed-cics-commands">IBM · Lengths of areas passed to CICS commands</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-abend">IBM · ABEND</a></p></section>
+<section id="two-results"><h2>Make transport and business results independent</h2><p>When Grace’s account exists, the LINK response is NORMAL and Q-STATUS is OK. Now try 15000. That key is between the first two IDs and has no record. File control reports NOTFND. BKR10 translates the response into NF and returns normally. The enclosing LINK is still successful.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Evidence</th><th>Status used by display</th><th>Meaning</th></tr></thead><tbody><tr><td>READ NORMAL with valid row</td><td>OK</td><td>Show the returned record</td></tr><tr><td>READ NOTFND</td><td>NF</td><td>Leave name and amount unpublished</td></tr><tr><td>Wrong version or invalid key</td><td>VR or IV</td><td>No file request was issued</td></tr><tr><td>Malformed record</td><td>FM</td><td>READ completed but the contract failed</td></tr><tr><td>Unexpected file response</td><td>FS</td><td>Preserve reader diagnostics</td></tr><tr><td>Rejected call or failed container operation</td><td>ER</td><td>Discard uncertain output</td></tr></tbody></table></div><p>If the program cannot be resolved, the controller might see PGMIDERR before BKR10 can execute. In that path an old OK could show another holder’s amount if the controller used it. FAULT discards the reply, records the stage and response pair, and selects ER. Always identify the failing command before looking up the secondary reason.</p><p>The caller’s local step tag distinguishes two LINK operations from PUT and GET. The reader records its own unexpected READ response. A shared investigation therefore needs the task ID, region, timestamp and ordered command path along with the pair of status values.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-link">IBM · LINK</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command">IBM · Direct reading using READ</a></p></section>
+<section id="service"><h2>Prove the lookup is safe to reuse</h2><p>The service accepts a five-byte display key. It asks the installed FILE BQACCT for an exact match. The row length is 34 and the packet length is 38. They serve different purposes. Sending the packet size as the READ length would tell CICS that the 34-byte input buffer has more capacity than its definition allows.</p><p>After a normal response, validate the returned byte count, the record key and the nine balance digits. Only then populate the holder and money fields. A missing row returns NF, while a format problem returns FM. Both suppress balance editing. Keep the zero-balance case in the test list because it is easy to mistake initialized numeric zero for a legitimate retrieval.</p><p>Trace the division of work. The reader has no SEND command, terminal field or function-key test. The adapter and display routines have no authority in their code to update the account file. Check the effective FILE and user permissions independently before entry.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command">IBM · Direct reading using READ</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-lengths-areas-passed-cics-commands">IBM · Lengths of areas passed to CICS commands</a></p></section>
+<section id="replace"><h2>Find the owner after XCTL succeeds</h2><p>Type BQ1X 20002. The controller still LINKs the reader and regains control with Alan’s result. The controller then uses XCTL to transfer that result to BKT10. Draw the level-one box again with BKT10 in place of BNKQ10. The reader has already returned. BKT10 owns the terminal reply and the end of the task.</p><p>CICS may copy an area during transfer. BKT10 uses its own DFHCOMMAREA definition and checks EIBCALEN before inspecting the group. A pointer into the old program’s storage would rely on a program that has already given up control. The explicit 38-byte packet carries only self-contained data.</p><p>On a normal hit, the operator sees HANDOFF. On a miss, the controller skips the transfer and issues the message itself. If XCTL is rejected, its RESP option permits local processing. A trace entering FAULT immediately after XCTL gives you a reason to inspect the requested program and the installed route.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-xctl">IBM · XCTL</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · RETURN</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=transaction-commarea-in-link-xctl-commands">IBM · Communication areas</a></p></section>
+<section id="state"><h2>Compare three places a RETURN can go</h2><p>Follow the return destination by drawing one box per waiting caller. A successful LINK adds a waiting box. An XCTL changes the current box’s program name. Plain RETURN removes the current box. Once the initial program level finishes, there is no application caller left to resume.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Current point</th><th>Current level</th><th>Next normal execution</th></tr></thead><tbody><tr><td>BKR10 exits in BQ10</td><td>2</td><td>BNKQ10 after LINK</td></tr><tr><td>BKR10 exits in BQ1C</td><td>3</td><td>BKC10 after nested LINK</td></tr><tr><td>BKC10 exits</td><td>2</td><td>BNKQ10 before GET ANSWER</td></tr><tr><td>BKT10 exits after successful XCTL</td><td>1</td><td>CICS ends this task</td></tr></tbody></table></div><p>Contrast this with Module 05. There a top-level RETURN TRANSID supplied enough state for a later terminal task. BNKQ10 handles a complete operation in the current task and uses a plain RETURN. Typing another command begins a fresh task with new input. The last COMMAREA or the last current channel is not a customer session store.</p><p>A production symptom might be two screens for one key. Check whether the calling program issued a SEND after a linked formatter also sent one. For BQ1X expect a single terminal owner. Count the sends by task, because two separate requests can share a terminal and still be correct.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · RETURN</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-link">IBM · LINK</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-xctl">IBM · XCTL</a></p></section>
+<section id="names"><h2>Design a channel with two small containers</h2><p>A channel groups data objects by name. In BQ1C the first successful PUT creates ASK in BANK10 for this task. BNKQ10 explicitly passes BANK10 on its LINK. BKC10 uses the current channel implicitly when it gets ASK. Name spelling and case matter, and the private channel is different from a transaction ID.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Written by</th><th>Read by</th><th>Local contract</th></tr></thead><tbody><tr><td>BANK10 / ASK</td><td>BNKQ10</td><td>BKC10</td><td>7 bytes, version plus key</td></tr><tr><td>BANK10 / ANSWER</td><td>BKC10</td><td>BNKQ10</td><td>31 bytes, result plus holder and balance</td></tr></tbody></table></div><p>Protect the input object and publish a separate ANSWER. The controller can retain its original Q-IN and fetch only Q-OUT. An owner can add an optional diagnostic container later while maintaining the seven-byte ASK and 31-byte ANSWER contracts. Agree on the default for an absent optional object and test an old consumer against the new provider.</p><p>These rows are small. The reason to adopt a channel here is the ability to give independent parts meaningful names while preserving an existing reader. The chosen BIT type preserves a fixed local byte contract. A cross-code-page or distributed deployment needs a separate representation review.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=channels-creating-channel">IBM · Creating a channel</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-put-container-channel">IBM · PUT CONTAINER for a channel</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-get-container-channel">IBM · GET CONTAINER for a channel</a></p></section>
+<section id="adapter"><h2>Inspect the two interfaces on either side of BKC10</h2><p>Follow one BQ1C request for Ada. BKC10 gets seven bytes containing 0130003. It initializes its own packet, receives ASK into Q-IN and checks the actual length. At this boundary it has no incoming COMMAREA. The nested local LINK to BKR10 supplies the complete 38-byte area from BKC10’s working storage.</p><p>BKR10 sets OK, Ada Lovelace padded to 20 positions and nine zero digits. On return the adapter publishes just the 31-byte Q-OUT as ANSWER. The adapter’s plain RETURN resumes BNKQ10, which gets the answer and prints 0.00. No second READ is required to reconstruct the balance.</p><p>Use one business service to compare both routes. A validation fix in BKR10 now benefits terminal callers using either interface. A change limited to channel names affects the controller and adapter. Put the affected consumer names in the release record along with their expanded copybook revisions.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-link">IBM · LINK</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-get-container-channel">IBM · GET CONTAINER for a channel</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-put-container-channel">IBM · PUT CONTAINER for a channel</a></p></section>
+<section id="faults"><h2>Read the byte count after every GET</h2><p>FLENGTH uses a fullword binary field in these channel commands. Set it to the receiving group’s capacity before GET INTO. On completion check RESP and the returned byte count. For a normal six-byte ASK, the adapter has received too little input. It returns ER without invoking file control. An oversized input can produce a length exception and partial data. The same refusal protects that case.</p><p>There is another possible failure after a successful read. The adapter may be unable to put ANSWER. It logs the failure and returns. The caller checks its own GET and treats missing output as technical failure. A shopper asking whether the balance was zero should receive a support response until there is a valid answer.</p><p>Use the five-byte key, command tag and original response only within the permitted diagnostic process. A length check can fail even when both response values look normal. Include the actual size, expected size and container name in your worksheet when recreating that fault.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-get-container-channel">IBM · GET CONTAINER for a channel</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-put-container-channel">IBM · PUT CONTAINER for a channel</a></p></section>
+<section id="release"><h2>Translate, compile, bind and install in dependency order</h2><p>Use the private TRN libraries and accepted procedure from Module 03. Stage the COBOL and copy members in ISPF. Preserve columns 8 through 72 and give each source the program name as member name. Submit each lab’s JCL with the approved training card. Record the SDSF job identifier and expand the actual site procedure.</p><p>Review the integrated translation diagnostics, COBOL listing, COPY expansions and binder map. An accepted caller build proves it contains a valid literal reference. Whether BKR10 can be selected depends on the installed route, security and library search order. Capture the region owner’s installation evidence and run a terminal smoke check.</p><p>Activate the controller and reader together in Lab 1. Lab 2 adds BKT10 and BQ1X. Lab 3 adds BKC10 and BQ1C. A site using managed release packages can promote the same resources using its authorized process. Verify that every new transaction starts BNKQ10, even when its final SEND runs elsewhere.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install">IBM · CEDA INSTALL</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-link">IBM · LINK</a></p></section>
+<section id="evidence"><h2>Prove the release with one trace per terminal route</h2><p>Build a handover note around one customer question. Enter 10001 through all three IDs and retain the balance and owner of the final SEND. BQ10 and BQ1C show the initiating ID. BQ1X displays HANDOFF. All three must give Grace 1000.00 and exactly one READ each in this isolated setup.</p><p>Then repeat 15000 and 12A45. Record the final program, application status and file count. The channel flow has more successful commands but the same business decision. A trace that ends before the adapter reads ASK narrows the problem to request preparation or delivery. A trace with an accepted READ and no visible amount moves the investigation to answer handling and the terminal route.</p><p>During a failed promotion the owner suspends affected private entry points, preserves the failed listing and restores a compatible program and copybook release. Verify effective copies and repeat the same keys after recovery. Remove the private test routes through site control once evidence is accepted.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install">IBM · CEDA INSTALL</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-3270-logical">IBM · RECEIVE for a logical 3270</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-text">IBM · SEND TEXT</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <div class="download-row"><a href="../Practice/module10/README.md">Module practice guide</a></div>
+  <article class="job-section" id="C10L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Call a read-only service using LINK</h3>
+  <p class="job-goal">Split the inquiry into a terminal controller and a local file reader. Prove exactly which calls reach BQACCT.</p>
+  <h4>Before you run</h4>
+  <ul><li>Retain Module 07 BQACCT and COPYLIB(BKACCT), using the original balances. Reserve BNKG10A, BQ10, BNKQ10 and BKR10 with the region owner.</li><li>Stage BK10REQ as a COPYLIB member, both COBOL files under SOURCE by stem, and the build in JCL(C10L01). Transfer as host text once with fixed columns. Adapt the JES card, DSNs and procedure overrides before submission.</li><li>Use SDSF to inspect both expanded procedure invocations. Confirm the effective translator and compiler options, expanded 38-byte groups, both binder names and accepted return codes. Have the owner release the accepted pair together.</li><li>Observe from a clear terminal in the approved region. Enter each whole line on its own clear screen and capture the program, task and actual response using an instructor-approved tool.</li></ul>
+  <h4>Shared terminal controller</h4>
+  <div class="download-row"><a download href="../labs/module10/BNKQ10.cbl">Download BNKQ10.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">BNKQ10.cbl</span></div>
+  <pre data-source="BNKQ10.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. BNKQ10.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-RC     PIC S9(8) COMP.
+       01 WS-R2     PIC S9(8) COMP.
+       01 WS-INPUT  PIC X(80).
+       01 WS-INLEN  PIC S9(4) COMP.
+       01 WS-PACKET.
+       COPY BK10REQ.
+       01 WS-STAGE  PIC X(10).
+       01 WS-FULL   PIC S9(8) COMP.
+       01 WS-LINE   PIC X(60).
+       01 WS-LEN    PIC S9(4) COMP.
+       01 WS-EDIT   PIC ZZZZZZ9.99.
+       PROCEDURE DIVISION.
+           INITIALIZE WS-PACKET
+           MOVE &#x27;RECEIVE&#x27; TO WS-STAGE
+           MOVE 80 TO WS-INLEN
+           EXEC CICS RECEIVE INTO(WS-INPUT)
+               LENGTH(WS-INLEN) MAXLENGTH(80)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           EVALUATE TRUE
+               WHEN WS-RC NOT = DFHRESP(NORMAL)
+                   PERFORM FAULT
+               WHEN WS-INLEN NOT = 10
+               WHEN WS-INPUT(1:4) NOT = EIBTRNID
+               WHEN WS-INPUT(5:1) NOT = SPACE
+                   MOVE &#x27;SY&#x27; TO Q-STATUS
+               WHEN OTHER
+                   MOVE &#x27;01&#x27; TO Q-FORMAT
+                   MOVE WS-INPUT(6:5) TO Q-KEY
+                   IF EIBTRNID = &#x27;BQ1C&#x27;
+                       PERFORM VIA-CHANNEL
+                   ELSE
+                       MOVE &#x27;LINK READ&#x27; TO WS-STAGE
+                       EXEC CICS LINK PROGRAM(&#x27;BKR10&#x27;)
+                           COMMAREA(WS-PACKET) LENGTH(38)
+                           RESP(WS-RC) RESP2(WS-R2)
+                       END-EXEC
+                       IF WS-RC NOT = DFHRESP(NORMAL)
+                           PERFORM FAULT
+                       END-IF
+                   END-IF
+           END-EVALUATE
+           IF EIBTRNID = &#x27;BQ1X&#x27; AND Q-STATUS = &#x27;OK&#x27;
+               MOVE &#x27;XCTL SHOW&#x27; TO WS-STAGE
+               EXEC CICS XCTL PROGRAM(&#x27;BKT10&#x27;)
+                   COMMAREA(WS-PACKET) LENGTH(38)
+                   RESP(WS-RC) RESP2(WS-R2)
+               END-EXEC
+               PERFORM FAULT
+           END-IF
+           EVALUATE Q-STATUS
+               WHEN &#x27;OK&#x27;
+                   IF Q-BAL IS NUMERIC
+                       MOVE Q-BAL TO WS-EDIT
+                       STRING EIBTRNID &#x27; &#x27; Q-KEY &#x27; &#x27; Q-HOLDER &#x27; &#x27;
+                           WS-EDIT DELIMITED BY SIZE INTO WS-LINE
+                       END-STRING
+                   ELSE
+                       MOVE &#x27;CHECK ACCOUNT FORMAT&#x27; TO WS-LINE
+                   END-IF
+               WHEN &#x27;SY&#x27; MOVE &#x27;USE TRANID SPACE FIVE DIGITS&#x27; TO WS-LINE
+               WHEN &#x27;IV&#x27; MOVE &#x27;USE FIVE DIGITS&#x27; TO WS-LINE
+               WHEN &#x27;NF&#x27; MOVE &#x27;ACCOUNT NOT FOUND&#x27; TO WS-LINE
+               WHEN &#x27;VR&#x27; MOVE &#x27;CHECK REQUEST VERSION&#x27; TO WS-LINE
+               WHEN &#x27;FM&#x27; MOVE &#x27;CHECK ACCOUNT FORMAT&#x27; TO WS-LINE
+               WHEN OTHER MOVE &#x27;INQUIRY UNAVAILABLE&#x27; TO WS-LINE
+           END-EVALUATE
+           MOVE LENGTH OF WS-LINE TO WS-LEN
+           EXEC CICS SEND TEXT FROM(WS-LINE)
+               LENGTH(WS-LEN) ERASE FREEKB WAIT
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               EXEC CICS ABEND ABCODE(&#x27;A1SN&#x27;) NODUMP END-EXEC
+           END-IF
+           EXEC CICS RETURN END-EXEC.
+       FAULT.
+           DISPLAY &#x27;BNKQ10 &#x27; WS-STAGE &#x27; &#x27; WS-RC &#x27; &#x27; WS-R2
+           INITIALIZE Q-OUT
+           MOVE &#x27;ER&#x27; TO Q-STATUS.
+       VIA-CHANNEL.
+           MOVE &#x27;PUT ASK&#x27; TO WS-STAGE
+           MOVE LENGTH OF Q-IN TO WS-FULL
+           EXEC CICS PUT CONTAINER(&#x27;ASK&#x27;) CHANNEL(&#x27;BANK10&#x27;)
+               FROM(Q-IN) FLENGTH(WS-FULL) BIT
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               PERFORM FAULT
+               EXIT PARAGRAPH
+           END-IF
+           MOVE &#x27;LINK GATE&#x27; TO WS-STAGE
+           EXEC CICS LINK PROGRAM(&#x27;BKC10&#x27;) CHANNEL(&#x27;BANK10&#x27;)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               PERFORM FAULT
+               EXIT PARAGRAPH
+           END-IF
+           MOVE &#x27;GET ANSWER&#x27; TO WS-STAGE
+           MOVE LENGTH OF Q-OUT TO WS-FULL
+           EXEC CICS GET CONTAINER(&#x27;ANSWER&#x27;) CHANNEL(&#x27;BANK10&#x27;)
+               INTO(Q-OUT) FLENGTH(WS-FULL)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL) OR WS-FULL NOT = 31
+               PERFORM FAULT
+           END-IF.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="BNKQ10.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Start the terminal-facing program for all three inquiry routes.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. BNKQ10.</td><td>Use the initial program named on the three transaction definitions.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Group terminal, call and diagnostic fields.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Allocate fresh request data for this single terminal turn.</td></tr><tr><td>5</td><td class="source-line">       01 WS-RC     PIC S9(8) COMP.</td><td>Capture a fullword primary response and test it before the next command.</td></tr><tr><td>6</td><td class="source-line">       01 WS-R2     PIC S9(8) COMP.</td><td>Retain the fullword secondary response for command-specific investigation.</td></tr><tr><td>7</td><td class="source-line">       01 WS-INPUT  PIC X(80).</td><td>Allow a full command line from a cleared 3270.</td></tr><tr><td>8</td><td class="source-line">       01 WS-INLEN  PIC S9(4) COMP.</td><td>Receive the actual terminal byte count.</td></tr><tr><td>9</td><td class="source-line">       01 WS-PACKET.</td><td>Own the local 38-byte call buffer for this task.</td></tr><tr><td>10</td><td class="source-line">       COPY BK10REQ.</td><td>Use the same request and result offsets as the service.</td></tr><tr><td>11</td><td class="source-line">       01 WS-STAGE  PIC X(10).</td><td>Name the latest operation for the approved log stream.</td></tr><tr><td>12</td><td class="source-line">       01 WS-FULL   PIC S9(8) COMP.</td><td>Pass the container capacity as a signed binary fullword.</td></tr><tr><td>13</td><td class="source-line">       01 WS-LINE   PIC X(60).</td><td>Reserve one terminal line with room for the complete amount.</td></tr><tr><td>14</td><td class="source-line">       01 WS-LEN    PIC S9(4) COMP.</td><td>Supply the actual output length as a halfword.</td></tr><tr><td>15</td><td class="source-line">       01 WS-EDIT   PIC ZZZZZZ9.99.</td><td>Print seven integer places and an explicit point with two cents digits.</td></tr><tr><td>16</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Run one inquiry per terminal task.</td></tr><tr><td>17</td><td class="source-line">           INITIALIZE WS-PACKET</td><td>Clear data from the local interface before any call.</td></tr><tr><td>18</td><td class="source-line">           MOVE &#x27;RECEIVE&#x27; TO WS-STAGE</td><td>Identify an input failure before interpreting any terminal bytes.</td></tr><tr><td>19</td><td class="source-line">           MOVE 80 TO WS-INLEN</td><td>Set input capacity independently from the required command size.</td></tr><tr><td>20</td><td class="source-line">           EXEC CICS RECEIVE INTO(WS-INPUT)</td><td>Fetch the original unformatted transaction line, including its ID.</td></tr><tr><td>21</td><td class="source-line">               LENGTH(WS-INLEN) MAXLENGTH(80)</td><td>Return the count within the allocated 80-byte bound.</td></tr><tr><td>22</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Catch terminal errors and overlong input before parsing.</td></tr><tr><td>23</td><td class="source-line">           END-EXEC</td><td>Branch using the original receive response.</td></tr><tr><td>24</td><td class="source-line">           EVALUATE TRUE</td><td>Give input conditions precedence over service selection.</td></tr><tr><td>25</td><td class="source-line">               WHEN WS-RC NOT = DFHRESP(NORMAL)</td><td>A missing or truncated line cannot be trusted.</td></tr><tr><td>26</td><td class="source-line">                   PERFORM FAULT</td><td>Record the input failure and suppress any lookup.</td></tr><tr><td>27</td><td class="source-line">               WHEN WS-INLEN NOT = 10</td><td>Require four transaction bytes, one separator and five key bytes.</td></tr><tr><td>28</td><td class="source-line">               WHEN WS-INPUT(1:4) NOT = EIBTRNID</td><td>Reject commands whose prefix differs from the attached transaction.</td></tr><tr><td>29</td><td class="source-line">               WHEN WS-INPUT(5:1) NOT = SPACE</td><td>Reject a colon, punctuation or a missing separator.</td></tr><tr><td>30</td><td class="source-line">                   MOVE &#x27;SY&#x27; TO Q-STATUS</td><td>Route all three syntax errors to one usage prompt.</td></tr><tr><td>31</td><td class="source-line">               WHEN OTHER</td><td>Only the validated line structure can supply a request.</td></tr><tr><td>32</td><td class="source-line">                   MOVE &#x27;01&#x27; TO Q-FORMAT</td><td>Set the business contract independently of the transaction name.</td></tr><tr><td>33</td><td class="source-line">                   MOVE WS-INPUT(6:5) TO Q-KEY</td><td>Leave digit validation to the service shared by every route.</td></tr><tr><td>34</td><td class="source-line">                   IF EIBTRNID = &#x27;BQ1C&#x27;</td><td>Select the named-container exercise for the third installed route.</td></tr><tr><td>35</td><td class="source-line">                       PERFORM VIA-CHANNEL</td><td>Use the versioned request in the current task.</td></tr><tr><td>36</td><td class="source-line">                   ELSE</td><td>Both the original and display-handoff routes read the same account.</td></tr><tr><td>37</td><td class="source-line">                       MOVE &#x27;LINK READ&#x27; TO WS-STAGE</td><td>Identify the direct service call for operational support.</td></tr><tr><td>38</td><td class="source-line">                       EXEC CICS LINK PROGRAM(&#x27;BKR10&#x27;)</td><td>Suspend this controller until the local reader returns.</td></tr><tr><td>39</td><td class="source-line">                           COMMAREA(WS-PACKET) LENGTH(38)</td><td>Expose all 38 bytes, including room for the reply.</td></tr><tr><td>40</td><td class="source-line">                           RESP(WS-RC) RESP2(WS-R2)</td><td>Capture command status independently of Q-STATUS.</td></tr><tr><td>41</td><td class="source-line">                       END-EXEC</td><td>Resume at the instruction that follows the LINK.</td></tr><tr><td>42</td><td class="source-line">                       IF WS-RC NOT = DFHRESP(NORMAL)</td><td>A failed invocation supplies no usable business output.</td></tr><tr><td>43</td><td class="source-line">                           PERFORM FAULT</td><td>Replace any response data with a safe error state.</td></tr><tr><td>44</td><td class="source-line">                       END-IF</td><td>Keep a legitimate NF or IV after successful delivery.</td></tr><tr><td>45</td><td class="source-line">                   END-IF</td><td>Rejoin the control path after either request mechanism.</td></tr><tr><td>46</td><td class="source-line">           END-EVALUATE</td><td>Finish command validation or service execution.</td></tr><tr><td>47</td><td class="source-line">           IF EIBTRNID = &#x27;BQ1X&#x27; AND Q-STATUS = &#x27;OK&#x27;</td><td>Delegate the successful inquiry display in Lab 2.</td></tr><tr><td>48</td><td class="source-line">               MOVE &#x27;XCTL SHOW&#x27; TO WS-STAGE</td><td>Leave diagnostic context in case the transfer itself fails.</td></tr><tr><td>49</td><td class="source-line">               EXEC CICS XCTL PROGRAM(&#x27;BKT10&#x27;)</td><td>Give the rest of this level to the display program.</td></tr><tr><td>50</td><td class="source-line">                   COMMAREA(WS-PACKET) LENGTH(38)</td><td>Pass the validated image in its entire fixed layout.</td></tr><tr><td>51</td><td class="source-line">                   RESP(WS-RC) RESP2(WS-R2)</td><td>Allow local handling of a rejected transfer.</td></tr><tr><td>52</td><td class="source-line">               END-EXEC</td><td>A successful transfer leaves BNKQ10 permanently.</td></tr><tr><td>53</td><td class="source-line">               PERFORM FAULT</td><td>Reaching this line means XCTL failed. Suppress the balance.</td></tr><tr><td>54</td><td class="source-line">           END-IF</td><td>A miss or invalid key can still be displayed by BNKQ10.</td></tr><tr><td>55</td><td class="source-line">           EVALUATE Q-STATUS</td><td>Map the service or controller result to one terminal response.</td></tr><tr><td>56</td><td class="source-line">               WHEN &#x27;OK&#x27;</td><td>An accepted inquiry may publish holder and balance.</td></tr><tr><td>57</td><td class="source-line">                   IF Q-BAL IS NUMERIC</td><td>Defend the numeric edit at the final display boundary.</td></tr><tr><td>58</td><td class="source-line">                       MOVE Q-BAL TO WS-EDIT</td><td>Insert the decimal point once for the terminal.</td></tr><tr><td>59</td><td class="source-line">                       STRING EIBTRNID &#x27; &#x27; Q-KEY &#x27; &#x27; Q-HOLDER &#x27; &#x27;</td><td>Start with the actual route, key, padded holder and separator.</td></tr><tr><td>60</td><td class="source-line">                           WS-EDIT DELIMITED BY SIZE INTO WS-LINE</td><td>Keep internal spaces and all ten edited amount columns.</td></tr><tr><td>61</td><td class="source-line">                       END-STRING</td><td>Complete the single result line.</td></tr><tr><td>62</td><td class="source-line">                   ELSE</td><td>A malformed response must never be edited as a number.</td></tr><tr><td>63</td><td class="source-line">                       MOVE &#x27;CHECK ACCOUNT FORMAT&#x27; TO WS-LINE</td><td>Expose the violation without publishing a false amount.</td></tr><tr><td>64</td><td class="source-line">                   END-IF</td><td>Finish the successful inquiry display decision.</td></tr><tr><td>65</td><td class="source-line">               WHEN &#x27;SY&#x27; MOVE &#x27;USE TRANID SPACE FIVE DIGITS&#x27; TO WS-LINE</td><td>Show the expected shape for a bad separator or count.</td></tr><tr><td>66</td><td class="source-line">               WHEN &#x27;IV&#x27; MOVE &#x27;USE FIVE DIGITS&#x27; TO WS-LINE</td><td>Explain why validation issued no account read.</td></tr><tr><td>67</td><td class="source-line">               WHEN &#x27;NF&#x27; MOVE &#x27;ACCOUNT NOT FOUND&#x27; TO WS-LINE</td><td>Report an exact miss without using blank or stale money.</td></tr><tr><td>68</td><td class="source-line">               WHEN &#x27;VR&#x27; MOVE &#x27;CHECK REQUEST VERSION&#x27; TO WS-LINE</td><td>Give support a recognizable release mismatch.</td></tr><tr><td>69</td><td class="source-line">               WHEN &#x27;FM&#x27; MOVE &#x27;CHECK ACCOUNT FORMAT&#x27; TO WS-LINE</td><td>Keep a malformed record away from balance editing.</td></tr><tr><td>70</td><td class="source-line">               WHEN OTHER MOVE &#x27;INQUIRY UNAVAILABLE&#x27; TO WS-LINE</td><td>Fail safely for technical or unrecognized status values.</td></tr><tr><td>71</td><td class="source-line">           END-EVALUATE</td><td>Leave one complete message for the display path.</td></tr><tr><td>72</td><td class="source-line">           MOVE LENGTH OF WS-LINE TO WS-LEN</td><td>Bound the output to the 60-byte field.</td></tr><tr><td>73</td><td class="source-line">           EXEC CICS SEND TEXT FROM(WS-LINE)</td><td>Send one text response on the initiating terminal.</td></tr><tr><td>74</td><td class="source-line">               LENGTH(WS-LEN) ERASE FREEKB WAIT</td><td>Clear old data, restore keyboard use and wait for completion.</td></tr><tr><td>75</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Test the terminal response before ending the task.</td></tr><tr><td>76</td><td class="source-line">           END-EXEC</td><td>Keep transport errors independent of business status.</td></tr><tr><td>77</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>The screen could not be delivered.</td></tr><tr><td>78</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;A1SN&#x27;) NODUMP END-EXEC</td><td>End the failed terminal task with a distinct training code.</td></tr><tr><td>79</td><td class="source-line">           END-IF</td><td>Only completed output reaches the ordinary task exit.</td></tr><tr><td>80</td><td class="source-line">           EXEC CICS RETURN END-EXEC.</td><td>End this top-level transaction with no continuation.</td></tr><tr><td>81</td><td class="source-line">       FAULT.</td><td>Centralize transport diagnostics separately from business outcomes.</td></tr><tr><td>82</td><td class="source-line">           DISPLAY &#x27;BNKQ10 &#x27; WS-STAGE &#x27; &#x27; WS-RC &#x27; &#x27; WS-R2</td><td>Capture the failing step before another EXEC changes the response pair.</td></tr><tr><td>83</td><td class="source-line">           INITIALIZE Q-OUT</td><td>Prevent a partially returned image from reaching the customer.</td></tr><tr><td>84</td><td class="source-line">           MOVE &#x27;ER&#x27; TO Q-STATUS.</td><td>Select the controller&#x27;s generic technical response.</td></tr><tr><td>85</td><td class="source-line">       VIA-CHANNEL.</td><td>Prepare the third lab’s named input and output containers.</td></tr><tr><td>86</td><td class="source-line">           MOVE &#x27;PUT ASK&#x27; TO WS-STAGE</td><td>Label failure to create the request.</td></tr><tr><td>87</td><td class="source-line">           MOVE LENGTH OF Q-IN TO WS-FULL</td><td>Provide seven request bytes as a binary fullword.</td></tr><tr><td>88</td><td class="source-line">           EXEC CICS PUT CONTAINER(&#x27;ASK&#x27;) CHANNEL(&#x27;BANK10&#x27;)</td><td>Create a private named object in this task.</td></tr><tr><td>89</td><td class="source-line">               FROM(Q-IN) FLENGTH(WS-FULL) BIT</td><td>Keep the original byte layout intact on this local route.</td></tr><tr><td>90</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Check creation before issuing a LINK.</td></tr><tr><td>91</td><td class="source-line">           END-EXEC</td><td>Determine whether the request exists.</td></tr><tr><td>92</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>A failed PUT leaves no valid request to send.</td></tr><tr><td>93</td><td class="source-line">               PERFORM FAULT</td><td>Protect the original PUT evidence.</td></tr><tr><td>94</td><td class="source-line">               EXIT PARAGRAPH</td><td>Return to the common message path without a LINK.</td></tr><tr><td>95</td><td class="source-line">           END-IF</td><td>An available request can travel by channel.</td></tr><tr><td>96</td><td class="source-line">           MOVE &#x27;LINK GATE&#x27; TO WS-STAGE</td><td>Identify the adapter invocation in diagnostics.</td></tr><tr><td>97</td><td class="source-line">           EXEC CICS LINK PROGRAM(&#x27;BKC10&#x27;) CHANNEL(&#x27;BANK10&#x27;)</td><td>Give the adapter the named channel as its current channel.</td></tr><tr><td>98</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Require the adapter to return before inspecting ANSWER.</td></tr><tr><td>99</td><td class="source-line">           END-EXEC</td><td>Resume in the controller after one nested flow.</td></tr><tr><td>100</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Detect a gateway invocation failure.</td></tr><tr><td>101</td><td class="source-line">               PERFORM FAULT</td><td>Save the LINK response in support evidence.</td></tr><tr><td>102</td><td class="source-line">               EXIT PARAGRAPH</td><td>Suppress any read of a missing or uncertain answer.</td></tr><tr><td>103</td><td class="source-line">           END-IF</td><td>Proceed to the channel output.</td></tr><tr><td>104</td><td class="source-line">           MOVE &#x27;GET ANSWER&#x27; TO WS-STAGE</td><td>Identify the response retrieval command.</td></tr><tr><td>105</td><td class="source-line">           MOVE LENGTH OF Q-OUT TO WS-FULL</td><td>Give CICS the 31-byte response capacity before the GET.</td></tr><tr><td>106</td><td class="source-line">           EXEC CICS GET CONTAINER(&#x27;ANSWER&#x27;) CHANNEL(&#x27;BANK10&#x27;)</td><td>Request only the named result part of the channel.</td></tr><tr><td>107</td><td class="source-line">               INTO(Q-OUT) FLENGTH(WS-FULL)</td><td>Place the returned bytes in the caller&#x27;s response fields.</td></tr><tr><td>108</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Retain a missing or overlong reply response.</td></tr><tr><td>109</td><td class="source-line">           END-EXEC</td><td>On success the fullword now contains the returned byte count.</td></tr><tr><td>110</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL) OR WS-FULL NOT = 31</td><td>Reject missing, truncated or short output before using a status.</td></tr><tr><td>111</td><td class="source-line">               PERFORM FAULT</td><td>Log the channel failure and replace the untrusted answer.</td></tr><tr><td>112</td><td class="source-line">           END-IF.</td><td>Conclude channel processing in this task.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Shared 38-byte inquiry layout</h4>
+  <div class="download-row"><a download href="../labs/module10/BK10REQ.cpy">Download BK10REQ.cpy</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">BK10REQ.cpy</span></div>
+  <pre data-source="BK10REQ.cpy">           05 Q-IN.
+              10 Q-FORMAT PIC X(2).
+              10 Q-KEY    PIC X(5).
+           05 Q-OUT.
+              10 Q-STATUS PIC X(2).
+              10 Q-HOLDER PIC X(20).
+              10 Q-BAL    PIC 9(7)V99.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="BK10REQ.cpy">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL copybook</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">           05 Q-IN.</td><td>Group the seven request bytes for a caller that needs only the input half.</td></tr><tr><td>2</td><td class="source-line">              10 Q-FORMAT PIC X(2).</td><td>Use two display bytes to identify the layout before accessing the key.</td></tr><tr><td>3</td><td class="source-line">              10 Q-KEY    PIC X(5).</td><td>Preserve all five key characters, including any leading zeroes.</td></tr><tr><td>4</td><td class="source-line">           05 Q-OUT.</td><td>Start the 31-byte reply immediately after the request at position eight.</td></tr><tr><td>5</td><td class="source-line">              10 Q-STATUS PIC X(2).</td><td>Report one two-character application result independently of command RESP.</td></tr><tr><td>6</td><td class="source-line">              10 Q-HOLDER PIC X(20).</td><td>Return the fixed-width holder only on a successful inquiry.</td></tr><tr><td>7</td><td class="source-line">              10 Q-BAL    PIC 9(7)V99.</td><td>Return nine display digits. The implied point occupies no byte.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Read-only account service</h4>
+  <div class="download-row"><a download href="../labs/module10/BKR10.cbl">Download BKR10.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">BKR10.cbl</span></div>
+  <pre data-source="BKR10.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. BKR10.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY BKACCT.
+       01 WS-RC     PIC S9(8) COMP.
+       01 WS-R2     PIC S9(8) COMP.
+       01 WS-SIZE PIC S9(4) COMP.
+       LINKAGE SECTION.
+       01 DFHCOMMAREA.
+       COPY BK10REQ.
+       PROCEDURE DIVISION.
+           IF EIBCALEN NOT = LENGTH OF DFHCOMMAREA
+               EXEC CICS ABEND ABCODE(&#x27;A1LN&#x27;) NODUMP END-EXEC
+           END-IF
+           INITIALIZE Q-OUT
+           EVALUATE TRUE
+               WHEN Q-FORMAT NOT = &#x27;01&#x27;
+                   MOVE &#x27;VR&#x27; TO Q-STATUS
+               WHEN Q-KEY IS NOT NUMERIC
+                   MOVE &#x27;IV&#x27; TO Q-STATUS
+               WHEN OTHER
+                   PERFORM INQUIRE-ACCOUNT
+           END-EVALUATE
+           EXEC CICS RETURN END-EXEC.
+       INQUIRE-ACCOUNT.
+           MOVE LENGTH OF WS-ACCOUNT TO WS-SIZE
+           EXEC CICS READ FILE(&#x27;BQACCT&#x27;)
+               RIDFLD(Q-KEY) KEYLENGTH(5)
+               INTO(WS-ACCOUNT) LENGTH(WS-SIZE)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           EVALUATE WS-RC
+               WHEN DFHRESP(NORMAL)
+                   IF WS-SIZE = 34 AND BANK-ID = Q-KEY
+                     AND BANK-AMOUNT IS NUMERIC
+                       MOVE BANK-NAME TO Q-HOLDER
+                       MOVE BANK-AMOUNT TO Q-BAL
+                       MOVE &#x27;OK&#x27; TO Q-STATUS
+                   ELSE
+                       MOVE &#x27;FM&#x27; TO Q-STATUS
+                   END-IF
+               WHEN DFHRESP(NOTFND)
+                   MOVE &#x27;NF&#x27; TO Q-STATUS
+               WHEN OTHER
+                   DISPLAY &#x27;BKR10 READ &#x27; WS-RC &#x27; &#x27; WS-R2
+                   MOVE &#x27;FS&#x27; TO Q-STATUS
+           END-EVALUATE.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="BKR10.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Start the separately maintained file service.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. BKR10.</td><td>Match the literal selected by the caller and the binder output.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Introduce the local buffer and the incoming interface.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Keep task-local scratch data separate from caller storage.</td></tr><tr><td>5</td><td class="source-line">       COPY BKACCT.</td><td>Use Module 07’s 34-byte layout with the key in bytes one through five.</td></tr><tr><td>6</td><td class="source-line">       01 WS-RC     PIC S9(8) COMP.</td><td>Capture a fullword primary response and test it before the next command.</td></tr><tr><td>7</td><td class="source-line">       01 WS-R2     PIC S9(8) COMP.</td><td>Retain the fullword secondary response for command-specific investigation.</td></tr><tr><td>8</td><td class="source-line">       01 WS-SIZE PIC S9(4) COMP.</td><td>Supply the file command with a halfword buffer size.</td></tr><tr><td>9</td><td class="source-line">       LINKAGE SECTION.</td><td>Describe the caller’s area without allocating a new reply.</td></tr><tr><td>10</td><td class="source-line">       01 DFHCOMMAREA.</td><td>Name the group CICS supplies at this program level.</td></tr><tr><td>11</td><td class="source-line">       COPY BK10REQ.</td><td>Expand the agreed request and response beneath the level 01.</td></tr><tr><td>12</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Begin execution at the length guard.</td></tr><tr><td>13</td><td class="source-line">           IF EIBCALEN NOT = LENGTH OF DFHCOMMAREA</td><td>Compare supplied length with the compiled layout before dereferencing the group.</td></tr><tr><td>14</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;A1LN&#x27;) NODUMP END-EXEC</td><td>Stop an incompatible invocation safely. No agreed response bytes can be assumed.</td></tr><tr><td>15</td><td class="source-line">           END-IF</td><td>Only an exact 38-byte area reaches the first move.</td></tr><tr><td>16</td><td class="source-line">           INITIALIZE Q-OUT</td><td>Erase any prior status and holder, and set the numeric reply to zero.</td></tr><tr><td>17</td><td class="source-line">           EVALUATE TRUE</td><td>Check interface and business prerequisites in order.</td></tr><tr><td>18</td><td class="source-line">               WHEN Q-FORMAT NOT = &#x27;01&#x27;</td><td>Recognize a length-compatible but unsupported version.</td></tr><tr><td>19</td><td class="source-line">                   MOVE &#x27;VR&#x27; TO Q-STATUS</td><td>Tell the caller to reconcile the release pair.</td></tr><tr><td>20</td><td class="source-line">               WHEN Q-KEY IS NOT NUMERIC</td><td>Reject nondigit bytes without calling file control.</td></tr><tr><td>21</td><td class="source-line">                   MOVE &#x27;IV&#x27; TO Q-STATUS</td><td>Expose a validation outcome separate from account absence.</td></tr><tr><td>22</td><td class="source-line">               WHEN OTHER</td><td>Both request fields satisfy the shared contract.</td></tr><tr><td>23</td><td class="source-line">                   PERFORM INQUIRE-ACCOUNT</td><td>Concentrate direct access in one paragraph and one program.</td></tr><tr><td>24</td><td class="source-line">           END-EVALUATE</td><td>Join the business outcomes at a single exit.</td></tr><tr><td>25</td><td class="source-line">           EXEC CICS RETURN END-EXEC.</td><td>Return to the program waiting one logical level above.</td></tr><tr><td>26</td><td class="source-line">       INQUIRE-ACCOUNT.</td><td>Read one full primary key from the installed account master.</td></tr><tr><td>27</td><td class="source-line">           MOVE LENGTH OF WS-ACCOUNT TO WS-SIZE</td><td>Supply 34 as the capacity of the INTO target.</td></tr><tr><td>28</td><td class="source-line">           EXEC CICS READ FILE(&#x27;BQACCT&#x27;)</td><td>Select the private read-only FILE from Module 07.</td></tr><tr><td>29</td><td class="source-line">               RIDFLD(Q-KEY) KEYLENGTH(5)</td><td>Request exact equality on all five bytes.</td></tr><tr><td>30</td><td class="source-line">               INTO(WS-ACCOUNT) LENGTH(WS-SIZE)</td><td>Accept the row and the actual byte count.</td></tr><tr><td>31</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Allow the service to interpret file responses itself.</td></tr><tr><td>32</td><td class="source-line">           END-EXEC</td><td>Inspect these fields before trusting the record area.</td></tr><tr><td>33</td><td class="source-line">           EVALUATE WS-RC</td><td>Separate a good image, a miss and an operational fault.</td></tr><tr><td>34</td><td class="source-line">               WHEN DFHRESP(NORMAL)</td><td>Use only the buffer from a successful READ.</td></tr><tr><td>35</td><td class="source-line">                   IF WS-SIZE = 34 AND BANK-ID = Q-KEY</td><td>Verify the byte contract and echoed identity.</td></tr><tr><td>36</td><td class="source-line">                     AND BANK-AMOUNT IS NUMERIC</td><td>Protect the numeric move from corrupt display bytes.</td></tr><tr><td>37</td><td class="source-line">                       MOVE BANK-NAME TO Q-HOLDER</td><td>Return the padded name from this record.</td></tr><tr><td>38</td><td class="source-line">                       MOVE BANK-AMOUNT TO Q-BAL</td><td>Preserve cents in the unedited value.</td></tr><tr><td>39</td><td class="source-line">                       MOVE &#x27;OK&#x27; TO Q-STATUS</td><td>Permit display of the returned amount, even when zero.</td></tr><tr><td>40</td><td class="source-line">                   ELSE</td><td>CICS accepted the read but business layout validation failed.</td></tr><tr><td>41</td><td class="source-line">                       MOVE &#x27;FM&#x27; TO Q-STATUS</td><td>Withhold the record and send a format signal.</td></tr><tr><td>42</td><td class="source-line">                   END-IF</td><td>Complete validation of the normal return.</td></tr><tr><td>43</td><td class="source-line">               WHEN DFHRESP(NOTFND)</td><td>Accept a legitimate gap between existing account IDs.</td></tr><tr><td>44</td><td class="source-line">                   MOVE &#x27;NF&#x27; TO Q-STATUS</td><td>Report a business miss with empty result fields.</td></tr><tr><td>45</td><td class="source-line">               WHEN OTHER</td><td>Treat an unexpected file response as a service incident.</td></tr><tr><td>46</td><td class="source-line">                   DISPLAY &#x27;BKR10 READ &#x27; WS-RC &#x27; &#x27; WS-R2</td><td>Preserve both original codes for approved diagnostics without displaying the row.</td></tr><tr><td>47</td><td class="source-line">                   MOVE &#x27;FS&#x27; TO Q-STATUS</td><td>Give the caller a stable service status without exposing internal codes.</td></tr><tr><td>48</td><td class="source-line">           END-EVALUATE.</td><td>Finish inquiry and return to the invoking paragraph.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Host build for BKR10 and BNKQ10</h4>
+  <div class="download-row"><a download href="../labs/module10/C10L01_BUILD.jcl">Download C10L01_BUILD.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C10L01_BUILD.jcl</span></div>
+  <pre data-source="C10L01_BUILD.jcl">//C10BLD1  JOB (ACCT),&#x27;BANK PARTS&#x27;,CLASS=A,MSGCLASS=H
+//* CHECK SITE PROCEDURE AND CICS LEVEL. PRIVATE LIBRARIES ONLY.
+//BUILD1   EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD
+//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BKR10),DISP=SHR
+//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR
+//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR
+//LKED.SYSIN DD *
+  NAME BKR10(R)
+/*
+//BUILD2   EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD
+//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BNKQ10),DISP=SHR
+//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR
+//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR
+//LKED.SYSIN DD *
+  NAME BNKQ10(R)
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C10L01_BUILD.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C10BLD1  JOB (ACCT),&#x27;BANK PARTS&#x27;,CLASS=A,MSGCLASS=H</td><td>Apply the Module 02 JOB policy and retain the returned JES identifier.</td></tr><tr><td>2</td><td class="source-line">//* CHECK SITE PROCEDURE AND CICS LEVEL. PRIVATE LIBRARIES ONLY.</td><td>Resolve the local procedure names, DD overrides and library prefixes from an accepted training build.</td></tr><tr><td>3</td><td class="source-line">//BUILD1   EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD</td><td>Request integrated CICS translation, COBOL compilation and binding of BKR10 in the private load library.</td></tr><tr><td>4</td><td class="source-line">//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BKR10),DISP=SHR</td><td>Feed SOURCE(BKR10) to the integrated compiler. Check this member&#x27;s revision in SDSF.</td></tr><tr><td>5</td><td class="source-line">//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR</td><td>Search for the approved BK10REQ and other private copybooks. Compare the expanded listing with your release.</td></tr><tr><td>6</td><td class="source-line">//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR</td><td>Keep the site CICS COBOL definitions in the effective concatenation. Replace the sample prefix consistently.</td></tr><tr><td>7</td><td class="source-line">//LKED.SYSIN DD *</td><td>Override the binder control input for the current procedure invocation.</td></tr><tr><td>8</td><td class="source-line">  NAME BKR10(R)</td><td>Name the executable BKR10 and permit replacement in the private staging library.</td></tr><tr><td>9</td><td class="source-line">/*</td><td>Close the in-stream binder input. Require accepted translation, compilation and binding for BKR10.</td></tr><tr><td>10</td><td class="source-line">//BUILD2   EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD</td><td>Request integrated CICS translation, COBOL compilation and binding of BNKQ10 in the private load library.</td></tr><tr><td>11</td><td class="source-line">//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BNKQ10),DISP=SHR</td><td>Feed SOURCE(BNKQ10) to the integrated compiler. Check this member&#x27;s revision in SDSF.</td></tr><tr><td>12</td><td class="source-line">//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR</td><td>Search for the approved BK10REQ and other private copybooks. Compare the expanded listing with your release.</td></tr><tr><td>13</td><td class="source-line">//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR</td><td>Keep the site CICS COBOL definitions in the effective concatenation. Replace the sample prefix consistently.</td></tr><tr><td>14</td><td class="source-line">//LKED.SYSIN DD *</td><td>Override the binder control input for the current procedure invocation.</td></tr><tr><td>15</td><td class="source-line">  NAME BNKQ10(R)</td><td>Name the executable BNKQ10 and permit replacement in the private staging library.</td></tr><tr><td>16</td><td class="source-line">/*</td><td>Close the in-stream binder input. Require accepted translation, compilation and binding for BNKQ10.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>First-install and terminal worksheet</h4>
+  <div class="download-row"><a download href="../labs/module10/C10L01_HOST.txt">Download C10L01_HOST.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C10L01_HOST.txt</span></div>
+  <pre data-source="C10L01_HOST.txt">NOTE Owner checks unused names, local routing and BQACCT.
+NOTE Promote accepted objects. Enter the commands separately.
+CEDA DEFINE PROGRAM(BKR10) GROUP(BNKG10A) LANGUAGE(COBOL)
+CEDA DEFINE PROGRAM(BNKQ10) GROUP(BNKG10A) LANGUAGE(COBOL)
+CEDA DEFINE TRANSACTION(BQ10) GROUP(BNKG10A) PROGRAM(BNKQ10)
+CEDA INSTALL GROUP(BNKG10A)
+CEMT INQUIRE TRANSACTION(BQ10)
+CEMT INQUIRE PROGRAM(BNKQ10)
+CEMT INQUIRE PROGRAM(BKR10)
+CEMT INQUIRE FILE(BQACCT)
+NOTE Clear the emulator before typing each complete command.
+BQ10 10001
+BQ10 15000
+BQ10 12A45
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C10L01_HOST.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Owner checks unused names, local routing and BQACCT.</td><td>Use only the reserved development resources. Verify read-only access to the original Module 07 FILE.</td></tr><tr><td>2</td><td class="source-line">NOTE Promote accepted objects. Enter the commands separately.</td><td>Check the effective LOAD search path, enter CEDA on a clear screen and review each definition before saving.</td></tr><tr><td>3</td><td class="source-line">CEDA DEFINE PROGRAM(BKR10) GROUP(BNKG10A) LANGUAGE(COBOL)</td><td>Register the promoted BKR10 member as a local program in the private group for this lab.</td></tr><tr><td>4</td><td class="source-line">CEDA DEFINE PROGRAM(BNKQ10) GROUP(BNKG10A) LANGUAGE(COBOL)</td><td>Register the promoted BNKQ10 member as a local program in the private group for this lab.</td></tr><tr><td>5</td><td class="source-line">CEDA DEFINE TRANSACTION(BQ10) GROUP(BNKG10A) PROGRAM(BNKQ10)</td><td>Map BQ10 to the shared terminal controller. The auxiliary programs have no direct terminal routes.</td></tr><tr><td>6</td><td class="source-line">CEDA INSTALL GROUP(BNKG10A)</td><td>Ask the owner to activate this group once and inspect the response for every resource.</td></tr><tr><td>7</td><td class="source-line">CEMT INQUIRE TRANSACTION(BQ10)</td><td>Verify that the expected initial program is enabled for this transaction in the test region.</td></tr><tr><td>8</td><td class="source-line">CEMT INQUIRE PROGRAM(BNKQ10)</td><td>Verify the installed BNKQ10 route and program status against the accepted release. Check the selected load library with the owner.</td></tr><tr><td>9</td><td class="source-line">CEMT INQUIRE PROGRAM(BKR10)</td><td>Verify the installed BKR10 route and program status against the accepted release. Check the selected load library with the owner.</td></tr><tr><td>10</td><td class="source-line">CEMT INQUIRE FILE(BQACCT)</td><td>Match the active DSNAME with the unchanged private V007.ACCTS training cluster and verify readable status.</td></tr><tr><td>11</td><td class="source-line">NOTE Clear the emulator before typing each complete command.</td><td>Return to unformatted input so that the four-byte transaction and the rest of the line arrive together.</td></tr><tr><td>12</td><td class="source-line">BQ10 10001</td><td>Start a fresh task with one blank followed by the five-byte customer key 10001.</td></tr><tr><td>13</td><td class="source-line">BQ10 15000</td><td>Use a well-formed missing account and compare the business response with the successful trace.</td></tr><tr><td>14</td><td class="source-line">BQ10 12A45</td><td>Prove that the service rejects invalid display bytes before issuing a READ.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Compare logical output with these training results. A valid account and a missing account both reach file control. A malformed key takes the validation exit.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-01.txt</span></div>
+  <pre data-expected="expected-01.txt">BQ10 10001
+BQ10 10001 Grace Hopper            1000.00
+BQ10 15000
+ACCOUNT NOT FOUND
+BQ10 12A45
+USE FIVE DIGITS
+BQ10 1000
+USE TRANID SPACE FIVE DIGITS
+BQ10 30003
+BQ10 30003 Ada Lovelace               0.00
+Trace for 10001: BNKQ10 RECEIVE -&gt; LINK BKR10 -&gt; READ BQACCT
+BKR10 RETURN -&gt; BNKQ10 SEND TEXT -&gt; RETURN
+Trace for 15000: LINK NORMAL / READ NOTFND / Q-STATUS NF
+Trace for 12A45: LINK NORMAL / IV / no READ
+Trace for 1000: SY / no LINK
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module10/expected-01.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>At the LINK inspect 01 and 10001. At the BKR10 entry record EIBCALEN 38. On its return compare Q-STATUS OK, the padded name and 000100000 before editing. Check that both programs have the same local task number.</li><li>For the syntactically short line and the letter in the key, mark the last operation reached. Check the fresh 30003 image to distinguish a zero amount from a miss.</li><li>Use the inability-to-link desk case in Exercise 7 when an owner cannot provide an isolated negative test. Keep the accepted pair installed for the next two labs.</li></ul>
+</article>
+<article class="job-section" id="C10L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Give display control to another program</h3>
+  <p class="job-goal">Hand a verified result to a top-level formatter with XCTL. Locate the task exit for a hit, a business miss and a failed transfer.</p>
+  <h4>Before you run</h4>
+  <ul><li>Require the accepted Lab 1 release and the same BK10REQ. Reserve BNKG10B, BQ1X and BKT10. The controller already contains the additional route selected by EIBTRNID.</li><li>Stage SOURCE(BKT10) and JCL(C10L02), inspect expanded DFHZITCL and submit with private prefixes. Verify the COPY offsets and executable in SDSF. Release BKT10 before activating BQ1X.</li><li>Observe from a clear terminal in the approved region. Enter each whole line on its own clear screen and capture the program, task and actual response using an instructor-approved tool.</li></ul>
+  <h4>Terminal owner after a successful transfer</h4>
+  <div class="download-row"><a download href="../labs/module10/BKT10.cbl">Download BKT10.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">BKT10.cbl</span></div>
+  <pre data-source="BKT10.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. BKT10.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-RC     PIC S9(8) COMP.
+       01 WS-R2     PIC S9(8) COMP.
+       01 WS-LINE   PIC X(60).
+       01 WS-LEN    PIC S9(4) COMP.
+       01 WS-EDIT   PIC ZZZZZZ9.99.
+       LINKAGE SECTION.
+       01 DFHCOMMAREA.
+       COPY BK10REQ.
+       PROCEDURE DIVISION.
+           IF EIBCALEN NOT = LENGTH OF DFHCOMMAREA
+               EXEC CICS ABEND ABCODE(&#x27;A1XL&#x27;) NODUMP END-EXEC
+           END-IF
+           IF Q-FORMAT = &#x27;01&#x27; AND Q-STATUS = &#x27;OK&#x27;
+             AND Q-KEY NUMERIC AND Q-BAL NUMERIC
+               MOVE Q-BAL TO WS-EDIT
+               STRING &#x27;HANDOFF &#x27; Q-KEY &#x27; &#x27; Q-HOLDER &#x27; &#x27; WS-EDIT
+                   DELIMITED BY SIZE INTO WS-LINE
+               END-STRING
+           ELSE
+               MOVE &#x27;CHECK HANDOFF&#x27; TO WS-LINE
+           END-IF
+           MOVE LENGTH OF WS-LINE TO WS-LEN
+           EXEC CICS SEND TEXT FROM(WS-LINE)
+               LENGTH(WS-LEN) ERASE FREEKB WAIT
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               EXEC CICS ABEND ABCODE(&#x27;A1XS&#x27;) NODUMP END-EXEC
+           END-IF
+           EXEC CICS RETURN END-EXEC.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="BKT10.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Begin the alternative successful inquiry display.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. BKT10.</td><td>Match the literal target of the controller&#x27;s XCTL.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Arrange local output and the received packet.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Provide a separate formatter and screen for this program.</td></tr><tr><td>5</td><td class="source-line">       01 WS-RC     PIC S9(8) COMP.</td><td>Capture a fullword primary response and test it before the next command.</td></tr><tr><td>6</td><td class="source-line">       01 WS-R2     PIC S9(8) COMP.</td><td>Retain the fullword secondary response for command-specific investigation.</td></tr><tr><td>7</td><td class="source-line">       01 WS-LINE   PIC X(60).</td><td>Reserve enough room for the route marker and the edited balance.</td></tr><tr><td>8</td><td class="source-line">       01 WS-LEN    PIC S9(4) COMP.</td><td>Pass a halfword text length to BMS.</td></tr><tr><td>9</td><td class="source-line">       01 WS-EDIT   PIC ZZZZZZ9.99.</td><td>Render all seven possible integer digits and two fractional digits.</td></tr><tr><td>10</td><td class="source-line">       LINKAGE SECTION.</td><td>Receive the group provided during transfer.</td></tr><tr><td>11</td><td class="source-line">       01 DFHCOMMAREA.</td><td>Expose the input area only after checking the EIB length.</td></tr><tr><td>12</td><td class="source-line">       COPY BK10REQ.</td><td>Recreate the same 38-byte layout at the new program level.</td></tr><tr><td>13</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Take responsibility for the display and the end of the task.</td></tr><tr><td>14</td><td class="source-line">           IF EIBCALEN NOT = LENGTH OF DFHCOMMAREA</td><td>Guard the entire packet against a mismatched caller.</td></tr><tr><td>15</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;A1XL&#x27;) NODUMP END-EXEC</td><td>Use a distinct failure code for an unsafe display length.</td></tr><tr><td>16</td><td class="source-line">           END-IF</td><td>Continue only after proving the full layout fits.</td></tr><tr><td>17</td><td class="source-line">           IF Q-FORMAT = &#x27;01&#x27; AND Q-STATUS = &#x27;OK&#x27;</td><td>Check that this is a completed version 01 inquiry.</td></tr><tr><td>18</td><td class="source-line">             AND Q-KEY NUMERIC AND Q-BAL NUMERIC</td><td>Validate display bytes before numeric editing.</td></tr><tr><td>19</td><td class="source-line">               MOVE Q-BAL TO WS-EDIT</td><td>Place the decimal point into this program’s own output field.</td></tr><tr><td>20</td><td class="source-line">               STRING &#x27;HANDOFF &#x27; Q-KEY &#x27; &#x27; Q-HOLDER &#x27; &#x27; WS-EDIT</td><td>Build a visible proof of the new display owner.</td></tr><tr><td>21</td><td class="source-line">                   DELIMITED BY SIZE INTO WS-LINE</td><td>Preserve all twenty name positions and the edited amount.</td></tr><tr><td>22</td><td class="source-line">               END-STRING</td><td>Finish composing the handed-off result.</td></tr><tr><td>23</td><td class="source-line">           ELSE</td><td>Reject even a full-length area when the expected content is absent.</td></tr><tr><td>24</td><td class="source-line">               MOVE &#x27;CHECK HANDOFF&#x27; TO WS-LINE</td><td>Send a safe diagnostic without any account details.</td></tr><tr><td>25</td><td class="source-line">           END-IF</td><td>Choose precisely one message.</td></tr><tr><td>26</td><td class="source-line">           MOVE LENGTH OF WS-LINE TO WS-LEN</td><td>Set the output capacity after composing the result.</td></tr><tr><td>27</td><td class="source-line">           EXEC CICS SEND TEXT FROM(WS-LINE)</td><td>Take exclusive responsibility for the successful BQ1X reply.</td></tr><tr><td>28</td><td class="source-line">               LENGTH(WS-LEN) ERASE FREEKB WAIT</td><td>Clear the old inquiry and release the keyboard.</td></tr><tr><td>29</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Catch local terminal errors in the new owner.</td></tr><tr><td>30</td><td class="source-line">           END-EXEC</td><td>Decide the final outcome at the replacement program.</td></tr><tr><td>31</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Recognize that the text did not complete normally.</td></tr><tr><td>32</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;A1XS&#x27;) NODUMP END-EXEC</td><td>Signal this target’s delivery failure rather than retrying in the controller.</td></tr><tr><td>33</td><td class="source-line">           END-IF</td><td>Only a successful send reaches the normal top-level exit.</td></tr><tr><td>34</td><td class="source-line">           EXEC CICS RETURN END-EXEC.</td><td>End the task at the original controller&#x27;s logical level.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Host build for BKT10</h4>
+  <div class="download-row"><a download href="../labs/module10/C10L02_BUILD.jcl">Download C10L02_BUILD.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C10L02_BUILD.jcl</span></div>
+  <pre data-source="C10L02_BUILD.jcl">//C10BLD2  JOB (ACCT),&#x27;BANK PARTS&#x27;,CLASS=A,MSGCLASS=H
+//* CHECK SITE PROCEDURE AND CICS LEVEL. PRIVATE LIBRARIES ONLY.
+//BUILD1   EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD
+//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BKT10),DISP=SHR
+//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR
+//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR
+//LKED.SYSIN DD *
+  NAME BKT10(R)
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C10L02_BUILD.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C10BLD2  JOB (ACCT),&#x27;BANK PARTS&#x27;,CLASS=A,MSGCLASS=H</td><td>Apply the Module 02 JOB policy and retain the returned JES identifier.</td></tr><tr><td>2</td><td class="source-line">//* CHECK SITE PROCEDURE AND CICS LEVEL. PRIVATE LIBRARIES ONLY.</td><td>Resolve the local procedure names, DD overrides and library prefixes from an accepted training build.</td></tr><tr><td>3</td><td class="source-line">//BUILD1   EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD</td><td>Request integrated CICS translation, COBOL compilation and binding of BKT10 in the private load library.</td></tr><tr><td>4</td><td class="source-line">//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BKT10),DISP=SHR</td><td>Feed SOURCE(BKT10) to the integrated compiler. Check this member&#x27;s revision in SDSF.</td></tr><tr><td>5</td><td class="source-line">//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR</td><td>Search for the approved BK10REQ and other private copybooks. Compare the expanded listing with your release.</td></tr><tr><td>6</td><td class="source-line">//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR</td><td>Keep the site CICS COBOL definitions in the effective concatenation. Replace the sample prefix consistently.</td></tr><tr><td>7</td><td class="source-line">//LKED.SYSIN DD *</td><td>Override the binder control input for the current procedure invocation.</td></tr><tr><td>8</td><td class="source-line">  NAME BKT10(R)</td><td>Name the executable BKT10 and permit replacement in the private staging library.</td></tr><tr><td>9</td><td class="source-line">/*</td><td>Close the in-stream binder input. Require accepted translation, compilation and binding for BKT10.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>First-install and terminal worksheet</h4>
+  <div class="download-row"><a download href="../labs/module10/C10L02_HOST.txt">Download C10L02_HOST.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C10L02_HOST.txt</span></div>
+  <pre data-source="C10L02_HOST.txt">NOTE Owner checks unused names, local routing and BQACCT.
+NOTE Promote accepted objects. Enter the commands separately.
+CEDA DEFINE PROGRAM(BKT10) GROUP(BNKG10B) LANGUAGE(COBOL)
+CEDA DEFINE TRANSACTION(BQ1X) GROUP(BNKG10B) PROGRAM(BNKQ10)
+CEDA INSTALL GROUP(BNKG10B)
+CEMT INQUIRE TRANSACTION(BQ1X)
+CEMT INQUIRE PROGRAM(BNKQ10)
+CEMT INQUIRE PROGRAM(BKR10)
+CEMT INQUIRE PROGRAM(BKT10)
+CEMT INQUIRE FILE(BQACCT)
+NOTE Clear the emulator before typing each complete command.
+BQ1X 20002
+BQ1X 15000
+BQ1X 12A45
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C10L02_HOST.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Owner checks unused names, local routing and BQACCT.</td><td>Use only the reserved development resources. Verify read-only access to the original Module 07 FILE.</td></tr><tr><td>2</td><td class="source-line">NOTE Promote accepted objects. Enter the commands separately.</td><td>Check the effective LOAD search path, enter CEDA on a clear screen and review each definition before saving.</td></tr><tr><td>3</td><td class="source-line">CEDA DEFINE PROGRAM(BKT10) GROUP(BNKG10B) LANGUAGE(COBOL)</td><td>Register the promoted BKT10 member as a local program in the private group for this lab.</td></tr><tr><td>4</td><td class="source-line">CEDA DEFINE TRANSACTION(BQ1X) GROUP(BNKG10B) PROGRAM(BNKQ10)</td><td>Map BQ1X to the shared terminal controller. The auxiliary programs have no direct terminal routes.</td></tr><tr><td>5</td><td class="source-line">CEDA INSTALL GROUP(BNKG10B)</td><td>Ask the owner to activate this group once and inspect the response for every resource.</td></tr><tr><td>6</td><td class="source-line">CEMT INQUIRE TRANSACTION(BQ1X)</td><td>Verify that the expected initial program is enabled for this transaction in the test region.</td></tr><tr><td>7</td><td class="source-line">CEMT INQUIRE PROGRAM(BNKQ10)</td><td>Verify the installed BNKQ10 route and program status against the accepted release. Check the selected load library with the owner.</td></tr><tr><td>8</td><td class="source-line">CEMT INQUIRE PROGRAM(BKR10)</td><td>Verify the installed BKR10 route and program status against the accepted release. Check the selected load library with the owner.</td></tr><tr><td>9</td><td class="source-line">CEMT INQUIRE PROGRAM(BKT10)</td><td>Verify the installed BKT10 route and program status against the accepted release. Check the selected load library with the owner.</td></tr><tr><td>10</td><td class="source-line">CEMT INQUIRE FILE(BQACCT)</td><td>Match the active DSNAME with the unchanged private V007.ACCTS training cluster and verify readable status.</td></tr><tr><td>11</td><td class="source-line">NOTE Clear the emulator before typing each complete command.</td><td>Return to unformatted input so that the four-byte transaction and the rest of the line arrive together.</td></tr><tr><td>12</td><td class="source-line">BQ1X 20002</td><td>Start a fresh task with one blank followed by the five-byte customer key 20002.</td></tr><tr><td>13</td><td class="source-line">BQ1X 15000</td><td>Use a well-formed missing account and compare the business response with the successful trace.</td></tr><tr><td>14</td><td class="source-line">BQ1X 12A45</td><td>Prove that the service rejects invalid display bytes before issuing a READ.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The successful transfer prints HANDOFF. BNKQ10 still owns the miss and validation paths. The rejected-transfer trace is a desk case.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-02.txt</span></div>
+  <pre data-expected="expected-02.txt">BQ1X 20002
+HANDOFF 20002 Alan Turing              500.00
+BQ1X 15000
+ACCOUNT NOT FOUND
+BQ1X 12A45
+USE FIVE DIGITS
+Normal hit: LINK BKR10 -&gt; RETURN -&gt; XCTL BKT10 -&gt; SEND TEXT -&gt; RETURN
+Miss: LINK BKR10 -&gt; RETURN NF -&gt; BNKQ10 SEND TEXT -&gt; RETURN
+Desk case: XCTL PGMIDERR -&gt; BNKQ10 FAULT -&gt; INQUIRY UNAVAILABLE
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module10/expected-02.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Use approved CEDF or trace records to locate the caller just after LINK. Follow the transfer into BKT10 and count exactly one terminal send for the hit.</li><li>Compare a miss and a valid key on the two IDs BQ10 and BQ1X. Record which program displays each answer and which tasks actually issue XCTL.</li><li>Leave the normal definitions installed. Work through the rejected transfer from the supplied trace without withdrawing shared programs.</li></ul>
+</article>
+<article class="job-section" id="C10L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Carry a named request and reply through a channel</h3>
+  <p class="job-goal">Adapt the fixed reader to a two-container interface, then compare a zero balance with a missing reply.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use the accepted Lab 1 controller and reader, BK10REQ and the assigned resource names BNKG10C, BQ1C and BKC10. The adapter uses the existing FILE through BKR10.</li><li>Stage SOURCE(BKC10) and JCL(C10L03). Review the translation listing for the channel commands, compare the expanded 7 and 31 byte lengths, and release the accepted member before installing the private group.</li><li>Observe from a clear terminal in the approved region. Enter each whole line on its own clear screen and capture the program, task and actual response using an instructor-approved tool.</li></ul>
+  <h4>Channel adapter for the existing account service</h4>
+  <div class="download-row"><a download href="../labs/module10/BKC10.cbl">Download BKC10.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">BKC10.cbl</span></div>
+  <pre data-source="BKC10.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. BKC10.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-RC     PIC S9(8) COMP.
+       01 WS-R2     PIC S9(8) COMP.
+       01 WS-FULL PIC S9(8) COMP.
+       01 WS-PACKET.
+       COPY BK10REQ.
+       PROCEDURE DIVISION.
+           INITIALIZE WS-PACKET
+           MOVE LENGTH OF Q-IN TO WS-FULL
+           EXEC CICS GET CONTAINER(&#x27;ASK&#x27;)
+               INTO(Q-IN) FLENGTH(WS-FULL)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL) OR WS-FULL NOT = 7
+               DISPLAY &#x27;BKC10 ASK &#x27; WS-RC &#x27; &#x27; WS-R2 &#x27; &#x27; WS-FULL
+               MOVE &#x27;ER&#x27; TO Q-STATUS
+           ELSE
+               EXEC CICS LINK PROGRAM(&#x27;BKR10&#x27;)
+                   COMMAREA(WS-PACKET) LENGTH(38)
+                   RESP(WS-RC) RESP2(WS-R2)
+               END-EXEC
+               IF WS-RC NOT = DFHRESP(NORMAL)
+                   DISPLAY &#x27;BKC10 LINK &#x27; WS-RC &#x27; &#x27; WS-R2
+                   INITIALIZE Q-OUT
+                   MOVE &#x27;ER&#x27; TO Q-STATUS
+               END-IF
+           END-IF
+           MOVE LENGTH OF Q-OUT TO WS-FULL
+           EXEC CICS PUT CONTAINER(&#x27;ANSWER&#x27;)
+               FROM(Q-OUT) FLENGTH(WS-FULL) BIT
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               DISPLAY &#x27;BKC10 ANSWER &#x27; WS-RC &#x27; &#x27; WS-R2
+           END-IF
+           EXEC CICS RETURN END-EXEC.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="BKC10.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Start a separate bridge between named data and the fixed interface.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. BKC10.</td><td>Use the name chosen by the controller&#x27;s channel LINK.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Prepare a private request buffer and numeric command fields.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Own the intermediate COMMAREA for the duration of the nested call.</td></tr><tr><td>5</td><td class="source-line">       01 WS-RC     PIC S9(8) COMP.</td><td>Capture a fullword primary response and test it before the next command.</td></tr><tr><td>6</td><td class="source-line">       01 WS-R2     PIC S9(8) COMP.</td><td>Retain the fullword secondary response for command-specific investigation.</td></tr><tr><td>7</td><td class="source-line">       01 WS-FULL PIC S9(8) COMP.</td><td>Hold the fullword input capacity and returned byte count.</td></tr><tr><td>8</td><td class="source-line">       01 WS-PACKET.</td><td>Provide a local contiguous object to the legacy service.</td></tr><tr><td>9</td><td class="source-line">       COPY BK10REQ.</td><td>Expand the same five fields used by BKR10.</td></tr><tr><td>10</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Read the named request, invoke the service and publish a reply.</td></tr><tr><td>11</td><td class="source-line">           INITIALIZE WS-PACKET</td><td>Suppress any preexisting data before the first GET.</td></tr><tr><td>12</td><td class="source-line">           MOVE LENGTH OF Q-IN TO WS-FULL</td><td>Accept exactly seven input bytes in the request group.</td></tr><tr><td>13</td><td class="source-line">           EXEC CICS GET CONTAINER(&#x27;ASK&#x27;)</td><td>Retrieve the input using the current channel established by LINK.</td></tr><tr><td>14</td><td class="source-line">               INTO(Q-IN) FLENGTH(WS-FULL)</td><td>Use a fullword capacity that becomes the returned size.</td></tr><tr><td>15</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Preserve retrieval failures before calling the reader.</td></tr><tr><td>16</td><td class="source-line">           END-EXEC</td><td>Assess both command outcome and returned length.</td></tr><tr><td>17</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL) OR WS-FULL NOT = 7</td><td>Treat any missing, oversized or short request as invalid.</td></tr><tr><td>18</td><td class="source-line">               DISPLAY &#x27;BKC10 ASK &#x27; WS-RC &#x27; &#x27; WS-R2 &#x27; &#x27; WS-FULL</td><td>Record the failed input interface without printing account data.</td></tr><tr><td>19</td><td class="source-line">               MOVE &#x27;ER&#x27; TO Q-STATUS</td><td>Do not call BKR10 with partial input.</td></tr><tr><td>20</td><td class="source-line">           ELSE</td><td>The request now occupies the exact first seven positions.</td></tr><tr><td>21</td><td class="source-line">               EXEC CICS LINK PROGRAM(&#x27;BKR10&#x27;)</td><td>Enter the unchanged account reader one level deeper.</td></tr><tr><td>22</td><td class="source-line">                   COMMAREA(WS-PACKET) LENGTH(38)</td><td>Provide a full local area even though only seven bytes arrived.</td></tr><tr><td>23</td><td class="source-line">                   RESP(WS-RC) RESP2(WS-R2)</td><td>Check invocation independently of the application status.</td></tr><tr><td>24</td><td class="source-line">               END-EXEC</td><td>Resume in the adapter after the reader returns.</td></tr><tr><td>25</td><td class="source-line">               IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Detect a failed nested LINK before copying any result.</td></tr><tr><td>26</td><td class="source-line">                   DISPLAY &#x27;BKC10 LINK &#x27; WS-RC &#x27; &#x27; WS-R2</td><td>Preserve the failing boundary for authorized diagnosis.</td></tr><tr><td>27</td><td class="source-line">                   INITIALIZE Q-OUT</td><td>Discard any partially filled business fields.</td></tr><tr><td>28</td><td class="source-line">                   MOVE &#x27;ER&#x27; TO Q-STATUS</td><td>Send a stable transport-failure indicator to the caller.</td></tr><tr><td>29</td><td class="source-line">               END-IF</td><td>Leave an ordinary account miss intact for the operator.</td></tr><tr><td>30</td><td class="source-line">           END-IF</td><td>Converge all controlled outcomes on output publication.</td></tr><tr><td>31</td><td class="source-line">           MOVE LENGTH OF Q-OUT TO WS-FULL</td><td>Reset the fullword independently to the 31 response bytes.</td></tr><tr><td>32</td><td class="source-line">           EXEC CICS PUT CONTAINER(&#x27;ANSWER&#x27;)</td><td>Create a distinct reply in the adapter&#x27;s current channel.</td></tr><tr><td>33</td><td class="source-line">               FROM(Q-OUT) FLENGTH(WS-FULL) BIT</td><td>Preserve the exact result layout and implied cents.</td></tr><tr><td>34</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Check the final data movement before returning.</td></tr><tr><td>35</td><td class="source-line">           END-EXEC</td><td>Classify response publication separately from the inquiry.</td></tr><tr><td>36</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>An adapter can finish a lookup yet fail to deliver its result.</td></tr><tr><td>37</td><td class="source-line">               DISPLAY &#x27;BKC10 ANSWER &#x27; WS-RC &#x27; &#x27; WS-R2</td><td>Save the PUT failure. The caller checks for a missing ANSWER.</td></tr><tr><td>38</td><td class="source-line">           END-IF</td><td>Do not attempt another file read to repair a failed PUT.</td></tr><tr><td>39</td><td class="source-line">           EXEC CICS RETURN END-EXEC.</td><td>Resume the waiting controller with the shared channel available.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Host build for BKC10</h4>
+  <div class="download-row"><a download href="../labs/module10/C10L03_BUILD.jcl">Download C10L03_BUILD.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C10L03_BUILD.jcl</span></div>
+  <pre data-source="C10L03_BUILD.jcl">//C10BLD3  JOB (ACCT),&#x27;BANK PARTS&#x27;,CLASS=A,MSGCLASS=H
+//* CHECK SITE PROCEDURE AND CICS LEVEL. PRIVATE LIBRARIES ONLY.
+//BUILD1   EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD
+//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BKC10),DISP=SHR
+//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR
+//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR
+//LKED.SYSIN DD *
+  NAME BKC10(R)
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C10L03_BUILD.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C10BLD3  JOB (ACCT),&#x27;BANK PARTS&#x27;,CLASS=A,MSGCLASS=H</td><td>Apply the Module 02 JOB policy and retain the returned JES identifier.</td></tr><tr><td>2</td><td class="source-line">//* CHECK SITE PROCEDURE AND CICS LEVEL. PRIVATE LIBRARIES ONLY.</td><td>Resolve the local procedure names, DD overrides and library prefixes from an accepted training build.</td></tr><tr><td>3</td><td class="source-line">//BUILD1   EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD</td><td>Request integrated CICS translation, COBOL compilation and binding of BKC10 in the private load library.</td></tr><tr><td>4</td><td class="source-line">//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BKC10),DISP=SHR</td><td>Feed SOURCE(BKC10) to the integrated compiler. Check this member&#x27;s revision in SDSF.</td></tr><tr><td>5</td><td class="source-line">//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR</td><td>Search for the approved BK10REQ and other private copybooks. Compare the expanded listing with your release.</td></tr><tr><td>6</td><td class="source-line">//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR</td><td>Keep the site CICS COBOL definitions in the effective concatenation. Replace the sample prefix consistently.</td></tr><tr><td>7</td><td class="source-line">//LKED.SYSIN DD *</td><td>Override the binder control input for the current procedure invocation.</td></tr><tr><td>8</td><td class="source-line">  NAME BKC10(R)</td><td>Name the executable BKC10 and permit replacement in the private staging library.</td></tr><tr><td>9</td><td class="source-line">/*</td><td>Close the in-stream binder input. Require accepted translation, compilation and binding for BKC10.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>First-install and terminal worksheet</h4>
+  <div class="download-row"><a download href="../labs/module10/C10L03_HOST.txt">Download C10L03_HOST.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C10L03_HOST.txt</span></div>
+  <pre data-source="C10L03_HOST.txt">NOTE Owner checks unused names, local routing and BQACCT.
+NOTE Promote accepted objects. Enter the commands separately.
+CEDA DEFINE PROGRAM(BKC10) GROUP(BNKG10C) LANGUAGE(COBOL)
+CEDA DEFINE TRANSACTION(BQ1C) GROUP(BNKG10C) PROGRAM(BNKQ10)
+CEDA INSTALL GROUP(BNKG10C)
+CEMT INQUIRE TRANSACTION(BQ1C)
+CEMT INQUIRE PROGRAM(BNKQ10)
+CEMT INQUIRE PROGRAM(BKR10)
+CEMT INQUIRE PROGRAM(BKC10)
+CEMT INQUIRE FILE(BQACCT)
+NOTE Clear the emulator before typing each complete command.
+BQ1C 30003
+BQ1C 15000
+BQ1C 12A45
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C10L03_HOST.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Owner checks unused names, local routing and BQACCT.</td><td>Use only the reserved development resources. Verify read-only access to the original Module 07 FILE.</td></tr><tr><td>2</td><td class="source-line">NOTE Promote accepted objects. Enter the commands separately.</td><td>Check the effective LOAD search path, enter CEDA on a clear screen and review each definition before saving.</td></tr><tr><td>3</td><td class="source-line">CEDA DEFINE PROGRAM(BKC10) GROUP(BNKG10C) LANGUAGE(COBOL)</td><td>Register the promoted BKC10 member as a local program in the private group for this lab.</td></tr><tr><td>4</td><td class="source-line">CEDA DEFINE TRANSACTION(BQ1C) GROUP(BNKG10C) PROGRAM(BNKQ10)</td><td>Map BQ1C to the shared terminal controller. The auxiliary programs have no direct terminal routes.</td></tr><tr><td>5</td><td class="source-line">CEDA INSTALL GROUP(BNKG10C)</td><td>Ask the owner to activate this group once and inspect the response for every resource.</td></tr><tr><td>6</td><td class="source-line">CEMT INQUIRE TRANSACTION(BQ1C)</td><td>Verify that the expected initial program is enabled for this transaction in the test region.</td></tr><tr><td>7</td><td class="source-line">CEMT INQUIRE PROGRAM(BNKQ10)</td><td>Verify the installed BNKQ10 route and program status against the accepted release. Check the selected load library with the owner.</td></tr><tr><td>8</td><td class="source-line">CEMT INQUIRE PROGRAM(BKR10)</td><td>Verify the installed BKR10 route and program status against the accepted release. Check the selected load library with the owner.</td></tr><tr><td>9</td><td class="source-line">CEMT INQUIRE PROGRAM(BKC10)</td><td>Verify the installed BKC10 route and program status against the accepted release. Check the selected load library with the owner.</td></tr><tr><td>10</td><td class="source-line">CEMT INQUIRE FILE(BQACCT)</td><td>Match the active DSNAME with the unchanged private V007.ACCTS training cluster and verify readable status.</td></tr><tr><td>11</td><td class="source-line">NOTE Clear the emulator before typing each complete command.</td><td>Return to unformatted input so that the four-byte transaction and the rest of the line arrive together.</td></tr><tr><td>12</td><td class="source-line">BQ1C 30003</td><td>Start a fresh task with one blank followed by the five-byte customer key 30003.</td></tr><tr><td>13</td><td class="source-line">BQ1C 15000</td><td>Use a well-formed missing account and compare the business response with the successful trace.</td></tr><tr><td>14</td><td class="source-line">BQ1C 12A45</td><td>Prove that the service rejects invalid display bytes before issuing a READ.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The named request reaches the same read-only service. A returned OK with nine zeroes displays 0.00. Missing output selects the technical response.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-03.txt</span></div>
+  <pre data-expected="expected-03.txt">BQ1C 30003
+BQ1C 30003 Ada Lovelace               0.00
+BQ1C 15000
+ACCOUNT NOT FOUND
+BQ1C 12A45
+USE FIVE DIGITS
+BQ1C 10001
+BQ1C 10001 Grace Hopper            1000.00
+ASK 7 bytes: 0130003
+ANSWER 31 bytes: OKAda Lovelace        000000000
+BNKQ10 PUT ASK -&gt; LINK BKC10 -&gt; GET ASK -&gt; LINK BKR10
+READ -&gt; RETURN -&gt; PUT ANSWER -&gt; RETURN -&gt; GET ANSWER -&gt; SEND TEXT
+Desk case: short ASK -&gt; ER -&gt; INQUIRY UNAVAILABLE / no READ
+Desk case: absent ANSWER -&gt; GET failure -&gt; INQUIRY UNAVAILABLE
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module10/expected-03.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Record the adapter entry EIBCALEN of zero on this local channel call. Show the seven input bytes in ASK and the nested BKR10 entry length of 38. Verify the reply occupies 31 bytes before numeric editing.</li><li>Repeat 10001 through BQ10 and BQ1C. Compare the key, holder, amount and read count. Only the route identifier differs on a successful inquiry.</li><li>For the two desk faults record where detection occurs and which downstream command is suppressed. Preserve the status evidence and remove the private routes through the owner once testing ends.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Predict the evidence you will see, then check your reasoning against the worked self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Locate the next instruction</h3>
+  <p>For BQ10 10001 identify who receives the line, who reads the KSDS, where BKR10 returns and who sends the reply.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>BNKQ10 receives the line. BKR10 issues the READ and returns to the instruction following the LINK. BNKQ10 checks the command result, edits the balance, sends the line and returns to CICS.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Correct an input count</h3>
+  <p>Compare BQ10 1000, BQ10:10001 and BQ10 10A01. Which branches reject each and how many reads occur?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The first has nine bytes and the second has a colon in byte five. Both select SY in BNKQ10. The third has accepted structure, reaches BKR10 and returns IV. None issues a READ.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Rebuild the copybook from a dump</h3>
+  <p>Write the image for Alan Turing. Calculate holder padding and the start of the final field.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Concatenate 01, 20002, OK, Alan Turing, nine spaces and 000050000. Alan Turing takes 11 positions including its internal space. Q-BAL begins at byte 30 and ends at 38.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Detect a release mismatch</h3>
+  <p>A caller supplies seven bytes with version 01. A second supplies 38 with version 02. Which can receive VR?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The seven-byte invocation fails at the EIBCALEN guard with A1LN. Writing a status could reach beyond its allocation. The 38-byte packet permits status access. The reader rejects version 02 as VR before file control.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Preserve leading zeroes</h3>
+  <p>For BQ10 00001 predict the key at file control and the reply against the original rows.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The five bytes remain 00001 throughout the request. They pass the numeric class test. An exact READ returns NOTFND, the service sets NF and the screen shows ACCOUNT NOT FOUND.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Separate money from status</h3>
+  <p>Compare Ada with 15000. Both have zero result digits in the buffer. Decide which to display and why.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Ada has OK and a matching 30003. Edit 000000000 as 0.00. The failed lookup status NF prevents display of the initial numeric zero. A miss cannot establish an account balance.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Triage a failed route</h3>
+  <p>The trace shows BNKQ10 LINK BKR10 PGMIDERR with no BKR10 entry. State the next two checks and the safe screen.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Capture LINK READ and the original responses, then inspect the active program definition and the promoted executable library and routing with the owner. FAULT clears the result and selects INQUIRY UNAVAILABLE. A FILE inquiry alone cannot explain the missing program entry.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Find the terminal owner</h3>
+  <p>Predict the sender for BQ1X 20002 and BQ1X 15000, including the number of sends per task.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The hit reaches BKT10 through XCTL and emits one HANDOFF line. NF on 15000 stays with BNKQ10 and emits one ACCOUNT NOT FOUND line. A successful XCTL has no ordinary continuation in the old program.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Break a control-flow assumption</h3>
+  <p>A colleague wants to replace the XCTL with LINK and leave the following PERFORM FAULT untouched. Predict the result.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>BKT10 would run one logical level lower and RETURN to the controller. The controller would execute FAULT even after success and could issue a second SEND. Redesign the single display owner before changing the command.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Draw the channel levels</h3>
+  <p>Trace BQ1C 30003. Give the program names, local logical levels, incoming EIBCALEN for each called program and number of reads.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>BNKQ10 runs at one. BKC10 enters at two via CHANNEL with EIBCALEN zero. BKR10 enters at three via COMMAREA with EIBCALEN 38. It reads once and returns through the adapter to BNKQ10.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Check independent capacities</h3>
+  <p>A programmer moves 7 to WS-FULL before GET ANSWER. Explain the defect and repair.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>A response requires 2 + 20 + 9 = 31 bytes. A seven-byte receiving limit can trigger LENGERR. Set WS-FULL from LENGTH OF Q-OUT immediately before GET. Require both a normal response and an actual length of 31.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Follow a missing reply</h3>
+  <p>A valid seven-byte request reaches BKR10, which returns OK. The PUT ANSWER fails. What evidence should the operator retain?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Keep BKC10 ANSWER and its response pair, then the caller’s GET ANSWER failure under the same task ID. A fresh BANK10 has no previous answer. The caller shows INQUIRY UNAVAILABLE. Reissuing the account read cannot repair a container failure.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Prepare a safe deployment</h3>
+  <p>The listing for BKR10 shows a 22-byte holder but BNKQ10 still shows 20. Calculate both lengths and decide whether to activate.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The reader expects 40 bytes and the controller sends 38. Hold the release. Compare expanded COPY versions, rebuild every consumer and coordinate one accepted contract. A deliberate change also needs a new version and channel-size review.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Prove all three routes</h3>
+  <p>Prepare an acceptance grid for 10001, 15000 and 12A45 through all three transactions. Count the total READs and successful handoffs.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Nine separate tasks produce three successful inquiries at 1000.00, three NF outcomes and three IV outcomes. Hits and misses each issue one READ, for six reads total. Only BQ1X 10001 performs a successful XCTL. Count nine terminal sends for the ordinary paths.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module10/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module10/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>Reuse the same opening amounts from COBOL Module 15 and CICS Module 07 across all three routes. This service gives the next banking screens a consistent way to ask for an account. A later posting design must retain the Module 09 recovery and replay rules across program boundaries.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a> ·
+    <a href="../../VSAM/Practice/banking/README.md">Banking KSDS fixture</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Name the waiting caller for a local LINK and the owner of a successful XCTL exit.</li><li>Reconcile a 34-byte account, 38-byte packet and two containers of 7 and 31 bytes.</li><li>Show the command evidence that separates a business miss from a failed invocation.</li></ul><ul><li>The expected lines describe logical output. BMS line placement, viewing tools, supported procedures and diagnostics vary by training installation.</li><li>All programs in the example run locally against the original read-only training FILE. The host owner must verify the actual terminal attachment, translated code, installed resources and command sequence.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Review initial input, byte counts and the capacity of the receiving area. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-3270-logical">IBM · RECEIVE for a logical 3270</a></li><li>Check the screen erase, keyboard and WAIT options. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-text">IBM · SEND TEXT</a></li><li>Trace the suspended caller, logical program level and parameter choices. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-link">IBM · LINK</a></li><li>Follow the change of program at the current logical level. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-xctl">IBM · XCTL</a></li><li>Distinguish a return to a caller from a top-level return to CICS. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · RETURN</a></li><li>Review area ownership and the possibility of a copy during transfer. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=transaction-commarea-in-link-xctl-commands">IBM · Communication areas</a></li><li>Review binary length formats, capacity and the actual data definition. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-lengths-areas-passed-cics-commands">IBM · Lengths of areas passed to CICS commands</a></li><li>Apply an exact primary-key inquiry to the private account file. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command">IBM · Direct reading using READ</a></li><li>Check the effect of a terminal contract failure with no application abend handler. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-abend">IBM · ABEND</a></li><li>Identify when a task creates a channel and its first named object. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=channels-creating-channel">IBM · Creating a channel</a></li><li>Check the data type, name, source group and fullword size. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-put-container-channel">IBM · PUT CONTAINER for a channel</a></li><li>Compare the INTO capacity and returned length. Examine the missing-container conditions. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-get-container-channel">IBM · GET CONTAINER for a channel</a></li><li>Review owner-managed resource activation before running the terminal exercises. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install">IBM · CEDA INSTALL</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-09-updates-locks-recovery.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 09 · Updates, Locks, and Recovery</span></a><a class="next" href="module-11-data-queues.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 11 · Temporary and Transient Data Queues</span></a></nav>
+<footer><p>Mainframe Mastery · CICS Module 10 · Program Structure and Data Passing</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

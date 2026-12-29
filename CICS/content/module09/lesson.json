@@ -1,0 +1,595 @@
+{
+  "module": 9,
+  "slug": "module-09-updates-locks-recovery.html",
+  "title": "Updates, Locks, and Recovery",
+  "hero_title": [
+    "Updates, Locks,",
+    "and Recovery"
+  ],
+  "subtitle": "Move 100.00 from Grace to Alan, interrupt the transfer after the debit and prove what the next teller can safely do when the screen goes blank.",
+  "objectives": [
+    "Detect a stale balance and read the current account for update within a single task.",
+    "Prepare two private recoverable KSDS files, bind BNKQ09 and verify the installed training resources.",
+    "Keep the request marker, debit and credit together through a syncpoint or a controlled rollback.",
+    "Use a second session, independent record checks and region evidence to distinguish contention, replay and incomplete recovery."
+  ],
+  "preparation": [
+    "Bring the Module 02 BANKIN records, the approved B04SET map pair, BKACCT, BQSTATE and the site's DFHAID. Reserve BQ09, BNKQ09, BNKD09 and two fresh private clusters with the region owner.",
+    "Confirm authorization for this one transfer, recoverable file control on both resources and a way to check the final records. Arrange a trainer trace when a second terminal is unavailable."
+  ],
+  "sections": [
+    {
+      "id": "transfer-proof",
+      "title": "Decide what a completed transfer looks like",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Grace asks the teller to move 100.00 to Alan. The teller presses a function key and loses the session before the answer appears. A second teller sees 900.00 in Grace’s account. Should the second teller repeat the transfer? Start by writing down exactly which changes prove that this request completed. A debit alone leaves another 100.00 to account for."
+        },
+        {
+          "type": "p",
+          "text": "Use the opening records from the inquiry labs. Grace Hopper owns 10001 with 1000.00, Alan Turing owns 20002 with 500.00 and Ada Lovelace owns 30003 with 0.00. Keep Ada in the comparison because an accidental rewrite of the wrong key can leave the total looking plausible."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Point of observation",
+            "10001",
+            "20002",
+            "30003",
+            "Total",
+            "Request flag"
+          ],
+          "rows": [
+            [
+              "Fresh seed",
+              "1000.00",
+              "500.00",
+              "0.00",
+              "1500.00",
+              "N"
+            ],
+            [
+              "Verified drill backout",
+              "1000.00",
+              "500.00",
+              "0.00",
+              "1500.00",
+              "N"
+            ],
+            [
+              "Verified first posting",
+              "900.00",
+              "600.00",
+              "0.00",
+              "1500.00",
+              "Y"
+            ],
+            [
+              "Verified replay",
+              "900.00",
+              "600.00",
+              "0.00",
+              "1500.00",
+              "Y"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "A total of 1500.00 catches a missing leg. Checking individual balances and the request flag catches a second complete transfer, which would pass the total test."
+        }
+      ],
+      "source_ids": [
+        "uow",
+        "backout"
+      ]
+    },
+    {
+      "id": "turn",
+      "title": "Draw the boundary around one key press",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Module 08 returned a page and remembered a continuation key. Here an Enter request still lets the teller inquire. A later PF key starts a separate CICS task. A balance on the screen can be minutes out of date. The task that acts on the key must obtain its own current records before making any financial decision."
+        },
+        {
+          "type": "p",
+          "text": "Call the interval from task start or a completed syncpoint to the next syncpoint a unit of work, or UOW. Within this interval CICS coordinates participating recoverable resources. Put the request change, debit and credit in the same interval. An explicit syncpoint allows the program to inspect the decision before forming the terminal response. Normal completion of a top-level task also implies a syncpoint."
+        },
+        {
+          "type": "p",
+          "text": "Keep the seven bytes of BQSTATE for screen context. Both tasks and terminals can disappear. The next attempt must find the decision by looking up the request on the host."
+        }
+      ],
+      "source_ids": [
+        "return",
+        "sync",
+        "uow"
+      ]
+    },
+    {
+      "id": "private",
+      "title": "Build and verify two recoverable files",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use the opening FB 34 BANKIN rows from Module 02. In Lab 1, substitute your assigned qualifier in the supplied job. Run IDCAMS against fresh private names while the owner confirms that neither target is in online use. Match the accepted step codes, load counts and record images in SDSF. If one load fails, quarantine that pair and agree a clean pair with the owner before continuing."
+        },
+        {
+          "type": "p",
+          "text": "Follow the resource from each command to its real cluster. The example resolves `BQ9ACCT` to `ZUSER.CICS.TRN.V009.ACCTS` and `BQ9ONCE` to `ZUSER.CICS.TRN.V009.ONCE`. The first contains the three familiar account records and the second holds one preloaded request. A successful inquiry against the read-only Module 07 file would prove very little about the update targets."
+        },
+        {
+          "type": "p",
+          "text": "Ask the owner to restrict this training transaction to the assigned user or pair of testers. Reserve one pair of files for each independent run, including a separate pair if the instructor schedules a contention demonstration."
+        },
+        {
+          "type": "p",
+          "text": "Before pressing either update key, have the owner verify the effective recovery settings on both files. The local non-RLS exercise needs before-images, the earlier versions CICS uses for backout. On these fresh SMS-managed clusters the job specifies `LOG(UNDO)`. That value controls recovery. With no catalog LOG setting, check the applicable non-RLS FILE definition for `RECOVERY(BACKOUTONLY)`. Recheck the active settings after open."
+        },
+        {
+          "type": "p",
+          "text": "Inspect the access mode, target names, open and enabled status and permission to read and update each existing record. The request already exists, so the program has no business need to add or delete rows. Record the effective settings with the training region and time. A setting on a proposed CSD definition can differ from the version installed today."
+        },
+        {
+          "type": "p",
+          "text": "Imagine the marker is recoverable but the accounts are unrecoverable. Backout might restore the unused flag while a debit survives. A new attempt could debit Grace again. Stop at the configuration check if either resource lacks backout coverage. File backup and forward recovery after media damage require a separate operations plan."
+        }
+      ],
+      "source_ids": [
+        "file",
+        "inquiry",
+        "nonrls",
+        "catalog"
+      ]
+    },
+    {
+      "id": "receipt",
+      "title": "Recognize the same request across sessions",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Split the fixed request into fields before reading the COBOL. Its first eight bytes identify the exercise. Compare every detail, including the participants and amount, before interpreting the last byte. This prevents an unrelated row with the right key from authorizing this particular transfer."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Bytes",
+            "Expected contents",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "1–8",
+              "ONL00001",
+              "Request key at offset zero"
+            ],
+            [
+              "9–13",
+              "10001",
+              "Source account"
+            ],
+            [
+              "14–18",
+              "20002",
+              "Destination account"
+            ],
+            [
+              "19–27",
+              "000010000",
+              "10,000 cents or 100.00"
+            ],
+            [
+              "28",
+              "N or Y",
+              "Available or posted"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Read the request with `UPDATE` first. A valid Y means the same instruction already posted. A valid N admits one attempt. The program rewrites the flag to Y within that attempt so any later backout covers the flag as well as the money. A missing key or a different payload needs investigation. Creating a replacement on the fly would discard the history we rely on."
+        },
+        {
+          "type": "p",
+          "text": "This small design recognizes one prearranged instruction. A general banking service would need authenticated requests, controlled allocation of unique IDs, durable outcome details and a retention policy long enough for legitimate retries."
+        }
+      ],
+      "source_ids": [
+        "read",
+        "rewrite"
+      ]
+    },
+    {
+      "id": "rewrite",
+      "title": "Follow one READ UPDATE into its REWRITE",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Find `RIDFLD` on the update read. It identifies the five-byte account key or the eight-byte request ID. The program receives the selected image, checks the response, validates the record and changes only the approved fields. `REWRITE FROM` supplies the replacement for that outstanding update read. A KSDS primary key must stay identical. Preserve the entire holder name and its padding."
+        },
+        {
+          "type": "p",
+          "text": "Follow each read through its matching rewrite before starting the next change on that file. This leaves one unambiguous current update in the course program. For the account file, finish the source pair before reusing the same record buffer for the destination. Review a failure at every command boundary. A failed read must never let the preceding buffer enter arithmetic. A second untokened READ UPDATE on the same file while the first is outstanding can produce INVREQ with RESP2 28."
+        },
+        {
+          "type": "p",
+          "text": "An `UNLOCK` can release exclusive control for an update read when the application abandons that change. Once earlier rewrites have changed recoverable records, abandoning the entire request requires a decision about all of those changes. Trace the rollback path before allowing a normal task exit."
+        }
+      ],
+      "source_ids": [
+        "read",
+        "rewrite",
+        "unlock"
+      ]
+    },
+    {
+      "id": "money",
+      "title": "Check the arithmetic in the stored format",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Take the first 34-byte account record directly from BANKIN. Count the nine positions after Grace’s padded name. The string `000100000` represents one hundred thousand cents. The implied decimal point in `9(7)V99` occupies no storage. Subtract exactly 100.00, or ten thousand cents, to get `000090000`. Apply the opposite adjustment to Alan’s `000050000` to produce `000060000`."
+        },
+        {
+          "type": "p",
+          "text": "Validate display digits before arithmetic. An all-zero balance is valid data. It also means there is nothing available for a 100.00 debit. Test available funds before subtraction because an unsigned field cannot preserve a negative result. At the other end, a balance of 9999999.99 fits the stored layout but cannot accept another cent. Route an overflow to the same backout decision as a failed credit."
+        },
+        {
+          "type": "p",
+          "text": "Formatting belongs at the terminal boundary. The seven-byte balance field in B04MAP covers these examples. A wider production range would need a longer edited picture, a matching map generation and a repeated interface test. A direct inquiry over 9999.99 takes the display-limit path."
+        }
+      ],
+      "source_ids": [
+        "read",
+        "rewrite"
+      ]
+    },
+    {
+      "id": "locks",
+      "title": "Distinguish exclusive control from a recovery lock",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Picture two terminal tasks, A and B. Task A gets the request for update, rewrites the flag and starts the debit. The file control request for that rewrite has completed. Because the file is recoverable, protection of the changed record extends to the recovery boundary. Task B asking to update that same request must take account of A’s outstanding work."
+        },
+        {
+          "type": "p",
+          "text": "After A commits, a waiting B can obtain the current request and see Y. If A backs out normally, B may find N and proceed. B can also encounter a timeout or resource problem while it waits. Collect the actual condition and task evidence. A busy terminal alone cannot identify a record owner. A plain inquiry on this local non-RLS file may see a change that is later backed out."
+        },
+        {
+          "type": "p",
+          "text": "Use settled reads after the tasks finish for acceptance. Retain the request and account locks only for the time needed to update the files. Collect confirmation before starting the first update read. A colleague suggests adding `NOSUSPEND` to this local non-RLS READ to get a fast busy message. That combination can produce INVREQ with RESP2 55. Check the active access mode before adopting any RLS-only option."
+        }
+      ],
+      "source_ids": [
+        "locks",
+        "read",
+        "unlock"
+      ]
+    },
+    {
+      "id": "contention",
+      "title": "Read a two-task trace and find a cycle",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Work through this schedule with a teammate. Take the role of the first task and mark every record it controls. Ask the teammate to follow the second task. A single wait is ordinary contention while the holder is free to complete. A deadlock requires a cycle of dependencies."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Time",
+            "Task A",
+            "Task B"
+          ],
+          "rows": [
+            [
+              "T1",
+              "Updates ONL00001",
+              "Starts independently"
+            ],
+            [
+              "T2",
+              "Updates 10001",
+              "Requests ONL00001 for update"
+            ],
+            [
+              "T3",
+              "Finishes 20002 and commits",
+              "Can proceed once ownership clears"
+            ],
+            [
+              "T4",
+              "Sends the outcome",
+              "Sees Y and skips both account changes"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Now imagine two different requests. A holds 10001 and needs 20002. B holds 20002 and needs 10001. Neither can finish while the other holds the required record. A general transfer implementation can require every participant to acquire account keys in ascending order, even when money travels in the opposite direction. Keep the same file order across all writers."
+        },
+        {
+          "type": "p",
+          "text": "Use the Lab 3 runbook on a separate fresh pair. If the instructor authorizes CEDF on this private transaction, pause task A immediately after the update read on BQ9ONCE. Let B submit the same key with PF5 and release A within the agreed time limit. Capture task numbers, command times, wait evidence and both results. A normal run can finish before you observe a wait. Use an instructor trace when live tracing is unavailable."
+        }
+      ],
+      "source_ids": [
+        "deadlock",
+        "locks"
+      ]
+    },
+    {
+      "id": "drill",
+      "title": "Stop after the debit and follow the backout",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "In a fresh BQ09 session type `10001` and press PF6. This intentionally reaches the point after the marker and source rewrites. The exercise diverts before the destination change. On paper, pause there. Grace’s proposed balance is 900.00 and Alan’s still reads 500.00. The missing 100.00 reflects the unfinished attempt. The new Y is another pending change."
+        },
+        {
+          "type": "p",
+          "text": "`EXEC CICS SYNCPOINT ROLLBACK` requests backout of recoverable changes since the previous syncpoint or task start. In the successful drill, both earlier images return and the terminal reports `DRILL ROLLED BACK`. Make new inquiries for 10001 and 20002. Use PF3 to leave. The owner checks recovery, stops entry and releases the files. The first C09CHECK listing must show N for ONL00001, all three opening balances and the original names. Have the owner reopen and check both files before PF5."
+        },
+        {
+          "type": "p",
+          "text": "A rollback does not rewind COBOL working storage. After backout the local copy of the debit could still contain 900.00. Build a new output map, suppress any pending account details and obtain the comparison from a fresh read. Preserve the step and response details from any original file failure before issuing another CICS operation."
+        }
+      ],
+      "source_ids": [
+        "rollback",
+        "backout",
+        "uow"
+      ]
+    },
+    {
+      "id": "commit",
+      "title": "Commit all three changes before reporting success",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "After the drill has passed, type 10001 again and press PF5. The normal attempt obtains the request, checks its stored instruction and updates both accounts. Trace `REWRITE` for Alan to its response check and then to `EXEC CICS SYNCPOINT`. Only a successful decision permits the `TRANSFER COMMITTED` message. The outgoing BMS map belongs after that decision."
+        },
+        {
+          "type": "p",
+          "text": "Look for two maintenance mistakes. A syncpoint immediately after Grace’s debit would close the first unit and make the money loss permanent if the later credit failed. Simply displaying an error and making a normal top-level RETURN after an incomplete transfer could also commit the partial work. Every failure after the first update needs a path that resolves that unit safely."
+        },
+        {
+          "type": "p",
+          "text": "Treat a `ROLLEDBACK` response to SYNCPOINT as a failed posting decision. IBM documents a remote participant as one cause. Use a desk trace for this case in the local exercise. `B9SP` marks an unclassified commit response and `B9RB` marks an explicit rollback command failure. Both paths save the original operation and response before ending the task abnormally. Give those details to the region owner. A second syncpoint cannot undo a preceding completed commit."
+        }
+      ],
+      "source_ids": [
+        "sync",
+        "rollback",
+        "return"
+      ]
+    },
+    {
+      "id": "release",
+      "title": "Trace the member from ISPF to the running region",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Place BNKQ09 in the private SOURCE library and check the COPY search order in the expanded `DFHZITCL` job. Pair B04SET with the installed physical map and BKACCT with the 34-byte record. Confirm that the site procedure selected the integrated translator, correct Enterprise COBOL options and CICS interface libraries. Inspect the compiler listing and binder map in SDSF. Verify `NAME BNKQ09(R)` and the target LOAD member."
+        },
+        {
+          "type": "p",
+          "text": "Record the job ID, revision and accepted step results. Promote the bound program to the runtime search library through the site release process. Review the BNKF09 FILE group first. Have the owner install the BNKD09 application group and check the BQ09 route to BNKQ09, the active executable and both open files in the intended region. Capture the effective values with the change reference."
+        },
+        {
+          "type": "p",
+          "text": "Start with Enter inquiries against all three accounts. Compare them with the opening records. A PF5 from another exercise can have a different meaning. Check the actual BQ09 function-key hint, confirm both recovery settings and run the controlled PF6 drill first."
+        }
+      ],
+      "source_ids": [
+        "build",
+        "install",
+        "inquiry"
+      ]
+    },
+    {
+      "id": "retry",
+      "title": "Recover from a lost confirmation",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Suppose the credit succeeded, the syncpoint returned normally and the next terminal SEND failed. A subsequent task abend can affect work since that syncpoint. It leaves the earlier committed transfer in place. The teller may have no screen evidence. Ask for the training request ID, terminal, time, task and region before proceeding."
+        },
+        {
+          "type": "p",
+          "text": "After a confirmed posting, leave with PF3, open a fresh BQ09 session and submit the same request again with 10001 and PF5. The update read sees the valid Y and reports `ALREADY POSTED`. The common BACK-OUT paragraph ends this new attempt without making an account change. The original commit belongs to the previous task. Follow up with separate inquiries for Grace, Alan and Ada. Compare all three balances and the final marker with the run sheet."
+        },
+        {
+          "type": "p",
+          "text": "That test demonstrates a replay after a known decision. In an unresolved incident, hold any retry while the owner verifies recovery and the records. A Y paired with opening balances or an N paired with changed balances signals an inconsistent image. Preserve it for diagnosis. A new request ID could defeat the duplicate check."
+        }
+      ],
+      "source_ids": [
+        "sync",
+        "send",
+        "read"
+      ]
+    },
+    {
+      "id": "exception",
+      "title": "Escalate an incomplete recovery",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The command response and the final state answer different questions. A phase-two backout problem can leave a normal response to the application. CICS can set aside the affected work for recovery and retain locks on the affected records. Operations calls this a shunted UOW. A later request can then fail to access a record even though the original terminal task has gone."
+        },
+        {
+          "type": "p",
+          "text": "Record the original command, its RESP and defined RESP2 detail, the syncpoint action, task time and region messages. Ask the owner to inspect `CEMT INQUIRE UOW` or the authorized equivalent and correlate the local UOW identifier with the file and request. A task number and a UOW identifier serve different purposes. A completed task may already have disappeared from a task inquiry."
+        },
+        {
+          "type": "p",
+          "text": "Pause the private route if the balances disagree, a lock persists or the marker is unclear. The owner resolves resource or log problems and verifies recovery completion. Preserve the evidence until both files agree. Refreshing the program changes what future tasks run and leaves the unresolved data question open."
+        }
+      ],
+      "source_ids": [
+        "uow",
+        "taskfailure",
+        "uowview"
+      ]
+    },
+    {
+      "id": "acceptance",
+      "title": "Reconcile records and hand the result to batch support",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Ask the owner to quiesce entry after the replay, verify that the relevant work has completed and release both private clusters. Submit `C09CHECK` only after that handoff. Match its ACCTS and ONCE DD names to the live targets. In the SYSPRINT listing, compare the names, three five-byte keys and nine-byte amounts. Match the request ID, source, destination, amount and Y. Retain the owner’s resource evidence alongside the terminal captures."
+        },
+        {
+          "type": "p",
+          "text": "For the handoff, identify the exact opening fixture, request and application release. Include the region, both data set names, JES job IDs, drill observations, first posting and replay. A colleague should be able to determine whether the transfer ran once without relying on a teller’s memory. Mark a prepared trace as a desk exercise and keep live evidence separate."
+        },
+        {
+          "type": "p",
+          "text": "Compare with JCL Module 17. The batch proposal processes additional accepted events. This isolated transfer moves 100.00 and leaves the total at 1500.00. Module 10 will move logic behind a program interface. Before moving the first paragraph, decide which caller owns the unit of work and which result tells that caller to stop."
+        }
+      ],
+      "source_ids": [
+        "inquiry",
+        "uow"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Submit the private load job and preserve the SDSF record counts, request bytes and owner’s effective backout settings.",
+    "Translate, compile and bind BNKQ09, release the accepted member and install its private group through the region owner. Capture a read-only baseline first.",
+    "Run the PF6 drill, reconcile both files, then post once with PF5. Replay from a fresh task and verify the final private records. Use a second pair or a supplied trace to study overlap."
+  ],
+  "notes": [
+    "Enter requests an inquiry. Both action keys require fresh input of 10001. PF6 deliberately backs out after the debit. PF5 can commit this one training transfer."
+  ],
+  "recap": [
+    "Trace each update read to its replacement and identify every path that can end the unit of work.",
+    "Reconcile the original three records and one durable request across the drill, posting and replay.",
+    "Correlate a wait, a lost reply or a recovery exception with the region owner’s evidence before authorizing the next action."
+  ],
+  "limitations": [
+    "The results describe an isolated training case. A host acceptance record requires the actual region, installed file attributes, JES results and recovery evidence. The fixed request covers a single approved transfer."
+  ],
+  "capstone_connection": "COBOL Module 15 supplies the opening rows. The JCL Module 17 proposal includes other accepted activity. BQ09 isolates one online transfer on fresh copies and adds a recoverable replay check. Carry the before and after images, request ID and unit-of-work decision into the banking capstone.",
+  "sources": [
+    {
+      "id": "read",
+      "title": "IBM · EXEC CICS READ",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read",
+      "context": "Check the key, update request and mode-specific read integrity."
+    },
+    {
+      "id": "rewrite",
+      "title": "IBM · EXEC CICS REWRITE",
+      "url": "https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=summary-rewrite",
+      "context": "Relate the replacement image to its update read and preserve the VSAM key."
+    },
+    {
+      "id": "unlock",
+      "title": "IBM · EXEC CICS UNLOCK",
+      "url": "https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=summary-unlock",
+      "context": "Identify when a pending update read can be released."
+    },
+    {
+      "id": "sync",
+      "title": "IBM · EXEC CICS SYNCPOINT",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-syncpoint",
+      "context": "Check the decision, exception conditions and limits of the response."
+    },
+    {
+      "id": "rollback",
+      "title": "IBM · EXEC CICS SYNCPOINT ROLLBACK",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-syncpoint-rollback",
+      "context": "Review explicit backout and the phase-two qualification."
+    },
+    {
+      "id": "return",
+      "title": "IBM · EXEC CICS RETURN",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return",
+      "context": "Trace the end of a terminal task and the next transaction request."
+    },
+    {
+      "id": "send",
+      "title": "IBM · EXEC CICS SEND MAP",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-map",
+      "context": "Determine how a terminal error can follow a completed file change."
+    },
+    {
+      "id": "uow",
+      "title": "IBM · Unit of work recovery",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=processing-unit-work-recovery",
+      "context": "Identify the recovery boundary and work that CICS can shunt for later resolution."
+    },
+    {
+      "id": "backout",
+      "title": "IBM · Transaction backout",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=recovery-transaction-backout",
+      "context": "Check which earlier changes can be restored."
+    },
+    {
+      "id": "file",
+      "title": "IBM · FILE resource definitions",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=attributes-file-resource-definitions",
+      "context": "Compare access, update capability and recovery attributes with catalog values."
+    },
+    {
+      "id": "nonrls",
+      "title": "IBM · VSAM files accessed in non-RLS mode",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=resources-vsam-files-accessed-in-non-rls-mode",
+      "context": "Identify the before-images used for backout."
+    },
+    {
+      "id": "inquiry",
+      "title": "IBM · CEMT INQUIRE FILE",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-file",
+      "context": "Inspect the installed file after opening it."
+    },
+    {
+      "id": "locks",
+      "title": "IBM · READ request processing",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=overview-read-request-processing",
+      "context": "Compare control-interval access and recoverable record locking."
+    },
+    {
+      "id": "deadlock",
+      "title": "IBM · Transaction deadlocks",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=control-transaction-deadlocks",
+      "context": "Trace a circular wait and review consistent resource order."
+    },
+    {
+      "id": "build",
+      "title": "IBM · Sample JCL to install COBOL application programs",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application",
+      "context": "Connect the translation, compilation and binder listings to the promoted member."
+    },
+    {
+      "id": "install",
+      "title": "IBM · The CEDA INSTALL command",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install",
+      "context": "Inspect the resources activated by a group installation."
+    },
+    {
+      "id": "taskfailure",
+      "title": "IBM · CICS recovery processing following a transaction failure",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=processing-cics-recovery-following-transaction-failure",
+      "context": "Recognize a failed backout and retained locks."
+    },
+    {
+      "id": "uowview",
+      "title": "IBM · CEMT INQUIRE UOW",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-uow",
+      "context": "Identify the unit and the resource involved in a recovery exception."
+    },
+    {
+      "id": "catalog",
+      "title": "IBM · DEFINE CLUSTER optional parameters",
+      "url": "https://www.ibm.com/docs/en/zos/3.2.0?topic=dcp-optional-parameters",
+      "context": "Verify the LOG setting for the SMS-managed KSDS pair."
+    }
+  ]
+}

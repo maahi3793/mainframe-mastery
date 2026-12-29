@@ -1,0 +1,34 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. BKT10.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-RC     PIC S9(8) COMP.
+       01 WS-R2     PIC S9(8) COMP.
+       01 WS-LINE   PIC X(60).
+       01 WS-LEN    PIC S9(4) COMP.
+       01 WS-EDIT   PIC ZZZZZZ9.99.
+       LINKAGE SECTION.
+       01 DFHCOMMAREA.
+       COPY BK10REQ.
+       PROCEDURE DIVISION.
+           IF EIBCALEN NOT = LENGTH OF DFHCOMMAREA
+               EXEC CICS ABEND ABCODE('A1XL') NODUMP END-EXEC
+           END-IF
+           IF Q-FORMAT = '01' AND Q-STATUS = 'OK'
+             AND Q-KEY NUMERIC AND Q-BAL NUMERIC
+               MOVE Q-BAL TO WS-EDIT
+               STRING 'HANDOFF ' Q-KEY ' ' Q-HOLDER ' ' WS-EDIT
+                   DELIMITED BY SIZE INTO WS-LINE
+               END-STRING
+           ELSE
+               MOVE 'CHECK HANDOFF' TO WS-LINE
+           END-IF
+           MOVE LENGTH OF WS-LINE TO WS-LEN
+           EXEC CICS SEND TEXT FROM(WS-LINE)
+               LENGTH(WS-LEN) ERASE FREEKB WAIT
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               EXEC CICS ABEND ABCODE('A1XS') NODUMP END-EXEC
+           END-IF
+           EXEC CICS RETURN END-EXEC.

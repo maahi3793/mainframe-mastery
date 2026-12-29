@@ -1,0 +1,1700 @@
+{
+  "execution": "cics-db2",
+  "jobs": [
+    {
+      "id": "C12L01",
+      "member": "C12L01",
+      "title": "Build an independent history control",
+      "purpose": "Turn the original 12 input records into an answer sheet for the online inquiry. Identify exactly which SQL objects and CICS route the program will need.",
+      "preparation": [
+        "Open DB2/Practice/bank-fixture/README.md at the course root. If a private fixture is missing, follow its instructor-approved setup.sql workflow once in a fresh schema and confirm the accepted load is committed.",
+        "Use an authorized SPUFI session or equivalent in Db2 for z/OS. Verify the current schema before running these unqualified statements. Enter the CEMT inquiries only in the approved training region.",
+        "Execute each statement, save the results separately and compare keys before comparing screen labels. Preserve the original schema and rows."
+      ],
+      "expected": "The opening control has three accounts. A one-to-one join returns nine history rows for Grace. The source line identifies each occurrence, including both copies of 00000008.",
+      "output_file": "expected-01.txt",
+      "observations": [
+        "Write down the rejected reason on lines 6, 7, 8, 9 and 12. Explain the self-transfer, the duplicate pair and the difference between a zero and an unparseable amount.",
+        "Repeat the last query with both literals set to 20002 and then 30003. Save the returned source lines for Lab 3. Stop if the screen target and control target represent different fixture snapshots."
+      ],
+      "filename": "C12L01_CHECK.sql",
+      "source_label": "Read-only fixture and history controls",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Record the subsystem and default schema used by this interactive session so you can compare them to bind-time choices."
+        },
+        {
+          "line": 2,
+          "text": "Use the one-row catalog object to return a single context row."
+        },
+        {
+          "line": 3,
+          "text": "Start with stable identities and the historic opening amount for each account."
+        },
+        {
+          "line": 4,
+          "text": "Read only the three approved training masters in the selected fixture."
+        },
+        {
+          "line": 5,
+          "text": "Put the fixed five-character IDs into a reproducible inquiry order."
+        },
+        {
+          "line": 6,
+          "text": "Count source occurrences including both uses of ID 00000008."
+        },
+        {
+          "line": 7,
+          "text": "Expect one fewer transaction ID than physical rows."
+        },
+        {
+          "line": 8,
+          "text": "Exclude only SQL nulls. A numeric zero contributes to COUNT."
+        },
+        {
+          "line": 9,
+          "text": "Inspect the staged input before a join could hide any missing decisions."
+        },
+        {
+          "line": 10,
+          "text": "Group each disposition independently so the opening control totals are explicit."
+        },
+        {
+          "line": 11,
+          "text": "The outcome primary key limits each input position to one decision."
+        },
+        {
+          "line": 12,
+          "text": "Partition accepted and rejected requests."
+        },
+        {
+          "line": 13,
+          "text": "Return A before R to simplify the control comparison."
+        },
+        {
+          "line": 14,
+          "text": "Name any input that would disappear from the online inner join."
+        },
+        {
+          "line": 15,
+          "text": "Retain all input rows through this integrity check."
+        },
+        {
+          "line": 16,
+          "text": "Compare each physical occurrence against its own decision."
+        },
+        {
+          "line": 17,
+          "text": "Require zero gaps. With both counts at twelve and unique keys this proves a one-to-one pairing."
+        },
+        {
+          "line": 18,
+          "text": "Capture the order key, printed identifier and original type together."
+        },
+        {
+          "line": 19,
+          "text": "Show both ends so an incoming transfer is visible and preserve null amounts."
+        },
+        {
+          "line": 20,
+          "text": "Keep the decision and reason available to explain what the small panel omits."
+        },
+        {
+          "line": 21,
+          "text": "Use exactly the two fixture relations consumed by the history cursor."
+        },
+        {
+          "line": 22,
+          "text": "Attach the decision at input grain without confusing duplicate IDs."
+        },
+        {
+          "line": 23,
+          "text": "Model the opening lower bound for the selected holder."
+        },
+        {
+          "line": 24,
+          "text": "Select either side once even if the attempted transfer names the same ID twice."
+        },
+        {
+          "line": 25,
+          "text": "Produce the independent Grace history ordered by input position."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "C12L01_ROUTE.txt",
+          "source_label": "Deployment and access worksheet",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Use SPUFI or the site SQL tool with the preloaded fixture. Record the SQL ID, subsystem, and default schema before any query."
+            },
+            {
+              "line": 2,
+              "text": "Resolve any differences in status, amount scale or arrival order against Db2 Module 01 before release."
+            },
+            {
+              "line": 3,
+              "text": "Assign one private four-character transaction, one COBOL program and an unused resource group."
+            },
+            {
+              "line": 4,
+              "text": "Map the sample subsystem, object schema, collection and plan to unused names as a single change."
+            },
+            {
+              "line": 5,
+              "text": "Check table SELECT grants for the package owner and plan and package execution rights for the assigned runtime identity."
+            },
+            {
+              "line": 6,
+              "text": "Have the owner inspect the running local attachment in the intended application region and record the actual target Db2."
+            },
+            {
+              "line": 7,
+              "text": "Check whether the private name is free or a previous release is still routed here. Stop on any conflict."
+            },
+            {
+              "line": 8,
+              "text": "Check that the region can locate the matched inquiry map from Module 04."
+            },
+            {
+              "line": 9,
+              "text": "Choose the private library the running task will actually use. Preserve the last accepted map, program and Db2 route as one release."
+            }
+          ]
+        }
+      ],
+      "source_column": "SQL source"
+    },
+    {
+      "id": "C12L02",
+      "member": "C12L02",
+      "title": "Compile one online program and bind the matching SQL",
+      "purpose": "Prepare BNKQ12 with the integrated translator and coprocessor, then prove which runtime SQL the binder and Db2 jobs selected.",
+      "preparation": [
+        "Use the private SOURCE, COPYLIB and LOAD allocations from Module 02. Add a fresh DBRM PDS or PDSE with FB 80 members per Db2 Module 08. Match the B04SET copy from Module 04 to its installed physical map. Supply DFHAID from the current CICS release.",
+        "Upload the COBOL member as BNKQ12 with columns 1 to 6 blank and no sequence numbers past column 72. Save the two jobs in separate JCL members, for example C12MAKE and C12BIND. Check compiler and binder DD names with the site procedure.",
+        "Check that no unrelated package already uses these labels. Submit C12MAKE in ISPF. In SDSF inspect JESJCL and both listings. After the owner accepts the build, have the authorized binder submit C12BIND. Stop and resolve any bypassed step or nonzero code before deploying."
+      ],
+      "expected": "One accepted translation produces a DBRM and its companion program. The package binds in the agreed schema and the new plan includes that exact member.",
+      "output_file": "expected-02.txt",
+      "observations": [
+        "Capture both build identifiers, binder cross-reference lines, collection, program, application plan, qualifier, version and package consistency token. Compare them with the promotion manifest.",
+        "On paper, let the compiler fail while a prior object remains in LOAD. Explain how the build gate, separate bind approval and release identity prevent an old executable from passing as the new build."
+      ],
+      "filename": "BNKQ12.cbl",
+      "source_label": "CICS COBOL history inquiry with static SQL",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Begin the online COBOL program in the fixed-format identification area."
+        },
+        {
+          "line": 2,
+          "text": "Match the source, binder member and initial program installed for BQ12."
+        },
+        {
+          "line": 3,
+          "text": "Introduce the private data and the caller-supplied area."
+        },
+        {
+          "line": 4,
+          "text": "Prepare fresh data for a single invocation. The next terminal task receives state explicitly."
+        },
+        {
+          "line": 5,
+          "text": "Use the Module 04 symbolic BMS member matching the physical training map."
+        },
+        {
+          "line": 6,
+          "text": "Ask the SQL coprocessor to supply SQLCODE, SQLSTATE, warning flags and diagnostic fields for each executable statement."
+        },
+        {
+          "line": 7,
+          "text": "Keep the continuation independent of the current SQLCA, row and BMS buffers."
+        },
+        {
+          "line": 8,
+          "text": "Tag this eleven-byte layout with the consumer version."
+        },
+        {
+          "line": 9,
+          "text": "Keep the five-digit master selection for PF8. Five hyphens identify a turn with no valid selection."
+        },
+        {
+          "line": 10,
+          "text": "Carry only the last displayed source position. These four text bytes must be numeric before conversion."
+        },
+        {
+          "line": 11,
+          "text": "Import symbolic attention keys for Enter, PF keys and Clear from the CICS copy library."
+        },
+        {
+          "line": 12,
+          "text": "Receive the primary response in a signed fullword for comparison with DFHRESP."
+        },
+        {
+          "line": 13,
+          "text": "Keep command-specific secondary information in another fullword."
+        },
+        {
+          "line": 14,
+          "text": "Supply the halfword COMMAREA size on the outgoing RETURN."
+        },
+        {
+          "line": 15,
+          "text": "Save exactly five characters from the map before its output view is reset."
+        },
+        {
+          "line": 16,
+          "text": "Supply a fullword bound for SOURCE_LINE, independent of the terminal display picture."
+        },
+        {
+          "line": 17,
+          "text": "Receive the actual Db2 INTEGER returned by the ordered cursor."
+        },
+        {
+          "line": 18,
+          "text": "Receive zero or one for the exact master existence check."
+        },
+        {
+          "line": 19,
+          "text": "Keep all eight transaction characters including leading zeroes."
+        },
+        {
+          "line": 20,
+          "text": "Receive the original operation, including the rejected code X."
+        },
+        {
+          "line": 21,
+          "text": "Keep the initiating account for the relative direction label."
+        },
+        {
+          "line": 22,
+          "text": "Use this target only when its accompanying short indicator establishes a value."
+        },
+        {
+          "line": 23,
+          "text": "Receive a signed null indicator for the optional destination."
+        },
+        {
+          "line": 24,
+          "text": "Match the nine decimal digits and implied scale of AMOUNT."
+        },
+        {
+          "line": 25,
+          "text": "Distinguish the missing parsed amount from an actual zero."
+        },
+        {
+          "line": 26,
+          "text": "Show the outcome supplied by the held run rather than reapplying the batch rules."
+        },
+        {
+          "line": 27,
+          "text": "Label the selected account as FROM, TO or BOTH for a self-reference."
+        },
+        {
+          "line": 28,
+          "text": "Provide ten printable positions for unsigned training amounts up to 9999999.99."
+        },
+        {
+          "line": 29,
+          "text": "Choose an edited value or the explicit missing marker without converting null storage."
+        },
+        {
+          "line": 30,
+          "text": "Fit one complete row or one request outcome in the protected narrative field."
+        },
+        {
+          "line": 31,
+          "text": "Stage one of I for idle, E for end, R for row or F for failure."
+        },
+        {
+          "line": 32,
+          "text": "Edit the SQL result for the restricted diagnostic log."
+        },
+        {
+          "line": 33,
+          "text": "Zero-fill a validated source position before moving it to text in the outgoing state."
+        },
+        {
+          "line": 34,
+          "text": "Tag each SQL failure before another statement can overwrite its result."
+        },
+        {
+          "line": 35,
+          "text": "Track whether this turn must end without a successor."
+        },
+        {
+          "line": 36,
+          "text": "Reuse the 18-byte termination text from the earlier inquiry so the PF3 path has a known output length."
+        },
+        {
+          "line": 37,
+          "text": "Identify the command being evaluated so a support analyst can associate the saved response with the right API."
+        },
+        {
+          "line": 38,
+          "text": "Retain a diagnostic copy of the first failing command in this task until the protected message is emitted."
+        },
+        {
+          "line": 39,
+          "text": "Store a constant step label without including data entered at the terminal."
+        },
+        {
+          "line": 40,
+          "text": "Edit the primary fullword to a signed printable value for the site-approved diagnostic stream."
+        },
+        {
+          "line": 41,
+          "text": "Format the secondary detail separately. Interpret it under the matching command and condition."
+        },
+        {
+          "line": 42,
+          "text": "Let the translated program see state owned by CICS."
+        },
+        {
+          "line": 43,
+          "text": "Describe two version bytes, five key bytes and four digits of history position."
+        },
+        {
+          "line": 44,
+          "text": "Begin the terminal turn with a new task-local cursor definition."
+        },
+        {
+          "line": 45,
+          "text": "Introduce the static history query processed during compilation."
+        },
+        {
+          "line": 46,
+          "text": "Identify the cursor whose position lives only for this task."
+        },
+        {
+          "line": 47,
+          "text": "Keep input sequence, original reference and operation in fetch order."
+        },
+        {
+          "line": 48,
+          "text": "Retrieve both endpoints so the holder can see incoming transfers."
+        },
+        {
+          "line": 49,
+          "text": "Return the nullable typed value and the original outcome."
+        },
+        {
+          "line": 50,
+          "text": "Associate each transaction occurrence with its recorded decision."
+        },
+        {
+          "line": 51,
+          "text": "Use the unique line key even when transaction IDs repeat."
+        },
+        {
+          "line": 52,
+          "text": "Seek strictly after the last row actually displayed for this account."
+        },
+        {
+          "line": 53,
+          "text": "Apply the lower bound to rows initiated by the selected account."
+        },
+        {
+          "line": 54,
+          "text": "Include a matching credit, counting a self-transfer once through the same predicate."
+        },
+        {
+          "line": 55,
+          "text": "Use the unique arrival sequence to ensure deterministic PF8 progression."
+        },
+        {
+          "line": 56,
+          "text": "Declare read intent so this cursor never positions an update."
+        },
+        {
+          "line": 57,
+          "text": "End the declaration. The executable SQL begins only after an input action."
+        },
+        {
+          "line": 58,
+          "text": "Supply the exact outgoing COMMAREA capacity."
+        },
+        {
+          "line": 59,
+          "text": "Check task entry before touching any input linkage bytes."
+        },
+        {
+          "line": 60,
+          "text": "A first invocation has no preceding map to receive."
+        },
+        {
+          "line": 61,
+          "text": "Show the starting prompt without allocating a Db2 cursor."
+        },
+        {
+          "line": 62,
+          "text": "Reject every nonzero length other than eleven before dereferencing the linkage layout."
+        },
+        {
+          "line": 63,
+          "text": "Retain the initialized empty continuation."
+        },
+        {
+          "line": 64,
+          "text": "Verify that a correctly sized area belongs to this version."
+        },
+        {
+          "line": 65,
+          "text": "Discard an incompatible version before interpreting the key."
+        },
+        {
+          "line": 66,
+          "text": "The complete version 12 layout is addressable."
+        },
+        {
+          "line": 67,
+          "text": "Restore the selected holder ID independently of any new typed value."
+        },
+        {
+          "line": 68,
+          "text": "Keep the position as text until PF8 explicitly needs it."
+        },
+        {
+          "line": 69,
+          "text": "Dispatch the current AID and any newly supplied data."
+        },
+        {
+          "line": 70,
+          "text": "Join the initial, recovery and normal return paths."
+        },
+        {
+          "line": 71,
+          "text": "Test whether this turn ended interaction."
+        },
+        {
+          "line": 72,
+          "text": "Release the transaction without a successor on exit."
+        },
+        {
+          "line": 73,
+          "text": "A prompt, inquiry result or recoverable error still needs a panel."
+        },
+        {
+          "line": 74,
+          "text": "Send after the cursor and its resources have been handled."
+        },
+        {
+          "line": 75,
+          "text": "End the entry logic before the named paragraphs."
+        },
+        {
+          "line": 76,
+          "text": "Read and classify this task's single terminal event."
+        },
+        {
+          "line": 77,
+          "text": "Clear the symbolic input area before attempting to receive a modified field."
+        },
+        {
+          "line": 78,
+          "text": "Separate a failed map receive from a later SQL failure by saving the current command name."
+        },
+        {
+          "line": 79,
+          "text": "Map the input from the prior screen and obtain the current attention key."
+        },
+        {
+          "line": 80,
+          "text": "Use the installed physical layout and the generated symbolic input view."
+        },
+        {
+          "line": 81,
+          "text": "Take control of the response locally, including a possible MAPFAIL for an AID without field data."
+        },
+        {
+          "line": 82,
+          "text": "Read the result before any other CICS command can replace the execution evidence."
+        },
+        {
+          "line": 83,
+          "text": "Dispatch by command status first, then by key and finally by field validity."
+        },
+        {
+          "line": 84,
+          "text": "Begin the two-part test for an unexpected receive failure."
+        },
+        {
+          "line": 85,
+          "text": "Allow MAPFAIL into the key decisions since PF3 and Clear can return no mapped data."
+        },
+        {
+          "line": 86,
+          "text": "Capture both response fields before attempting a final terminal message."
+        },
+        {
+          "line": 87,
+          "text": "Return a neutral message that contains no raw technical detail."
+        },
+        {
+          "line": 88,
+          "text": "End this broken conversation and let the learner restart after a diagnosis."
+        },
+        {
+          "line": 89,
+          "text": "Recognize the emulator's actual PF3 AID even if the input field was untouched."
+        },
+        {
+          "line": 90,
+          "text": "Select plain RETURN after the closing message."
+        },
+        {
+          "line": 91,
+          "text": "Allow a reset when no fields were modified."
+        },
+        {
+          "line": 92,
+          "text": "Forget the holder selected in a previous task."
+        },
+        {
+          "line": 93,
+          "text": "Reset the next range to the start of the fixture."
+        },
+        {
+          "line": 94,
+          "text": "Display an empty inquiry ready for a fresh Enter."
+        },
+        {
+          "line": 95,
+          "text": "Accept navigation after MAPFAIL when the key field is untouched."
+        },
+        {
+          "line": 96,
+          "text": "Reject conflicting inputs before opening the range."
+        },
+        {
+          "line": 97,
+          "text": "Protect against entering a new key while also asking to continue."
+        },
+        {
+          "line": 98,
+          "text": "Clarify how to replace the saved account."
+        },
+        {
+          "line": 99,
+          "text": "Leave the former position intact for a later unmodified PF8."
+        },
+        {
+          "line": 100,
+          "text": "Require a known account before navigation."
+        },
+        {
+          "line": 101,
+          "text": "Avoid numeric conversion of a malformed token."
+        },
+        {
+          "line": 102,
+          "text": "Choose an explicit recovery prompt for missing state."
+        },
+        {
+          "line": 103,
+          "text": "Keep the protected result fields empty."
+        },
+        {
+          "line": 104,
+          "text": "The selected account and position are usable."
+        },
+        {
+          "line": 105,
+          "text": "Reuse the account instead of relying on map storage from the previous task."
+        },
+        {
+          "line": 106,
+          "text": "Ask for the first unseen row above the saved position."
+        },
+        {
+          "line": 107,
+          "text": "Complete PF8 without running ordinary Enter validation."
+        },
+        {
+          "line": 108,
+          "text": "Reject unrelated AIDs before processing a typed ID."
+        },
+        {
+          "line": 109,
+          "text": "Steer the learner back to valid inquiry actions."
+        },
+        {
+          "line": 110,
+          "text": "An empty Enter carries no new inquiry."
+        },
+        {
+          "line": 111,
+          "text": "Require a key without reusing an old symbolic field."
+        },
+        {
+          "line": 112,
+          "text": "Require the external CHAR(5) contract."
+        },
+        {
+          "line": 113,
+          "text": "Keep malformed text away from SQL."
+        },
+        {
+          "line": 114,
+          "text": "A valid Enter explicitly starts a new account range."
+        },
+        {
+          "line": 115,
+          "text": "Save the key before clearing the overlaid map."
+        },
+        {
+          "line": 116,
+          "text": "Discard the previous holder while checking this account."
+        },
+        {
+          "line": 117,
+          "text": "Seek from the beginning even for a repeat of the same account."
+        },
+        {
+          "line": 118,
+          "text": "Distinguish unknown accounts from known accounts without a history."
+        },
+        {
+          "line": 119,
+          "text": "Finish input routing."
+        },
+        {
+          "line": 120,
+          "text": "Validate the selected account once at the start of a new inquiry."
+        },
+        {
+          "line": 121,
+          "text": "Tag the singleton lookup for error reporting."
+        },
+        {
+          "line": 122,
+          "text": "Start the aggregate existence test."
+        },
+        {
+          "line": 123,
+          "text": "Expect one count value even if no account matches."
+        },
+        {
+          "line": 124,
+          "text": "Preserve the fixed character key and use the primary index."
+        },
+        {
+          "line": 125,
+          "text": "Inspect the SQLCA immediately after this query."
+        },
+        {
+          "line": 126,
+          "text": "Separate service failure from the numeric count."
+        },
+        {
+          "line": 127,
+          "text": "Adopt a strict training policy on successful statements with warnings."
+        },
+        {
+          "line": 128,
+          "text": "Capture the original master query result."
+        },
+        {
+          "line": 129,
+          "text": "A zero count identifies an unknown customer."
+        },
+        {
+          "line": 130,
+          "text": "Keep the continuation empty and avoid cursor work for a miss."
+        },
+        {
+          "line": 131,
+          "text": "The master key constraint guarantees a single matching account."
+        },
+        {
+          "line": 132,
+          "text": "Authorize paging of this validated fixture key."
+        },
+        {
+          "line": 133,
+          "text": "Read one row of its ordered history."
+        },
+        {
+          "line": 134,
+          "text": "End the master check."
+        },
+        {
+          "line": 135,
+          "text": "Get one fresh page from the immutable training snapshot."
+        },
+        {
+          "line": 136,
+          "text": "Convert the validated four digits to a signed integer lower bound."
+        },
+        {
+          "line": 137,
+          "text": "Identify an error during statement initialization or attachment."
+        },
+        {
+          "line": 138,
+          "text": "Evaluate the current holder and lower bound in this task."
+        },
+        {
+          "line": 139,
+          "text": "Treat any nonzero OPEN as a failed page and verify exceptional warnings with support."
+        },
+        {
+          "line": 140,
+          "text": "Preserve the OPEN response before returning to terminal processing."
+        },
+        {
+          "line": 141,
+          "text": "Leave without a FETCH on a failed OPEN."
+        },
+        {
+          "line": 142,
+          "text": "A successful OPEN has a cursor to close."
+        },
+        {
+          "line": 143,
+          "text": "Block a page when a successful OPEN has warnings."
+        },
+        {
+          "line": 144,
+          "text": "Record the warning and flow through the common CLOSE."
+        },
+        {
+          "line": 145,
+          "text": "The cursor is ready for one result."
+        },
+        {
+          "line": 146,
+          "text": "Stage the data and saved code before closing the cursor."
+        },
+        {
+          "line": 147,
+          "text": "Every opened cursor joins the close path."
+        },
+        {
+          "line": 148,
+          "text": "Identify cleanup separately so primary failure evidence survives."
+        },
+        {
+          "line": 149,
+          "text": "Release the cursor before any wait for the user."
+        },
+        {
+          "line": 150,
+          "text": "A close problem invalidates the tentative page."
+        },
+        {
+          "line": 151,
+          "text": "Record close diagnostics even if a prior fetch also failed."
+        },
+        {
+          "line": 152,
+          "text": "Publish only after confirming cleanup."
+        },
+        {
+          "line": 153,
+          "text": "Select a screen result independently of the latest SQLCA."
+        },
+        {
+          "line": 154,
+          "text": "A valid fetched row and successful close permit a position change."
+        },
+        {
+          "line": 155,
+          "text": "Store the displayed key with all four digits."
+        },
+        {
+          "line": 156,
+          "text": "Replace the lower bound only with a complete displayable result."
+        },
+        {
+          "line": 157,
+          "text": "Build one protected audit summary."
+        },
+        {
+          "line": 158,
+          "text": "The ordered range has no further record at this bound."
+        },
+        {
+          "line": 159,
+          "text": "Leave the saved key on its last actual row."
+        },
+        {
+          "line": 160,
+          "text": "Explain why no transaction detail appears."
+        },
+        {
+          "line": 161,
+          "text": "Preserve a service failure message on all other paths."
+        },
+        {
+          "line": 162,
+          "text": "Inspect one result from the current range."
+        },
+        {
+          "line": 163,
+          "text": "Record the operation that can return the end-of-range marker."
+        },
+        {
+          "line": 164,
+          "text": "Start the single-row fetch into task-local variables."
+        },
+        {
+          "line": 165,
+          "text": "Match the integer line, eight-character ID and one-character operation."
+        },
+        {
+          "line": 166,
+          "text": "Use an indicator for the nullable five-byte target."
+        },
+        {
+          "line": 167,
+          "text": "Associate the amount indicator with the packed field and then fetch status."
+        },
+        {
+          "line": 168,
+          "text": "Check this response before any CLOSE can replace it."
+        },
+        {
+          "line": 169,
+          "text": "Treat only a clean fetch as displayable."
+        },
+        {
+          "line": 170,
+          "text": "Recognize normal cursor exhaustion on this statement."
+        },
+        {
+          "line": 171,
+          "text": "Block use of stale output buffers on an empty page."
+        },
+        {
+          "line": 172,
+          "text": "Treat errors and warning flags as a support case."
+        },
+        {
+          "line": 173,
+          "text": "Log the original fetch code and state before cleanup."
+        },
+        {
+          "line": 174,
+          "text": "Guard the continuation against nonprogress and four-digit overflow."
+        },
+        {
+          "line": 175,
+          "text": "Reject this row but still close the cursor."
+        },
+        {
+          "line": 176,
+          "text": "Ask for a layout review instead of wrapping the saved key."
+        },
+        {
+          "line": 177,
+          "text": "The clean, increasing key can be staged."
+        },
+        {
+          "line": 178,
+          "text": "Delay advancing the saved key until CLOSE also succeeds."
+        },
+        {
+          "line": 179,
+          "text": "Leave the cursor open only for the caller to close immediately."
+        },
+        {
+          "line": 180,
+          "text": "Present the source line without exposing raw staging bytes."
+        },
+        {
+          "line": 181,
+          "text": "Default the account to the initiating side, including deposits."
+        },
+        {
+          "line": 182,
+          "text": "Use the target only when this row has one."
+        },
+        {
+          "line": 183,
+          "text": "The selected ID received a credit or appears on both sides."
+        },
+        {
+          "line": 184,
+          "text": "The input is the rejected self-transfer in the fixture."
+        },
+        {
+          "line": 185,
+          "text": "Report one row with both roles."
+        },
+        {
+          "line": 186,
+          "text": "The source differs from the selected recipient."
+        },
+        {
+          "line": 187,
+          "text": "Label an incoming transfer from another account."
+        },
+        {
+          "line": 188,
+          "text": "End the self-reference check."
+        },
+        {
+          "line": 189,
+          "text": "Leave ordinary outgoing transactions on the FROM path."
+        },
+        {
+          "line": 190,
+          "text": "Finish the optional destination check."
+        },
+        {
+          "line": 191,
+          "text": "A negative indicator marks an unavailable parsed amount."
+        },
+        {
+          "line": 192,
+          "text": "Do not use any earlier numeric bytes for line twelve."
+        },
+        {
+          "line": 193,
+          "text": "The amount exists, including a real 0.00."
+        },
+        {
+          "line": 194,
+          "text": "Edit the implied two decimal digits into display form."
+        },
+        {
+          "line": 195,
+          "text": "Supply the fixed-width price slot for the narrative."
+        },
+        {
+          "line": 196,
+          "text": "Finish the amount conversion."
+        },
+        {
+          "line": 197,
+          "text": "Wipe all unused characters before constructing the new row."
+        },
+        {
+          "line": 198,
+          "text": "Begin with source line, transaction reference and the original operation."
+        },
+        {
+          "line": 199,
+          "text": "Keep the status visible for all input rows including rejects."
+        },
+        {
+          "line": 200,
+          "text": "Fit the fixed fields into the 60-byte protected narrative."
+        },
+        {
+          "line": 201,
+          "text": "Complete the row in working storage before a terminal command."
+        },
+        {
+          "line": 202,
+          "text": "Handle statement errors and warnings on the protected support route."
+        },
+        {
+          "line": 203,
+          "text": "Edit the original signed code before another SQL statement can change the SQLCA."
+        },
+        {
+          "line": 204,
+          "text": "Label the release and failing operation without account data."
+        },
+        {
+          "line": 205,
+          "text": "Include the statement state and warning flag for authorized support."
+        },
+        {
+          "line": 206,
+          "text": "Suppress the current page and prevent the bound from advancing."
+        },
+        {
+          "line": 207,
+          "text": "Send a stable support reference to the terminal."
+        },
+        {
+          "line": 208,
+          "text": "Format a stable diagnostic before issuing another EXEC CICS command."
+        },
+        {
+          "line": 209,
+          "text": "Preserve the command label. It gives the two numeric codes their meaning."
+        },
+        {
+          "line": 210,
+          "text": "Convert the primary binary code to signed display digits in the snapshot."
+        },
+        {
+          "line": 211,
+          "text": "Retain the observed secondary value. Interpret it only when documented for this primary response."
+        },
+        {
+          "line": 212,
+          "text": "Write a diagnostic prefix and the primary code to the authorized COBOL output destination."
+        },
+        {
+          "line": 213,
+          "text": "Append the secondary number. The event contains no banking payload or terminal credentials."
+        },
+        {
+          "line": 214,
+          "text": "Publish only the current task's validated row."
+        },
+        {
+          "line": 215,
+          "text": "Clear the output overlay before populating this turn. A stale amount on an end-of-range panel could look like another posting."
+        },
+        {
+          "line": 216,
+          "text": "Display the selected account separately from the history row."
+        },
+        {
+          "line": 217,
+          "text": "Publish the row, boundary message or service reference in the narrative."
+        },
+        {
+          "line": 218,
+          "text": "Describe the navigation and the six printed columns."
+        },
+        {
+          "line": 219,
+          "text": "Keep instructions inside the protected sixty-character hint."
+        },
+        {
+          "line": 220,
+          "text": "Only a fully completed fetch can populate the result ID."
+        },
+        {
+          "line": 221,
+          "text": "Confirm the selected holder above the narrative only after the fetched row survives CLOSE."
+        },
+        {
+          "line": 222,
+          "text": "Use the holder slot to identify the type of inquiry during this map reuse."
+        },
+        {
+          "line": 223,
+          "text": "Leave the balance field empty throughout the history exercise."
+        },
+        {
+          "line": 224,
+          "text": "Prepare to identify a terminal output failure separately from a lookup failure."
+        },
+        {
+          "line": 225,
+          "text": "Repaint the approved banking panel using its physical map."
+        },
+        {
+          "line": 226,
+          "text": "Transmit the symbolic output group populated for this turn."
+        },
+        {
+          "line": 227,
+          "text": "Erase prior values, unlock the keyboard and reset MDT flags for the next independent request."
+        },
+        {
+          "line": 228,
+          "text": "Keep the result of this output separate from the earlier input status."
+        },
+        {
+          "line": 229,
+          "text": "End the display operation and test its primary response immediately."
+        },
+        {
+          "line": 230,
+          "text": "Block another screen turn if the display was unsuccessful."
+        },
+        {
+          "line": 231,
+          "text": "Keep the SEND evidence and avoid issuing another attempt on the same failed screen."
+        },
+        {
+          "line": 232,
+          "text": "Use the approved training abend code for a failed map send. Confirm the site's diagnostic policy."
+        },
+        {
+          "line": 233,
+          "text": "A successful terminal update can proceed to the continuation request."
+        },
+        {
+          "line": 234,
+          "text": "Mark a failed request to start the next terminal turn. A successful top-level RETURN ends the task."
+        },
+        {
+          "line": 235,
+          "text": "Associate the next terminal input with this release's transaction."
+        },
+        {
+          "line": 236,
+          "text": "Pass all eleven version, account and position bytes to the successor. WS-LEN is the binary halfword that describes this layout."
+        },
+        {
+          "line": 237,
+          "text": "Request local handling if CICS rejects this return operation."
+        },
+        {
+          "line": 238,
+          "text": "A successful top-level return ends the task. Only a failed return reaches the following statements."
+        },
+        {
+          "line": 239,
+          "text": "Record why the continuation request failed while those response fields are current."
+        },
+        {
+          "line": 240,
+          "text": "Stop after a rejected continuation. Never retry the failed RETURN in a loop."
+        },
+        {
+          "line": 241,
+          "text": "End the inquiry on PF3 or an unrecoverable input issue."
+        },
+        {
+          "line": 242,
+          "text": "Use the text length for this final SEND instead of the earlier state size."
+        },
+        {
+          "line": 243,
+          "text": "Name the last terminal command so an exit-screen failure is recognizable."
+        },
+        {
+          "line": 244,
+          "text": "Display a short closing message on the same terminal."
+        },
+        {
+          "line": 245,
+          "text": "Replace the old map with the closing line, restore the keyboard and wait for output completion."
+        },
+        {
+          "line": 246,
+          "text": "Capture the outcome of the final terminal write."
+        },
+        {
+          "line": 247,
+          "text": "Finish the farewell request."
+        },
+        {
+          "line": 248,
+          "text": "Handle an unsuccessful farewell before ending normally."
+        },
+        {
+          "line": 249,
+          "text": "Save the command result without another attempt to use the failed terminal."
+        },
+        {
+          "line": 250,
+          "text": "Mark the failed final display for authorized diagnosis."
+        },
+        {
+          "line": 251,
+          "text": "Finish the exit guard."
+        },
+        {
+          "line": 252,
+          "text": "End the task without arming the next turn or supplying any more state."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "C12L02_BUILD.jcl",
+          "source_label": "Integrated COBOL, CICS and Db2 build",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Send the translated inquiry build to the approved training class and collect the full listing."
+            },
+            {
+              "line": 2,
+              "text": "Include procedure expansion and allocation messages for dependency checks."
+            },
+            {
+              "line": 3,
+              "text": "Match the compiler, region and Db2 release libraries with the site change record."
+            },
+            {
+              "line": 4,
+              "text": "Invoke Enterprise COBOL with site-managed virtual-storage limits."
+            },
+            {
+              "line": 5,
+              "text": "Enable the integrated CICS translator and SQL coprocessor. Preserve SQLCA, generate reentrant code and bind static calls."
+            },
+            {
+              "line": 6,
+              "text": "Find the site's installed COBOL compiler."
+            },
+            {
+              "line": 7,
+              "text": "Supply the integrated CICS translation components at the region release."
+            },
+            {
+              "line": 8,
+              "text": "Use the site's approved Db2 defaults and exits before the product library."
+            },
+            {
+              "line": 9,
+              "text": "Resolve the Db2 coprocessor components for this compile."
+            },
+            {
+              "line": 10,
+              "text": "Provide the Language Environment runtime for the compiler."
+            },
+            {
+              "line": 11,
+              "text": "Complete the site runtime concatenation for the selected compiler."
+            },
+            {
+              "line": 12,
+              "text": "Read the exact reviewed CICS COBOL source member."
+            },
+            {
+              "line": 13,
+              "text": "Locate the symbolic B04SET generated by the same release as the installed map."
+            },
+            {
+              "line": 14,
+              "text": "Find the CICS COBOL definitions including DFHAID."
+            },
+            {
+              "line": 15,
+              "text": "Write this compilation's static SQL under the name that the package job binds."
+            },
+            {
+              "line": 16,
+              "text": "Review translator, SQL and COBOL messages as well as the option summary."
+            },
+            {
+              "line": 17,
+              "text": "Keep the temporary deck in the job so the binder sees this compilation."
+            },
+            {
+              "line": 18,
+              "text": "Allocate fixed card images for the relocatable object."
+            },
+            {
+              "line": 19,
+              "text": "Finish the eighty-byte blocking attributes."
+            },
+            {
+              "line": 20,
+              "text": "Reserve compiler scratch area 1 in the sample V6 allocation. Match SYSUT1 to the installed compiler procedure."
+            },
+            {
+              "line": 21,
+              "text": "Reserve compiler scratch area 2 in the sample V6 allocation. Match SYSUT2 to the installed compiler procedure."
+            },
+            {
+              "line": 22,
+              "text": "Reserve compiler scratch area 3 in the sample V6 allocation. Match SYSUT3 to the installed compiler procedure."
+            },
+            {
+              "line": 23,
+              "text": "Reserve compiler scratch area 4 in the sample V6 allocation. Match SYSUT4 to the installed compiler procedure."
+            },
+            {
+              "line": 24,
+              "text": "Reserve compiler scratch area 5 in the sample V6 allocation. Match SYSUT5 to the installed compiler procedure."
+            },
+            {
+              "line": 25,
+              "text": "Reserve compiler scratch area 6 in the sample V6 allocation. Match SYSUT6 to the installed compiler procedure."
+            },
+            {
+              "line": 26,
+              "text": "Reserve compiler scratch area 7 in the sample V6 allocation. Match SYSUT7 to the installed compiler procedure."
+            },
+            {
+              "line": 27,
+              "text": "Reserve compiler scratch area 8 in the sample V6 allocation. Match SYSUT8 to the installed compiler procedure."
+            },
+            {
+              "line": 28,
+              "text": "Reserve compiler scratch area 9 in the sample V6 allocation. Match SYSUT9 to the installed compiler procedure."
+            },
+            {
+              "line": 29,
+              "text": "Reserve compiler scratch area 10 in the sample V6 allocation. Match SYSUT10 to the installed compiler procedure."
+            },
+            {
+              "line": 30,
+              "text": "Reserve compiler scratch area 11 in the sample V6 allocation. Match SYSUT11 to the installed compiler procedure."
+            },
+            {
+              "line": 31,
+              "text": "Reserve compiler scratch area 12 in the sample V6 allocation. Match SYSUT12 to the installed compiler procedure."
+            },
+            {
+              "line": 32,
+              "text": "Reserve compiler scratch area 13 in the sample V6 allocation. Match SYSUT13 to the installed compiler procedure."
+            },
+            {
+              "line": 33,
+              "text": "Reserve compiler scratch area 14 in the sample V6 allocation. Match SYSUT14 to the installed compiler procedure."
+            },
+            {
+              "line": 34,
+              "text": "Reserve compiler scratch area 15 in the sample V6 allocation. Match SYSUT15 to the installed compiler procedure."
+            },
+            {
+              "line": 35,
+              "text": "Supply the compiler work file required for the integrated preparation route."
+            },
+            {
+              "line": 36,
+              "text": "Keep a failed or warning-bearing compile outside the binder in this controlled release."
+            },
+            {
+              "line": 37,
+              "text": "Ask the binder to report cross-references and produce a reentrant 31-bit program object."
+            },
+            {
+              "line": 38,
+              "text": "Point the explicit CICS interface INCLUDE at the target release."
+            },
+            {
+              "line": 39,
+              "text": "Expose the CICS Db2 language interface to the binder."
+            },
+            {
+              "line": 40,
+              "text": "Resolve remaining COBOL runtime references from the approved LE binder library."
+            },
+            {
+              "line": 41,
+              "text": "Write the accepted training object into private staging only."
+            },
+            {
+              "line": 42,
+              "text": "Keep the binder map with the compile and coprocessor evidence."
+            },
+            {
+              "line": 43,
+              "text": "Begin explicit interface control statements before the application object deck."
+            },
+            {
+              "line": 44,
+              "text": "Supply the CICS COBOL language interface before the translated object."
+            },
+            {
+              "line": 45,
+              "text": "Resolve static Db2 calls through the CICS attachment for this preparation method."
+            },
+            {
+              "line": 46,
+              "text": "End the first control stream while leaving the concatenation open."
+            },
+            {
+              "line": 47,
+              "text": "Consume the object paired with this job's DBRM."
+            },
+            {
+              "line": 48,
+              "text": "Resume binder input with the object name control statement."
+            },
+            {
+              "line": 49,
+              "text": "Write the reviewed member to the private build library. The R option permits replacement there."
+            },
+            {
+              "line": 50,
+              "text": "Terminate binder control input and check the resulting entry point and included stubs."
+            },
+            {
+              "line": 51,
+              "text": "End the compilation acceptance gate. Review the actual step results before submitting the separate bind job."
+            }
+          ]
+        },
+        {
+          "filename": "C12L02_BIND.jcl",
+          "source_label": "Static package and plan in an unused namespace",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Use the approved training accounting and output classes for the DBA-run job."
+            },
+            {
+              "line": 2,
+              "text": "Require the reviewed DBRM, object and unused package and plan identities together."
+            },
+            {
+              "line": 3,
+              "text": "Start a TSO command session for the first controlled bind."
+            },
+            {
+              "line": 4,
+              "text": "Select the site's subsystem defaults and exits."
+            },
+            {
+              "line": 5,
+              "text": "Resolve the training Db2 DSN command processor."
+            },
+            {
+              "line": 6,
+              "text": "Collect the command return messages and complete DSN transcript."
+            },
+            {
+              "line": 7,
+              "text": "Preserve any bind diagnostics routed to the print stream."
+            },
+            {
+              "line": 8,
+              "text": "Supply host commands through the TSO input stream."
+            },
+            {
+              "line": 9,
+              "text": "Target the subsystem matched to DB2CONN in the owner route sheet."
+            },
+            {
+              "line": 10,
+              "text": "Use the program DBRM name as package member in an unused collection."
+            },
+            {
+              "line": 11,
+              "text": "Read the library from C12MAKE. ADD catches a reused package identity."
+            },
+            {
+              "line": 12,
+              "text": "Resolve unqualified tables in the agreed schema and require successful static SQL validation."
+            },
+            {
+              "line": 13,
+              "text": "Use cursor stability for this short read-only training range."
+            },
+            {
+              "line": 14,
+              "text": "Leave the package DSN session and inspect its separate result."
+            },
+            {
+              "line": 15,
+              "text": "Finish the package command stream."
+            },
+            {
+              "line": 16,
+              "text": "Prevent plan creation if the package step failed the sample acceptance rule."
+            },
+            {
+              "line": 17,
+              "text": "Use an independently visible step for the private plan."
+            },
+            {
+              "line": 18,
+              "text": "Use the same site overrides for the plan session."
+            },
+            {
+              "line": 19,
+              "text": "Use the same Db2 release for both halves of the bind."
+            },
+            {
+              "line": 20,
+              "text": "Save the plan bind transcript as release evidence."
+            },
+            {
+              "line": 21,
+              "text": "Keep the plan-level diagnostic report."
+            },
+            {
+              "line": 22,
+              "text": "Start the second DSN command stream."
+            },
+            {
+              "line": 23,
+              "text": "Maintain the same attachment target selected in the first step."
+            },
+            {
+              "line": 24,
+              "text": "Point the plan at the exact package name made by the accepted package step."
+            },
+            {
+              "line": 25,
+              "text": "Require a new isolated plan and request validation during this bind."
+            },
+            {
+              "line": 26,
+              "text": "Complete the plan session. Obtain owner approval of execution rights before routing any task here."
+            },
+            {
+              "line": 27,
+              "text": "End the in-stream TSO commands."
+            },
+            {
+              "line": 28,
+              "text": "Close the plan gate. A skipped PLAN step cannot be signed off."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C12L03",
+      "member": "C12L03",
+      "title": "Install the route and prove the held history",
+      "purpose": "Follow the task through the region attachment, prove both transfer directions and isolate an apparent release failure using the actual program and package pair.",
+      "preparation": [
+        "Obtain the owner’s approval for a local training region with its existing Db2 attachment and empty resource names. Match every identifier with the route sheet from Lab 1, and verify both Lab 2 jobs and security approvals.",
+        "Use CEDA and CEMT with the region owner or the managed equivalents on your site. Send NOTE lines to the reviewer as actions. Reserve a 24 by 80 terminal for the walkthrough.",
+        "Run the terminal script for a complete pass. The three exceptions are desk traces. Preserve service availability and keep troubleshooting separate from the accepted build."
+      ],
+      "expected": "The opening inquiry and PF8 visits reproduce all held input rows for each selected account. Duplicate IDs remain separate and a missing amount never reuses an earlier display.",
+      "output_file": "expected-03.txt",
+      "observations": [
+        "Compare source positions and statuses with the original control, then explain why the sum of the three screen row counts exceeds the number of input records by one.",
+        "Save the first failing SQL operation, SQLCODE, SQLSTATE, warning byte, CICS task number, subsystem and loaded revision. Label simulated faults separately from region events.",
+        "Give the release owner a pass or hold recommendation backed by one successful continuation, one known end of data and the matching package evidence."
+      ],
+      "filename": "C12L03_DEPLOY.txt",
+      "source_label": "Region activation and backout checklist",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Separate commands from worksheet notes. Use the assigned development region and an approved change window."
+        },
+        {
+          "line": 2,
+          "text": "Keep test traffic off the transaction until its program, attachment and plan agree."
+        },
+        {
+          "line": 3,
+          "text": "Confirm that the current region attachment is connected to the agreed DBT1 target. Escalate any unexpected target."
+        },
+        {
+          "line": 4,
+          "text": "Verify that the transaction can use the release identity and that no wildcard or private route redirects the lab."
+        },
+        {
+          "line": 5,
+          "text": "Match the released module to its binder map and package consistency token before activation."
+        },
+        {
+          "line": 6,
+          "text": "Register the online program under the exact name written in the binder step."
+        },
+        {
+          "line": 7,
+          "text": "Route the four-character inquiry to the staged program after acceptance."
+        },
+        {
+          "line": 8,
+          "text": "Start the private dedicated entry definition and review the actual plan on the expanded resource panel."
+        },
+        {
+          "line": 9,
+          "text": "Use the simple transaction association. CICS creates its corresponding DB2TRAN when the entry is installed."
+        },
+        {
+          "line": 10,
+          "text": "The region owner specifies local capacity, wait strategy and user context. Reject any unapproved shared route."
+        },
+        {
+          "line": 11,
+          "text": "Both the symbolic layout and physical map must correspond to the build copy. Keep its common release under owner control."
+        },
+        {
+          "line": 12,
+          "text": "Install the accepted training definitions and review each resource outcome with the region owner."
+        },
+        {
+          "line": 13,
+          "text": "Confirm the route resolves to BNKQ12 in the correct application-owning region."
+        },
+        {
+          "line": 14,
+          "text": "Check availability and compare the active object version against the release ID."
+        },
+        {
+          "line": 15,
+          "text": "Check the matching screen object alongside the program in the runtime library route."
+        },
+        {
+          "line": 16,
+          "text": "Verify the installed plan selection, state and thread options before opening the exercise."
+        },
+        {
+          "line": 17,
+          "text": "Find the active BQ12 association and record its actual entry. Use the installed mapping as the check."
+        },
+        {
+          "line": 18,
+          "text": "Start the training transaction only after the resource release gate passes."
+        },
+        {
+          "line": 19,
+          "text": "A successful initial map proves route and display. A valid key in the next task will exercise static SQL."
+        },
+        {
+          "line": 20,
+          "text": "Freeze further traffic on this private release. Collect the program, resource, SQL and task details for the owner."
+        },
+        {
+          "line": 21,
+          "text": "Use the local deployment tool to restore a prior accepted revision or withdraw a first-time training route."
+        },
+        {
+          "line": 22,
+          "text": "Prove the selected package actually serves a request and that the terminal still exits cleanly."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "C12L03_TEST.txt",
+          "source_label": "3270 acceptance script and incident worksheet",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Begin on a clear screen after private installation. Record the region, user role, transaction and initial program."
+            },
+            {
+              "line": 2,
+              "text": "Verify the earliest matching arrival with the first output row in the independent control."
+            },
+            {
+              "line": 3,
+              "text": "Require a new task, the same selected holder and a strictly greater source position."
+            },
+            {
+              "line": 4,
+              "text": "Collect the remaining Grace rows including the self-transfer, duplicate pair and null amount case."
+            },
+            {
+              "line": 5,
+              "text": "Verify normal end-of-history, a blank current row and a retained position of 0012."
+            },
+            {
+              "line": 6,
+              "text": "Test the credit side of the first transfer, the withdrawal and the two-row boundary."
+            },
+            {
+              "line": 7,
+              "text": "Check that the refused withdrawal precedes the valid 123.45 deposit."
+            },
+            {
+              "line": 8,
+              "text": "Test an absent master that appears in an attempted transfer and verify loss of the former page token."
+            },
+            {
+              "line": 9,
+              "text": "Check that malformed text stays outside Db2 and exit does not schedule another inquiry."
+            },
+            {
+              "line": 10,
+              "text": "Identify the loaded program token, subsystem, actual plan list, package identity and current authorization route."
+            },
+            {
+              "line": 11,
+              "text": "Trace the original failure through cleanup. Inspect the amount and target indicators before clearing any evidence."
+            },
+            {
+              "line": 12,
+              "text": "Ensure the tentative page stays hidden and the continuation remains at the prior displayed line."
+            },
+            {
+              "line": 13,
+              "text": "Mark each observation as a host run or desk walkthrough. Keep the region and Db2 evidence together with the control totals."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

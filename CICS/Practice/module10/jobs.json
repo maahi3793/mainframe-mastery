@@ -1,0 +1,1390 @@
+{
+  "execution": "cics-programs",
+  "jobs": [
+    {
+      "id": "C10L01",
+      "member": "C10L01",
+      "title": "Call a read-only service using LINK",
+      "purpose": "Split the inquiry into a terminal controller and a local file reader. Prove exactly which calls reach BQACCT.",
+      "preparation": [
+        "Retain Module 07 BQACCT and COPYLIB(BKACCT), using the original balances. Reserve BNKG10A, BQ10, BNKQ10 and BKR10 with the region owner.",
+        "Stage BK10REQ as a COPYLIB member, both COBOL files under SOURCE by stem, and the build in JCL(C10L01). Transfer as host text once with fixed columns. Adapt the JES card, DSNs and procedure overrides before submission.",
+        "Use SDSF to inspect both expanded procedure invocations. Confirm the effective translator and compiler options, expanded 38-byte groups, both binder names and accepted return codes. Have the owner release the accepted pair together.",
+        "Observe from a clear terminal in the approved region. Enter each whole line on its own clear screen and capture the program, task and actual response using an instructor-approved tool."
+      ],
+      "expected": "Compare logical output with these training results. A valid account and a missing account both reach file control. A malformed key takes the validation exit.",
+      "output_file": "expected-01.txt",
+      "observations": [
+        "At the LINK inspect 01 and 10001. At the BKR10 entry record EIBCALEN 38. On its return compare Q-STATUS OK, the padded name and 000100000 before editing. Check that both programs have the same local task number.",
+        "For the syntactically short line and the letter in the key, mark the last operation reached. Check the fresh 30003 image to distinguish a zero amount from a miss.",
+        "Use the inability-to-link desk case in Exercise 7 when an owner cannot provide an isolated negative test. Keep the accepted pair installed for the next two labs."
+      ],
+      "filename": "BNKQ10.cbl",
+      "source_label": "Shared terminal controller",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start the terminal-facing program for all three inquiry routes."
+        },
+        {
+          "line": 2,
+          "text": "Use the initial program named on the three transaction definitions."
+        },
+        {
+          "line": 3,
+          "text": "Group terminal, call and diagnostic fields."
+        },
+        {
+          "line": 4,
+          "text": "Allocate fresh request data for this single terminal turn."
+        },
+        {
+          "line": 5,
+          "text": "Capture a fullword primary response and test it before the next command."
+        },
+        {
+          "line": 6,
+          "text": "Retain the fullword secondary response for command-specific investigation."
+        },
+        {
+          "line": 7,
+          "text": "Allow a full command line from a cleared 3270."
+        },
+        {
+          "line": 8,
+          "text": "Receive the actual terminal byte count."
+        },
+        {
+          "line": 9,
+          "text": "Own the local 38-byte call buffer for this task."
+        },
+        {
+          "line": 10,
+          "text": "Use the same request and result offsets as the service."
+        },
+        {
+          "line": 11,
+          "text": "Name the latest operation for the approved log stream."
+        },
+        {
+          "line": 12,
+          "text": "Pass the container capacity as a signed binary fullword."
+        },
+        {
+          "line": 13,
+          "text": "Reserve one terminal line with room for the complete amount."
+        },
+        {
+          "line": 14,
+          "text": "Supply the actual output length as a halfword."
+        },
+        {
+          "line": 15,
+          "text": "Print seven integer places and an explicit point with two cents digits."
+        },
+        {
+          "line": 16,
+          "text": "Run one inquiry per terminal task."
+        },
+        {
+          "line": 17,
+          "text": "Clear data from the local interface before any call."
+        },
+        {
+          "line": 18,
+          "text": "Identify an input failure before interpreting any terminal bytes."
+        },
+        {
+          "line": 19,
+          "text": "Set input capacity independently from the required command size."
+        },
+        {
+          "line": 20,
+          "text": "Fetch the original unformatted transaction line, including its ID."
+        },
+        {
+          "line": 21,
+          "text": "Return the count within the allocated 80-byte bound."
+        },
+        {
+          "line": 22,
+          "text": "Catch terminal errors and overlong input before parsing."
+        },
+        {
+          "line": 23,
+          "text": "Branch using the original receive response."
+        },
+        {
+          "line": 24,
+          "text": "Give input conditions precedence over service selection."
+        },
+        {
+          "line": 25,
+          "text": "A missing or truncated line cannot be trusted."
+        },
+        {
+          "line": 26,
+          "text": "Record the input failure and suppress any lookup."
+        },
+        {
+          "line": 27,
+          "text": "Require four transaction bytes, one separator and five key bytes."
+        },
+        {
+          "line": 28,
+          "text": "Reject commands whose prefix differs from the attached transaction."
+        },
+        {
+          "line": 29,
+          "text": "Reject a colon, punctuation or a missing separator."
+        },
+        {
+          "line": 30,
+          "text": "Route all three syntax errors to one usage prompt."
+        },
+        {
+          "line": 31,
+          "text": "Only the validated line structure can supply a request."
+        },
+        {
+          "line": 32,
+          "text": "Set the business contract independently of the transaction name."
+        },
+        {
+          "line": 33,
+          "text": "Leave digit validation to the service shared by every route."
+        },
+        {
+          "line": 34,
+          "text": "Select the named-container exercise for the third installed route."
+        },
+        {
+          "line": 35,
+          "text": "Use the versioned request in the current task."
+        },
+        {
+          "line": 36,
+          "text": "Both the original and display-handoff routes read the same account."
+        },
+        {
+          "line": 37,
+          "text": "Identify the direct service call for operational support."
+        },
+        {
+          "line": 38,
+          "text": "Suspend this controller until the local reader returns."
+        },
+        {
+          "line": 39,
+          "text": "Expose all 38 bytes, including room for the reply."
+        },
+        {
+          "line": 40,
+          "text": "Capture command status independently of Q-STATUS."
+        },
+        {
+          "line": 41,
+          "text": "Resume at the instruction that follows the LINK."
+        },
+        {
+          "line": 42,
+          "text": "A failed invocation supplies no usable business output."
+        },
+        {
+          "line": 43,
+          "text": "Replace any response data with a safe error state."
+        },
+        {
+          "line": 44,
+          "text": "Keep a legitimate NF or IV after successful delivery."
+        },
+        {
+          "line": 45,
+          "text": "Rejoin the control path after either request mechanism."
+        },
+        {
+          "line": 46,
+          "text": "Finish command validation or service execution."
+        },
+        {
+          "line": 47,
+          "text": "Delegate the successful inquiry display in Lab 2."
+        },
+        {
+          "line": 48,
+          "text": "Leave diagnostic context in case the transfer itself fails."
+        },
+        {
+          "line": 49,
+          "text": "Give the rest of this level to the display program."
+        },
+        {
+          "line": 50,
+          "text": "Pass the validated image in its entire fixed layout."
+        },
+        {
+          "line": 51,
+          "text": "Allow local handling of a rejected transfer."
+        },
+        {
+          "line": 52,
+          "text": "A successful transfer leaves BNKQ10 permanently."
+        },
+        {
+          "line": 53,
+          "text": "Reaching this line means XCTL failed. Suppress the balance."
+        },
+        {
+          "line": 54,
+          "text": "A miss or invalid key can still be displayed by BNKQ10."
+        },
+        {
+          "line": 55,
+          "text": "Map the service or controller result to one terminal response."
+        },
+        {
+          "line": 56,
+          "text": "An accepted inquiry may publish holder and balance."
+        },
+        {
+          "line": 57,
+          "text": "Defend the numeric edit at the final display boundary."
+        },
+        {
+          "line": 58,
+          "text": "Insert the decimal point once for the terminal."
+        },
+        {
+          "line": 59,
+          "text": "Start with the actual route, key, padded holder and separator."
+        },
+        {
+          "line": 60,
+          "text": "Keep internal spaces and all ten edited amount columns."
+        },
+        {
+          "line": 61,
+          "text": "Complete the single result line."
+        },
+        {
+          "line": 62,
+          "text": "A malformed response must never be edited as a number."
+        },
+        {
+          "line": 63,
+          "text": "Expose the violation without publishing a false amount."
+        },
+        {
+          "line": 64,
+          "text": "Finish the successful inquiry display decision."
+        },
+        {
+          "line": 65,
+          "text": "Show the expected shape for a bad separator or count."
+        },
+        {
+          "line": 66,
+          "text": "Explain why validation issued no account read."
+        },
+        {
+          "line": 67,
+          "text": "Report an exact miss without using blank or stale money."
+        },
+        {
+          "line": 68,
+          "text": "Give support a recognizable release mismatch."
+        },
+        {
+          "line": 69,
+          "text": "Keep a malformed record away from balance editing."
+        },
+        {
+          "line": 70,
+          "text": "Fail safely for technical or unrecognized status values."
+        },
+        {
+          "line": 71,
+          "text": "Leave one complete message for the display path."
+        },
+        {
+          "line": 72,
+          "text": "Bound the output to the 60-byte field."
+        },
+        {
+          "line": 73,
+          "text": "Send one text response on the initiating terminal."
+        },
+        {
+          "line": 74,
+          "text": "Clear old data, restore keyboard use and wait for completion."
+        },
+        {
+          "line": 75,
+          "text": "Test the terminal response before ending the task."
+        },
+        {
+          "line": 76,
+          "text": "Keep transport errors independent of business status."
+        },
+        {
+          "line": 77,
+          "text": "The screen could not be delivered."
+        },
+        {
+          "line": 78,
+          "text": "End the failed terminal task with a distinct training code."
+        },
+        {
+          "line": 79,
+          "text": "Only completed output reaches the ordinary task exit."
+        },
+        {
+          "line": 80,
+          "text": "End this top-level transaction with no continuation."
+        },
+        {
+          "line": 81,
+          "text": "Centralize transport diagnostics separately from business outcomes."
+        },
+        {
+          "line": 82,
+          "text": "Capture the failing step before another EXEC changes the response pair."
+        },
+        {
+          "line": 83,
+          "text": "Prevent a partially returned image from reaching the customer."
+        },
+        {
+          "line": 84,
+          "text": "Select the controller's generic technical response."
+        },
+        {
+          "line": 85,
+          "text": "Prepare the third lab’s named input and output containers."
+        },
+        {
+          "line": 86,
+          "text": "Label failure to create the request."
+        },
+        {
+          "line": 87,
+          "text": "Provide seven request bytes as a binary fullword."
+        },
+        {
+          "line": 88,
+          "text": "Create a private named object in this task."
+        },
+        {
+          "line": 89,
+          "text": "Keep the original byte layout intact on this local route."
+        },
+        {
+          "line": 90,
+          "text": "Check creation before issuing a LINK."
+        },
+        {
+          "line": 91,
+          "text": "Determine whether the request exists."
+        },
+        {
+          "line": 92,
+          "text": "A failed PUT leaves no valid request to send."
+        },
+        {
+          "line": 93,
+          "text": "Protect the original PUT evidence."
+        },
+        {
+          "line": 94,
+          "text": "Return to the common message path without a LINK."
+        },
+        {
+          "line": 95,
+          "text": "An available request can travel by channel."
+        },
+        {
+          "line": 96,
+          "text": "Identify the adapter invocation in diagnostics."
+        },
+        {
+          "line": 97,
+          "text": "Give the adapter the named channel as its current channel."
+        },
+        {
+          "line": 98,
+          "text": "Require the adapter to return before inspecting ANSWER."
+        },
+        {
+          "line": 99,
+          "text": "Resume in the controller after one nested flow."
+        },
+        {
+          "line": 100,
+          "text": "Detect a gateway invocation failure."
+        },
+        {
+          "line": 101,
+          "text": "Save the LINK response in support evidence."
+        },
+        {
+          "line": 102,
+          "text": "Suppress any read of a missing or uncertain answer."
+        },
+        {
+          "line": 103,
+          "text": "Proceed to the channel output."
+        },
+        {
+          "line": 104,
+          "text": "Identify the response retrieval command."
+        },
+        {
+          "line": 105,
+          "text": "Give CICS the 31-byte response capacity before the GET."
+        },
+        {
+          "line": 106,
+          "text": "Request only the named result part of the channel."
+        },
+        {
+          "line": 107,
+          "text": "Place the returned bytes in the caller's response fields."
+        },
+        {
+          "line": 108,
+          "text": "Retain a missing or overlong reply response."
+        },
+        {
+          "line": 109,
+          "text": "On success the fullword now contains the returned byte count."
+        },
+        {
+          "line": 110,
+          "text": "Reject missing, truncated or short output before using a status."
+        },
+        {
+          "line": 111,
+          "text": "Log the channel failure and replace the untrusted answer."
+        },
+        {
+          "line": 112,
+          "text": "Conclude channel processing in this task."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "BK10REQ.cpy",
+          "source_label": "Shared 38-byte inquiry layout",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Group the seven request bytes for a caller that needs only the input half."
+            },
+            {
+              "line": 2,
+              "text": "Use two display bytes to identify the layout before accessing the key."
+            },
+            {
+              "line": 3,
+              "text": "Preserve all five key characters, including any leading zeroes."
+            },
+            {
+              "line": 4,
+              "text": "Start the 31-byte reply immediately after the request at position eight."
+            },
+            {
+              "line": 5,
+              "text": "Report one two-character application result independently of command RESP."
+            },
+            {
+              "line": 6,
+              "text": "Return the fixed-width holder only on a successful inquiry."
+            },
+            {
+              "line": 7,
+              "text": "Return nine display digits. The implied point occupies no byte."
+            }
+          ]
+        },
+        {
+          "filename": "BKR10.cbl",
+          "source_label": "Read-only account service",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Start the separately maintained file service."
+            },
+            {
+              "line": 2,
+              "text": "Match the literal selected by the caller and the binder output."
+            },
+            {
+              "line": 3,
+              "text": "Introduce the local buffer and the incoming interface."
+            },
+            {
+              "line": 4,
+              "text": "Keep task-local scratch data separate from caller storage."
+            },
+            {
+              "line": 5,
+              "text": "Use Module 07’s 34-byte layout with the key in bytes one through five."
+            },
+            {
+              "line": 6,
+              "text": "Capture a fullword primary response and test it before the next command."
+            },
+            {
+              "line": 7,
+              "text": "Retain the fullword secondary response for command-specific investigation."
+            },
+            {
+              "line": 8,
+              "text": "Supply the file command with a halfword buffer size."
+            },
+            {
+              "line": 9,
+              "text": "Describe the caller’s area without allocating a new reply."
+            },
+            {
+              "line": 10,
+              "text": "Name the group CICS supplies at this program level."
+            },
+            {
+              "line": 11,
+              "text": "Expand the agreed request and response beneath the level 01."
+            },
+            {
+              "line": 12,
+              "text": "Begin execution at the length guard."
+            },
+            {
+              "line": 13,
+              "text": "Compare supplied length with the compiled layout before dereferencing the group."
+            },
+            {
+              "line": 14,
+              "text": "Stop an incompatible invocation safely. No agreed response bytes can be assumed."
+            },
+            {
+              "line": 15,
+              "text": "Only an exact 38-byte area reaches the first move."
+            },
+            {
+              "line": 16,
+              "text": "Erase any prior status and holder, and set the numeric reply to zero."
+            },
+            {
+              "line": 17,
+              "text": "Check interface and business prerequisites in order."
+            },
+            {
+              "line": 18,
+              "text": "Recognize a length-compatible but unsupported version."
+            },
+            {
+              "line": 19,
+              "text": "Tell the caller to reconcile the release pair."
+            },
+            {
+              "line": 20,
+              "text": "Reject nondigit bytes without calling file control."
+            },
+            {
+              "line": 21,
+              "text": "Expose a validation outcome separate from account absence."
+            },
+            {
+              "line": 22,
+              "text": "Both request fields satisfy the shared contract."
+            },
+            {
+              "line": 23,
+              "text": "Concentrate direct access in one paragraph and one program."
+            },
+            {
+              "line": 24,
+              "text": "Join the business outcomes at a single exit."
+            },
+            {
+              "line": 25,
+              "text": "Return to the program waiting one logical level above."
+            },
+            {
+              "line": 26,
+              "text": "Read one full primary key from the installed account master."
+            },
+            {
+              "line": 27,
+              "text": "Supply 34 as the capacity of the INTO target."
+            },
+            {
+              "line": 28,
+              "text": "Select the private read-only FILE from Module 07."
+            },
+            {
+              "line": 29,
+              "text": "Request exact equality on all five bytes."
+            },
+            {
+              "line": 30,
+              "text": "Accept the row and the actual byte count."
+            },
+            {
+              "line": 31,
+              "text": "Allow the service to interpret file responses itself."
+            },
+            {
+              "line": 32,
+              "text": "Inspect these fields before trusting the record area."
+            },
+            {
+              "line": 33,
+              "text": "Separate a good image, a miss and an operational fault."
+            },
+            {
+              "line": 34,
+              "text": "Use only the buffer from a successful READ."
+            },
+            {
+              "line": 35,
+              "text": "Verify the byte contract and echoed identity."
+            },
+            {
+              "line": 36,
+              "text": "Protect the numeric move from corrupt display bytes."
+            },
+            {
+              "line": 37,
+              "text": "Return the padded name from this record."
+            },
+            {
+              "line": 38,
+              "text": "Preserve cents in the unedited value."
+            },
+            {
+              "line": 39,
+              "text": "Permit display of the returned amount, even when zero."
+            },
+            {
+              "line": 40,
+              "text": "CICS accepted the read but business layout validation failed."
+            },
+            {
+              "line": 41,
+              "text": "Withhold the record and send a format signal."
+            },
+            {
+              "line": 42,
+              "text": "Complete validation of the normal return."
+            },
+            {
+              "line": 43,
+              "text": "Accept a legitimate gap between existing account IDs."
+            },
+            {
+              "line": 44,
+              "text": "Report a business miss with empty result fields."
+            },
+            {
+              "line": 45,
+              "text": "Treat an unexpected file response as a service incident."
+            },
+            {
+              "line": 46,
+              "text": "Preserve both original codes for approved diagnostics without displaying the row."
+            },
+            {
+              "line": 47,
+              "text": "Give the caller a stable service status without exposing internal codes."
+            },
+            {
+              "line": 48,
+              "text": "Finish inquiry and return to the invoking paragraph."
+            }
+          ]
+        },
+        {
+          "filename": "C10L01_BUILD.jcl",
+          "source_label": "Host build for BKR10 and BNKQ10",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Apply the Module 02 JOB policy and retain the returned JES identifier."
+            },
+            {
+              "line": 2,
+              "text": "Resolve the local procedure names, DD overrides and library prefixes from an accepted training build."
+            },
+            {
+              "line": 3,
+              "text": "Request integrated CICS translation, COBOL compilation and binding of BKR10 in the private load library."
+            },
+            {
+              "line": 4,
+              "text": "Feed SOURCE(BKR10) to the integrated compiler. Check this member's revision in SDSF."
+            },
+            {
+              "line": 5,
+              "text": "Search for the approved BK10REQ and other private copybooks. Compare the expanded listing with your release."
+            },
+            {
+              "line": 6,
+              "text": "Keep the site CICS COBOL definitions in the effective concatenation. Replace the sample prefix consistently."
+            },
+            {
+              "line": 7,
+              "text": "Override the binder control input for the current procedure invocation."
+            },
+            {
+              "line": 8,
+              "text": "Name the executable BKR10 and permit replacement in the private staging library."
+            },
+            {
+              "line": 9,
+              "text": "Close the in-stream binder input. Require accepted translation, compilation and binding for BKR10."
+            },
+            {
+              "line": 10,
+              "text": "Request integrated CICS translation, COBOL compilation and binding of BNKQ10 in the private load library."
+            },
+            {
+              "line": 11,
+              "text": "Feed SOURCE(BNKQ10) to the integrated compiler. Check this member's revision in SDSF."
+            },
+            {
+              "line": 12,
+              "text": "Search for the approved BK10REQ and other private copybooks. Compare the expanded listing with your release."
+            },
+            {
+              "line": 13,
+              "text": "Keep the site CICS COBOL definitions in the effective concatenation. Replace the sample prefix consistently."
+            },
+            {
+              "line": 14,
+              "text": "Override the binder control input for the current procedure invocation."
+            },
+            {
+              "line": 15,
+              "text": "Name the executable BNKQ10 and permit replacement in the private staging library."
+            },
+            {
+              "line": 16,
+              "text": "Close the in-stream binder input. Require accepted translation, compilation and binding for BNKQ10."
+            }
+          ]
+        },
+        {
+          "filename": "C10L01_HOST.txt",
+          "source_label": "First-install and terminal worksheet",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Use only the reserved development resources. Verify read-only access to the original Module 07 FILE."
+            },
+            {
+              "line": 2,
+              "text": "Check the effective LOAD search path, enter CEDA on a clear screen and review each definition before saving."
+            },
+            {
+              "line": 3,
+              "text": "Register the promoted BKR10 member as a local program in the private group for this lab."
+            },
+            {
+              "line": 4,
+              "text": "Register the promoted BNKQ10 member as a local program in the private group for this lab."
+            },
+            {
+              "line": 5,
+              "text": "Map BQ10 to the shared terminal controller. The auxiliary programs have no direct terminal routes."
+            },
+            {
+              "line": 6,
+              "text": "Ask the owner to activate this group once and inspect the response for every resource."
+            },
+            {
+              "line": 7,
+              "text": "Verify that the expected initial program is enabled for this transaction in the test region."
+            },
+            {
+              "line": 8,
+              "text": "Verify the installed BNKQ10 route and program status against the accepted release. Check the selected load library with the owner."
+            },
+            {
+              "line": 9,
+              "text": "Verify the installed BKR10 route and program status against the accepted release. Check the selected load library with the owner."
+            },
+            {
+              "line": 10,
+              "text": "Match the active DSNAME with the unchanged private V007.ACCTS training cluster and verify readable status."
+            },
+            {
+              "line": 11,
+              "text": "Return to unformatted input so that the four-byte transaction and the rest of the line arrive together."
+            },
+            {
+              "line": 12,
+              "text": "Start a fresh task with one blank followed by the five-byte customer key 10001."
+            },
+            {
+              "line": 13,
+              "text": "Use a well-formed missing account and compare the business response with the successful trace."
+            },
+            {
+              "line": 14,
+              "text": "Prove that the service rejects invalid display bytes before issuing a READ."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C10L02",
+      "member": "C10L02",
+      "title": "Give display control to another program",
+      "purpose": "Hand a verified result to a top-level formatter with XCTL. Locate the task exit for a hit, a business miss and a failed transfer.",
+      "preparation": [
+        "Require the accepted Lab 1 release and the same BK10REQ. Reserve BNKG10B, BQ1X and BKT10. The controller already contains the additional route selected by EIBTRNID.",
+        "Stage SOURCE(BKT10) and JCL(C10L02), inspect expanded DFHZITCL and submit with private prefixes. Verify the COPY offsets and executable in SDSF. Release BKT10 before activating BQ1X.",
+        "Observe from a clear terminal in the approved region. Enter each whole line on its own clear screen and capture the program, task and actual response using an instructor-approved tool."
+      ],
+      "expected": "The successful transfer prints HANDOFF. BNKQ10 still owns the miss and validation paths. The rejected-transfer trace is a desk case.",
+      "output_file": "expected-02.txt",
+      "observations": [
+        "Use approved CEDF or trace records to locate the caller just after LINK. Follow the transfer into BKT10 and count exactly one terminal send for the hit.",
+        "Compare a miss and a valid key on the two IDs BQ10 and BQ1X. Record which program displays each answer and which tasks actually issue XCTL.",
+        "Leave the normal definitions installed. Work through the rejected transfer from the supplied trace without withdrawing shared programs."
+      ],
+      "filename": "BKT10.cbl",
+      "source_label": "Terminal owner after a successful transfer",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Begin the alternative successful inquiry display."
+        },
+        {
+          "line": 2,
+          "text": "Match the literal target of the controller's XCTL."
+        },
+        {
+          "line": 3,
+          "text": "Arrange local output and the received packet."
+        },
+        {
+          "line": 4,
+          "text": "Provide a separate formatter and screen for this program."
+        },
+        {
+          "line": 5,
+          "text": "Capture a fullword primary response and test it before the next command."
+        },
+        {
+          "line": 6,
+          "text": "Retain the fullword secondary response for command-specific investigation."
+        },
+        {
+          "line": 7,
+          "text": "Reserve enough room for the route marker and the edited balance."
+        },
+        {
+          "line": 8,
+          "text": "Pass a halfword text length to BMS."
+        },
+        {
+          "line": 9,
+          "text": "Render all seven possible integer digits and two fractional digits."
+        },
+        {
+          "line": 10,
+          "text": "Receive the group provided during transfer."
+        },
+        {
+          "line": 11,
+          "text": "Expose the input area only after checking the EIB length."
+        },
+        {
+          "line": 12,
+          "text": "Recreate the same 38-byte layout at the new program level."
+        },
+        {
+          "line": 13,
+          "text": "Take responsibility for the display and the end of the task."
+        },
+        {
+          "line": 14,
+          "text": "Guard the entire packet against a mismatched caller."
+        },
+        {
+          "line": 15,
+          "text": "Use a distinct failure code for an unsafe display length."
+        },
+        {
+          "line": 16,
+          "text": "Continue only after proving the full layout fits."
+        },
+        {
+          "line": 17,
+          "text": "Check that this is a completed version 01 inquiry."
+        },
+        {
+          "line": 18,
+          "text": "Validate display bytes before numeric editing."
+        },
+        {
+          "line": 19,
+          "text": "Place the decimal point into this program’s own output field."
+        },
+        {
+          "line": 20,
+          "text": "Build a visible proof of the new display owner."
+        },
+        {
+          "line": 21,
+          "text": "Preserve all twenty name positions and the edited amount."
+        },
+        {
+          "line": 22,
+          "text": "Finish composing the handed-off result."
+        },
+        {
+          "line": 23,
+          "text": "Reject even a full-length area when the expected content is absent."
+        },
+        {
+          "line": 24,
+          "text": "Send a safe diagnostic without any account details."
+        },
+        {
+          "line": 25,
+          "text": "Choose precisely one message."
+        },
+        {
+          "line": 26,
+          "text": "Set the output capacity after composing the result."
+        },
+        {
+          "line": 27,
+          "text": "Take exclusive responsibility for the successful BQ1X reply."
+        },
+        {
+          "line": 28,
+          "text": "Clear the old inquiry and release the keyboard."
+        },
+        {
+          "line": 29,
+          "text": "Catch local terminal errors in the new owner."
+        },
+        {
+          "line": 30,
+          "text": "Decide the final outcome at the replacement program."
+        },
+        {
+          "line": 31,
+          "text": "Recognize that the text did not complete normally."
+        },
+        {
+          "line": 32,
+          "text": "Signal this target’s delivery failure rather than retrying in the controller."
+        },
+        {
+          "line": 33,
+          "text": "Only a successful send reaches the normal top-level exit."
+        },
+        {
+          "line": 34,
+          "text": "End the task at the original controller's logical level."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "C10L02_BUILD.jcl",
+          "source_label": "Host build for BKT10",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Apply the Module 02 JOB policy and retain the returned JES identifier."
+            },
+            {
+              "line": 2,
+              "text": "Resolve the local procedure names, DD overrides and library prefixes from an accepted training build."
+            },
+            {
+              "line": 3,
+              "text": "Request integrated CICS translation, COBOL compilation and binding of BKT10 in the private load library."
+            },
+            {
+              "line": 4,
+              "text": "Feed SOURCE(BKT10) to the integrated compiler. Check this member's revision in SDSF."
+            },
+            {
+              "line": 5,
+              "text": "Search for the approved BK10REQ and other private copybooks. Compare the expanded listing with your release."
+            },
+            {
+              "line": 6,
+              "text": "Keep the site CICS COBOL definitions in the effective concatenation. Replace the sample prefix consistently."
+            },
+            {
+              "line": 7,
+              "text": "Override the binder control input for the current procedure invocation."
+            },
+            {
+              "line": 8,
+              "text": "Name the executable BKT10 and permit replacement in the private staging library."
+            },
+            {
+              "line": 9,
+              "text": "Close the in-stream binder input. Require accepted translation, compilation and binding for BKT10."
+            }
+          ]
+        },
+        {
+          "filename": "C10L02_HOST.txt",
+          "source_label": "First-install and terminal worksheet",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Use only the reserved development resources. Verify read-only access to the original Module 07 FILE."
+            },
+            {
+              "line": 2,
+              "text": "Check the effective LOAD search path, enter CEDA on a clear screen and review each definition before saving."
+            },
+            {
+              "line": 3,
+              "text": "Register the promoted BKT10 member as a local program in the private group for this lab."
+            },
+            {
+              "line": 4,
+              "text": "Map BQ1X to the shared terminal controller. The auxiliary programs have no direct terminal routes."
+            },
+            {
+              "line": 5,
+              "text": "Ask the owner to activate this group once and inspect the response for every resource."
+            },
+            {
+              "line": 6,
+              "text": "Verify that the expected initial program is enabled for this transaction in the test region."
+            },
+            {
+              "line": 7,
+              "text": "Verify the installed BNKQ10 route and program status against the accepted release. Check the selected load library with the owner."
+            },
+            {
+              "line": 8,
+              "text": "Verify the installed BKR10 route and program status against the accepted release. Check the selected load library with the owner."
+            },
+            {
+              "line": 9,
+              "text": "Verify the installed BKT10 route and program status against the accepted release. Check the selected load library with the owner."
+            },
+            {
+              "line": 10,
+              "text": "Match the active DSNAME with the unchanged private V007.ACCTS training cluster and verify readable status."
+            },
+            {
+              "line": 11,
+              "text": "Return to unformatted input so that the four-byte transaction and the rest of the line arrive together."
+            },
+            {
+              "line": 12,
+              "text": "Start a fresh task with one blank followed by the five-byte customer key 20002."
+            },
+            {
+              "line": 13,
+              "text": "Use a well-formed missing account and compare the business response with the successful trace."
+            },
+            {
+              "line": 14,
+              "text": "Prove that the service rejects invalid display bytes before issuing a READ."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C10L03",
+      "member": "C10L03",
+      "title": "Carry a named request and reply through a channel",
+      "purpose": "Adapt the fixed reader to a two-container interface, then compare a zero balance with a missing reply.",
+      "preparation": [
+        "Use the accepted Lab 1 controller and reader, BK10REQ and the assigned resource names BNKG10C, BQ1C and BKC10. The adapter uses the existing FILE through BKR10.",
+        "Stage SOURCE(BKC10) and JCL(C10L03). Review the translation listing for the channel commands, compare the expanded 7 and 31 byte lengths, and release the accepted member before installing the private group.",
+        "Observe from a clear terminal in the approved region. Enter each whole line on its own clear screen and capture the program, task and actual response using an instructor-approved tool."
+      ],
+      "expected": "The named request reaches the same read-only service. A returned OK with nine zeroes displays 0.00. Missing output selects the technical response.",
+      "output_file": "expected-03.txt",
+      "observations": [
+        "Record the adapter entry EIBCALEN of zero on this local channel call. Show the seven input bytes in ASK and the nested BKR10 entry length of 38. Verify the reply occupies 31 bytes before numeric editing.",
+        "Repeat 10001 through BQ10 and BQ1C. Compare the key, holder, amount and read count. Only the route identifier differs on a successful inquiry.",
+        "For the two desk faults record where detection occurs and which downstream command is suppressed. Preserve the status evidence and remove the private routes through the owner once testing ends."
+      ],
+      "filename": "BKC10.cbl",
+      "source_label": "Channel adapter for the existing account service",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Start a separate bridge between named data and the fixed interface."
+        },
+        {
+          "line": 2,
+          "text": "Use the name chosen by the controller's channel LINK."
+        },
+        {
+          "line": 3,
+          "text": "Prepare a private request buffer and numeric command fields."
+        },
+        {
+          "line": 4,
+          "text": "Own the intermediate COMMAREA for the duration of the nested call."
+        },
+        {
+          "line": 5,
+          "text": "Capture a fullword primary response and test it before the next command."
+        },
+        {
+          "line": 6,
+          "text": "Retain the fullword secondary response for command-specific investigation."
+        },
+        {
+          "line": 7,
+          "text": "Hold the fullword input capacity and returned byte count."
+        },
+        {
+          "line": 8,
+          "text": "Provide a local contiguous object to the legacy service."
+        },
+        {
+          "line": 9,
+          "text": "Expand the same five fields used by BKR10."
+        },
+        {
+          "line": 10,
+          "text": "Read the named request, invoke the service and publish a reply."
+        },
+        {
+          "line": 11,
+          "text": "Suppress any preexisting data before the first GET."
+        },
+        {
+          "line": 12,
+          "text": "Accept exactly seven input bytes in the request group."
+        },
+        {
+          "line": 13,
+          "text": "Retrieve the input using the current channel established by LINK."
+        },
+        {
+          "line": 14,
+          "text": "Use a fullword capacity that becomes the returned size."
+        },
+        {
+          "line": 15,
+          "text": "Preserve retrieval failures before calling the reader."
+        },
+        {
+          "line": 16,
+          "text": "Assess both command outcome and returned length."
+        },
+        {
+          "line": 17,
+          "text": "Treat any missing, oversized or short request as invalid."
+        },
+        {
+          "line": 18,
+          "text": "Record the failed input interface without printing account data."
+        },
+        {
+          "line": 19,
+          "text": "Do not call BKR10 with partial input."
+        },
+        {
+          "line": 20,
+          "text": "The request now occupies the exact first seven positions."
+        },
+        {
+          "line": 21,
+          "text": "Enter the unchanged account reader one level deeper."
+        },
+        {
+          "line": 22,
+          "text": "Provide a full local area even though only seven bytes arrived."
+        },
+        {
+          "line": 23,
+          "text": "Check invocation independently of the application status."
+        },
+        {
+          "line": 24,
+          "text": "Resume in the adapter after the reader returns."
+        },
+        {
+          "line": 25,
+          "text": "Detect a failed nested LINK before copying any result."
+        },
+        {
+          "line": 26,
+          "text": "Preserve the failing boundary for authorized diagnosis."
+        },
+        {
+          "line": 27,
+          "text": "Discard any partially filled business fields."
+        },
+        {
+          "line": 28,
+          "text": "Send a stable transport-failure indicator to the caller."
+        },
+        {
+          "line": 29,
+          "text": "Leave an ordinary account miss intact for the operator."
+        },
+        {
+          "line": 30,
+          "text": "Converge all controlled outcomes on output publication."
+        },
+        {
+          "line": 31,
+          "text": "Reset the fullword independently to the 31 response bytes."
+        },
+        {
+          "line": 32,
+          "text": "Create a distinct reply in the adapter's current channel."
+        },
+        {
+          "line": 33,
+          "text": "Preserve the exact result layout and implied cents."
+        },
+        {
+          "line": 34,
+          "text": "Check the final data movement before returning."
+        },
+        {
+          "line": 35,
+          "text": "Classify response publication separately from the inquiry."
+        },
+        {
+          "line": 36,
+          "text": "An adapter can finish a lookup yet fail to deliver its result."
+        },
+        {
+          "line": 37,
+          "text": "Save the PUT failure. The caller checks for a missing ANSWER."
+        },
+        {
+          "line": 38,
+          "text": "Do not attempt another file read to repair a failed PUT."
+        },
+        {
+          "line": 39,
+          "text": "Resume the waiting controller with the shared channel available."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "C10L03_BUILD.jcl",
+          "source_label": "Host build for BKC10",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Apply the Module 02 JOB policy and retain the returned JES identifier."
+            },
+            {
+              "line": 2,
+              "text": "Resolve the local procedure names, DD overrides and library prefixes from an accepted training build."
+            },
+            {
+              "line": 3,
+              "text": "Request integrated CICS translation, COBOL compilation and binding of BKC10 in the private load library."
+            },
+            {
+              "line": 4,
+              "text": "Feed SOURCE(BKC10) to the integrated compiler. Check this member's revision in SDSF."
+            },
+            {
+              "line": 5,
+              "text": "Search for the approved BK10REQ and other private copybooks. Compare the expanded listing with your release."
+            },
+            {
+              "line": 6,
+              "text": "Keep the site CICS COBOL definitions in the effective concatenation. Replace the sample prefix consistently."
+            },
+            {
+              "line": 7,
+              "text": "Override the binder control input for the current procedure invocation."
+            },
+            {
+              "line": 8,
+              "text": "Name the executable BKC10 and permit replacement in the private staging library."
+            },
+            {
+              "line": 9,
+              "text": "Close the in-stream binder input. Require accepted translation, compilation and binding for BKC10."
+            }
+          ]
+        },
+        {
+          "filename": "C10L03_HOST.txt",
+          "source_label": "First-install and terminal worksheet",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Use only the reserved development resources. Verify read-only access to the original Module 07 FILE."
+            },
+            {
+              "line": 2,
+              "text": "Check the effective LOAD search path, enter CEDA on a clear screen and review each definition before saving."
+            },
+            {
+              "line": 3,
+              "text": "Register the promoted BKC10 member as a local program in the private group for this lab."
+            },
+            {
+              "line": 4,
+              "text": "Map BQ1C to the shared terminal controller. The auxiliary programs have no direct terminal routes."
+            },
+            {
+              "line": 5,
+              "text": "Ask the owner to activate this group once and inspect the response for every resource."
+            },
+            {
+              "line": 6,
+              "text": "Verify that the expected initial program is enabled for this transaction in the test region."
+            },
+            {
+              "line": 7,
+              "text": "Verify the installed BNKQ10 route and program status against the accepted release. Check the selected load library with the owner."
+            },
+            {
+              "line": 8,
+              "text": "Verify the installed BKR10 route and program status against the accepted release. Check the selected load library with the owner."
+            },
+            {
+              "line": 9,
+              "text": "Verify the installed BKC10 route and program status against the accepted release. Check the selected load library with the owner."
+            },
+            {
+              "line": 10,
+              "text": "Match the active DSNAME with the unchanged private V007.ACCTS training cluster and verify readable status."
+            },
+            {
+              "line": 11,
+              "text": "Return to unformatted input so that the four-byte transaction and the rest of the line arrive together."
+            },
+            {
+              "line": 12,
+              "text": "Start a fresh task with one blank followed by the five-byte customer key 30003."
+            },
+            {
+              "line": 13,
+              "text": "Use a well-formed missing account and compare the business response with the successful trace."
+            },
+            {
+              "line": 14,
+              "text": "Prove that the service rejects invalid display bytes before issuing a READ."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

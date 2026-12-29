@@ -1,0 +1,1881 @@
+{
+  "execution": "cics-queues",
+  "jobs": [
+    {
+      "id": "C11L01",
+      "member": "C11L01",
+      "title": "Stage and annotate a private inquiry list",
+      "purpose": "Read three real BQACCT rows, redisplay a chosen item, replace its local name, test a boundary and release the entire TS queue.",
+      "preparation": [
+        "Use the Module 07 read-only BQACCT opening copy and COPYLIB(BKACCT). Confirm all three opening images with BQ07 and have the owner reserve the private TS name and five unused actions.",
+        "Stage the FB 80 source as SOURCE(BNKQ11) and its build JCL in your Module 02 libraries. Preserve Area A, the column 7 indicator and all literal bytes. Substitute the approved job card, private qualifiers, CICS release and your site's procedure and DD overrides.",
+        "Use ISPF SUBMIT. In SDSF inspect JESJCL and the translation, compile and binder listings. Verify integrated CICS translation, the site's reentrant COBOL options, binder resolution and the named replacement object. Release only accepted step codes through the owner’s private library route.",
+        "Use the matching RUN worksheet after promotion. A NOTE is an instruction for the region owner or learner. Enter individual four-character actions at a clear 3270 and record the task and region each time."
+      ],
+      "expected": "An indexed read is repeatable. Item two changes only in the list, and an inquiry after deletion reports the list is absent.",
+      "output_file": "expected-01.txt",
+      "observations": [
+        "Compare the two BV11 records byte for byte. Capture the raw amount 000050000 and reconcile it with 500.00 on BQ07.",
+        "Record the two different outcomes from BE11 and the last BV11. Leave a failed or unknown partially staged list under owner control."
+      ],
+      "filename": "C11L01_BUILD.jcl",
+      "source_label": "Host compile and bind",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Use the site JOB card and record the job ID for this particular program."
+        },
+        {
+          "line": 2,
+          "text": "Confirm the private library qualifier and procedure release before submission."
+        },
+        {
+          "line": 3,
+          "text": "Request integrated translation, COBOL compilation and binding with the private load target."
+        },
+        {
+          "line": 4,
+          "text": "Select the uploaded FB 80 source for BNKQ11. Confirm the actual COBOL step name in the expanded procedure."
+        },
+        {
+          "line": 5,
+          "text": "Keep the training copy library at the head of the compile search order."
+        },
+        {
+          "line": 6,
+          "text": "Include the matching CICS definitions after the private members. Replace the sample product prefix."
+        },
+        {
+          "line": 7,
+          "text": "Pass the following binder control card to the link-edit step."
+        },
+        {
+          "line": 8,
+          "text": "Set the replacement member to BNKQ11. Check that the binder listing names this exact module."
+        },
+        {
+          "line": 9,
+          "text": "Terminate the binder cards and review every executed or bypassed step in SDSF."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "BNKQ11.cbl",
+          "source_label": "Temporary storage account list",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Start the fixed-format COBOL translation unit in Area A."
+            },
+            {
+              "line": 2,
+              "text": "Match the binder name and installed PROGRAM for all the actions in this lab."
+            },
+            {
+              "line": 3,
+              "text": "Describe task storage before the command logic."
+            },
+            {
+              "line": 4,
+              "text": "Use a fresh working area for one 3270 action."
+            },
+            {
+              "line": 5,
+              "text": "Fix the private queue identifier for the exercise so terminal input cannot select unrelated work."
+            },
+            {
+              "line": 6,
+              "text": "Capture the primary response as a signed binary fullword."
+            },
+            {
+              "line": 7,
+              "text": "Preserve the command-specific secondary value where defined."
+            },
+            {
+              "line": 8,
+              "text": "Pass the size of one queue record in a signed binary halfword."
+            },
+            {
+              "line": 9,
+              "text": "Reserve one output line for a result that fits the training terminal."
+            },
+            {
+              "line": 10,
+              "text": "Keep screen length independent of any length changed by a read."
+            },
+            {
+              "line": 11,
+              "text": "Name the operation before issuing it so diagnostics identify the first failure."
+            },
+            {
+              "line": 12,
+              "text": "Reuse the original 34-byte account layout from Module 07."
+            },
+            {
+              "line": 13,
+              "text": "Supply a one-based signed halfword item number."
+            },
+            {
+              "line": 14,
+              "text": "Address one exact BQACCT account by its five display bytes."
+            },
+            {
+              "line": 15,
+              "text": "Start a fresh training task using the installed transaction route."
+            },
+            {
+              "line": 16,
+              "text": "Use the transaction ID as the action selector without a separate input screen."
+            },
+            {
+              "line": 17,
+              "text": "Select BQ11 only for the assigned private route."
+            },
+            {
+              "line": 18,
+              "text": "Copy the current three opening rows under one TS name."
+            },
+            {
+              "line": 19,
+              "text": "Select BV11 only for the assigned private route."
+            },
+            {
+              "line": 20,
+              "text": "Read the middle record by its explicit item position."
+            },
+            {
+              "line": 21,
+              "text": "Select BU11 only for the assigned private route."
+            },
+            {
+              "line": 22,
+              "text": "Replace the name on the queue copy while retaining its account identity."
+            },
+            {
+              "line": 23,
+              "text": "Select BE11 only for the assigned private route."
+            },
+            {
+              "line": 24,
+              "text": "Ask for a fourth item to distinguish a boundary from a missing queue."
+            },
+            {
+              "line": 25,
+              "text": "Select BK11 only for the assigned private route."
+            },
+            {
+              "line": 26,
+              "text": "Release the complete private list after inspection."
+            },
+            {
+              "line": 27,
+              "text": "A wrong definition should leave the queues untouched."
+            },
+            {
+              "line": 28,
+              "text": "Ask the owner to compare transaction and initial program."
+            },
+            {
+              "line": 29,
+              "text": "Complete the action selected by this task's transaction ID."
+            },
+            {
+              "line": 30,
+              "text": "Send the full response field, including trailing padding."
+            },
+            {
+              "line": 31,
+              "text": "Write the outcome to the requesting terminal."
+            },
+            {
+              "line": 32,
+              "text": "Replace the old screen, release the keyboard and wait for I/O completion."
+            },
+            {
+              "line": 33,
+              "text": "Treat a failed display separately from an earlier file or queue decision."
+            },
+            {
+              "line": 34,
+              "text": "Inspect terminal completion before the final return."
+            },
+            {
+              "line": 35,
+              "text": "A missing confirmation calls for independent queue evidence."
+            },
+            {
+              "line": 36,
+              "text": "End an unusable session under the assigned training abend code."
+            },
+            {
+              "line": 37,
+              "text": "The screen command completed successfully."
+            },
+            {
+              "line": 38,
+              "text": "End this task. The next four-character request starts a fresh one."
+            },
+            {
+              "line": 39,
+              "text": "Admit a fresh exercise only under the agreed exclusive session."
+            },
+            {
+              "line": 40,
+              "text": "Distinguish a pre-existing private list from a new load."
+            },
+            {
+              "line": 41,
+              "text": "Probe the first possible entry before attempting any append."
+            },
+            {
+              "line": 42,
+              "text": "Reinitialize the receive capacity before each queue call."
+            },
+            {
+              "line": 43,
+              "text": "Retrieve a copy without removing any stored item."
+            },
+            {
+              "line": 44,
+              "text": "Name the exact position and take the returned byte count in WS-LEN."
+            },
+            {
+              "line": 45,
+              "text": "Return control for both normal and exceptional outcomes."
+            },
+            {
+              "line": 46,
+              "text": "Inspect the response before treating any returned bytes as an account."
+            },
+            {
+              "line": 47,
+              "text": "Authorize seeding only for the expected absence."
+            },
+            {
+              "line": 48,
+              "text": "The private training TS name has no existing queue."
+            },
+            {
+              "line": 49,
+              "text": "Proceed to the first real append under single-user control."
+            },
+            {
+              "line": 50,
+              "text": "An existing list could be from a failed earlier trial."
+            },
+            {
+              "line": 51,
+              "text": "Expose the collision and avoid duplicating the three records."
+            },
+            {
+              "line": 52,
+              "text": "Leave before the first KSDS lookup."
+            },
+            {
+              "line": 53,
+              "text": "A service error cannot establish a safe starting position."
+            },
+            {
+              "line": 54,
+              "text": "Log the precheck fault for the resource owner."
+            },
+            {
+              "line": 55,
+              "text": "Hold every write on an ambiguous baseline."
+            },
+            {
+              "line": 56,
+              "text": "Complete the private-name gate."
+            },
+            {
+              "line": 57,
+              "text": "Visit each fixture ID in its known input order."
+            },
+            {
+              "line": 58,
+              "text": "Resolve an ordinal to an actual business key."
+            },
+            {
+              "line": 59,
+              "text": "Select Grace Hopper as the first inquiry."
+            },
+            {
+              "line": 60,
+              "text": "Select Alan Turing for the repeat-read test."
+            },
+            {
+              "line": 61,
+              "text": "Request Ada Lovelace to prove a zero balance survives."
+            },
+            {
+              "line": 62,
+              "text": "Finish selecting the exact key for this iteration."
+            },
+            {
+              "line": 63,
+              "text": "Label a missing account separately from a missing queue."
+            },
+            {
+              "line": 64,
+              "text": "Provide the full account buffer size before file control."
+            },
+            {
+              "line": 65,
+              "text": "Use the read-only private file installed in Module 07."
+            },
+            {
+              "line": 66,
+              "text": "Ask for equality on all five key characters."
+            },
+            {
+              "line": 67,
+              "text": "Return the selected 34 bytes to the copybook."
+            },
+            {
+              "line": 68,
+              "text": "Keep the two response words before validating the row."
+            },
+            {
+              "line": 69,
+              "text": "Check completion inside the loop."
+            },
+            {
+              "line": 70,
+              "text": "Treat a missing seed as a provisioning issue."
+            },
+            {
+              "line": 71,
+              "text": "Capture the file response along with the operation."
+            },
+            {
+              "line": 72,
+              "text": "Stop the load. Earlier main-storage appends can remain."
+            },
+            {
+              "line": 73,
+              "text": "Proceed with a candidate account image."
+            },
+            {
+              "line": 74,
+              "text": "Require the record size and returned key to match the request."
+            },
+            {
+              "line": 75,
+              "text": "Validate implied cents before moving the account into a display list."
+            },
+            {
+              "line": 76,
+              "text": "Identify a format issue independently of file control."
+            },
+            {
+              "line": 77,
+              "text": "Leave any earlier items for owner reconciliation."
+            },
+            {
+              "line": 78,
+              "text": "Permit this checkable fixed record to be appended."
+            },
+            {
+              "line": 79,
+              "text": "Name the TS append before requesting storage."
+            },
+            {
+              "line": 80,
+              "text": "Create or extend the learner-owned list in main storage."
+            },
+            {
+              "line": 81,
+              "text": "Append one complete image and request a response on storage shortage."
+            },
+            {
+              "line": 82,
+              "text": "Retain a possible NOSPACE or resource failure."
+            },
+            {
+              "line": 83,
+              "text": "Check the write while the source key is still known."
+            },
+            {
+              "line": 84,
+              "text": "A partial load is unusable even when prior items succeeded."
+            },
+            {
+              "line": 85,
+              "text": "Log the write failure for owner review."
+            },
+            {
+              "line": 86,
+              "text": "Avoid another append after the first failure."
+            },
+            {
+              "line": 87,
+              "text": "This record was accepted by temporary storage."
+            },
+            {
+              "line": 88,
+              "text": "Finish after all three records have been copied."
+            },
+            {
+              "line": 89,
+              "text": "Report success only after the complete controlled load."
+            },
+            {
+              "line": 90,
+              "text": "Build the same response on repeated visits to item two."
+            },
+            {
+              "line": 91,
+              "text": "Ignore any implicit position left by a prior task."
+            },
+            {
+              "line": 92,
+              "text": "Tag the repeatable item read."
+            },
+            {
+              "line": 93,
+              "text": "Request and validate the stored image."
+            },
+            {
+              "line": 94,
+              "text": "Use an explicit out-of-bounds training request."
+            },
+            {
+              "line": 95,
+              "text": "Choose the first absent item of the fixed three-row list."
+            },
+            {
+              "line": 96,
+              "text": "Distinguish this negative test in diagnostics."
+            },
+            {
+              "line": 97,
+              "text": "Share the retrieval and exception policy."
+            },
+            {
+              "line": 98,
+              "text": "Interpret both successful and failed inquiries."
+            },
+            {
+              "line": 99,
+              "text": "Reinitialize the receive capacity before each queue call."
+            },
+            {
+              "line": 100,
+              "text": "Retrieve a copy without removing any stored item."
+            },
+            {
+              "line": 101,
+              "text": "Name the exact position and take the returned byte count in WS-LEN."
+            },
+            {
+              "line": 102,
+              "text": "Return control for both normal and exceptional outcomes."
+            },
+            {
+              "line": 103,
+              "text": "Inspect the response before treating any returned bytes as an account."
+            },
+            {
+              "line": 104,
+              "text": "Use the returned condition before inspecting the record."
+            },
+            {
+              "line": 105,
+              "text": "An existing item still needs format and identity checks."
+            },
+            {
+              "line": 106,
+              "text": "Accept only the intended second row during this drill."
+            },
+            {
+              "line": 107,
+              "text": "Confirm the key and all nine balance bytes."
+            },
+            {
+              "line": 108,
+              "text": "Expose the exact training image including implied cents."
+            },
+            {
+              "line": 109,
+              "text": "A fourth item or a malformed second item violates the opening contract."
+            },
+            {
+              "line": 110,
+              "text": "Hold the exercise for private list reconciliation."
+            },
+            {
+              "line": 111,
+              "text": "End the successful retrieval checks."
+            },
+            {
+              "line": 112,
+              "text": "The queue exists but the requested position is unavailable."
+            },
+            {
+              "line": 113,
+              "text": "Identify the planned fourth-item test or a partial load."
+            },
+            {
+              "line": 114,
+              "text": "The named list is absent."
+            },
+            {
+              "line": 115,
+              "text": "Let the owner check deletion, affinity and the chosen name."
+            },
+            {
+              "line": 116,
+              "text": "A service condition needs command-level evidence."
+            },
+            {
+              "line": 117,
+              "text": "Preserve the failed lookup for the lab log."
+            },
+            {
+              "line": 118,
+              "text": "Do not use the record buffer on failed requests."
+            },
+            {
+              "line": 119,
+              "text": "Edit a local copy and replace a single queue position."
+            },
+            {
+              "line": 120,
+              "text": "Read and validate the second row in the same task."
+            },
+            {
+              "line": 121,
+              "text": "Continue only when FETCH-ITEM published the checked row."
+            },
+            {
+              "line": 122,
+              "text": "Retain the earlier failure message without modifying the queue."
+            },
+            {
+              "line": 123,
+              "text": "The local image is ready for its temporary annotation."
+            },
+            {
+              "line": 124,
+              "text": "Replace only the display name on the staged copy."
+            },
+            {
+              "line": 125,
+              "text": "Identify a failed replacement independently of an append."
+            },
+            {
+              "line": 126,
+              "text": "Address the same private list as the read."
+            },
+            {
+              "line": 127,
+              "text": "Replace position two in place and avoid a storage wait."
+            },
+            {
+              "line": 128,
+              "text": "Preserve all 34 bytes including the original balance."
+            },
+            {
+              "line": 129,
+              "text": "Capture a removed queue, missing item or capacity issue."
+            },
+            {
+              "line": 130,
+              "text": "The original KSDS remains outside this change."
+            },
+            {
+              "line": 131,
+              "text": "Reject the failed operation before using its buffer or issuing another queue command."
+            },
+            {
+              "line": 132,
+              "text": "Save the operation and both response fields immediately."
+            },
+            {
+              "line": 133,
+              "text": "Leave this action without reaching a success case."
+            },
+            {
+              "line": 134,
+              "text": "Continue only after command acceptance."
+            },
+            {
+              "line": 135,
+              "text": "Invite an independent BV11 read in a new task."
+            },
+            {
+              "line": 136,
+              "text": "Delete the training list after the owner confirms identity."
+            },
+            {
+              "line": 137,
+              "text": "Mark the cleanup operation for support."
+            },
+            {
+              "line": 138,
+              "text": "Remove all items belonging to the approved private TS name."
+            },
+            {
+              "line": 139,
+              "text": "Capture whether the entire list was present."
+            },
+            {
+              "line": 140,
+              "text": "Classify the deletion outcome before leaving."
+            },
+            {
+              "line": 141,
+              "text": "Distinguish a first cleanup from an already absent list."
+            },
+            {
+              "line": 142,
+              "text": "The list and all its records were removed."
+            },
+            {
+              "line": 143,
+              "text": "Provide the terminal cleanup acknowledgement."
+            },
+            {
+              "line": 144,
+              "text": "A prior cleanup may already have succeeded."
+            },
+            {
+              "line": 145,
+              "text": "Return an explicit empty-state reply."
+            },
+            {
+              "line": 146,
+              "text": "Keep unresolved ownership or access for the resource owner."
+            },
+            {
+              "line": 147,
+              "text": "Log the failed DELETEQ before the terminal send."
+            },
+            {
+              "line": 148,
+              "text": "Complete this route before issuing the terminal reply."
+            },
+            {
+              "line": 149,
+              "text": "Provide common diagnostics for unexpected queue responses."
+            },
+            {
+              "line": 150,
+              "text": "Write a short action and primary result to the approved diagnostic output."
+            },
+            {
+              "line": 151,
+              "text": "Keep the secondary value beside its originating command for the owner."
+            },
+            {
+              "line": 152,
+              "text": "Block a blind rerun and offer a stable training reference."
+            }
+          ]
+        },
+        {
+          "filename": "C11L01_RUN.txt",
+          "source_label": "Owner deployment and 3270 actions",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Obtain region, terminal, resource permissions and an exclusive time window for one learner."
+            },
+            {
+              "line": 2,
+              "text": "Check the promotion ID and binder revision in the actual load path."
+            },
+            {
+              "line": 3,
+              "text": "Use the definition panels for NOTE actions. End each inquiry before the next command."
+            },
+            {
+              "line": 4,
+              "text": "Review installed model prefixes, effective placement and permissions. Reserve private local MAIN storage."
+            },
+            {
+              "line": 5,
+              "text": "An exact inventory is the prerequisite for a new demonstration. Use a fresh approved name if necessary."
+            },
+            {
+              "line": 6,
+              "text": "Associate the approved COBOL object with the private definition group."
+            },
+            {
+              "line": 7,
+              "text": "Route BQ11 to BNKQ11 for seed queue. Review the profile before acceptance."
+            },
+            {
+              "line": 8,
+              "text": "Route BV11 to BNKQ11 for show second. Review the profile before acceptance."
+            },
+            {
+              "line": 9,
+              "text": "Route BU11 to BNKQ11 for mark second. Review the profile before acceptance."
+            },
+            {
+              "line": 10,
+              "text": "Route BE11 to BNKQ11 for probe end. Review the profile before acceptance."
+            },
+            {
+              "line": 11,
+              "text": "Route BK11 to BNKQ11 for close case. Review the profile before acceptance."
+            },
+            {
+              "line": 12,
+              "text": "Inspect every individual installation result in this new group."
+            },
+            {
+              "line": 13,
+              "text": "Confirm the active release, program attributes and region identity."
+            },
+            {
+              "line": 14,
+              "text": "Check the effective BQ11 route and its enabled status before the first task."
+            },
+            {
+              "line": 15,
+              "text": "Check the effective BV11 route and its enabled status before the first task."
+            },
+            {
+              "line": 16,
+              "text": "Check the effective BU11 route and its enabled status before the first task."
+            },
+            {
+              "line": 17,
+              "text": "Check the effective BE11 route and its enabled status before the first task."
+            },
+            {
+              "line": 18,
+              "text": "Check the effective BK11 route and its enabled status before the first task."
+            },
+            {
+              "line": 19,
+              "text": "Expect three entries. If interrupted, stop and reconcile before publishing a new snapshot."
+            },
+            {
+              "line": 20,
+              "text": "Show two equal account images and an out-of-range response for item four."
+            },
+            {
+              "line": 21,
+              "text": "Expect one changed label at position two and a queue depth of three."
+            },
+            {
+              "line": 22,
+              "text": "Verify that the file still contains Alan Turing and 500.00."
+            },
+            {
+              "line": 23,
+              "text": "Delete only the assigned training list. A final inquiry should identify an absent queue."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C11L02",
+      "member": "C11L02",
+      "title": "Deliver two tickets in arrival order",
+      "purpose": "Create one local nonrecoverable TD destination, send two opening-account tickets and observe two successful reads followed by an empty response.",
+      "preparation": [
+        "Reserve private BD11 with its owner. Check the verified FB 34 records and the two expected ticket images. Use one writer submission, one terminal consumer and no competing tasks.",
+        "Stage the FB 80 source as SOURCE(BNKD11) and its build JCL in your Module 02 libraries. Preserve Area A, the column 7 indicator and all literal bytes. Substitute the approved job card, private qualifiers, CICS release and your site's procedure and DD overrides.",
+        "Use ISPF SUBMIT. In SDSF inspect JESJCL and the translation, compile and binder listings. Verify integrated CICS translation, the site's reentrant COBOL options, binder resolution and the named replacement object. Release only accepted step codes through the owner’s private library route.",
+        "Use the matching RUN worksheet after promotion. A NOTE is an instruction for the region owner or learner. Enter individual four-character actions at a clear 3270 and record the task and region each time."
+      ],
+      "expected": "Two read tasks receive different tickets. The third read finds a defined, empty queue.",
+      "output_file": "expected-02.txt",
+      "observations": [
+        "Compare the balance digits on each 16-byte row with its opening account. Take counts between completed tasks in this idle window.",
+        "Explain why submitting BW11 twice would create two copies of each sequence. If an append fails midway, identify accepted work through the owner before retrying."
+      ],
+      "filename": "C11L02_BUILD.jcl",
+      "source_label": "Host compile and bind",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Use the site JOB card and record the job ID for this particular program."
+        },
+        {
+          "line": 2,
+          "text": "Confirm the private library qualifier and procedure release before submission."
+        },
+        {
+          "line": 3,
+          "text": "Request integrated translation, COBOL compilation and binding with the private load target."
+        },
+        {
+          "line": 4,
+          "text": "Select the uploaded FB 80 source for BNKD11. Confirm the actual COBOL step name in the expanded procedure."
+        },
+        {
+          "line": 5,
+          "text": "Keep the training copy library at the head of the compile search order."
+        },
+        {
+          "line": 6,
+          "text": "Include the matching CICS definitions after the private members. Replace the sample product prefix."
+        },
+        {
+          "line": 7,
+          "text": "Pass the following binder control card to the link-edit step."
+        },
+        {
+          "line": 8,
+          "text": "Set the replacement member to BNKD11. Check that the binder listing names this exact module."
+        },
+        {
+          "line": 9,
+          "text": "Terminate the binder cards and review every executed or bypassed step in SDSF."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "BNKD11.cbl",
+          "source_label": "Nonrecoverable ticket producer and reader",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Start the fixed-format COBOL translation unit in Area A."
+            },
+            {
+              "line": 2,
+              "text": "Match the binder name and installed PROGRAM for all the actions in this lab."
+            },
+            {
+              "line": 3,
+              "text": "Describe task storage before the command logic."
+            },
+            {
+              "line": 4,
+              "text": "Use a fresh working area for one 3270 action."
+            },
+            {
+              "line": 5,
+              "text": "Fix the private destination identifier for the exercise so terminal input cannot select unrelated work."
+            },
+            {
+              "line": 6,
+              "text": "Capture the primary response as a signed binary fullword."
+            },
+            {
+              "line": 7,
+              "text": "Preserve the command-specific secondary value where defined."
+            },
+            {
+              "line": 8,
+              "text": "Pass the size of one queue record in a signed binary halfword."
+            },
+            {
+              "line": 9,
+              "text": "Reserve one output line for a result that fits the training terminal."
+            },
+            {
+              "line": 10,
+              "text": "Keep screen length independent of any length changed by a read."
+            },
+            {
+              "line": 11,
+              "text": "Name the operation before issuing it so diagnostics identify the first failure."
+            },
+            {
+              "line": 12,
+              "text": "Hold a two-digit sequence, five-character key and nine balance digits."
+            },
+            {
+              "line": 13,
+              "text": "Start a fresh training task using the installed transaction route."
+            },
+            {
+              "line": 14,
+              "text": "Use the transaction ID as the action selector without a separate input screen."
+            },
+            {
+              "line": 15,
+              "text": "Select BW11 only for the assigned private route."
+            },
+            {
+              "line": 16,
+              "text": "Put two review tickets into the dedicated FIFO in opening account order."
+            },
+            {
+              "line": 17,
+              "text": "Select BR11 only for the assigned private route."
+            },
+            {
+              "line": 18,
+              "text": "Take exactly one pending ticket or report the observed empty state."
+            },
+            {
+              "line": 19,
+              "text": "A wrong definition should leave the queues untouched."
+            },
+            {
+              "line": 20,
+              "text": "Ask the owner to compare transaction and initial program."
+            },
+            {
+              "line": 21,
+              "text": "Complete the action selected by this task's transaction ID."
+            },
+            {
+              "line": 22,
+              "text": "Send the full response field, including trailing padding."
+            },
+            {
+              "line": 23,
+              "text": "Write the outcome to the requesting terminal."
+            },
+            {
+              "line": 24,
+              "text": "Replace the old screen, release the keyboard and wait for I/O completion."
+            },
+            {
+              "line": 25,
+              "text": "Treat a failed display separately from an earlier file or queue decision."
+            },
+            {
+              "line": 26,
+              "text": "Inspect terminal completion before the final return."
+            },
+            {
+              "line": 27,
+              "text": "A missing confirmation calls for independent queue evidence."
+            },
+            {
+              "line": 28,
+              "text": "End an unusable session under the assigned training abend code."
+            },
+            {
+              "line": 29,
+              "text": "The screen command completed successfully."
+            },
+            {
+              "line": 30,
+              "text": "End this task. The next four-character request starts a fresh one."
+            },
+            {
+              "line": 31,
+              "text": "Follow the approved empty baseline and single submission rule."
+            },
+            {
+              "line": 32,
+              "text": "Identify the Grace event as the first candidate for delivery."
+            },
+            {
+              "line": 33,
+              "text": "Encode sequence 01, Grace's 10001 and 1000.00 in implied cents."
+            },
+            {
+              "line": 34,
+              "text": "Set the full 16-byte record length immediately before writing."
+            },
+            {
+              "line": 35,
+              "text": "Append one ticket to the pre-existing private TD destination."
+            },
+            {
+              "line": 36,
+              "text": "Use the validated, fixed-width sequence, ID and amount image."
+            },
+            {
+              "line": 37,
+              "text": "Check both response fields for this particular append."
+            },
+            {
+              "line": 38,
+              "text": "No item number is assigned for a TD retrieval."
+            },
+            {
+              "line": 39,
+              "text": "Reject the failed operation before using its buffer or issuing another queue command."
+            },
+            {
+              "line": 40,
+              "text": "Save the operation and both response fields immediately."
+            },
+            {
+              "line": 41,
+              "text": "Leave this action without reaching a success case."
+            },
+            {
+              "line": 42,
+              "text": "Continue only after command acceptance."
+            },
+            {
+              "line": 43,
+              "text": "Separate the second append from the first for partial-load analysis."
+            },
+            {
+              "line": 44,
+              "text": "Encode sequence 02, Alan's 20002 and 500.00 at the same byte offsets."
+            },
+            {
+              "line": 45,
+              "text": "Set the full 16-byte record length immediately before writing."
+            },
+            {
+              "line": 46,
+              "text": "Append one ticket to the pre-existing private TD destination."
+            },
+            {
+              "line": 47,
+              "text": "Use the validated, fixed-width sequence, ID and amount image."
+            },
+            {
+              "line": 48,
+              "text": "Check both response fields for this particular append."
+            },
+            {
+              "line": 49,
+              "text": "No item number is assigned for a TD retrieval."
+            },
+            {
+              "line": 50,
+              "text": "Reject the failed operation before using its buffer or issuing another queue command."
+            },
+            {
+              "line": 51,
+              "text": "Save the operation and both response fields immediately."
+            },
+            {
+              "line": 52,
+              "text": "Leave this action without reaching a success case."
+            },
+            {
+              "line": 53,
+              "text": "Continue only after command acceptance."
+            },
+            {
+              "line": 54,
+              "text": "Acknowledge both accepted writes."
+            },
+            {
+              "line": 55,
+              "text": "Use one terminal action to observe a single queue transition."
+            },
+            {
+              "line": 56,
+              "text": "Reset the maximum receive capacity even after a short or empty read."
+            },
+            {
+              "line": 57,
+              "text": "Remove any residual ticket before an unsuccessful operation."
+            },
+            {
+              "line": 58,
+              "text": "Track the source of a failed dequeue."
+            },
+            {
+              "line": 59,
+              "text": "Request the oldest accessible record on this installed local destination."
+            },
+            {
+              "line": 60,
+              "text": "Bound the buffer and request immediate response on a busy queue."
+            },
+            {
+              "line": 61,
+              "text": "Distinguish empty, busy and rejected service cases explicitly."
+            },
+            {
+              "line": 62,
+              "text": "A successful intrapartition dequeue changes the logical read position."
+            },
+            {
+              "line": 63,
+              "text": "Interpret the queue response independently of screen I/O."
+            },
+            {
+              "line": 64,
+              "text": "The nonrecoverable dequeue has removed a record."
+            },
+            {
+              "line": 65,
+              "text": "Require a complete display-numeric ticket before publishing."
+            },
+            {
+              "line": 66,
+              "text": "Show the exact 16 characters for comparison to the opening balances."
+            },
+            {
+              "line": 67,
+              "text": "A malformed ticket needs reconciliation with the producer."
+            },
+            {
+              "line": 68,
+              "text": "Preserve the incident and explain the read already occurred."
+            },
+            {
+              "line": 69,
+              "text": "Finish inspecting the row format."
+            },
+            {
+              "line": 70,
+              "text": "There is no immediately available record in this idle single-user case."
+            },
+            {
+              "line": 71,
+              "text": "Report an empty destination without attempting another read."
+            },
+            {
+              "line": 72,
+              "text": "The destination may have a conflicting request."
+            },
+            {
+              "line": 73,
+              "text": "Exit and obtain operational evidence instead of looping."
+            },
+            {
+              "line": 74,
+              "text": "Route unknown destinations, access and I/O issues to the operator."
+            },
+            {
+              "line": 75,
+              "text": "Preserve the dequeue status before display."
+            },
+            {
+              "line": 76,
+              "text": "Complete this route before issuing the terminal reply."
+            },
+            {
+              "line": 77,
+              "text": "Provide common diagnostics for unexpected queue responses."
+            },
+            {
+              "line": 78,
+              "text": "Write a short action and primary result to the approved diagnostic output."
+            },
+            {
+              "line": 79,
+              "text": "Keep the secondary value beside its originating command for the owner."
+            },
+            {
+              "line": 80,
+              "text": "Block a blind rerun and offer a stable training reference."
+            }
+          ]
+        },
+        {
+          "filename": "C11L02_RUN.txt",
+          "source_label": "Owner deployment and 3270 actions",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Obtain region, terminal, resource permissions and an exclusive time window for one learner."
+            },
+            {
+              "line": 2,
+              "text": "Check the promotion ID and binder revision in the actual load path."
+            },
+            {
+              "line": 3,
+              "text": "Use the definition panels for NOTE actions. End each inquiry before the next command."
+            },
+            {
+              "line": 4,
+              "text": "Open the local destination definition panel for BD11 in this private group."
+            },
+            {
+              "line": 5,
+              "text": "Create an intrapartition target with the required recovery and automatic initiation switched off."
+            },
+            {
+              "line": 6,
+              "text": "Keep this destination isolated from both polling background tasks and existing business routes."
+            },
+            {
+              "line": 7,
+              "text": "Associate the approved COBOL object with the private definition group."
+            },
+            {
+              "line": 8,
+              "text": "Route BW11 to BNKD11 for load pair. Review the profile before acceptance."
+            },
+            {
+              "line": 9,
+              "text": "Route BR11 to BNKD11 for take one. Review the profile before acceptance."
+            },
+            {
+              "line": 10,
+              "text": "Inspect every individual installation result in this new group."
+            },
+            {
+              "line": 11,
+              "text": "Confirm the active release, program attributes and region identity."
+            },
+            {
+              "line": 12,
+              "text": "Check the effective BW11 route and its enabled status before the first task."
+            },
+            {
+              "line": 13,
+              "text": "Check the effective BR11 route and its enabled status before the first task."
+            },
+            {
+              "line": 14,
+              "text": "Expand the live entry. Require local intra, enabled, NO recovery, zero trigger and an initial count of zero."
+            },
+            {
+              "line": 15,
+              "text": "A consumer or contaminating row invalidates the controlled first-in-first-out comparison."
+            },
+            {
+              "line": 16,
+              "text": "Produce exactly one pair after the baseline check."
+            },
+            {
+              "line": 17,
+              "text": "Two entries should now be pending. Stop on an unexpected count."
+            },
+            {
+              "line": 18,
+              "text": "Receive Grace's ticket and verify one entry remains after task end."
+            },
+            {
+              "line": 19,
+              "text": "Receive Alan's ticket and verify the destination has drained."
+            },
+            {
+              "line": 20,
+              "text": "Prove the empty path does not redisplay the preceding buffer."
+            },
+            {
+              "line": 21,
+              "text": "Have the owner record zero after the three consumer tasks and retire the dedicated route under site procedure."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C11L03",
+      "member": "C11L03",
+      "title": "Prove a recoverable dequeue by redelivery",
+      "purpose": "Observe the same 16 bytes after intentional rollback, then commit the read and prove the queue is empty from another task.",
+      "preparation": [
+        "Obtain a fresh local BC11 destination. Require effective LOGICAL recovery, working CICS system log, transaction backout, no trigger and no concurrent readers. Keep the nonrecoverable BD11 unchanged.",
+        "Stage the FB 80 source as SOURCE(BNKR11) and its build JCL in your Module 02 libraries. Preserve Area A, the column 7 indicator and all literal bytes. Substitute the approved job card, private qualifiers, CICS release and your site's procedure and DD overrides.",
+        "Use ISPF SUBMIT. In SDSF inspect JESJCL and the translation, compile and binder listings. Verify integrated CICS translation, the site's reentrant COBOL options, binder resolution and the named replacement object. Release only accepted step codes through the owner’s private library route.",
+        "Use the matching RUN worksheet after promotion. A NOTE is an instruction for the region owner or learner. Enter individual four-character actions at a clear 3270 and record the task and region each time."
+      ],
+      "expected": "The committed marker is visible again after a verified rollback and disappears on committed consumption. A further read reports QZERO.",
+      "output_file": "expected-03.txt",
+      "observations": [
+        "Compare the complete BY11 and BZ11 ticket images after checking that only one production occurred. Retain the evidence of the rollback and final queue inquiry.",
+        "Stop entry on an unresolved backout, contention or missing terminal confirmation. Supply the destination, task ID, time, UOW and protected log evidence before deciding to repeat any action."
+      ],
+      "filename": "C11L03_BUILD.jcl",
+      "source_label": "Host compile and bind",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Use the site JOB card and record the job ID for this particular program."
+        },
+        {
+          "line": 2,
+          "text": "Confirm the private library qualifier and procedure release before submission."
+        },
+        {
+          "line": 3,
+          "text": "Request integrated translation, COBOL compilation and binding with the private load target."
+        },
+        {
+          "line": 4,
+          "text": "Select the uploaded FB 80 source for BNKR11. Confirm the actual COBOL step name in the expanded procedure."
+        },
+        {
+          "line": 5,
+          "text": "Keep the training copy library at the head of the compile search order."
+        },
+        {
+          "line": 6,
+          "text": "Include the matching CICS definitions after the private members. Replace the sample product prefix."
+        },
+        {
+          "line": 7,
+          "text": "Pass the following binder control card to the link-edit step."
+        },
+        {
+          "line": 8,
+          "text": "Set the replacement member to BNKR11. Check that the binder listing names this exact module."
+        },
+        {
+          "line": 9,
+          "text": "Terminate the binder cards and review every executed or bypassed step in SDSF."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "BNKR11.cbl",
+          "source_label": "Recoverable queue and backout probe",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Start the fixed-format COBOL translation unit in Area A."
+            },
+            {
+              "line": 2,
+              "text": "Match the binder name and installed PROGRAM for all the actions in this lab."
+            },
+            {
+              "line": 3,
+              "text": "Describe task storage before the command logic."
+            },
+            {
+              "line": 4,
+              "text": "Use a fresh working area for one 3270 action."
+            },
+            {
+              "line": 5,
+              "text": "Fix the private destination identifier for the exercise so terminal input cannot select unrelated work."
+            },
+            {
+              "line": 6,
+              "text": "Capture the primary response as a signed binary fullword."
+            },
+            {
+              "line": 7,
+              "text": "Preserve the command-specific secondary value where defined."
+            },
+            {
+              "line": 8,
+              "text": "Pass the size of one queue record in a signed binary halfword."
+            },
+            {
+              "line": 9,
+              "text": "Reserve one output line for a result that fits the training terminal."
+            },
+            {
+              "line": 10,
+              "text": "Keep screen length independent of any length changed by a read."
+            },
+            {
+              "line": 11,
+              "text": "Name the operation before issuing it so diagnostics identify the first failure."
+            },
+            {
+              "line": 12,
+              "text": "Receive the exact recovery ticket in one local buffer."
+            },
+            {
+              "line": 13,
+              "text": "Use sequence 03, Ada's account and her zero balance as the control image."
+            },
+            {
+              "line": 14,
+              "text": "Record the branch before it can issue a syncpoint."
+            },
+            {
+              "line": 15,
+              "text": "Start a fresh training task using the installed transaction route."
+            },
+            {
+              "line": 16,
+              "text": "Use the transaction ID as the action selector without a separate input screen."
+            },
+            {
+              "line": 17,
+              "text": "Select BX11 only for the assigned private route."
+            },
+            {
+              "line": 18,
+              "text": "Establish the independently committed control ticket."
+            },
+            {
+              "line": 19,
+              "text": "Select BY11 only for the assigned private route."
+            },
+            {
+              "line": 20,
+              "text": "Request a read and then back it out deliberately."
+            },
+            {
+              "line": 21,
+              "text": "Select BZ11 only for the assigned private route."
+            },
+            {
+              "line": 22,
+              "text": "Request a read and confirm its removal by committing the unit."
+            },
+            {
+              "line": 23,
+              "text": "A wrong definition should leave the queues untouched."
+            },
+            {
+              "line": 24,
+              "text": "Ask the owner to compare transaction and initial program."
+            },
+            {
+              "line": 25,
+              "text": "Complete the action selected by this task's transaction ID."
+            },
+            {
+              "line": 26,
+              "text": "Send the full response field, including trailing padding."
+            },
+            {
+              "line": 27,
+              "text": "Write the outcome to the requesting terminal."
+            },
+            {
+              "line": 28,
+              "text": "Replace the old screen, release the keyboard and wait for I/O completion."
+            },
+            {
+              "line": 29,
+              "text": "Treat a failed display separately from an earlier file or queue decision."
+            },
+            {
+              "line": 30,
+              "text": "Inspect terminal completion before the final return."
+            },
+            {
+              "line": 31,
+              "text": "A missing confirmation calls for independent queue evidence."
+            },
+            {
+              "line": 32,
+              "text": "End an unusable session under the assigned training abend code."
+            },
+            {
+              "line": 33,
+              "text": "The screen command completed successfully."
+            },
+            {
+              "line": 34,
+              "text": "End this task. The next four-character request starts a fresh one."
+            },
+            {
+              "line": 35,
+              "text": "Stage one uniquely identifiable fixture in its own task."
+            },
+            {
+              "line": 36,
+              "text": "Tag the only append allowed in this drill."
+            },
+            {
+              "line": 37,
+              "text": "Copy the reference for the simulator's fixed producer."
+            },
+            {
+              "line": 38,
+              "text": "Set the full 16-byte record length immediately before writing."
+            },
+            {
+              "line": 39,
+              "text": "Append one ticket to the pre-existing private TD destination."
+            },
+            {
+              "line": 40,
+              "text": "Use the validated, fixed-width sequence, ID and amount image."
+            },
+            {
+              "line": 41,
+              "text": "Check both response fields for this particular append."
+            },
+            {
+              "line": 42,
+              "text": "No item number is assigned for a TD retrieval."
+            },
+            {
+              "line": 43,
+              "text": "Reject the failed operation before using its buffer or issuing another queue command."
+            },
+            {
+              "line": 44,
+              "text": "Save the operation and both response fields immediately."
+            },
+            {
+              "line": 45,
+              "text": "Leave this action without reaching a success case."
+            },
+            {
+              "line": 46,
+              "text": "Continue only after command acceptance."
+            },
+            {
+              "line": 47,
+              "text": "Identify the pending write before the explicit syncpoint."
+            },
+            {
+              "line": 48,
+              "text": "Establish a committed baseline before the consumer runs."
+            },
+            {
+              "line": 49,
+              "text": "Compare backout and commitment on an identical destructive read."
+            },
+            {
+              "line": 50,
+              "text": "Reset the maximum receive capacity even after a short or empty read."
+            },
+            {
+              "line": 51,
+              "text": "Remove any residual ticket before an unsuccessful operation."
+            },
+            {
+              "line": 52,
+              "text": "Track the source of a failed dequeue."
+            },
+            {
+              "line": 53,
+              "text": "Request the oldest accessible record on this installed local destination."
+            },
+            {
+              "line": 54,
+              "text": "Bound the buffer and request immediate response on a busy queue."
+            },
+            {
+              "line": 55,
+              "text": "Distinguish empty, busy and rejected service cases explicitly."
+            },
+            {
+              "line": 56,
+              "text": "A successful intrapartition dequeue changes the logical read position."
+            },
+            {
+              "line": 57,
+              "text": "Classify the dequeue result before inspecting or displaying bytes."
+            },
+            {
+              "line": 58,
+              "text": "This is the expected final state only after accepted consumption."
+            },
+            {
+              "line": 59,
+              "text": "An empty read supplies no record for another decision."
+            },
+            {
+              "line": 60,
+              "text": "Another unit can hold the logical read position."
+            },
+            {
+              "line": 61,
+              "text": "Preserve other work and request independent status."
+            },
+            {
+              "line": 62,
+              "text": "The read is provisional until the unit resolves."
+            },
+            {
+              "line": 63,
+              "text": "Compare the entire 16-byte drill record to the opening contract."
+            },
+            {
+              "line": 64,
+              "text": "Signal a contamination risk without consuming an unrelated record by choice."
+            },
+            {
+              "line": 65,
+              "text": "Ask CICS to back out the provisional dequeue."
+            },
+            {
+              "line": 66,
+              "text": "Preserve the hold message even after a normal rollback response."
+            },
+            {
+              "line": 67,
+              "text": "Proceed only with the intended Ada marker."
+            },
+            {
+              "line": 68,
+              "text": "Select the controlled rollback after the successful dequeue."
+            },
+            {
+              "line": 69,
+              "text": "Return the recoverable read position to the prior committed boundary."
+            },
+            {
+              "line": 70,
+              "text": "Describe the command response and require the next task to prove restoration."
+            },
+            {
+              "line": 71,
+              "text": "Include the bytes seen before rollback for independent reconciliation."
+            },
+            {
+              "line": 72,
+              "text": "BZ11 is the only other transaction permitted to enter this paragraph."
+            },
+            {
+              "line": 73,
+              "text": "Mark this successful read for final consumption."
+            },
+            {
+              "line": 74,
+              "text": "Resolve the dequeue before sending the terminal reply."
+            },
+            {
+              "line": 75,
+              "text": "Finish the decision for the recognized ticket."
+            },
+            {
+              "line": 76,
+              "text": "A length or destination exception could leave work to resolve."
+            },
+            {
+              "line": 77,
+              "text": "Log the first error before issuing an explicit rollback."
+            },
+            {
+              "line": 78,
+              "text": "Return after exactly one dequeue decision."
+            },
+            {
+              "line": 79,
+              "text": "Preserve a failed queue response while resolving pending work."
+            },
+            {
+              "line": 80,
+              "text": "Record the diagnostic for the original failing action."
+            },
+            {
+              "line": 81,
+              "text": "Prevent normal task end from committing any provisional change."
+            },
+            {
+              "line": 82,
+              "text": "Back out this local top-level unit of work."
+            },
+            {
+              "line": 83,
+              "text": "Identify a recovery failure independently from the read."
+            },
+            {
+              "line": 84,
+              "text": "Request full unit backout for the protected training destination."
+            },
+            {
+              "line": 85,
+              "text": "Review the coordinator response before reporting the drill."
+            },
+            {
+              "line": 86,
+              "text": "The owner must also inspect unresolved recovery work."
+            },
+            {
+              "line": 87,
+              "text": "An unsuccessful backout request cannot yield a normal terminal result."
+            },
+            {
+              "line": 88,
+              "text": "Save the recovery response separately for support."
+            },
+            {
+              "line": 89,
+              "text": "Stop the task and escalate through the region recovery process."
+            },
+            {
+              "line": 90,
+              "text": "Return to the caller only after command acceptance."
+            },
+            {
+              "line": 91,
+              "text": "Use a separate commit decision for producer and final consumer."
+            },
+            {
+              "line": 92,
+              "text": "Tag any coordinator diagnostics."
+            },
+            {
+              "line": 93,
+              "text": "Commit the single staged queue operation in the current task."
+            },
+            {
+              "line": 94,
+              "text": "Test the syncpoint independently of the earlier queue response."
+            },
+            {
+              "line": 95,
+              "text": "A later failed display cannot reverse this completed decision."
+            },
+            {
+              "line": 96,
+              "text": "Distinguish confirmation, known backout and unresolved service responses."
+            },
+            {
+              "line": 97,
+              "text": "The syncpoint returned normally."
+            },
+            {
+              "line": 98,
+              "text": "Choose the producer acknowledgement."
+            },
+            {
+              "line": 99,
+              "text": "Ask the operator to verify one available entry in the installed destination."
+            },
+            {
+              "line": 100,
+              "text": "The final consumer has resolved its destructive read."
+            },
+            {
+              "line": 101,
+              "text": "Publish a successful consumption result."
+            },
+            {
+              "line": 102,
+              "text": "Give the operator the exact bytes for the replay comparison."
+            },
+            {
+              "line": 103,
+              "text": "End the normal completion branch."
+            },
+            {
+              "line": 104,
+              "text": "CICS reports backout instead of the requested commit."
+            },
+            {
+              "line": 105,
+              "text": "Capture the reason returned by the coordinator."
+            },
+            {
+              "line": 106,
+              "text": "Require outcome verification before another action."
+            },
+            {
+              "line": 107,
+              "text": "The decision lacks a usable confirmation."
+            },
+            {
+              "line": 108,
+              "text": "Preserve the unexpected syncpoint status."
+            },
+            {
+              "line": 109,
+              "text": "Prevent a false success display and route to recovery support."
+            },
+            {
+              "line": 110,
+              "text": "Complete this route before issuing the terminal reply."
+            },
+            {
+              "line": 111,
+              "text": "Provide common diagnostics for unexpected queue responses."
+            },
+            {
+              "line": 112,
+              "text": "Write a short action and primary result to the approved diagnostic output."
+            },
+            {
+              "line": 113,
+              "text": "Keep the secondary value beside its originating command for the owner."
+            },
+            {
+              "line": 114,
+              "text": "Block a blind rerun and offer a stable training reference."
+            }
+          ]
+        },
+        {
+          "filename": "C11L03_RUN.txt",
+          "source_label": "Owner deployment and 3270 actions",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Obtain region, terminal, resource permissions and an exclusive time window for one learner."
+            },
+            {
+              "line": 2,
+              "text": "Check the promotion ID and binder revision in the actual load path."
+            },
+            {
+              "line": 3,
+              "text": "Use the definition panels for NOTE actions. End each inquiry before the next command."
+            },
+            {
+              "line": 4,
+              "text": "Open the local destination definition panel for BC11 in this private group."
+            },
+            {
+              "line": 5,
+              "text": "Create an intrapartition target with the required recovery and automatic initiation switched off."
+            },
+            {
+              "line": 6,
+              "text": "Keep this destination isolated from both polling background tasks and existing business routes."
+            },
+            {
+              "line": 7,
+              "text": "Associate the approved COBOL object with the private definition group."
+            },
+            {
+              "line": 8,
+              "text": "Route BX11 to BNKR11 for post one. Review the profile before acceptance."
+            },
+            {
+              "line": 9,
+              "text": "Route BY11 to BNKR11 for take one. Review the profile before acceptance."
+            },
+            {
+              "line": 10,
+              "text": "Route BZ11 to BNKR11 for take one. Review the profile before acceptance."
+            },
+            {
+              "line": 11,
+              "text": "Inspect every individual installation result in this new group."
+            },
+            {
+              "line": 12,
+              "text": "Confirm the active release, program attributes and region identity."
+            },
+            {
+              "line": 13,
+              "text": "Check the effective BX11 route and its enabled status before the first task."
+            },
+            {
+              "line": 14,
+              "text": "Check the effective BY11 route and its enabled status before the first task."
+            },
+            {
+              "line": 15,
+              "text": "Check the effective BZ11 route and its enabled status before the first task."
+            },
+            {
+              "line": 16,
+              "text": "Expand the live entry. Require local intra, enabled, LOGICAL recovery, zero trigger and an initial count of zero."
+            },
+            {
+              "line": 17,
+              "text": "Match the installed definition and recovery policy to the isolated training unit before a destructive test."
+            },
+            {
+              "line": 18,
+              "text": "Write and commit the control ticket once in the first task."
+            },
+            {
+              "line": 19,
+              "text": "Record the producer task number and freeze further producer entry."
+            },
+            {
+              "line": 20,
+              "text": "Read Ada's ticket and execute SYNCPOINT ROLLBACK before sending the reply."
+            },
+            {
+              "line": 21,
+              "text": "Inspect any unresolved units, region messages and the fresh queue state. Stop if the rollback outcome is uncertain."
+            },
+            {
+              "line": 22,
+              "text": "Request the record from a different task and commit the removal only for the exact 16-byte marker."
+            },
+            {
+              "line": 23,
+              "text": "Exclude extra writes and independently reconcile the outcome after the consuming task ends."
+            },
+            {
+              "line": 24,
+              "text": "Verify the QZERO branch on an empty, still-enabled local destination."
+            },
+            {
+              "line": 25,
+              "text": "Record the final control count and release completed temporary resources under owner policy."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

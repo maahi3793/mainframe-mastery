@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CICS Module 08 · Browse and Page Through Accounts · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+<!-- MM-SEO-START -->
+<meta name="description" content="Give the teller two accounts per screen, start from a typed key and resume on PF8. Use the command trace to prove why Ada appears exactly once." />
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="https://mainframe-mastery.vercel.app/CICS/modules/module-08-browse-accounts.html" />
+<link rel="icon" type="image/png" href="../../assets/favicon.png" />
+<link rel="apple-touch-icon" href="../../assets/favicon.png" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Mainframe Mastery" />
+<meta property="og:title" content="CICS Module 08 · Browse and Page Through Accounts · Mainframe Mastery" />
+<meta property="og:description" content="Give the teller two accounts per screen, start from a typed key and resume on PF8. Use the command trace to prove why Ada appears exactly once." />
+<meta property="og:url" content="https://mainframe-mastery.vercel.app/CICS/modules/module-08-browse-accounts.html" />
+<meta property="og:image" content="https://mainframe-mastery.vercel.app/assets/og-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="CICS Module 08 · Browse and Page Through Accounts · Mainframe Mastery" />
+<meta name="twitter:description" content="Give the teller two accounts per screen, start from a typed key and resume on PF8. Use the command trace to prove why Ada appears exactly once." />
+<meta name="twitter:image" content="https://mainframe-mastery.vercel.app/assets/og-card.png" />
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Browse and Page Through Accounts", "description": "Give the teller two accounts per screen, start from a typed key and resume on PF8. Use the command trace to prove why Ada appears exactly once.", "url": "https://mainframe-mastery.vercel.app/CICS/modules/module-08-browse-accounts.html", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Mainframe Mastery", "url": "https://mainframe-mastery.vercel.app/"}, "author": {"@type": "Organization", "name": "Mainframe Mastery"}, "educationalLevel": "Intermediate to Senior", "keywords": "CICS, mainframe, Browse and Page Through Accounts, interview preparation"}</script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<!-- MM-SEO-END -->
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · CICS</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All CICS Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">CICS Module 08</div>
+  <h1 class="main-title">Browse and Page<br>Through Accounts</h1>
+  <p class="subtitle">Give the teller two accounts per screen, start from a typed key and resume on PF8. Use the command trace to prove why Ada appears exactly once.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#lower-bound">Find the next account after a gap</a><a href="#build-screen">Make the two-row map a build dependency</a><a href="#start-position">Position the first read with STARTBR</a><a href="#close-page">End an established browse on every return path</a><a href="#changing-range">Explain what can change during the terminal pause</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Banking fixture and host setup</strong>
+    <p>Keep the Module 07 read-only account file open for browsing. Assemble B08SET and compile the matching program against its generated map before deployment. Capture each page on a 24×80 screen.</p>
+    <a href="../Practice/banking/README.md">Banking data and host guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Position a read-only KSDS browse with a five-byte lower bound and follow its request ID through cleanup.</li><li>Generate both versions of B08SET, compile BNKQ08 with the matching layouts and verify the installed BQ08 route.</li><li>Build two protected output rows, save the first unseen key and resume it in a new task.</li><li>Distinguish an empty range, a short last page, invalid input and a failed operation using screen and trace evidence.</li></ul></section>
+<section id="lower-bound"><h2>Find the next account after a gap</h2><p>A branch clerk enters 15000 from a partially printed report. The account inquiry in BQ07 answers a precise question about that ID. Its absence is a valid result. The clerk now needs the first two accounts starting at or above 15000. BQ08 gives Alan Turing and Ada Lovelace, even though the requested starting value belongs to neither customer.</p><p>Draw the three keys in order on paper. Mark 15000 between 10001 and 20002. Place a finger on the first key to its right and read two names. Repeat for 20002 itself, this time starting with the matching account. This inclusive rule matters twice, first for the operator&#x27;s range and later for the key used to resume a page. The operator can use BQ07 whenever a single exact match matters.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command">IBM · Direct reading</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-startbr">IBM · EXEC CICS STARTBR</a></p></section>
+<section id="browse-file"><h2>Identify the file and reconcile the opening rows</h2><p>Ask the owner to show the effective local FILE definition for <code class="inline">BQACCT</code>. In this course it resolves to <code class="inline">ZUSER.CICS.TRN.V007.ACCTS</code>, with the class&#x27;s private qualifier substituted. Check the active training region and the permitted browse operation. A successful direct inquiry proves access along the inquiry path. Confirm browse separately before the first BQ08 test. A new program install alone cannot grant that permission.</p><p>Open the BKACCT listing beside the Module 07 load evidence. The first five bytes hold the prime key, the next twenty hold the padded name, and the final nine display digits represent cents. Every record occupies 34 bytes. With equal-width digit keys, the KSDS prime-key order also agrees with the numeric ordering used in the exercise. The third row&#x27;s zero balance provides a useful final-page test.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Prime key</th><th>Holder</th><th>Stored cents</th><th>Screen amount</th></tr></thead><tbody><tr><td>10001</td><td>Grace Hopper</td><td>000100000</td><td>1000.00</td></tr><tr><td>20002</td><td>Alan Turing</td><td>000050000</td><td>500.00</td></tr><tr><td>30003</td><td>Ada Lovelace</td><td>000000000</td><td>0.00</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=attributes-file-resource-definitions">IBM · FILE resource definitions</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=rrds-identifying-vsam-records">IBM · Identifying VSAM records</a></p></section>
+<section id="turn-boundary"><h2>Fit one page into one terminal turn</h2><p>Think through the pause when a teller leaves to check paperwork. Keeping a task active until the next keypress would tie the program&#x27;s resource use to that unpredictable delay. BNKQ08 reads just enough records for one screen, closes its browse and sends the result. It then issues a top-level RETURN with the successor transaction and a short COMMAREA. The next action starts a new task.</p><p>Label the original task A and the PF8 task B on your worksheet. Give each task its own STARTBR, bounded sequence of READNEXT commands and ENDBR. A can send B a five-byte position within the versioned state. The system&#x27;s live browse belongs to A and ends in A. B positions a new request by key. This structure lets you reason about a user who leaves a terminal idle for several minutes.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-sequential-reading-browsing">IBM · Sequential reading (browsing)</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · EXEC CICS RETURN</a></p></section>
+<section id="build-screen"><h2>Make the two-row map a build dependency</h2><p>Read the B08SET source in Lab 1 before submitting its map job. Find <code class="inline">FROMID</code> on B08MAP and locate the field attribute that stops typing at the next boundary. The input accepts a five-digit starting point. The two protected rows carry formatted account information. The status and keyboard hint belong to separate fields, so a short page can explain what the operator should do next without interfering with a row.</p><p>Count the display bytes in a row before editing the map. A five-character key, one separator, a twenty-character holder, a second separator and ten display positions use 37 bytes. The picture <code class="inline">ZZZZZZ9.99</code> reserves seven whole digits, a decimal point and two cents positions. Compare the generated input length FROMIDL with the five positions expected by COBOL and verify the two output areas ROWONEO and ROWTWOO. A stale symbolic member can compile while disagreeing with the installed physical coordinates.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-installing-map-sets-partition-sets">IBM · Installing map sets and partition sets</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=sets-installing-physical-map">IBM · Installing physical map sets</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-map">IBM · EXEC CICS SEND MAP</a></p></section>
+<section id="build-release"><h2>Follow the host build from source to BQ08</h2><p>In ISPF, check the SOURCE library for B08SET and submit the adapted Lab 1 JCL through the site&#x27;s approved map procedure. The example uses DFHMAPS. In SDSF, expand the procedure and identify the symbolic generation, physical assembly and link-edit results. Save the job ID and listings. Locate the resulting B08SET copy member and corresponding map object in the intended libraries before submitting the program job.</p><p>Compile BNKQ08 with the resulting symbolic member, BKACCT, BQSTATE and the site&#x27;s CICS copy library. Check integrated translation, COBOL diagnostics and the link-edit target in the DFHZITCL example. Hand the approved program and physical map to the deployment owner. Check the BNKD08 definitions for the map set, program and transaction. After installation confirm that BQ08 resolves to BNKQ08 and the expected B08SET is accessible. On a promotion mismatch, pause and restore the last matched release through the site procedure.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-installing-map-sets-partition-sets">IBM · Installing map sets and partition sets</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application">IBM · Sample JCL to install COBOL application programs</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=sets-installing-physical-map">IBM · Installing physical map sets</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install">IBM · The CEDA INSTALL command</a></p></section>
+<section id="keys"><h2>Decide the screen action before browsing</h2><p>On first entry the program can prepare the first page from <code class="inline">00000</code>. During a continuation, receive B08MAP and classify both the response and EIBAID. An unchanged field can accompany a PF key. If RECEIVE MAP returns MAPFAIL for that turn, the program still needs to recognize the requested key. A technical failure on RECEIVE requires its own handling before any field is trusted.</p><p>Use PF7 to return to the beginning from any page. A new range can start with Enter at 15000 or 20002. For that path verify a length of five and numeric characters before building the search key. Type 20A02 to exercise <code class="inline">USE FIVE DIGITS</code> and check that the application avoids file I/O. PF3 ends the session. A trace of user input should include the AID, since an empty Enter and an empty PF8 can produce different decisions.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map">IBM · EXEC CICS RECEIVE MAP</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · EXEC CICS RETURN</a></p></section>
+<section id="start-position"><h2>Position the first read with STARTBR</h2><p>Look for <code class="inline">STARTBR</code> in the COBOL listing. <code class="inline">FILE</code> supplies the logical name, <code class="inline">RIDFLD</code> points at the search argument and <code class="inline">GTEQ</code> asks for an equal key or the next greater key. The five-character field contains the full prime key in the same format used in the KSDS. A halfword request identifier associates this start with later operations on this browse. A task with several concurrent browses needs distinct identifiers.</p><p>On NORMAL, mark the browse as started. At this point there is a position, with no row ready for display. The first READNEXT retrieves the qualifying record. If the lower bound is 40000 in the opening fixture, the highest key is already behind the requested start. A STARTBR returning NOTFND means there is no qualifying position. Leave both rows blank and report NO ACCOUNTS IN RANGE. Only a successful start creates the obligation to end this browse.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-startbr">IBM · EXEC CICS STARTBR</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=rrds-identifying-vsam-records">IBM · Identifying VSAM records</a></p></section>
+<section id="read-record"><h2>Treat the returned key and record as one result</h2><p>Before each READNEXT set a halfword length from the size of the BKACCT area. INTO supplies the record buffer, LENGTH gives its capacity and receives the actual length, and RIDFLD receives the key. Use the same FILE and REQID as the successful STARTBR. A NORMAL result allows validation of the current bytes. A failed read may leave old values accessible in working storage, so test the response before copying a name.</p><p>Trace a normal read for Alan. The returned identifier is 20002, the first five record bytes agree and the nine balance digits edit to 500.00. Copy the completed row before the next READNEXT reuses the area. Leave the returned RIDFLD alone while advancing within this task. Changing it between commands can reposition the browse and cause a jump. Keep the future page&#x27;s restart value in separate storage.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-readnext">IBM · EXEC CICS READNEXT</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=operations-reading-records">IBM · Using CICS commands to read records</a></p></section>
+<section id="third-read"><h2>Read ahead once to decide whether PF8 can help</h2><p>Imagine a page that fits exactly two customers. With only the first two successes, a program cannot tell if the file contains two customers or three. Announcing PF8 unconditionally would send the clerk to a blank page for the exact-fit case. BNKQ08 asks for one more record. If the third read succeeds, save its key as the next starting position. The current map shows the first two customers and <code class="inline">PF8 FOR MORE</code>.</p><p>Walk the initial task from 00000. Grace fills the first row, Alan fills the second and Ada supplies the saved key 30003. Ada is still unseen by the operator. On PF8, task B positions inclusively at 30003, displays Ada and encounters ENDFILE on the second read. No extra record is needed once the end has been observed. Reading a boundary record twice costs one extra retrieval per continued page while keeping the transmitted state small.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Starting key</th><th>READNEXT results in order</th><th>Rows sent</th><th>Next key</th></tr></thead><tbody><tr><td>00000</td><td>10001, 20002, 30003</td><td>10001 and 20002</td><td>30003</td></tr><tr><td>15000</td><td>20002, 30003, ENDFILE</td><td>20002 and 30003</td><td>-----</td></tr><tr><td>30003</td><td>30003, ENDFILE</td><td>30003 alone</td><td>-----</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-readnext">IBM · EXEC CICS READNEXT</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-startbr">IBM · EXEC CICS STARTBR</a></p></section>
+<section id="close-page"><h2>End an established browse on every return path</h2><p>Find the common ENDBR path in the program. Circle the point where STARTBR first succeeded. From there follow three routes to cleanup. The lookahead can supply a third record, a normal page can run into ENDFILE, or a read can fail before the page is complete. Each route attempts ENDBR with the matching file and request ID. A failed STARTBR has no new browse to close.</p><p>Preserve the first failing operation and its RESP and RESP2 before executing cleanup. For example, READNEXT can signal LENGERR and the cleanup can succeed. A support note showing only NORMAL on ENDBR would conceal the field-size issue. If cleanup also fails, record the second operation separately. A close error invalidates the page for this inquiry, even if all three reads appeared normal. Show BROWSE UNAVAILABLE and withhold a continuation key.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-endbr">IBM · EXEC CICS ENDBR</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-readnext">IBM · EXEC CICS READNEXT</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options">IBM · RESP and RESP2 options</a></p></section>
+<section id="seven-bytes"><h2>Prove what the next task receives</h2><p>Lay out BQSTATE on paper with two boxes followed by five. <code class="inline">WS-VERSION</code> identifies the current contract as 08. The five positions named <code class="inline">WS-LAST</code> now hold the first unseen key, or five dashes when forward paging is exhausted. The name came from a last-good inquiry screen. A programmer copying its earlier meaning could easily store Alan&#x27;s displayed key and accidentally repeat Alan at the top of page two.</p><p>After the opening page, the bytes spell <code class="inline">0830003</code>. After Ada&#x27;s page, they spell <code class="inline">08-----</code>. First examine EIBCALEN and guard any reference to DFHCOMMAREA with the expected length. Then verify the version before interpreting a saved key. An older seven-byte inquiry area can pass the size test while carrying a very different meaning. For the saved end marker, PF8 can answer NO MORE - PF7 FIRST without opening the file.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · EXEC CICS RETURN</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-startbr">IBM · EXEC CICS STARTBR</a></p></section>
+<section id="screen-evidence"><h2>Clear the second row and prove the result</h2><p>Put the two screenshots side by side. Grace&#x27;s 1000.00 and Alan&#x27;s 500.00 fill the opening screen. The continuation shows Ada&#x27;s 0.00 in the first row with an empty second row and END OF ACCOUNTS. A lingering Alan under Ada is a screen defect even if every file command succeeded. Clear the page areas before filling them and send a complete erased screen using the physical map and matching generated layout.</p><p>Check the two other end cases separately. A search above the high key produces NO ACCOUNTS IN RANGE. PF8 after the known last page produces NO MORE - PF7 FIRST. Entering a new five-digit lower bound or pressing PF7 starts another search. Record row contents alongside the status. A plausible message can accompany stale bytes if the program reused output storage or updated only part of the previous display.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-map">IBM · EXEC CICS SEND MAP</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-readnext">IBM · EXEC CICS READNEXT</a></p></section>
+<section id="changing-range"><h2>Explain what can change during the terminal pause</h2><p>Use a paper copy of the ordered keys for this thought experiment. Between the opening page and PF8, another task deletes 30003 and inserts 35000. Because the saved position is 30003 and the new request uses GTEQ, 35000 now qualifies. A separate insertion at 25000 would fall before the saved position and could be missed until the operator restarts. Keep the private host fixture unchanged while solving this case.</p><p>The screen offers a convenient traversal of current data. A reconciled report needs an agreed data cut and matching controls. Within one live browse RESETBR can change position or search characteristics. A reverse traversal would need a deliberate READPREV design with appropriate boundaries and display order. Here PF7 means first page, so there is no previous-page stack to maintain and no active request to reposition across tasks.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-sequential-reading-browsing">IBM · Sequential reading (browsing)</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-resetbr">IBM · EXEC CICS RESETBR</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-readprev">IBM · EXEC CICS READPREV</a></p></section>
+<section id="support-trace"><h2>Use a trace to diagnose a repeated account</h2><p>With an approved CEDF session or an instructor trace, capture the starting key, each returned key and response, ENDBR result and outgoing seven bytes. Mark task boundaries and compare the sequence with the expected worksheet. For the normal first two turns, count two successful starts and two matching ends. Five READNEXT calls produce four successful rows in buffers and one ENDFILE. Only three distinct customers should appear on screen.</p><p>If Alan appears twice, inspect task A&#x27;s COMMAREA first. A value of 0820002 explains the duplicate immediately. If A sent 0830003, check the state received by B, its actual initial RIDFLD, file mapping and the generated output layout. Distinguish a correct read painted into the wrong field from a bad starting key. Attach sanitized task IDs, region, build and observed command sequence to the handoff. Prove the correction by repeating PF8, PF7 and the gap search before the owner accepts the release.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-readnext">IBM · EXEC CICS READNEXT</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-endbr">IBM · EXEC CICS ENDBR</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options">IBM · RESP and RESP2 options</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=cedy-cedf">IBM · CEDF</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <div class="download-row"><a href="../Practice/module08/README.md">Module practice guide</a></div>
+  <article class="job-section" id="C08L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Build the two-row account map</h3>
+  <p class="job-goal">Give a range request one editable starting ID and two protected lines with enough space for full account balances.</p>
+  <h4>Before you run</h4>
+  <ul><li>Verify the BQACCT load and browse permission from Module 07. Reserve B08SET and stage the macro cards as SOURCE(B08SET) with no tab expansion.</li><li>Submit the site-adjusted map job in ISPF, then use SDSF to check both DFHMAPS passes, assembler messages and the physical link step.</li></ul>
+  <h4>Range and paging map source</h4>
+  <div class="download-row"><a download href="../labs/module08/B08SET.bms">Download B08SET.bms</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">B08SET.bms</span></div>
+  <pre data-source="B08SET.bms">B08SET   DFHMSD TYPE=&amp;SYSPARM,MODE=INOUT,LANG=COBOL,                   X
+               TIOAPFX=YES,TERM=3270-2
+B08MAP   DFHMDI SIZE=(24,80),LINE=1,COLUMN=1
+         DFHMDF POS=(1,1),LENGTH=28,ATTRB=(ASKIP,BRT),                 X
+               INITIAL=&#x27;BANKING TRAINING - ACCOUNTS&#x27;
+         DFHMDF POS=(3,1),LENGTH=11,ATTRB=(ASKIP,NORM),                X
+               INITIAL=&#x27;START FROM:&#x27;
+FROMID   DFHMDF POS=(3,14),LENGTH=5,ATTRB=(UNPROT,IC)
+         DFHMDF POS=(3,20),LENGTH=1,ATTRB=(ASKIP,NORM)
+         DFHMDF POS=(5,1),LENGTH=37,ATTRB=(ASKIP,BRT),                 X
+               INITIAL=&#x27;ID    HOLDER                    VALUE&#x27;
+ROWONE   DFHMDF POS=(6,1),LENGTH=37,ATTRB=(ASKIP,NORM)
+ROWTWO   DFHMDF POS=(7,1),LENGTH=37,ATTRB=(ASKIP,NORM)
+NARR     DFHMDF POS=(9,1),LENGTH=60,ATTRB=(ASKIP,BRT)
+HINT     DFHMDF POS=(11,1),LENGTH=60,ATTRB=(ASKIP,NORM)
+         DFHMSD TYPE=FINAL
+         END
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="B08SET.bms">
+      <thead><tr><th scope="col">Line</th><th scope="col">BMS macro</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">B08SET   DFHMSD TYPE=&amp;SYSPARM,MODE=INOUT,LANG=COBOL,                   X</td><td>Generate symbolic and physical members from the same COBOL input and output map definition.</td></tr><tr><td>2</td><td class="source-line">               TIOAPFX=YES,TERM=3270-2</td><td>Reserve the standard terminal prefix and choose a model 2 display.</td></tr><tr><td>3</td><td class="source-line">B08MAP   DFHMDI SIZE=(24,80),LINE=1,COLUMN=1</td><td>Use a full-screen map with absolute home coordinates.</td></tr><tr><td>4</td><td class="source-line">         DFHMDF POS=(1,1),LENGTH=28,ATTRB=(ASKIP,BRT),                 X</td><td>Use a bright, protected title area away from the input field.</td></tr><tr><td>5</td><td class="source-line">               INITIAL=&#x27;BANKING TRAINING - ACCOUNTS&#x27;</td><td>Identify the range inquiry on the first display.</td></tr><tr><td>6</td><td class="source-line">         DFHMDF POS=(3,1),LENGTH=11,ATTRB=(ASKIP,NORM),                X</td><td>Place a protected lower-bound prompt before the cursor.</td></tr><tr><td>7</td><td class="source-line">               INITIAL=&#x27;START FROM:&#x27;</td><td>Indicate that a valid key can begin a new range.</td></tr><tr><td>8</td><td class="source-line">FROMID   DFHMDF POS=(3,14),LENGTH=5,ATTRB=(UNPROT,IC)</td><td>Accept five bytes at the initial cursor position and generate FROMIDL and FROMIDI.</td></tr><tr><td>9</td><td class="source-line">         DFHMDF POS=(3,20),LENGTH=1,ATTRB=(ASKIP,NORM)</td><td>Stop typing at the account boundary and skip the protected area.</td></tr><tr><td>10</td><td class="source-line">         DFHMDF POS=(5,1),LENGTH=37,ATTRB=(ASKIP,BRT),                 X</td><td>Align the three headings with the protected record fields below.</td></tr><tr><td>11</td><td class="source-line">               INITIAL=&#x27;ID    HOLDER                    VALUE&#x27;</td><td>Label the key, holder and edited balance in display order.</td></tr><tr><td>12</td><td class="source-line">ROWONE   DFHMDF POS=(6,1),LENGTH=37,ATTRB=(ASKIP,NORM)</td><td>Reserve 5 plus 1 plus 20 plus 1 plus 10 bytes for the first row.</td></tr><tr><td>13</td><td class="source-line">ROWTWO   DFHMDF POS=(7,1),LENGTH=37,ATTRB=(ASKIP,NORM)</td><td>Use an identical width for the optional second record.</td></tr><tr><td>14</td><td class="source-line">NARR     DFHMDF POS=(9,1),LENGTH=60,ATTRB=(ASKIP,BRT)</td><td>Show page status independently of the returned rows.</td></tr><tr><td>15</td><td class="source-line">HINT     DFHMDF POS=(11,1),LENGTH=60,ATTRB=(ASKIP,NORM)</td><td>Keep the navigation keys visible on the last page.</td></tr><tr><td>16</td><td class="source-line">         DFHMSD TYPE=FINAL</td><td>Close macro generation for both map products.</td></tr><tr><td>17</td><td class="source-line">         END</td><td>End the assembler member after the final map-set definition.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Two-pass BMS build</h4>
+  <div class="download-row"><a download href="../labs/module08/C08L01_MAP.jcl">Download C08L01_MAP.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C08L01_MAP.jcl</span></div>
+  <pre data-source="C08L01_MAP.jcl">//C08MAP   JOB (ACCT),&#x27;BANK MAPS&#x27;,CLASS=A,MSGCLASS=H
+//* VERIFY THE DFHMAPS PROCEDURE AND PRIVATE LIBRARIES.
+//ASSEM    EXEC DFHMAPS,MAPNAME=B08SET,
+//             MAPLIB=ZUSER.CICS.TRN.LOAD,
+//             DSCTLIB=ZUSER.CICS.TRN.COPYLIB
+//SYSUT1   DD DSN=ZUSER.CICS.TRN.SOURCE(B08SET),DISP=SHR
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C08L01_MAP.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C08MAP   JOB (ACCT),&#x27;BANK MAPS&#x27;,CLASS=A,MSGCLASS=H</td><td>Adapt the job card to the training system and note the assigned JES identifier.</td></tr><tr><td>2</td><td class="source-line">//* VERIFY THE DFHMAPS PROCEDURE AND PRIVATE LIBRARIES.</td><td>Compare the cataloged procedure with this exercise&#x27;s PROC symbols and input DD.</td></tr><tr><td>3</td><td class="source-line">//ASSEM    EXEC DFHMAPS,MAPNAME=B08SET,</td><td>Request both assemblies under the map set name used on the first DFHMSD line.</td></tr><tr><td>4</td><td class="source-line">//             MAPLIB=ZUSER.CICS.TRN.LOAD,</td><td>Direct the linked physical map set to the private staging library. Check the actual binder target in JES.</td></tr><tr><td>5</td><td class="source-line">//             DSCTLIB=ZUSER.CICS.TRN.COPYLIB</td><td>Send the generated COBOL member to the copy library. The next lab must find this exact revision.</td></tr><tr><td>6</td><td class="source-line">//SYSUT1   DD DSN=ZUSER.CICS.TRN.SOURCE(B08SET),DISP=SHR</td><td>Supply FB 80 macro records to the procedure&#x27;s input step. Confirm the site input override name in the expanded procedure.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>One build supplies the physical display and the interface needed by BNKQ08. The generated field names are checked in the listing.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-01.txt</span></div>
+  <pre data-expected="expected-01.txt">LOAD(B08SET)       physical B08MAP 24 x 80
+COPYLIB(B08SET)    B08MAPI / B08MAPO
+FROMIDL FROMIDI    input length / five characters
+ROWONEO ROWTWOO    protected 37 each
+NARRO HINTO        protected 60 each
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module08/expected-01.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Compare the initial cursor attribute, input stop and two protected output positions with your map listing.</li><li>Record the physical member and symbolic copybook as one release. The screen becomes visible when Lab 2 installs its consumer.</li></ul>
+</article>
+<article class="job-section" id="C08L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Build a bounded browse per terminal task</h3>
+  <p class="job-goal">Read at most three records, save a five-byte continuation and release the browse before sending the panel.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use Module 02 private FB 80 libraries, approved JOB parameters and site procedure names. Transfer source as host text once, retaining columns and case.</li><li>Review every expanded step in SDSF, including procedure overrides, diagnostics and binder output. Record the accepted version and release ticket.</li><li>Compile SOURCE(BNKQ08) with B08SET from Lab 1, BKACCT from Module 07, BQSTATE and site DFHAID. Install B08SET and BNKQ08 together in the private development group.</li><li>Compare the active BQACCT with Module 07 and ensure READ and BROWSE are enabled. Submit C08L02 and use the region owner sheet after release.</li></ul>
+  <h4>Integrated translation, compile and bind</h4>
+  <div class="download-row"><a download href="../labs/module08/C08L02_BUILD.jcl">Download C08L02_BUILD.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C08L02_BUILD.jcl</span></div>
+  <pre data-source="C08L02_BUILD.jcl">//C08MAKE  JOB (ACCT),&#x27;BANK CICS&#x27;,CLASS=A,MSGCLASS=H
+//* CHECK PROC STEPS AND REPLACE THE SAMPLE CICS LIBRARY PREFIX.
+//BUILD    EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD
+//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BNKQ08),DISP=SHR
+//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR
+//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR
+//LKED.SYSIN DD *
+  NAME BNKQ08(R)
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C08L02_BUILD.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C08MAKE  JOB (ACCT),&#x27;BANK CICS&#x27;,CLASS=A,MSGCLASS=H</td><td>Give this batch build an owner and JES routing. Apply the job-card policy from Module 02.</td></tr><tr><td>2</td><td class="source-line">//* CHECK PROC STEPS AND REPLACE THE SAMPLE CICS LIBRARY PREFIX.</td><td>Find the actual procedure and CICS release in the host&#x27;s expanded JCL before submitting.</td></tr><tr><td>3</td><td class="source-line">//BUILD    EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD</td><td>Run integrated CICS translation, COBOL compilation and link-editing. Direct the binder to the private program-object library.</td></tr><tr><td>4</td><td class="source-line">//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BNKQ08),DISP=SHR</td><td>Compile the reviewed BNKQ08 source member using shared input access.</td></tr><tr><td>5</td><td class="source-line">//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR</td><td>Search the learner&#x27;s generated B08SET and training copybooks first. Inspect the expanded procedure for any other required concatenations.</td></tr><tr><td>6</td><td class="source-line">//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR</td><td>Keep the matching CICS COBOL definitions available. Replace CICSTS63.CICS with the release prefix supplied by the region owner.</td></tr><tr><td>7</td><td class="source-line">//LKED.SYSIN DD *</td><td>Pass the binder control card to the procedure&#x27;s link-edit step.</td></tr><tr><td>8</td><td class="source-line">  NAME BNKQ08(R)</td><td>Name the accepted executable BNKQ08. R allows replacement in the private build library.</td></tr><tr><td>9</td><td class="source-line">/*</td><td>End the in-stream binder input. Verify the compiler options and the new member in JES output.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Online COBOL program</h4>
+  <div class="download-row"><a download href="../labs/module08/BNKQ08.cbl">Download BNKQ08.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">BNKQ08.cbl</span></div>
+  <pre data-source="BNKQ08.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. BNKQ08.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY B08SET.
+       COPY BKACCT.
+       COPY BQSTATE.
+       COPY DFHAID.
+       01  WS-RC        PIC S9(8) COMP.
+       01  WS-R2        PIC S9(8) COMP.
+       01  WS-LEN       PIC S9(4) COMP.
+       01  WS-KEY       PIC X(5).
+       01  WS-SIZE      PIC S9(4) COMP.
+       01  WS-EDIT      PIC ZZZZZZ9.99.
+       01  WS-MESSAGE   PIC X(60).
+       01  WS-QUIT      PIC X VALUE &#x27;N&#x27;.
+       01  WS-GOODBYE   PIC X(18) VALUE &#x27;BANK INQUIRY ENDED&#x27;.
+       01  WS-STEP      PIC X(8).
+       01  WS-SNAPSHOT.
+           05 WS-SAVED-STEP PIC X(8).
+           05 WS-SAVED-RC   PIC -9(8).
+           05 WS-SAVED-R2   PIC -9(8).
+       01  WS-BROWSE    PIC S9(8) COMP VALUE 81.
+       01  WS-COUNT     PIC 9 VALUE 0.
+       01  WS-STOP      PIC X VALUE &#x27;N&#x27;.
+       01  WS-FAILED    PIC X VALUE &#x27;N&#x27;.
+       01  WS-FIRST-LINE PIC X(37) VALUE SPACES.
+       01  WS-NEXT-LINE PIC X(37) VALUE SPACES.
+       01  WS-ROW.
+           05 WS-ROW-ID   PIC X(5).
+           05 FILLER      PIC X VALUE SPACE.
+           05 WS-ROW-NAME PIC X(20).
+           05 FILLER      PIC X VALUE SPACE.
+           05 WS-ROW-BAL  PIC X(10).
+       LINKAGE SECTION.
+       01  DFHCOMMAREA  PIC X(7).
+       PROCEDURE DIVISION.
+           MOVE LENGTH OF WS-STATE TO WS-LEN
+           MOVE &#x27;08&#x27; TO WS-VERSION
+           MOVE &#x27;-----&#x27; TO WS-LAST
+           EVALUATE TRUE
+               WHEN EIBCALEN = ZERO
+                   MOVE &#x27;00000&#x27; TO WS-KEY
+                   PERFORM FETCH-PAGE
+               WHEN EIBCALEN NOT = WS-LEN
+                   MOVE &#x27;STATE RESET - ENTER LOWER BOUND&#x27;
+                     TO WS-MESSAGE
+               WHEN DFHCOMMAREA(1:2) NOT = WS-VERSION
+                   MOVE &#x27;STATE RESET - ENTER LOWER BOUND&#x27;
+                     TO WS-MESSAGE
+               WHEN OTHER
+                   MOVE DFHCOMMAREA(3:5) TO WS-LAST
+                   PERFORM READ-REQUEST
+           END-EVALUATE
+           IF WS-QUIT = &#x27;Y&#x27;
+               PERFORM FINISH-SESSION
+           ELSE
+               PERFORM SEND-PANEL
+           END-IF.
+       READ-REQUEST.
+           MOVE LOW-VALUES TO B08MAPI
+           MOVE &#x27;RECEIVE&#x27; TO WS-STEP
+           EXEC CICS RECEIVE MAP(&#x27;B08MAP&#x27;)
+               MAPSET(&#x27;B08SET&#x27;) INTO(B08MAPI)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           EVALUATE TRUE
+               WHEN WS-RC NOT = DFHRESP(NORMAL)
+                 AND WS-RC NOT = DFHRESP(MAPFAIL)
+                   PERFORM SAVE-ERROR
+                   MOVE &#x27;INPUT UNAVAILABLE&#x27; TO WS-GOODBYE
+                   MOVE &#x27;Y&#x27; TO WS-QUIT
+               WHEN EIBAID = DFHPF3
+                   MOVE &#x27;Y&#x27; TO WS-QUIT
+               WHEN EIBAID = DFHCLEAR OR EIBAID = DFHPF7
+                   MOVE &#x27;00000&#x27; TO WS-KEY
+                   PERFORM FETCH-PAGE
+               WHEN EIBAID = DFHPF8
+                   IF WS-LAST IS NUMERIC
+                       MOVE WS-LAST TO WS-KEY
+                       PERFORM FETCH-PAGE
+                   ELSE
+                       MOVE &#x27;NO MORE - PF7 FIRST&#x27; TO WS-MESSAGE
+                   END-IF
+               WHEN EIBAID NOT = DFHENTER
+                   MOVE &#x27;USE ENTER, PF7, PF8 OR PF3&#x27; TO WS-MESSAGE
+               WHEN WS-RC = DFHRESP(MAPFAIL)
+                   MOVE &#x27;ENTER LOWER BOUND&#x27; TO WS-MESSAGE
+               WHEN FROMIDL = ZERO
+                   MOVE &#x27;ENTER LOWER BOUND&#x27; TO WS-MESSAGE
+               WHEN FROMIDL NOT = 5 OR FROMIDI IS NOT NUMERIC
+                   MOVE &#x27;USE FIVE DIGITS&#x27; TO WS-MESSAGE
+               WHEN OTHER
+                   MOVE FROMIDI TO WS-KEY
+                   PERFORM FETCH-PAGE
+           END-EVALUATE.
+       FETCH-PAGE.
+           MOVE &#x27;-----&#x27; TO WS-LAST
+           MOVE &#x27;STARTBR&#x27; TO WS-STEP
+           EXEC CICS STARTBR FILE(&#x27;BQACCT&#x27;)
+               RIDFLD(WS-KEY) KEYLENGTH(5) GTEQ
+               REQID(WS-BROWSE)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           EVALUATE WS-RC
+               WHEN DFHRESP(NOTFND)
+                   MOVE &#x27;NO ACCOUNTS IN RANGE&#x27; TO WS-MESSAGE
+               WHEN DFHRESP(NORMAL)
+                   PERFORM UNTIL WS-STOP = &#x27;Y&#x27;
+                       PERFORM NEXT-ACCOUNT
+                   END-PERFORM
+                   MOVE &#x27;ENDBR&#x27; TO WS-STEP
+                   EXEC CICS ENDBR FILE(&#x27;BQACCT&#x27;)
+                       REQID(WS-BROWSE)
+                       RESP(WS-RC) RESP2(WS-R2)
+                   END-EXEC
+                   IF WS-RC NOT = DFHRESP(NORMAL)
+                       PERFORM FAIL-PAGE
+                   END-IF
+                   IF WS-FAILED = &#x27;N&#x27;
+                       EVALUATE WS-COUNT
+                           WHEN 0
+                               MOVE &#x27;NO ACCOUNTS IN RANGE&#x27;
+                                 TO WS-MESSAGE
+                           WHEN 3
+                               MOVE &#x27;PF8 FOR MORE&#x27; TO WS-MESSAGE
+                           WHEN OTHER
+                               MOVE &#x27;END OF ACCOUNTS&#x27; TO WS-MESSAGE
+                       END-EVALUATE
+                   END-IF
+               WHEN OTHER
+                   PERFORM FAIL-PAGE
+           END-EVALUATE.
+       NEXT-ACCOUNT.
+           MOVE &#x27;READNEXT&#x27; TO WS-STEP
+           MOVE LENGTH OF WS-ACCOUNT TO WS-SIZE
+           EXEC CICS READNEXT FILE(&#x27;BQACCT&#x27;)
+               RIDFLD(WS-KEY) INTO(WS-ACCOUNT)
+               LENGTH(WS-SIZE) REQID(WS-BROWSE)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           EVALUATE WS-RC
+               WHEN DFHRESP(ENDFILE)
+                   MOVE &#x27;Y&#x27; TO WS-STOP
+               WHEN DFHRESP(NORMAL)
+                   IF WS-SIZE = 34 AND BANK-ID = WS-KEY
+                     AND BANK-ID NUMERIC AND BANK-AMOUNT NUMERIC
+                       PERFORM STAGE-ROW
+                   ELSE
+                       MOVE &#x27;FORMAT&#x27; TO WS-STEP
+                       PERFORM FAIL-PAGE
+                   END-IF
+               WHEN OTHER
+                   PERFORM FAIL-PAGE
+           END-EVALUATE.
+       STAGE-ROW.
+           ADD 1 TO WS-COUNT
+           IF WS-COUNT = 3
+               MOVE WS-KEY TO WS-LAST
+               MOVE &#x27;Y&#x27; TO WS-STOP
+           ELSE
+               MOVE BANK-ID TO WS-ROW-ID
+               MOVE BANK-NAME TO WS-ROW-NAME
+               MOVE BANK-AMOUNT TO WS-EDIT
+               MOVE WS-EDIT TO WS-ROW-BAL
+               IF WS-COUNT = 1
+                   MOVE WS-ROW TO WS-FIRST-LINE
+               ELSE
+                   MOVE WS-ROW TO WS-NEXT-LINE
+               END-IF
+           END-IF.
+       FAIL-PAGE.
+           PERFORM SAVE-ERROR
+           MOVE &#x27;Y&#x27; TO WS-STOP WS-FAILED
+           MOVE SPACES TO WS-FIRST-LINE WS-NEXT-LINE
+           MOVE &#x27;-----&#x27; TO WS-LAST
+           MOVE &#x27;BROWSE UNAVAILABLE&#x27; TO WS-MESSAGE.
+       SAVE-ERROR.
+           MOVE WS-STEP TO WS-SAVED-STEP
+           MOVE WS-RC TO WS-SAVED-RC
+           MOVE WS-R2 TO WS-SAVED-R2
+           DISPLAY &#x27;BQ08 &#x27; WS-SAVED-STEP &#x27; RC=&#x27; WS-SAVED-RC
+               &#x27; R2=&#x27; WS-SAVED-R2.
+       SEND-PANEL.
+           MOVE LOW-VALUES TO B08MAPO
+           MOVE WS-FIRST-LINE TO ROWONEO
+           MOVE WS-NEXT-LINE TO ROWTWOO
+           MOVE WS-MESSAGE TO NARRO
+           MOVE &#x27;ENTER=FROM  PF7=FIRST  PF8=NEXT  PF3=EXIT&#x27;
+             TO HINTO
+           MOVE &#x27;SEND MAP&#x27; TO WS-STEP
+           EXEC CICS SEND MAP(&#x27;B08MAP&#x27;)
+               MAPSET(&#x27;B08SET&#x27;) FROM(B08MAPO)
+               ERASE FREEKB FRSET
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               PERFORM SAVE-ERROR
+               EXEC CICS ABEND ABCODE(&#x27;B8SN&#x27;) NODUMP END-EXEC
+           END-IF
+           MOVE &#x27;RETURN&#x27; TO WS-STEP
+           EXEC CICS RETURN TRANSID(&#x27;BQ08&#x27;)
+               COMMAREA(WS-STATE) LENGTH(WS-LEN)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           PERFORM SAVE-ERROR
+           EXEC CICS ABEND ABCODE(&#x27;B8RT&#x27;) NODUMP END-EXEC.
+       FINISH-SESSION.
+           MOVE LENGTH OF WS-GOODBYE TO WS-LEN
+           MOVE &#x27;SEND END&#x27; TO WS-STEP
+           EXEC CICS SEND TEXT FROM(WS-GOODBYE)
+               LENGTH(WS-LEN) ERASE FREEKB WAIT
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               PERFORM SAVE-ERROR
+               EXEC CICS ABEND ABCODE(&#x27;B8EX&#x27;) NODUMP END-EXEC
+           END-IF
+           EXEC CICS RETURN END-EXEC.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="BNKQ08.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Begin the online COBOL program in the fixed-format identification area.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. BNKQ08.</td><td>Match the source, binder member and initial program installed for BQ08.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Introduce the private data and the caller-supplied area.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Prepare fresh data for a single invocation. The next terminal task receives state explicitly.</td></tr><tr><td>5</td><td class="source-line">       COPY B08SET.</td><td>Use the paired symbolic layout for the browse screen.</td></tr><tr><td>6</td><td class="source-line">       COPY BKACCT.</td><td>Use the same 34-byte record layout as the loaded cluster for each file request.</td></tr><tr><td>7</td><td class="source-line">       COPY BQSTATE.</td><td>Reuse the two-byte version and five-byte state slot. Version 08 gives that slot the meaning of an inclusive lower bound.</td></tr><tr><td>8</td><td class="source-line">       COPY DFHAID.</td><td>Import symbolic attention keys for Enter, PF keys and Clear from the CICS copy library.</td></tr><tr><td>9</td><td class="source-line">       01  WS-RC        PIC S9(8) COMP.</td><td>Receive the primary response in a signed fullword for comparison with DFHRESP.</td></tr><tr><td>10</td><td class="source-line">       01  WS-R2        PIC S9(8) COMP.</td><td>Keep command-specific secondary information in another fullword.</td></tr><tr><td>11</td><td class="source-line">       01  WS-LEN       PIC S9(4) COMP.</td><td>Supply the halfword COMMAREA size on the outgoing RETURN.</td></tr><tr><td>12</td><td class="source-line">       01  WS-KEY       PIC X(5).</td><td>Share the five-byte lower bound with file control. Each successful READNEXT replaces it with the actual key.</td></tr><tr><td>13</td><td class="source-line">       01  WS-SIZE      PIC S9(4) COMP.</td><td>Supply and inspect the file record length in a binary halfword.</td></tr><tr><td>14</td><td class="source-line">       01  WS-EDIT      PIC ZZZZZZ9.99.</td><td>Reserve ten columns to display every valid unsigned balance from the account file.</td></tr><tr><td>15</td><td class="source-line">       01  WS-MESSAGE   PIC X(60).</td><td>Give the operator a single, bounded outcome for the turn.</td></tr><tr><td>16</td><td class="source-line">       01  WS-QUIT      PIC X VALUE &#x27;N&#x27;.</td><td>Track whether this turn must end without a successor.</td></tr><tr><td>17</td><td class="source-line">       01  WS-GOODBYE   PIC X(18) VALUE &#x27;BANK INQUIRY ENDED&#x27;.</td><td>Supply a short final screen for PF3. It fits in one line on the training terminal.</td></tr><tr><td>18</td><td class="source-line">       01  WS-STEP      PIC X(8).</td><td>Identify the command being evaluated so a support analyst can associate the saved response with the right API.</td></tr><tr><td>19</td><td class="source-line">       01  WS-SNAPSHOT.</td><td>Retain a diagnostic copy of the first failing command in this task until the protected message is emitted.</td></tr><tr><td>20</td><td class="source-line">           05 WS-SAVED-STEP PIC X(8).</td><td>Store a constant step label without including data entered at the terminal.</td></tr><tr><td>21</td><td class="source-line">           05 WS-SAVED-RC   PIC -9(8).</td><td>Edit the primary fullword to a signed printable value for the site-approved diagnostic stream.</td></tr><tr><td>22</td><td class="source-line">           05 WS-SAVED-R2   PIC -9(8).</td><td>Format the secondary detail separately. Interpret it under the matching command and condition.</td></tr><tr><td>23</td><td class="source-line">       01  WS-BROWSE    PIC S9(8) COMP VALUE 81.</td><td>Use one fullword request identity on every command in this task.</td></tr><tr><td>24</td><td class="source-line">       01  WS-COUNT     PIC 9 VALUE 0.</td><td>Count up to two display rows and a third lookahead.</td></tr><tr><td>25</td><td class="source-line">       01  WS-STOP      PIC X VALUE &#x27;N&#x27;.</td><td>Stop reading when the range ends, the page fills or a read fails.</td></tr><tr><td>26</td><td class="source-line">       01  WS-FAILED    PIC X VALUE &#x27;N&#x27;.</td><td>Remember a failure even if cleanup later succeeds.</td></tr><tr><td>27</td><td class="source-line">       01  WS-FIRST-LINE PIC X(37) VALUE SPACES.</td><td>Keep the first row outside the overlaid input and output maps.</td></tr><tr><td>28</td><td class="source-line">       01  WS-NEXT-LINE PIC X(37) VALUE SPACES.</td><td>Initialize the optional second row independently for this task.</td></tr><tr><td>29</td><td class="source-line">       01  WS-ROW.</td><td>Build one fixed-width row before another read replaces the record.</td></tr><tr><td>30</td><td class="source-line">           05 WS-ROW-ID   PIC X(5).</td><td>Use the full returned account key.</td></tr><tr><td>31</td><td class="source-line">           05 FILLER      PIC X VALUE SPACE.</td><td>Separate the display ID from the name.</td></tr><tr><td>32</td><td class="source-line">           05 WS-ROW-NAME PIC X(20).</td><td>Retain all padded holder bytes to keep the amount aligned.</td></tr><tr><td>33</td><td class="source-line">           05 FILLER      PIC X VALUE SPACE.</td><td>Leave one gutter before the numeric field.</td></tr><tr><td>34</td><td class="source-line">           05 WS-ROW-BAL  PIC X(10).</td><td>Allow all seven whole digits and always print cents.</td></tr><tr><td>35</td><td class="source-line">       LINKAGE SECTION.</td><td>Describe the area addressed by CICS on a later task.</td></tr><tr><td>36</td><td class="source-line">       01  DFHCOMMAREA  PIC X(7).</td><td>Establish the incoming contract. Test EIBCALEN before touching any of these bytes.</td></tr><tr><td>37</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Start at the top of a new terminal task for every AID.</td></tr><tr><td>38</td><td class="source-line">           MOVE LENGTH OF WS-STATE TO WS-LEN</td><td>Obtain seven from the current layout so the outgoing length agrees with the defined fields.</td></tr><tr><td>39</td><td class="source-line">           MOVE &#x27;08&#x27; TO WS-VERSION</td><td>Give the next turn this release&#x27;s two-byte signature.</td></tr><tr><td>40</td><td class="source-line">           MOVE &#x27;-----&#x27; TO WS-LAST</td><td>Initialize the continuation to five dashes before restoring or deriving a new page boundary.</td></tr><tr><td>41</td><td class="source-line">           EVALUATE TRUE</td><td>Choose an entry path before receiving screen data.</td></tr><tr><td>42</td><td class="source-line">               WHEN EIBCALEN = ZERO</td><td>Recognize the first invocation, entered using the transaction ID.</td></tr><tr><td>43</td><td class="source-line">                   MOVE &#x27;00000&#x27; TO WS-KEY</td><td>Start at the lowest five-digit key on the first visit.</td></tr><tr><td>44</td><td class="source-line">                   PERFORM FETCH-PAGE</td><td>Show the opening page immediately, even before the user types a lower bound.</td></tr><tr><td>45</td><td class="source-line">               WHEN EIBCALEN NOT = WS-LEN</td><td>Reject a nonzero length that cannot contain exactly this version&#x27;s contract.</td></tr><tr><td>46</td><td class="source-line">                   MOVE &#x27;STATE RESET - ENTER LOWER BOUND&#x27;</td><td>Explain the reset without reading the incoming area.</td></tr><tr><td>47</td><td class="source-line">                     TO WS-MESSAGE</td><td>Pass the repair instruction to the common screen builder.</td></tr><tr><td>48</td><td class="source-line">               WHEN DFHCOMMAREA(1:2) NOT = WS-VERSION</td><td>Only after validating length, check the format stamp in the first two bytes.</td></tr><tr><td>49</td><td class="source-line">                   MOVE &#x27;STATE RESET - ENTER LOWER BOUND&#x27;</td><td>Reset the saved lower bound following an incompatible program change.</td></tr><tr><td>50</td><td class="source-line">                     TO WS-MESSAGE</td><td>Use the same visible recovery outcome for either contract mismatch.</td></tr><tr><td>51</td><td class="source-line">               WHEN OTHER</td><td>A valid area belongs to this transaction version.</td></tr><tr><td>52</td><td class="source-line">                   MOVE DFHCOMMAREA(3:5) TO WS-LAST</td><td>Restore the first undisplayed account ID or the exhausted marker from bytes 3 through 7.</td></tr><tr><td>53</td><td class="source-line">                   PERFORM READ-REQUEST</td><td>Process the terminal input for this later task.</td></tr><tr><td>54</td><td class="source-line">           END-EVALUATE</td><td>Join all paths at the output decision.</td></tr><tr><td>55</td><td class="source-line">           IF WS-QUIT = &#x27;Y&#x27;</td><td>Choose the exit path after the AID or a serious input failure.</td></tr><tr><td>56</td><td class="source-line">               PERFORM FINISH-SESSION</td><td>Send the final line and return without a new transaction ID.</td></tr><tr><td>57</td><td class="source-line">           ELSE</td><td>Keep the page request at the terminal for another turn.</td></tr><tr><td>58</td><td class="source-line">               PERFORM SEND-PANEL</td><td>Build one fresh output map and arm the next user action.</td></tr><tr><td>59</td><td class="source-line">           END-IF.</td><td>Close the top-level branch. Each successful route ends inside its own RETURN.</td></tr><tr><td>60</td><td class="source-line">       READ-REQUEST.</td><td>Read and classify this task&#x27;s single terminal event.</td></tr><tr><td>61</td><td class="source-line">           MOVE LOW-VALUES TO B08MAPI</td><td>Clear the symbolic input area before attempting to receive a modified field.</td></tr><tr><td>62</td><td class="source-line">           MOVE &#x27;RECEIVE&#x27; TO WS-STEP</td><td>Tag the input command before issuing it.</td></tr><tr><td>63</td><td class="source-line">           EXEC CICS RECEIVE MAP(&#x27;B08MAP&#x27;)</td><td>Map the input from the prior screen and obtain the current attention key.</td></tr><tr><td>64</td><td class="source-line">               MAPSET(&#x27;B08SET&#x27;) INTO(B08MAPI)</td><td>Use the installed physical layout and the generated symbolic input view.</td></tr><tr><td>65</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Take control of the response locally, including a possible MAPFAIL for an AID without field data.</td></tr><tr><td>66</td><td class="source-line">           END-EXEC</td><td>Read the result before any other CICS command can replace the execution evidence.</td></tr><tr><td>67</td><td class="source-line">           EVALUATE TRUE</td><td>Dispatch by command status first, then by key and finally by field validity.</td></tr><tr><td>68</td><td class="source-line">               WHEN WS-RC NOT = DFHRESP(NORMAL)</td><td>Begin the two-part test for an unexpected receive failure.</td></tr><tr><td>69</td><td class="source-line">                 AND WS-RC NOT = DFHRESP(MAPFAIL)</td><td>Allow MAPFAIL into the key decisions since PF3 and Clear can return no mapped data.</td></tr><tr><td>70</td><td class="source-line">                   PERFORM SAVE-ERROR</td><td>Capture both response fields before attempting a final terminal message.</td></tr><tr><td>71</td><td class="source-line">                   MOVE &#x27;INPUT UNAVAILABLE&#x27; TO WS-GOODBYE</td><td>Return a neutral message that contains no raw technical detail.</td></tr><tr><td>72</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO WS-QUIT</td><td>End this broken conversation and let the learner restart after a diagnosis.</td></tr><tr><td>73</td><td class="source-line">               WHEN EIBAID = DFHPF3</td><td>Recognize the emulator&#x27;s actual PF3 AID even if the input field was untouched.</td></tr><tr><td>74</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO WS-QUIT</td><td>Select plain RETURN after the closing message.</td></tr><tr><td>75</td><td class="source-line">               WHEN EIBAID = DFHCLEAR OR EIBAID = DFHPF7</td><td>Allow either reset key even when BMS reports no modified fields.</td></tr><tr><td>76</td><td class="source-line">                   MOVE &#x27;00000&#x27; TO WS-KEY</td><td>Choose the opening range regardless of the incoming continuation.</td></tr><tr><td>77</td><td class="source-line">                   PERFORM FETCH-PAGE</td><td>Reposition a new browse and replace the previous page.</td></tr><tr><td>78</td><td class="source-line">               WHEN EIBAID = DFHPF8</td><td>A next-page request can arrive without any map data.</td></tr><tr><td>79</td><td class="source-line">                   IF WS-LAST IS NUMERIC</td><td>Use the saved first undisplayed key only when the token is valid.</td></tr><tr><td>80</td><td class="source-line">                       MOVE WS-LAST TO WS-KEY</td><td>Copy the inclusive bound before the next page clears the state.</td></tr><tr><td>81</td><td class="source-line">                       PERFORM FETCH-PAGE</td><td>Start a fresh browse owned by the current task.</td></tr><tr><td>82</td><td class="source-line">                   ELSE</td><td>The last page supplied no usable continuation.</td></tr><tr><td>83</td><td class="source-line">                       MOVE &#x27;NO MORE - PF7 FIRST&#x27; TO WS-MESSAGE</td><td>Render an empty page with a way back to the first account.</td></tr><tr><td>84</td><td class="source-line">                   END-IF</td><td>Keep an exhausted token away from file control.</td></tr><tr><td>85</td><td class="source-line">               WHEN EIBAID NOT = DFHENTER</td><td>Catch unsupported keys before applying Enter-specific validation.</td></tr><tr><td>86</td><td class="source-line">                   MOVE &#x27;USE ENTER, PF7, PF8 OR PF3&#x27; TO WS-MESSAGE</td><td>Explain the valid browse AIDs while retaining a pending continuation.</td></tr><tr><td>87</td><td class="source-line">               WHEN WS-RC = DFHRESP(MAPFAIL)</td><td>Treat an Enter with no mapped data as a prompt for input.</td></tr><tr><td>88</td><td class="source-line">                   MOVE &#x27;ENTER LOWER BOUND&#x27; TO WS-MESSAGE</td><td>Give a corrective instruction without using stale FROMIDI bytes.</td></tr><tr><td>89</td><td class="source-line">               WHEN FROMIDL = ZERO</td><td>Reject an untouched lower bound before comparing its five display bytes.</td></tr><tr><td>90</td><td class="source-line">                   MOVE &#x27;ENTER LOWER BOUND&#x27; TO WS-MESSAGE</td><td>Provide the same correction as a no-data Enter on this particular screen.</td></tr><tr><td>91</td><td class="source-line">               WHEN FROMIDL NOT = 5 OR FROMIDI IS NOT NUMERIC</td><td>Reject short entries and nondigit text before any keyed range request.</td></tr><tr><td>92</td><td class="source-line">                   MOVE &#x27;USE FIVE DIGITS&#x27; TO WS-MESSAGE</td><td>Explain the field contract and leave the previous continuation available.</td></tr><tr><td>93</td><td class="source-line">               WHEN OTHER</td><td>Treat a valid five-digit Enter as a new inclusive starting key.</td></tr><tr><td>94</td><td class="source-line">                   MOVE FROMIDI TO WS-KEY</td><td>Save the characters before output preparation overwrites the shared map area.</td></tr><tr><td>95</td><td class="source-line">                   PERFORM FETCH-PAGE</td><td>Position at the entered full lower bound and fetch up to two rows.</td></tr><tr><td>96</td><td class="source-line">           END-EVALUATE.</td><td>Finish classifying the terminal event and return to the shared display decision.</td></tr><tr><td>97</td><td class="source-line">       FETCH-PAGE.</td><td>Gather a complete page and close the browse in one task.</td></tr><tr><td>98</td><td class="source-line">           MOVE &#x27;-----&#x27; TO WS-LAST</td><td>Clear the outgoing continuation until a third valid record proves there is another page.</td></tr><tr><td>99</td><td class="source-line">           MOVE &#x27;STARTBR&#x27; TO WS-STEP</td><td>Identify positioning failures separately from sequential read failures.</td></tr><tr><td>100</td><td class="source-line">           EXEC CICS STARTBR FILE(&#x27;BQACCT&#x27;)</td><td>Position on the same read-only account cluster used for exact queries.</td></tr><tr><td>101</td><td class="source-line">               RIDFLD(WS-KEY) KEYLENGTH(5) GTEQ</td><td>Choose the first key at or above the full five-byte lower bound.</td></tr><tr><td>102</td><td class="source-line">               REQID(WS-BROWSE)</td><td>Identify this task-local browse with request number 81.</td></tr><tr><td>103</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Keep the positioning outcome separate from subsequent reads.</td></tr><tr><td>104</td><td class="source-line">           END-EXEC</td><td>A successful position still requires a READNEXT to get the first row.</td></tr><tr><td>105</td><td class="source-line">           EVALUATE WS-RC</td><td>Only an accepted start creates a browse for this task to close.</td></tr><tr><td>106</td><td class="source-line">               WHEN DFHRESP(NOTFND)</td><td>The lower bound can lie past the last available record.</td></tr><tr><td>107</td><td class="source-line">                   MOVE &#x27;NO ACCOUNTS IN RANGE&#x27; TO WS-MESSAGE</td><td>Return an empty range without an unmatched ENDBR.</td></tr><tr><td>108</td><td class="source-line">               WHEN DFHRESP(NORMAL)</td><td>The task now owns exactly one active request.</td></tr><tr><td>109</td><td class="source-line">                   PERFORM UNTIL WS-STOP = &#x27;Y&#x27;</td><td>Read at most two visible records and one continuation candidate.</td></tr><tr><td>110</td><td class="source-line">                       PERFORM NEXT-ACCOUNT</td><td>Advance once, interpreting the command response immediately.</td></tr><tr><td>111</td><td class="source-line">                   END-PERFORM</td><td>Every loop exit joins the same cleanup path.</td></tr><tr><td>112</td><td class="source-line">                   MOVE &#x27;ENDBR&#x27; TO WS-STEP</td><td>Tag a possible close failure independently of the first error.</td></tr><tr><td>113</td><td class="source-line">                   EXEC CICS ENDBR FILE(&#x27;BQACCT&#x27;)</td><td>Release file-control browse resources before screen I/O.</td></tr><tr><td>114</td><td class="source-line">                       REQID(WS-BROWSE)</td><td>Close the same browse that STARTBR established.</td></tr><tr><td>115</td><td class="source-line">                       RESP(WS-RC) RESP2(WS-R2)</td><td>Save cleanup evidence even after a failed read.</td></tr><tr><td>116</td><td class="source-line">                   END-EXEC</td><td>The continuation key is now the only possible next-task position.</td></tr><tr><td>117</td><td class="source-line">                   IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Treat a failed close as a page failure even with two good rows.</td></tr><tr><td>118</td><td class="source-line">                       PERFORM FAIL-PAGE</td><td>Log the close result and suppress any partial screen.</td></tr><tr><td>119</td><td class="source-line">                   END-IF</td><td>Keep a prior failure when the close succeeds.</td></tr><tr><td>120</td><td class="source-line">                   IF WS-FAILED = &#x27;N&#x27;</td><td>Derive end-of-page messages only for complete reads and cleanup.</td></tr><tr><td>121</td><td class="source-line">                       EVALUATE WS-COUNT</td><td>Distinguish a gap, a final page and a full page with more data.</td></tr><tr><td>122</td><td class="source-line">                           WHEN 0</td><td>End of file occurred before any account was fetched.</td></tr><tr><td>123</td><td class="source-line">                               MOVE &#x27;NO ACCOUNTS IN RANGE&#x27;</td><td>Explain why both display slots are empty.</td></tr><tr><td>124</td><td class="source-line">                                 TO WS-MESSAGE</td><td>Send the no-range outcome to the BMS narrative.</td></tr><tr><td>125</td><td class="source-line">                           WHEN 3</td><td>A third row supplies a valid inclusive resume key.</td></tr><tr><td>126</td><td class="source-line">                               MOVE &#x27;PF8 FOR MORE&#x27; TO WS-MESSAGE</td><td>Offer the continuation while withholding the extra row.</td></tr><tr><td>127</td><td class="source-line">                           WHEN OTHER</td><td>One or two rows arrived before ENDFILE.</td></tr><tr><td>128</td><td class="source-line">                               MOVE &#x27;END OF ACCOUNTS&#x27; TO WS-MESSAGE</td><td>Declare the final page without offering a duplicate.</td></tr><tr><td>129</td><td class="source-line">                       END-EVALUATE</td><td>Finish choosing the successful page status.</td></tr><tr><td>130</td><td class="source-line">                   END-IF</td><td>Preserve service failures regardless of the earlier count.</td></tr><tr><td>131</td><td class="source-line">               WHEN OTHER</td><td>A positioning exception supplies no valid browse to close.</td></tr><tr><td>132</td><td class="source-line">                   PERFORM FAIL-PAGE</td><td>Return a clean error screen and diagnostic for STARTBR.</td></tr><tr><td>133</td><td class="source-line">           END-EVALUATE.</td><td>End file work before SEND and RETURN.</td></tr><tr><td>134</td><td class="source-line">       NEXT-ACCOUNT.</td><td>Read one logical record or terminate the current page.</td></tr><tr><td>135</td><td class="source-line">           MOVE &#x27;READNEXT&#x27; TO WS-STEP</td><td>Identify failures during the ordered read.</td></tr><tr><td>136</td><td class="source-line">           MOVE LENGTH OF WS-ACCOUNT TO WS-SIZE</td><td>Reinitialize the full halfword input capacity for each row.</td></tr><tr><td>137</td><td class="source-line">           EXEC CICS READNEXT FILE(&#x27;BQACCT&#x27;)</td><td>Advance in primary key order in the private cluster.</td></tr><tr><td>138</td><td class="source-line">               RIDFLD(WS-KEY) INTO(WS-ACCOUNT)</td><td>Receive the full key and the record together. Leave the key intact between reads.</td></tr><tr><td>139</td><td class="source-line">               LENGTH(WS-SIZE) REQID(WS-BROWSE)</td><td>Use request 81 and obtain the actual record length.</td></tr><tr><td>140</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Check the response before formatting this slot.</td></tr><tr><td>141</td><td class="source-line">           END-EXEC</td><td>Discard any old buffer contents on an exceptional return.</td></tr><tr><td>142</td><td class="source-line">           EVALUATE WS-RC</td><td>Route exhaustion separately from operational faults.</td></tr><tr><td>143</td><td class="source-line">               WHEN DFHRESP(ENDFILE)</td><td>An ordered read ran past the last key.</td></tr><tr><td>144</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO WS-STOP</td><td>Keep the zero, one or two rows already accepted.</td></tr><tr><td>145</td><td class="source-line">               WHEN DFHRESP(NORMAL)</td><td>The buffer is eligible for record validation.</td></tr><tr><td>146</td><td class="source-line">                   IF WS-SIZE = 34 AND BANK-ID = WS-KEY</td><td>Ensure that file control and the record agree on the full key.</td></tr><tr><td>147</td><td class="source-line">                     AND BANK-ID NUMERIC AND BANK-AMOUNT NUMERIC</td><td>Check the resume key and balance bytes before editing.</td></tr><tr><td>148</td><td class="source-line">                       PERFORM STAGE-ROW</td><td>Copy the visible row or retain just the next lower bound.</td></tr><tr><td>149</td><td class="source-line">                   ELSE</td><td>A malformed image invalidates the whole page.</td></tr><tr><td>150</td><td class="source-line">                       MOVE &#x27;FORMAT&#x27; TO WS-STEP</td><td>Distinguish a record check from a failed CICS command.</td></tr><tr><td>151</td><td class="source-line">                       PERFORM FAIL-PAGE</td><td>Suppress the partial page and route the loop through ENDBR.</td></tr><tr><td>152</td><td class="source-line">                   END-IF</td><td>End the record contract checks.</td></tr><tr><td>153</td><td class="source-line">               WHEN OTHER</td><td>Treat every unexpected sequential response as a service error.</td></tr><tr><td>154</td><td class="source-line">                   PERFORM FAIL-PAGE</td><td>Preserve the failed READNEXT evidence before cleanup.</td></tr><tr><td>155</td><td class="source-line">           END-EVALUATE.</td><td>Return control to the bounded loop.</td></tr><tr><td>156</td><td class="source-line">       STAGE-ROW.</td><td>Place only the first two records on the current screen.</td></tr><tr><td>157</td><td class="source-line">           ADD 1 TO WS-COUNT</td><td>Count a validated record exactly once.</td></tr><tr><td>158</td><td class="source-line">           IF WS-COUNT = 3</td><td>Detect the first record that cannot fit on this page.</td></tr><tr><td>159</td><td class="source-line">               MOVE WS-KEY TO WS-LAST</td><td>Save that unshown key in the version 08 continuation.</td></tr><tr><td>160</td><td class="source-line">               MOVE &#x27;Y&#x27; TO WS-STOP</td><td>Stop at the lookahead without a fourth read.</td></tr><tr><td>161</td><td class="source-line">           ELSE</td><td>Format either of the two visible slots.</td></tr><tr><td>162</td><td class="source-line">               MOVE BANK-ID TO WS-ROW-ID</td><td>Copy the record ID before READNEXT can replace the input buffer.</td></tr><tr><td>163</td><td class="source-line">               MOVE BANK-NAME TO WS-ROW-NAME</td><td>Preserve the holder including its field padding.</td></tr><tr><td>164</td><td class="source-line">               MOVE BANK-AMOUNT TO WS-EDIT</td><td>Edit the implied decimal into a ten-character display.</td></tr><tr><td>165</td><td class="source-line">               MOVE WS-EDIT TO WS-ROW-BAL</td><td>Use the full ten columns for the edited amount.</td></tr><tr><td>166</td><td class="source-line">               IF WS-COUNT = 1</td><td>Select the first available page line.</td></tr><tr><td>167</td><td class="source-line">                   MOVE WS-ROW TO WS-FIRST-LINE</td><td>Freeze a complete first result independent of later reads.</td></tr><tr><td>168</td><td class="source-line">               ELSE</td><td>The only remaining visible position is row two.</td></tr><tr><td>169</td><td class="source-line">                   MOVE WS-ROW TO WS-NEXT-LINE</td><td>Stage the second complete account for SEND MAP.</td></tr><tr><td>170</td><td class="source-line">               END-IF</td><td>Finish placing the visible record.</td></tr><tr><td>171</td><td class="source-line">           END-IF.</td><td>Return after staging a row or securing a lower bound.</td></tr><tr><td>172</td><td class="source-line">       FAIL-PAGE.</td><td>Provide a common error route for positioning, reading and cleanup.</td></tr><tr><td>173</td><td class="source-line">           PERFORM SAVE-ERROR</td><td>Write the original step and response pair before another file command can replace them.</td></tr><tr><td>174</td><td class="source-line">           MOVE &#x27;Y&#x27; TO WS-STOP WS-FAILED</td><td>Stop further reads and prevent a successful cleanup from masking the error.</td></tr><tr><td>175</td><td class="source-line">           MOVE SPACES TO WS-FIRST-LINE WS-NEXT-LINE</td><td>Remove any partially collected results.</td></tr><tr><td>176</td><td class="source-line">           MOVE &#x27;-----&#x27; TO WS-LAST</td><td>Invalidate continuation so the next request cannot silently skip a failed row.</td></tr><tr><td>177</td><td class="source-line">           MOVE &#x27;BROWSE UNAVAILABLE&#x27; TO WS-MESSAGE.</td><td>Direct the operator to the support trail.</td></tr><tr><td>178</td><td class="source-line">       SAVE-ERROR.</td><td>Format a stable diagnostic before issuing another EXEC CICS command.</td></tr><tr><td>179</td><td class="source-line">           MOVE WS-STEP TO WS-SAVED-STEP</td><td>Preserve the command label. It gives the two numeric codes their meaning.</td></tr><tr><td>180</td><td class="source-line">           MOVE WS-RC TO WS-SAVED-RC</td><td>Convert the primary binary code to signed display digits in the snapshot.</td></tr><tr><td>181</td><td class="source-line">           MOVE WS-R2 TO WS-SAVED-R2</td><td>Retain the observed secondary value. Interpret it only when documented for this primary response.</td></tr><tr><td>182</td><td class="source-line">           DISPLAY &#x27;BQ08 &#x27; WS-SAVED-STEP &#x27; RC=&#x27; WS-SAVED-RC</td><td>Write a diagnostic prefix and the primary code to the authorized COBOL output destination.</td></tr><tr><td>183</td><td class="source-line">               &#x27; R2=&#x27; WS-SAVED-R2.</td><td>Append the secondary number. The event contains no banking payload or terminal credentials.</td></tr><tr><td>184</td><td class="source-line">       SEND-PANEL.</td><td>Build one deterministic full refresh from the result of this turn.</td></tr><tr><td>185</td><td class="source-line">           MOVE LOW-VALUES TO B08MAPO</td><td>Clear the overlay after all needed input has been saved. Reset the previous result, including the old balance.</td></tr><tr><td>186</td><td class="source-line">           MOVE WS-FIRST-LINE TO ROWONEO</td><td>Copy only the first validated and formatted row to the protected display.</td></tr><tr><td>187</td><td class="source-line">           MOVE WS-NEXT-LINE TO ROWTWOO</td><td>Keep the second slot blank when end of file arrives early.</td></tr><tr><td>188</td><td class="source-line">           MOVE WS-MESSAGE TO NARRO</td><td>Place the decision message into the protected status field.</td></tr><tr><td>189</td><td class="source-line">           MOVE &#x27;ENTER=FROM  PF7=FIRST  PF8=NEXT  PF3=EXIT&#x27;</td><td>Show Enter for a new range, PF7 for the opening page, PF8 for the next page and PF3 for exit.</td></tr><tr><td>190</td><td class="source-line">             TO HINTO</td><td>Copy the instruction into the generated output item.</td></tr><tr><td>191</td><td class="source-line">           MOVE &#x27;SEND MAP&#x27; TO WS-STEP</td><td>Prepare to identify a terminal output failure separately from a range request failure.</td></tr><tr><td>192</td><td class="source-line">           EXEC CICS SEND MAP(&#x27;B08MAP&#x27;)</td><td>Repaint the approved banking panel using its physical map.</td></tr><tr><td>193</td><td class="source-line">               MAPSET(&#x27;B08SET&#x27;) FROM(B08MAPO)</td><td>Transmit the symbolic output group populated for this turn.</td></tr><tr><td>194</td><td class="source-line">               ERASE FREEKB FRSET</td><td>Erase prior values, unlock the keyboard and reset MDT flags for the next independent request.</td></tr><tr><td>195</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Keep the result of this output separate from the earlier input status.</td></tr><tr><td>196</td><td class="source-line">           END-EXEC</td><td>End the display operation and test its primary response immediately.</td></tr><tr><td>197</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Block another screen turn if the display was unsuccessful.</td></tr><tr><td>198</td><td class="source-line">               PERFORM SAVE-ERROR</td><td>Keep the SEND evidence and avoid issuing another attempt on the same failed screen.</td></tr><tr><td>199</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;B8SN&#x27;) NODUMP END-EXEC</td><td>Use the approved training abend code for a failed map send. Confirm the site&#x27;s diagnostic policy.</td></tr><tr><td>200</td><td class="source-line">           END-IF</td><td>A successful terminal update can proceed to the continuation request.</td></tr><tr><td>201</td><td class="source-line">           MOVE &#x27;RETURN&#x27; TO WS-STEP</td><td>Mark a failed request to start the next terminal turn. A successful top-level RETURN ends the task.</td></tr><tr><td>202</td><td class="source-line">           EXEC CICS RETURN TRANSID(&#x27;BQ08&#x27;)</td><td>Associate the next terminal input with this release&#x27;s transaction.</td></tr><tr><td>203</td><td class="source-line">               COMMAREA(WS-STATE) LENGTH(WS-LEN)</td><td>Pass only the seven bytes of validated dialogue state and their halfword length.</td></tr><tr><td>204</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Request local handling if CICS rejects this return operation.</td></tr><tr><td>205</td><td class="source-line">           END-EXEC</td><td>A successful top-level return ends the task. Only a failed return reaches the following statements.</td></tr><tr><td>206</td><td class="source-line">           PERFORM SAVE-ERROR</td><td>Record why the continuation request failed while those response fields are current.</td></tr><tr><td>207</td><td class="source-line">           EXEC CICS ABEND ABCODE(&#x27;B8RT&#x27;) NODUMP END-EXEC.</td><td>Stop after a rejected continuation. Never retry the failed RETURN in a loop.</td></tr><tr><td>208</td><td class="source-line">       FINISH-SESSION.</td><td>End the inquiry on PF3 or an unrecoverable input issue.</td></tr><tr><td>209</td><td class="source-line">           MOVE LENGTH OF WS-GOODBYE TO WS-LEN</td><td>Use the text length for this final SEND instead of the earlier state size.</td></tr><tr><td>210</td><td class="source-line">           MOVE &#x27;SEND END&#x27; TO WS-STEP</td><td>Name the last terminal command so an exit-screen failure is recognizable.</td></tr><tr><td>211</td><td class="source-line">           EXEC CICS SEND TEXT FROM(WS-GOODBYE)</td><td>Display a short closing message on the same terminal.</td></tr><tr><td>212</td><td class="source-line">               LENGTH(WS-LEN) ERASE FREEKB WAIT</td><td>Replace the old map with the closing line, restore the keyboard and wait for output completion.</td></tr><tr><td>213</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Capture the outcome of the final terminal write.</td></tr><tr><td>214</td><td class="source-line">           END-EXEC</td><td>Finish the farewell request.</td></tr><tr><td>215</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Handle an unsuccessful farewell before ending normally.</td></tr><tr><td>216</td><td class="source-line">               PERFORM SAVE-ERROR</td><td>Save the command result without another attempt to use the failed terminal.</td></tr><tr><td>217</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;B8EX&#x27;) NODUMP END-EXEC</td><td>Mark the failed final display for authorized diagnosis.</td></tr><tr><td>218</td><td class="source-line">           END-IF</td><td>Finish the exit guard.</td></tr><tr><td>219</td><td class="source-line">           EXEC CICS RETURN END-EXEC.</td><td>End the task without arming the next turn or supplying any more state.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Region owner deployment worksheet</h4>
+  <div class="download-row"><a download href="../labs/module08/C08L02_DEPLOY.txt">Download C08L02_DEPLOY.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C08L02_DEPLOY.txt</span></div>
+  <pre data-source="C08L02_DEPLOY.txt">NOTE Promote accepted objects through the private release route.
+NOTE Owner checks names and enters each command separately.
+CEDA DEFINE MAPSET(B08SET) GROUP(BNKD08)
+CEDA DEFINE PROGRAM(BNKQ08) GROUP(BNKD08) LANGUAGE(COBOL)
+CEDA DEFINE TRANSACTION(BQ08) GROUP(BNKD08) PROGRAM(BNKQ08)
+CEDA INSTALL GROUP(BNKD08)
+CEMT INQUIRE TRANSACTION(BQ08)
+CEMT INQUIRE PROGRAM(BNKQ08)
+CEMT INQUIRE PROGRAM(B08SET)
+CEMT INQUIRE FILE(BQACCT)
+NOTE Clear the terminal after leaving the final inquiry.
+BQ08
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C08L02_DEPLOY.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Promote accepted objects through the private release route.</td><td>In SDSF match the accepted step codes, binder name and build timestamp to the region-visible library selected by the owner.</td></tr><tr><td>2</td><td class="source-line">NOTE Owner checks names and enters each command separately.</td><td>Use a clear training screen for each command. Reserve an unused group and review each definition before accepting it.</td></tr><tr><td>3</td><td class="source-line">CEDA DEFINE MAPSET(B08SET) GROUP(BNKD08)</td><td>Install the physical member produced by the same build as the B08SET copybook used in the compile.</td></tr><tr><td>4</td><td class="source-line">CEDA DEFINE PROGRAM(BNKQ08) GROUP(BNKD08) LANGUAGE(COBOL)</td><td>Register the accepted COBOL program as the initial entry point in the training group.</td></tr><tr><td>5</td><td class="source-line">CEDA DEFINE TRANSACTION(BQ08) GROUP(BNKD08) PROGRAM(BNKQ08)</td><td>Connect the four-character terminal ID to the binder member and check the local security profile.</td></tr><tr><td>6</td><td class="source-line">CEDA INSTALL GROUP(BNKD08)</td><td>Activate the reviewed definitions together. Inspect individual results for incomplete installation.</td></tr><tr><td>7</td><td class="source-line">CEMT INQUIRE TRANSACTION(BQ08)</td><td>Confirm the transaction is enabled in the intended region and starts the right name.</td></tr><tr><td>8</td><td class="source-line">CEMT INQUIRE PROGRAM(BNKQ08)</td><td>Check the program is usable and the selected release is accessible through the effective library chain.</td></tr><tr><td>9</td><td class="source-line">CEMT INQUIRE PROGRAM(B08SET)</td><td>Check the physical layout loaded by this region against the generated COPY member revision.</td></tr><tr><td>10</td><td class="source-line">CEMT INQUIRE FILE(BQACCT)</td><td>Check that BQACCT is enabled and open against the assigned DSNAME before a customer key is entered.</td></tr><tr><td>11</td><td class="source-line">NOTE Clear the terminal after leaving the final inquiry.</td><td>Remove the operator panel so that the next four characters start a new transaction.</td></tr><tr><td>12</td><td class="source-line">BQ08</td><td>Verify the initial screen and transaction with the matching expected result. Use PF3 to end the smoke test.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The opening task displays two rows and retains the first undisplayed key for the next task.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-02.txt</span></div>
+  <pre data-expected="expected-02.txt">BQ08
+10001 Grace Hopper            1000.00
+20002 Alan Turing              500.00
+PF8 FOR MORE
+State 0830003
+STARTBR NORMAL / READNEXT NORMAL x3 / ENDBR NORMAL / SEND / RETURN
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module08/expected-02.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Compare the compiler COPY listing with the actual record and screen layouts and verify the binder target is in the approved LOAD path.</li><li>Have the owner verify the initial program, file, map and transaction in the serving region. Save the promotion evidence with the smoke result.</li><li>Verify the third key in the outgoing state at RETURN and the matching request ID on all browse commands.</li></ul>
+</article>
+<article class="job-section" id="C08L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Page, seek and inspect the browse lifetime</h3>
+  <p class="job-goal">Use an approved execution trace to relate PF actions to task boundaries and returned keys.</p>
+  <h4>Before you run</h4>
+  <ul><li>Start from an empty screen. Where allowed, use CEDF on your own terminal to inspect the CICS calls, then run the same sequence at normal speed.</li><li>Record the task number, requested bound, returned keys including lookahead, ENDBR and seven bytes at RETURN for each page.</li></ul>
+  <h4>Terminal paging and trace cards</h4>
+  <div class="download-row"><a download href="../labs/module08/C08L03_PAGE.txt">Download C08L03_PAGE.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C08L03_PAGE.txt</span></div>
+  <pre data-source="C08L03_PAGE.txt">BQ08
+NOTE Press PF8 without typing a lower bound.
+NOTE Press PF8 again.
+NOTE Press PF7.
+NOTE Enter 15000 in START FROM and press Enter.
+NOTE Enter 40000 and press Enter.
+NOTE Enter 12A45 and press Enter.
+NOTE Press Clear, then PF3.
+NOTE Desk trace: second READNEXT gets IOERR, ENDBR succeeds.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C08L03_PAGE.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">BQ08</td><td>Launch the installed browse from a clear terminal. Compare the opening two rows against the immutable seed.</td></tr><tr><td>2</td><td class="source-line">NOTE Press PF8 without typing a lower bound.</td><td>Read the task change and verify the first record returned equals the prior hidden key 30003.</td></tr><tr><td>3</td><td class="source-line">NOTE Press PF8 again.</td><td>Exhaustion must not reposition to the beginning or show the previous page again.</td></tr><tr><td>4</td><td class="source-line">NOTE Press PF7.</td><td>Use the reset action to return to the two lowest IDs.</td></tr><tr><td>5</td><td class="source-line">NOTE Enter 15000 in START FROM and press Enter.</td><td>GTEQ includes the next higher account. Inspect the two results and observe exhaustion.</td></tr><tr><td>6</td><td class="source-line">NOTE Enter 40000 and press Enter.</td><td>Check how the host signals an upper-bound miss. Close only a browse whose start succeeded.</td></tr><tr><td>7</td><td class="source-line">NOTE Enter 12A45 and press Enter.</td><td>Confirm the mixed key is rejected before file control and both results are empty.</td></tr><tr><td>8</td><td class="source-line">NOTE Press Clear, then PF3.</td><td>Expect first-page repositioning and then a final task with no outstanding browse.</td></tr><tr><td>9</td><td class="source-line">NOTE Desk trace: second READNEXT gets IOERR, ENDBR succeeds.</td><td>Check that the read failure remains visible in support evidence and that both rows and the continuation are discarded.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>A fresh task repositions for each page. Exhaustion, a gap and input rejection have different command sequences.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-03.txt</span></div>
+  <pre data-expected="expected-03.txt">First page         10001 20002   PF8 FOR MORE            0830003
+PF8                30003 blank   END OF ACCOUNTS         08-----
+PF8                blank blank   NO MORE - PF7 FIRST     08-----
+PF7                10001 20002   PF8 FOR MORE            0830003
+15000 + ENTER      20002 30003   END OF ACCOUNTS         08-----
+40000 + ENTER      blank blank   NO ACCOUNTS IN RANGE    08-----
+12A45 + ENTER      blank blank   USE FIVE DIGITS         08-----
+CLEAR              10001 20002   PF8 FOR MORE            0830003
+PF3                BANK INQUIRY ENDED
+Desk trace         READNEXT IOERR, ENDBR NORMAL -&gt; BROWSE UNAVAILABLE
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module08/expected-03.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>For 15000 count two good reads plus ENDFILE. At 40000 record whether positioning already returned NOTFND or a started browse exhausted on the first read.</li><li>Check that ENDBR runs once per successful STARTBR and that an extra PF8 after exhaustion issues no file command.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Predict the evidence you will see, then check your reasoning against the worked self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Choose the operator&#x27;s transaction</h3>
+  <p>A customer claims to own account 15000. A clerk wants to inspect the next two active training keys around that number. Choose a transaction for each request and predict the outcomes.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>BQ07 performs the exact inquiry and gives ACCOUNT NOT FOUND for 15000. BQ08 with 15000 and Enter lists 20002 and 30003. The two displayed balances belong to Alan and Ada. Never quote either one as a balance for 15000.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Reconcile the two lengths</h3>
+  <p>Use Grace&#x27;s original account to calculate the record length, key offset, numeric amount and width of one protected output row. Explain why a 37-byte file buffer is suspect.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The five-byte key starts at offset zero, followed by 20 bytes of holder and nine digits of cents, for 34 bytes. 000100000 means 1000.00. The 37 display positions include two separators and ten edited amount positions. Pass the fixed 34-byte record length to READNEXT and build the display separately.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Diagnose a mismatched map build</h3>
+  <p>SDSF shows a clean BNKQ08 bind, yet the second amount overlaps the next field. Identify three pieces of build evidence before authorizing a refresh.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Compare Lab 1&#x27;s physical B08SET assembly and binder target with its generated symbolic member. Check the BNKQ08 compiler listing for the included member, both 37-byte outputs and their offsets. Finally identify the active map and program versions in the running region. Promote a matched pair and repeat both the full and short page.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Predict the first command sequence</h3>
+  <p>Start BQ08 from the opening data. Write the search value, three successful key returns, displayed keys and seven bytes passed to the next task.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>00000 with GTEQ positions the request. READNEXT returns 10001, 20002 and 30003. Grace and Alan occupy the screen. Ada&#x27;s key becomes the first unseen position, so the outgoing version and key concatenate to 0830003. The program ends the browse before waiting for PF8.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Test a boundary on both sides</h3>
+  <p>Predict the pages for three independent Enter requests at 20001, 20002 and 20003. Name the response that proves each has reached its last page.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The first two starts both return 20002 and 30003, then ENDFILE on the lookahead. Starting at 20003 returns only 30003 and encounters ENDFILE on the second read. Each ends with a successful ENDBR, END OF ACCOUNTS and the five-dash end marker.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Reject bad input before positioning</h3>
+  <p>Compare typing 20A02 with typing 40000. Record file activity, displayed rows, message and whether ENDBR is owed for each.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>20A02 fails the digit test and produces USE FIVE DIGITS before a file request. For 40000 the valid five-byte start is past the largest fixture key. STARTBR returns NOTFND and the status is NO ACCOUNTS IN RANGE. Both screens have blank rows. Neither case established a browse to close.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Read the PF8 trace</h3>
+  <p>After seeing Grace and Alan, press PF8 twice with the input untouched. Count READNEXT calls after the first screen and state what the operator sees each time.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The first PF8 starts inclusively at 30003. It retrieves Ada with 0.00, then ENDFILE. The second row is blank and END OF ACCOUNTS is visible. The next PF8 recognizes the end marker and returns NO MORE - PF7 FIRST with no extra browse. The two continuations together issue two READNEXT calls.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Exit when the field is empty</h3>
+  <p>Your terminal sends a PF3 AID with MAPFAIL after the first page. A replacement program asks for a starting account. Explain the repair and the terminal retest.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Recognize the no-data receive alongside EIBAID before demanding a field for Enter. PF3 exits by the closing path without another STARTBR or a successor BQ08. Start again and check PF8 and PF7 with unmodified input to prove those AIDs also reach the correct paths.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Prevent a repeated boundary</h3>
+  <p>A two-page recording contains 10001, 20002, 20002, 30003. The first task sent 0820002. Explain the exact correction and show the new PF8 starting value.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The first task saved its last visible account. With inclusive positioning the second task quite correctly repeats it. Save the key of the third successful READNEXT in WS-LAST. Task A passes 0830003 and task B uses 30003 with GTEQ. Ada is the only visible row on page two.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Detect a mismatched request</h3>
+  <p>A trainer&#x27;s trace shows STARTBR NORMAL followed by READNEXT INVREQ with RESP2 34. List the request evidence you would compare before investigating the record bytes.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Match FILE, REQID and any routing context against the established request. Confirm that no syncpoint or task boundary has lost the position. The failed call supplies no valid customer data. Preserve the original response, run the program&#x27;s cleanup for the established request and withhold the partial page.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Preserve an error through cleanup</h3>
+  <p>In a paper trace the first read succeeds and the second returns LENGERR. ENDBR then returns NORMAL. Predict support evidence and the safe screen.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Keep the READNEXT response pair, capacity, actual layout and row attempt before reusing the fields. Retain the separate ENDBR success. Compare the 34-byte BKACCT with the installed record definition. Clear the partial display, report BROWSE UNAVAILABLE and discard the continuation. A normal cleanup alone cannot validate the record.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Separate a terminal defect from a file defect</h3>
+  <p>The second page shows Ada over Alan. The trace lists 30003, ENDFILE and a successful ENDBR. Which elements distinguish a stale field from an incorrect retrieval?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Compare the two output areas immediately before SEND with the displayed screen. Old Alan bytes in row two indicate a missing initialization or erroneous copy. If storage is clear, inspect the complete ERASE send, generated offsets and matching physical version. Retest the transition from two populated rows to one and then to an empty range.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Predict the effect of concurrent change</h3>
+  <p>On paper only, replace the original 30003 with 35000 and add 25000 between the first screen and PF8. State the next page and the first restart action that can expose 25000.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The saved lower bound 30003 now finds 35000, followed by ENDFILE. The intervening key 25000 lies below the saved bound. Press PF7 to search from 00000 and then PF8 to see 25000 and 35000, or type 25000 directly as a new range. The two tasks read different file states.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Hand off the release evidence</h3>
+  <p>Prepare an acceptance note covering a fresh BQ08, PF8, another PF8, PF7 and PF3. Include one independent regression check and a stop criterion.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Record the map and program job IDs, revision, active region and FILE mapping. Expect Grace and Alan, Ada alone, NO MORE - PF7 FIRST, the opening pair again and a clean exit. Across these five turns expect three successful STARTBR and ENDBR pairs and eight READNEXT calls. Recheck BQ07 for 30003 at 0.00. Escalate an unmatched request, repeated key or stale second row with the first divergent task.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module08/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module08/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>A teller can now find an account by range and verify its exact ID in BQ07. In Module 09, the transfer program works against private recoverable files and reads each selected account again for update. A balance observed during a browse may have changed before a transfer starts.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a> ·
+    <a href="../../VSAM/Practice/banking/README.md">Banking KSDS fixture</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Position a browse, consume successful reads, and issue one matching ENDBR after every successful start.</li><li>Explain the key held across the terminal wait and predict the reads for both pages of the fixture.</li><li>Use the generated screen layout, task sequence and command responses to isolate a paging defect.</li></ul><ul><li>The expected screens assume the unchanged Module 07 training copy. Actual map procedures, installed names, access and trace facilities depend on the training region.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Compare the exact-key inquiry with positioning at a lower bound. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command">IBM · Direct reading</a></li><li>Review full-key positioning, GTEQ, REQID and the conditions raised when starting. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-startbr">IBM · EXEC CICS STARTBR</a></li><li>Confirm browse permission on the installed training resource. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=attributes-file-resource-definitions">IBM · FILE resource definitions</a></li><li>Match the complete RIDFLD area to the KSDS prime key. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=rrds-identifying-vsam-records">IBM · Identifying VSAM records</a></li><li>Trace the lifetime of a browse and the consequences of changing its position. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-sequential-reading-browsing">IBM · Sequential reading (browsing)</a></li><li>Check how the next transaction and its COMMAREA are associated with a terminal. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · EXEC CICS RETURN</a></li><li>Follow the physical and symbolic map generation paths. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=applications-installing-map-sets-partition-sets">IBM · Installing map sets and partition sets</a></li><li>Verify the map object selected at run time. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=sets-installing-physical-map">IBM · Installing physical map sets</a></li><li>Review output areas, erase and keyboard control. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-send-map">IBM · EXEC CICS SEND MAP</a></li><li>Compare the supplied COBOL procedure with the site&#x27;s build job. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-sample-jcl-install-cobol-application">IBM · Sample JCL to install COBOL application programs</a></li><li>Check which group members are installed together. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install">IBM · The CEDA INSTALL command</a></li><li>Inspect input length, no-data keys and MAPFAIL. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map">IBM · EXEC CICS RECEIVE MAP</a></li><li>Check returned keys, record areas and end-of-file behavior. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-readnext">IBM · EXEC CICS READNEXT</a></li><li>Validate the fixed record and receiving capacity. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=operations-reading-records">IBM · Using CICS commands to read records</a></li><li>Identify a browse for cleanup and inspect its independent responses. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-endbr">IBM · EXEC CICS ENDBR</a></li><li>Preserve the initial failure before testing cleanup. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options">IBM · RESP and RESP2 options</a></li><li>Study repositioning within an active request. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-resetbr">IBM · EXEC CICS RESETBR</a></li><li>Explore the requirements of backward traversal. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-readprev">IBM · EXEC CICS READPREV</a></li><li>Inspect application commands and responses in an authorized test session. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=cedy-cedf">IBM · CEDF</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-07-read-ksds.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 07 · Read the Banking KSDS</span></a><a class="next" href="module-09-updates-locks-recovery.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 09 · Updates, Locks, and Recovery</span></a></nav>
+<footer><p>Mainframe Mastery · CICS Module 08 · Browse and Page Through Accounts</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

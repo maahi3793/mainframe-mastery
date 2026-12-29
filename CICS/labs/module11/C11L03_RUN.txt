@@ -1,0 +1,25 @@
+NOTE Owner reserves unused names in an isolated training region.
+NOTE Use accepted objects from the private LOAD release library.
+NOTE Enter CEDA and CEMT commands separately after Clear.
+CEDA DEFINE TDQUEUE(BC11) GROUP(BNKG11C)
+NOTE TYPE INTRA, RECOVSTATUS LOGICAL, TRIGGERLEVEL 0
+NOTE Save and check enabled status and no automatic consumer.
+CEDA DEFINE PROGRAM(BNKR11) GROUP(BNKG11C) LANGUAGE(COBOL)
+CEDA DEFINE TRANSACTION(BX11) GROUP(BNKG11C) PROGRAM(BNKR11)
+CEDA DEFINE TRANSACTION(BY11) GROUP(BNKG11C) PROGRAM(BNKR11)
+CEDA DEFINE TRANSACTION(BZ11) GROUP(BNKG11C) PROGRAM(BNKR11)
+CEDA INSTALL GROUP(BNKG11C)
+CEMT INQUIRE PROGRAM(BNKR11)
+CEMT INQUIRE TRANSACTION(BX11)
+CEMT INQUIRE TRANSACTION(BY11)
+CEMT INQUIRE TRANSACTION(BZ11)
+CEMT INQUIRE TDQUEUE(BC11)
+NOTE Owner proves effective logical recovery and a usable log.
+BX11
+NOTE Confirm the task ended and BC11 has exactly one record.
+BY11
+NOTE Owner verifies complete backout, clear locks and one item.
+BZ11
+NOTE Match the returned marker to BY11, then confirm zero depth.
+BZ11
+CEMT INQUIRE TDQUEUE(BC11)

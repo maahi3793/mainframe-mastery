@@ -11,7 +11,7 @@ from build_lessons import (bullets, escape, exercise_html, frame, hero, inline,
                            lab_paths, lab_sources, render_lab, section_html, source_link, unique_sources, write)
 
 
-LESSON_NUMBERS = range(1, 7)
+LESSON_NUMBERS = range(1, 13)
 ROADMAP = [
     ("CICS from Zero", "Open a 3270 session, run the banking demonstration and inspect the transaction and program."),
     ("Host Tools and Project Setup", "Use ISPF, submit jobs, read SDSF output, and prepare source and build libraries."),
@@ -38,6 +38,12 @@ LAB_PREPARATION = {
     "cics-bms": "Use the Module 02 libraries, the site's map and COBOL procedures, and a private 24x80 terminal in an authorized development region. Build both forms of the map before compiling its consumer.",
     "cics-state": "Keep the approved Module 04 map set installed. Use the generated copybook from that same build. Record the input key, AID, returned state and screen for each turn.",
     "cics-errors": "Keep the same BMS map and private account fixture. Record the command, primary response, secondary detail where defined, and the next action. Use the controlled training tests below.",
+    "cics-ksds": "Use the verified Module 02 BANKIN and private host libraries. Have the owner assign a fresh account cluster and a read-only FILE in the training region. Check the deployment against B04SET.",
+    "cics-browse": "Keep the Module 07 read-only account file open for browsing. Assemble B08SET and compile the matching program against its generated map before deployment. Capture each page on a 24×80 screen.",
+    "cics-recovery": "Use a pair of fresh local training clusters. Get the owner’s confirmation of effective backout protection on both files and of the transaction settings before PF6 or PF5. Record the reference and independent before and after images.",
+    "cics-programs": "Use the installed read-only BQACCT from Module 07, COPYLIB(BKACCT), the supplied BK10REQ and private Module 02 libraries. Reserve all three terminal routes before installing. Retain each accepted program for the next lab.",
+    "cics-queues": "Start with the unchanged BQ07 accounts, BKACCT and owner-reserved private queue names. Have the owner confirm local TS routing, the two intrapartition destinations, trigger levels and effective recovery before testing dequeue or rollback.",
+    "cics-db2": "Use the held Db2 bank fixture, the matched Module 04 B04SET release and an approved training CICS Db2 attachment. Reserve private build, collection and plan names. Obtain resource and bind reviews before releasing BQ12.",
 }
 
 
@@ -52,6 +58,8 @@ def load_pack(number):
                 source.setdefault("source_column", "BMS macro")
             elif path.suffix == ".cpy":
                 source.setdefault("source_column", "COBOL copybook")
+            elif path.suffix == ".sql":
+                source.setdefault("source_column", "SQL source")
             elif path.suffix == ".txt":
                 source.setdefault("source_column", "Host step")
     return lesson, bank, exercises
@@ -180,7 +188,7 @@ def render_home(lessons):
                      f'<span class="module-num">CICS Module {number:02} · {status}</span>'
                      f'<h3>{escape(title)}</h3><p>{escape(description)}</p>{link}</article>')
     intro = hero(f"CICS · Modules 01–{max(lessons):02} available", ["CICS", "Transaction Server"],
-                 "Build and install a COBOL banking transaction, design its 3270 screen and carry a customer inquiry across tasks.")
+                 "Build a 3270 banking application, read and page through accounts, then post and reconcile a recoverable transfer.")
     return frame("CICS Track", f"""{intro}
 <main>
 <section>
@@ -190,7 +198,7 @@ def render_home(lessons):
 </section>
 <section id="banking">
   <h2>The <span class="highlight">Shared Banking Project</span></h2>
-  <p>Trace the same three opening accounts through a COBOL build, a BMS screen, a multi-step inquiry and error handling. Online file access, updates and recovery follow in the next lessons.</p>
+  <p>Follow Grace, Alan and Ada from a COBOL screen to a read-only KSDS. Page through the three accounts, then use an isolated copy to test rollback, posting and duplicate protection.</p>
   <div class="download-row">
     <a href="Practice/banking/README.md">Banking data and host guide</a>
     <a href="../VSAM/index.html">VSAM track</a>

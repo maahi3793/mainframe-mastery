@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CICS Module 12 · COBOL, CICS, and Db2 · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+<!-- MM-SEO-START -->
+<meta name="description" content="Investigate a repeated transaction number at the teller screen. Follow an online history request through the Db2 attachment, then build, bind and release the…" />
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="https://mainframe-mastery.vercel.app/CICS/modules/module-12-cobol-cics-db2.html" />
+<link rel="icon" type="image/png" href="../../assets/favicon.png" />
+<link rel="apple-touch-icon" href="../../assets/favicon.png" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Mainframe Mastery" />
+<meta property="og:title" content="CICS Module 12 · COBOL, CICS, and Db2 · Mainframe Mastery" />
+<meta property="og:description" content="Investigate a repeated transaction number at the teller screen. Follow an online history request through the Db2 attachment, then build, bind and release the…" />
+<meta property="og:url" content="https://mainframe-mastery.vercel.app/CICS/modules/module-12-cobol-cics-db2.html" />
+<meta property="og:image" content="https://mainframe-mastery.vercel.app/assets/og-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="CICS Module 12 · COBOL, CICS, and Db2 · Mainframe Mastery" />
+<meta name="twitter:description" content="Investigate a repeated transaction number at the teller screen. Follow an online history request through the Db2 attachment, then build, bind and release the…" />
+<meta name="twitter:image" content="https://mainframe-mastery.vercel.app/assets/og-card.png" />
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "COBOL, CICS, and Db2", "description": "Investigate a repeated transaction number at the teller screen. Follow an online history request through the Db2 attachment, then build, bind and release the inquiry on a training host.", "url": "https://mainframe-mastery.vercel.app/CICS/modules/module-12-cobol-cics-db2.html", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Mainframe Mastery", "url": "https://mainframe-mastery.vercel.app/"}, "author": {"@type": "Organization", "name": "Mainframe Mastery"}, "educationalLevel": "Intermediate to Senior", "keywords": "CICS, mainframe, COBOL, CICS, and Db2, interview preparation"}</script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<!-- MM-SEO-END -->
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · CICS</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All CICS Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">CICS Module 12</div>
+  <h1 class="main-title">COBOL, CICS,<br>and Db2</h1>
+  <p class="subtitle">Investigate a repeated transaction number at the teller screen. Follow an online history request through the Db2 attachment, then build, bind and release the inquiry on a training host.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#history-question">What did the bank actually receive?</a><a href="#business-key">Use a stable event key and show both directions</a><a href="#continuation">Design a short continuation for PF8</a><a href="#compile">Find the two products of a single compile</a><a href="#failure">Diagnose a failure that appears after Enter</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Banking fixture and host setup</strong>
+    <p>Use the held Db2 bank fixture, the matched Module 04 B04SET release and an approved training CICS Db2 attachment. Reserve private build, collection and plan names. Obtain resource and bind reviews before releasing BQ12.</p>
+    <a href="../Practice/banking/README.md">Banking data and host guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Reproduce the original hold decisions without changing account balances.</li><li>Match COBOL storage and null indicators to the fixture and interpret SQLCA at statement boundaries.</li><li>Carry a five-digit account and four-digit position across terminal turns while closing each cursor.</li><li>Translate CICS, process static SQL, compile and bind the matched program and DBRM.</li><li>Identify the effective program, Db2 plan, package and execution identity when a release fails.</li></ul></section>
+<section id="history-question"><h2>What did the bank actually receive?</h2><p>Grace remembers typing a deposit twice. The teller needs to see whether either attempt passed validation. Ask which screen can answer that question. The direct inquiry in Module 07 tells us how much the opening account holds. The isolated transfer in Module 09 records a different online instruction. Both can return plausible figures while leaving Grace’s question unanswered.</p><p>Start with the held batch input from COBOL Module 15. Follow transaction 00000008. Position 8 carries a deposit and position 9 carries a withdrawal under the same ID. Both requests were rejected. If you pick a single row by transaction number, one of those attempts vanishes. Our screen identifies each physical input position and shows the original decision alongside it.</p><p>Run BQ12 as the teller. Type 10001 and press Enter, then use PF8 for each later occurrence. The line number is a position in the training input. The account balance field stays empty. A rejected operation can carry an amount without contributing a single cent to the held run.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=applications-row-retrieval-cursor">IBM · Row retrieval with a cursor</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch">IBM · Db2 FETCH statement</a></p></section>
+<section id="control-population"><h2>Prove the population before blaming the screen</h2><p>Open the shared Db2 fixture under your training schema. BANK_ACCOUNT contains the original three accounts. BANK_TXN preserves every input line, including failed conversions and unknown customers. BANK_OUTCOME supplies one decision per source line. The database permits enough awkward data to reproduce the incident.</p><p>Take counts before joining anything. An inner join can look plausible after dropping an input whose decision never arrived. The anti-join in Lab 1 must return no gaps. When the two full tables also have equal row counts and unique source keys, the two sets agree. Ask the fixture owner for the load ID and commit evidence so the online and independent answers describe the same generation.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Control</th><th>Opening result</th><th>What it proves</th></tr></thead><tbody><tr><td>BANK_ACCOUNT</td><td>3 rows, 1500.00</td><td>Identity and starting total</td></tr><tr><td>BANK_TXN</td><td>12 rows, 11 IDs</td><td>A repeated ID must remain visible</td></tr><tr><td>COUNT(AMOUNT)</td><td>11</td><td>One amount lacks a parsed value</td></tr><tr><td>BANK_OUTCOME</td><td>4 A, 8 R</td><td>All decisions together cover twelve records</td></tr><tr><td>Unknown account 99999</td><td>No master</td><td>An attempted destination can exist only in the input</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=v-host-variables">IBM · Db2 host variables</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=applications-row-retrieval-cursor">IBM · Row retrieval with a cursor</a></p></section>
+<section id="attachment"><h2>Follow Enter from the 3270 into Db2</h2><p>Write the live identifiers across a notebook page. Type BQ12 on the left and write BNKQ12 beside it. CICS resolves the installed transaction to the initial COBOL program. The first task sends the screen before any executable SQL. A successful welcome message therefore proves the initial route, physical map and return path, while an inquiry is still needed to exercise the attachment.</p><p>When a valid Enter reaches its first SQL statement, the CICS Db2 attachment obtains the required thread service. DB2CONN describes the region’s attachment and pool defaults. A DB2ENTRY can select a particular plan and thread policy. A DB2TRAN association connects the transaction to the entry. In the worksheet a TRANSID on the entry creates that association. Some installations use explicit DB2TRAN definitions or a dynamic plan exit.</p><p>Ask the owner to trace a task on the actual application-owning region. A front-end routing region can accept the terminal while a different region executes BNKQ12. Collect the region, target subsystem, matching entry, effective plan and time together.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-db2entry">IBM · CEMT INQUIRE DB2ENTRY</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=attributes-db2tran-resource-definitions">IBM · DB2TRAN resource definitions</a></p></section>
+<section id="business-key"><h2>Use a stable event key and show both directions</h2><p>Read the first record aloud. Grace sent 200.00 to Alan on source line 1, even though the input transaction ID ends in 03. The audit file records successful actions in its processing order. Input history follows arrival. Explain to the teller which order is being shown before comparing two screens.</p><p>The range condition applies to either side of a transaction. Parentheses matter here. Without them the target predicate can bypass the lower bound, so Alan’s first received transfer could appear again on PF8. An OR predicate qualifies a source row once, even when the selected key matches both columns. A UNION ALL of two independent searches would need its own self-transfer rule.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Account</th><th>Source lines in display order</th><th>Rows</th></tr></thead><tbody><tr><td>10001</td><td>1, 2, 5, 6, 7, 8, 9, 10, 12</td><td>9</td></tr><tr><td>20002</td><td>1, 3</td><td>2</td></tr><tr><td>30003</td><td>4, 11</td><td>2</td></tr><tr><td>99999</td><td>Missing master despite the attempt on 5</td><td>0</td></tr></tbody></table></div><p>The total of the first three counts is thirteen. Line 1 belongs to two valid holders. Only one row exists for the rejected self-transfer on line 6. Add the account to the line number when reconciling terminal views across customers.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=applications-row-retrieval-cursor">IBM · Row retrieval with a cursor</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch">IBM · Db2 FETCH statement</a></p></section>
+<section id="sql-shape"><h2>Match COBOL storage to SQL types</h2><p>Take each column from the cursor projection and point to the corresponding FETCH target. With static SQL the order is fixed. Swapping two five-character IDs may compile and run while reversing the displayed direction. Test Alan first because he receives line 1 and initiates line 3. The expected roles differ.</p><p>Use a signed four-byte binary item for the INTEGER position, a packed decimal value for cents and an independent signed two-byte indicator per nullable column. Keep the five-byte account and eight-byte transaction ID as character data. Converting them to integers would drop leading zeroes and force reconstruction at the terminal boundary.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Db2 result</th><th>COBOL layout</th><th>Evidence</th></tr></thead><tbody><tr><td>SOURCE_LINE</td><td>S9(9) COMP-5</td><td>1 becomes 0001 for display</td></tr><tr><td>TXN_ID</td><td>X(8)</td><td>Both 00000008 entries survive</td></tr><tr><td>TO_ACCOUNT</td><td>X(5) and short indicator</td><td>A deposit can have no target</td></tr><tr><td>AMOUNT</td><td>S9(7)V99 COMP-3 and short indicator</td><td>Zero on 7, missing on 12</td></tr><tr><td>STATUS</td><td>X(1)</td><td>A or R comes directly from the stored decision</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=v-host-variables">IBM · Db2 host variables</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch">IBM · Db2 FETCH statement</a></p></section>
+<section id="null-versus-zero"><h2>Keep unknown values out of arithmetic</h2><p>Inspect 000000000 in RAW_AMOUNT on line 7. Parsing succeeded, so AMOUNT is zero. A business rule rejected that deposit. On line 12 an X prevented decimal conversion and Db2 stored NULL in AMOUNT. Both outcomes are R for different reasons. A blanket COALESCE to zero would hide the evidence needed to explain this pair.</p><p>After a clean fetch, inspect the associated indicator before touching the host field. A negative indicator on this fixture produces MISSING. The target indicator is equally important on deposits and withdrawals. Using yesterday’s destination bytes after an absent target could label a transaction as an incoming transfer. The formatting paragraph only examines the destination on a zero indicator.</p><p>A support case with SQLCODE -305 calls for checking the result column and indicator pairing in the deployed statement. Identify the statement and position from approved diagnostics. Route the repair through preparation and bind so the active program and package keep the same contract.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=v-host-variables">IBM · Db2 host variables</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=codes-305">IBM · Db2 message for SQLCODE -305</a></p></section>
+<section id="continuation"><h2>Design a short continuation for PF8</h2><p>A pseudo-conversational terminal releases its task while the operator reads a result. Save the selected account and the last line that actually reached the send path. A Db2 cursor belongs to the SQL execution context of its task. Saving a cursor name cannot resume that position in a fresh terminal task.</p><p>Read the 11-byte value 12100010002 from left to right. It contains version 12, holder 10001 and lower bound 0002. PF8 should return source line 5, because intervening lines 3 and 4 concern other people. A new Enter starts at 0000. The simple four-digit position is valid only for this frozen input and the program rejects an out-of-range result.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Positions</th><th>Purpose</th><th>Recovery rule</th></tr></thead><tbody><tr><td>1–2</td><td>Layout version 12</td><td>Check EIBCALEN before comparing text</td></tr><tr><td>3–7</td><td>Selected account</td><td>Five dashes mean no validated holder</td></tr><tr><td>8–11</td><td>Prior source line</td><td>Check numeric text before conversion</td></tr></tbody></table></div><p>PF8 uses the continuation after an unmodified input turn. If the operator also types a different ID, ask for Enter and leave the old continuation available. PF3 ends the session. Clear resets the token, including its position.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map">IBM · EXEC CICS RECEIVE MAP</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · EXEC CICS RETURN</a></p></section>
+<section id="cursor-turn"><h2>Close the cursor inside the task</h2><p>Treat Enter as a new inquiry. Validate the five digits and use COUNT against the master primary key. The aggregate yields one row with a count of zero for 99999. A known master can still have no matching history. In that case the master count is one and the cursor reaches its end on the first fetch.</p><p>OPEN captures the bound and holder. The next FETCH retrieves one ordered result. A single-row screen saves the latency and memory of moving a whole case history into the task. It can still incur access-path work to find the first qualifying row. CLOSE releases this cursor before sending the map. PF8 issues a new OPEN using the updated bound without rechecking the master in this immutable exercise.</p><p>A failed OPEN has no usable page. A failed FETCH still reaches the cleanup of a successfully opened cursor. The first failure is logged before CLOSE. The program advances WS-AFTER only when both the staged row and cleanup have passed. A failed cleanup therefore leaves the previous bound available to the next attempt.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=applications-row-retrieval-cursor">IBM · Row retrieval with a cursor</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch">IBM · Db2 FETCH statement</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · EXEC CICS RETURN</a></p></section>
+<section id="codes"><h2>Interpret two response systems in one task</h2><p>RESP and RESP2 tell you how a CICS command finished. SQLCODE, SQLSTATE and SQLWARN0 describe the most recent SQL statement in this program. A clean SEND can display the service-error message perfectly. A clean CLOSE can follow a failing FETCH. Keep the original operation with the original result before the next call changes your evidence.</p><p>Test for the operation that issued the code. The example treats +100 at FETCH with a clear warning flag as ordinary exhaustion. It requires clean success for other stages. Positive warnings deserve a reviewed policy. This training inquiry uses a strict policy so truncated values cannot advance the page key.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Observed result</th><th>Meaning in this lab</th><th>Next action</th></tr></thead><tbody><tr><td>MAPFAIL with PF8</td><td>Operator requested navigation</td><td>Validate the continuation</td></tr><tr><td>COUNT returns 0 with SQLCODE 0</td><td>No master</td><td>Clear selection and show a miss</td></tr><tr><td>FETCH +100</td><td>No next history line</td><td>Clear detail and keep the bound</td></tr><tr><td>FETCH -305 then CLOSE 0</td><td>Null handling failed</td><td>Keep the FETCH diagnostic</td></tr><tr><td>CLOSE fails after a row</td><td>Tentative page is unconfirmed</td><td>Hold the bound and log CLOSE</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=conditions-sqlcode">IBM · SQLCODE and warning conditions</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch">IBM · Db2 FETCH statement</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map">IBM · EXEC CICS RECEIVE MAP</a></p></section>
+<section id="compile"><h2>Find the two products of a single compile</h2><p>Open the Lab 2 job in ISPF beside the accepted procedure listing from your site. The posted sample calls Enterprise COBOL directly with the CICS and SQL options. The integrated translator handles terminal commands and the SQL coprocessor extracts static statements into a database request module, or DBRM. Check that the copy concatenation resolves the matched B04SET and CICS definitions.</p><p>Read the expanded job in SDSF, then inspect the effective options, translator diagnostics, SQL messages and generated object. Track the temporary object into the binder. In the sample route DFHELII supports CICS and DSNCLI connects the Db2 calls to the online attachment. Verify the actual entry point and the module names in the map. A batch Db2 build from Module 08 uses a different execution environment.</p><p>Save a build manifest containing the source revision, matched symbolic map, object listing and DBRM. Saving just the program name loses the evidence needed when a later build produces a member with the same name and a new consistency token.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=production-cics-db2-program-preparation">IBM · CICS Db2 program preparation</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=translator-using-integrated-cics">IBM · Using the integrated CICS translator</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-using-your-own-job-streams">IBM · Using your own job streams</a></p></section>
+<section id="binding"><h2>Bind the package and release one plan route</h2><p>Treat the binder and BIND PACKAGE as two distinct steps. The binder resolves code into the region-loadable program. The Db2 package bind resolves the DBRM’s SQL, checks the objects, determines the access path and records a package identity. In this example QUALIFIER(ZTRAIN) determines which owner supplies the unqualified BANK tables. The interactive control session needs to resolve to the same dataset.</p><p>The plan’s PKLIST names B12C001.BNKQ12. The CICS resource selects B12P001. The package owner needs the appropriate object privileges and the runtime route needs authorization to execute the plan and resolve its packages. Ask the DBA to check those identities separately even if a developer can run every SPUFI control query.</p><p>Use the sample ACTION(ADD) only for a new private identity. A second build requires a coordinated promotion or a newly reserved release identity. Inspect the actual consistency token, version and collection before exposing the new transaction. Incomplete bind evidence is a reason to hold release.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=zos-binding-application-packages-plans">IBM · Binding application packages and plans</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=applications-authorization-checking-executing-packages">IBM · Authorization checking for executing packages</a></p></section>
+<section id="activation"><h2>Rehearse the application-owner handoff</h2><p>Follow one task from transaction to SQL. CICS uses the active PROGRAM definition and region library path. The attachment selects a thread and plan for the transaction. The package selected through that plan must match the loaded object. A source member can be correct even when a stale library earlier in the search path supplies yesterday’s program.</p><p>Use the first-install group only in an isolated space. Ask the owner to confirm the target attachment, enabled entry, identity policy and transaction association in the installed region. Then try BQ12 followed by 10001 Enter and PF8. Capture one screen at each stage. The initial prompt exercises CICS alone. Enter exercises the count and cursor. PF8 proves the token and a fresh task.</p><p>An unsuccessful activation calls for a release decision. Freeze private entry, retain output, restore the prior approved matched program and package route through the site process, and replay two known keys. A first installation can be withdrawn. Leave the earlier batch and banking generations available for their owners.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=attributes-db2tran-resource-definitions">IBM · DB2TRAN resource definitions</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-db2entry">IBM · CEMT INQUIRE DB2ENTRY</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=applications-authorization-checking-executing-packages">IBM · Authorization checking for executing packages</a></p></section>
+<section id="failure"><h2>Diagnose a failure that appears after Enter</h2><p>A tester sees the title at 09:15, then the support reference after entering Grace’s ID. Start with the task and region. If there is no CICS receive error, find MASTER or OPEN in the protected application stream. Compare the first failing SQL operation with the active plan and package information. A -805 investigation needs the requested collection, program, token, location and package list.</p><p>Consider a record of -818 as a separate consistency diagnostic. Follow the message’s exact timestamps, program and preparation route. Static package mismatches can appear as -805, so ask for the full diagnostic before selecting a repair. A program refresh cannot supply a missing bind, and a package alone cannot replace a stale program.</p><p>Keep a short incident record with region, subsystem, task number, release, failing statement, first SQLCODE and SQLSTATE, close result and business impact. Share the confidential fields through the approved support route. Use an ordinary customer message on B04SET and reconcile the first visible row after recovery.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-805">IBM · Db2 message for SQLCODE -805</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=codes-818">IBM · Db2 message for SQLCODE -818</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=conditions-sqlcode">IBM · SQLCODE and warning conditions</a></p></section>
+<section id="economics"><h2>Measure the price of one row per turn</h2><p>Grace has nine rows. A successful Enter runs one master count and one OPEN, FETCH and CLOSE. Eight normal PF8 actions reach the ninth row. A final PF8 proves exhaustion. This path issues one count and ten cursor cycles. DECLARE contributes no executable request. The initial panel adds another terminal turn before input.</p><p>Ask the DBA for an explain plan and task statistics before tuning. The OR predicate may favor different paths for each account distribution. Validate read counts, sort work, thread wait and elapsed time separately. A low terminal throughput can reflect operator delay, a constrained thread pool, map generation or repeated SQL work. Match task intervals to the Db2 accounting evidence before choosing which part to change.</p><p>One row per turn keeps this exercise easy to trace. A larger screen could fetch multiple rows in one task and use the last shown key. A live mutable history also needs a stable run or snapshot identifier. A prior source position alone cannot promise the same population across two requests on changing data.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=applications-row-retrieval-cursor">IBM · Row retrieval with a cursor</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-db2entry">IBM · CEMT INQUIRE DB2ENTRY</a> · <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=zos-binding-application-packages-plans">IBM · Binding application packages and plans</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <div class="download-row"><a href="../Practice/module12/README.md">Module practice guide</a></div>
+  <article class="job-section" id="C12L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Build an independent history control</h3>
+  <p class="job-goal">Turn the original 12 input records into an answer sheet for the online inquiry. Identify exactly which SQL objects and CICS route the program will need.</p>
+  <h4>Before you run</h4>
+  <ul><li>Open DB2/Practice/bank-fixture/README.md at the course root. If a private fixture is missing, follow its instructor-approved setup.sql workflow once in a fresh schema and confirm the accepted load is committed.</li><li>Use an authorized SPUFI session or equivalent in Db2 for z/OS. Verify the current schema before running these unqualified statements. Enter the CEMT inquiries only in the approved training region.</li><li>Execute each statement, save the results separately and compare keys before comparing screen labels. Preserve the original schema and rows.</li></ul>
+  <h4>Read-only fixture and history controls</h4>
+  <div class="download-row"><a download href="../labs/module12/C12L01_CHECK.sql">Download C12L01_CHECK.sql</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C12L01_CHECK.sql</span></div>
+  <pre data-source="C12L01_CHECK.sql">SELECT CURRENT SERVER AS SITE, CURRENT SCHEMA AS OWNER_NAME
+FROM SYSIBM.SYSDUMMY1;
+SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE
+FROM BANK_ACCOUNT
+ORDER BY ACCOUNT_ID;
+SELECT COUNT(*) AS INPUT_ROWS,
+       COUNT(DISTINCT TXN_ID) AS DIFFERENT_IDS,
+       COUNT(AMOUNT) AS VALID_AMOUNTS
+FROM BANK_TXN;
+SELECT STATUS, COUNT(*) AS DECISIONS
+FROM BANK_OUTCOME
+GROUP BY STATUS
+ORDER BY STATUS;
+SELECT T.SOURCE_LINE AS MISSING_DECISION
+FROM BANK_TXN T LEFT JOIN BANK_OUTCOME O
+  ON O.SOURCE_LINE = T.SOURCE_LINE
+WHERE O.SOURCE_LINE IS NULL;
+SELECT T.SOURCE_LINE, T.TXN_ID, T.OPERATION,
+       T.FROM_ACCOUNT, T.TO_ACCOUNT, T.AMOUNT,
+       O.STATUS, O.REASON
+FROM BANK_TXN T JOIN BANK_OUTCOME O
+  ON O.SOURCE_LINE = T.SOURCE_LINE
+WHERE T.SOURCE_LINE &gt; 0
+  AND (T.FROM_ACCOUNT = &#x27;10001&#x27; OR T.TO_ACCOUNT = &#x27;10001&#x27;)
+ORDER BY T.SOURCE_LINE;
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C12L01_CHECK.sql">
+      <thead><tr><th scope="col">Line</th><th scope="col">SQL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">SELECT CURRENT SERVER AS SITE, CURRENT SCHEMA AS OWNER_NAME</td><td>Record the subsystem and default schema used by this interactive session so you can compare them to bind-time choices.</td></tr><tr><td>2</td><td class="source-line">FROM SYSIBM.SYSDUMMY1;</td><td>Use the one-row catalog object to return a single context row.</td></tr><tr><td>3</td><td class="source-line">SELECT ACCOUNT_ID, ACCOUNT_NAME, OPENING_BALANCE</td><td>Start with stable identities and the historic opening amount for each account.</td></tr><tr><td>4</td><td class="source-line">FROM BANK_ACCOUNT</td><td>Read only the three approved training masters in the selected fixture.</td></tr><tr><td>5</td><td class="source-line">ORDER BY ACCOUNT_ID;</td><td>Put the fixed five-character IDs into a reproducible inquiry order.</td></tr><tr><td>6</td><td class="source-line">SELECT COUNT(*) AS INPUT_ROWS,</td><td>Count source occurrences including both uses of ID 00000008.</td></tr><tr><td>7</td><td class="source-line">       COUNT(DISTINCT TXN_ID) AS DIFFERENT_IDS,</td><td>Expect one fewer transaction ID than physical rows.</td></tr><tr><td>8</td><td class="source-line">       COUNT(AMOUNT) AS VALID_AMOUNTS</td><td>Exclude only SQL nulls. A numeric zero contributes to COUNT.</td></tr><tr><td>9</td><td class="source-line">FROM BANK_TXN;</td><td>Inspect the staged input before a join could hide any missing decisions.</td></tr><tr><td>10</td><td class="source-line">SELECT STATUS, COUNT(*) AS DECISIONS</td><td>Group each disposition independently so the opening control totals are explicit.</td></tr><tr><td>11</td><td class="source-line">FROM BANK_OUTCOME</td><td>The outcome primary key limits each input position to one decision.</td></tr><tr><td>12</td><td class="source-line">GROUP BY STATUS</td><td>Partition accepted and rejected requests.</td></tr><tr><td>13</td><td class="source-line">ORDER BY STATUS;</td><td>Return A before R to simplify the control comparison.</td></tr><tr><td>14</td><td class="source-line">SELECT T.SOURCE_LINE AS MISSING_DECISION</td><td>Name any input that would disappear from the online inner join.</td></tr><tr><td>15</td><td class="source-line">FROM BANK_TXN T LEFT JOIN BANK_OUTCOME O</td><td>Retain all input rows through this integrity check.</td></tr><tr><td>16</td><td class="source-line">  ON O.SOURCE_LINE = T.SOURCE_LINE</td><td>Compare each physical occurrence against its own decision.</td></tr><tr><td>17</td><td class="source-line">WHERE O.SOURCE_LINE IS NULL;</td><td>Require zero gaps. With both counts at twelve and unique keys this proves a one-to-one pairing.</td></tr><tr><td>18</td><td class="source-line">SELECT T.SOURCE_LINE, T.TXN_ID, T.OPERATION,</td><td>Capture the order key, printed identifier and original type together.</td></tr><tr><td>19</td><td class="source-line">       T.FROM_ACCOUNT, T.TO_ACCOUNT, T.AMOUNT,</td><td>Show both ends so an incoming transfer is visible and preserve null amounts.</td></tr><tr><td>20</td><td class="source-line">       O.STATUS, O.REASON</td><td>Keep the decision and reason available to explain what the small panel omits.</td></tr><tr><td>21</td><td class="source-line">FROM BANK_TXN T JOIN BANK_OUTCOME O</td><td>Use exactly the two fixture relations consumed by the history cursor.</td></tr><tr><td>22</td><td class="source-line">  ON O.SOURCE_LINE = T.SOURCE_LINE</td><td>Attach the decision at input grain without confusing duplicate IDs.</td></tr><tr><td>23</td><td class="source-line">WHERE T.SOURCE_LINE &gt; 0</td><td>Model the opening lower bound for the selected holder.</td></tr><tr><td>24</td><td class="source-line">  AND (T.FROM_ACCOUNT = &#x27;10001&#x27; OR T.TO_ACCOUNT = &#x27;10001&#x27;)</td><td>Select either side once even if the attempted transfer names the same ID twice.</td></tr><tr><td>25</td><td class="source-line">ORDER BY T.SOURCE_LINE;</td><td>Produce the independent Grace history ordered by input position.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Deployment and access worksheet</h4>
+  <div class="download-row"><a download href="../labs/module12/C12L01_ROUTE.txt">Download C12L01_ROUTE.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C12L01_ROUTE.txt</span></div>
+  <pre data-source="C12L01_ROUTE.txt">NOTE Use a training SQL session and the owner-approved schema.
+NOTE Check the three BANK tables and the batch audit with the DBA.
+NOTE Reserve BQ12, BNKQ12, BNKD12 and a learner-only build path.
+NOTE Record DBT1, ZTRAIN, B12C001 and B12P001 substitutions.
+NOTE Identify the build owner and runtime authorization route.
+CEMT INQUIRE DB2CONN
+CEMT INQUIRE TRANSACTION(BQ12)
+CEMT INQUIRE PROGRAM(B04SET)
+NOTE Record DFHRPL or dynamic LIBRARY order and rollback version.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C12L01_ROUTE.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Use a training SQL session and the owner-approved schema.</td><td>Use SPUFI or the site SQL tool with the preloaded fixture. Record the SQL ID, subsystem, and default schema before any query.</td></tr><tr><td>2</td><td class="source-line">NOTE Check the three BANK tables and the batch audit with the DBA.</td><td>Resolve any differences in status, amount scale or arrival order against Db2 Module 01 before release.</td></tr><tr><td>3</td><td class="source-line">NOTE Reserve BQ12, BNKQ12, BNKD12 and a learner-only build path.</td><td>Assign one private four-character transaction, one COBOL program and an unused resource group.</td></tr><tr><td>4</td><td class="source-line">NOTE Record DBT1, ZTRAIN, B12C001 and B12P001 substitutions.</td><td>Map the sample subsystem, object schema, collection and plan to unused names as a single change.</td></tr><tr><td>5</td><td class="source-line">NOTE Identify the build owner and runtime authorization route.</td><td>Check table SELECT grants for the package owner and plan and package execution rights for the assigned runtime identity.</td></tr><tr><td>6</td><td class="source-line">CEMT INQUIRE DB2CONN</td><td>Have the owner inspect the running local attachment in the intended application region and record the actual target Db2.</td></tr><tr><td>7</td><td class="source-line">CEMT INQUIRE TRANSACTION(BQ12)</td><td>Check whether the private name is free or a previous release is still routed here. Stop on any conflict.</td></tr><tr><td>8</td><td class="source-line">CEMT INQUIRE PROGRAM(B04SET)</td><td>Check that the region can locate the matched inquiry map from Module 04.</td></tr><tr><td>9</td><td class="source-line">NOTE Record DFHRPL or dynamic LIBRARY order and rollback version.</td><td>Choose the private library the running task will actually use. Preserve the last accepted map, program and Db2 route as one release.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The opening control has three accounts. A one-to-one join returns nine history rows for Grace. The source line identifies each occurrence, including both copies of 00000008.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-01.txt</span></div>
+  <pre data-expected="expected-01.txt">Site and schema     &lt;assigned subsystem&gt; &lt;fixture schema&gt;
+10001 Grace Hopper   1000.00
+20002 Alan Turing     500.00
+30003 Ada Lovelace      0.00
+INPUT_ROWS 12    DIFFERENT_IDS 11    VALID_AMOUNTS 11
+DECISIONS A 4    R 8
+MISSING_DECISION 0 rows
+Grace normalized comparison (line, ID, operation, side, amount, status)
+0001 00000003 T FROM 200.00 A
+0002 00000001 D FROM 100.00 A
+0005 00000005 T FROM 1.00 R
+0006 00000006 T BOTH 1.00 R
+0007 00000007 D FROM 0.00 R
+0008 00000008 D FROM 1.00 R
+0009 00000008 W FROM 1.00 R
+0010 00000009 X FROM 1.00 R
+0012 00000011 D FROM MISSING R
+The source line 12 amount is SQL NULL. MISSING is its panel text.
+Route sheet     approved target and private names recorded
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module12/expected-01.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Write down the rejected reason on lines 6, 7, 8, 9 and 12. Explain the self-transfer, the duplicate pair and the difference between a zero and an unparseable amount.</li><li>Repeat the last query with both literals set to 20002 and then 30003. Save the returned source lines for Lab 3. Stop if the screen target and control target represent different fixture snapshots.</li></ul>
+</article>
+<article class="job-section" id="C12L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Compile one online program and bind the matching SQL</h3>
+  <p class="job-goal">Prepare BNKQ12 with the integrated translator and coprocessor, then prove which runtime SQL the binder and Db2 jobs selected.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use the private SOURCE, COPYLIB and LOAD allocations from Module 02. Add a fresh DBRM PDS or PDSE with FB 80 members per Db2 Module 08. Match the B04SET copy from Module 04 to its installed physical map. Supply DFHAID from the current CICS release.</li><li>Upload the COBOL member as BNKQ12 with columns 1 to 6 blank and no sequence numbers past column 72. Save the two jobs in separate JCL members, for example C12MAKE and C12BIND. Check compiler and binder DD names with the site procedure.</li><li>Check that no unrelated package already uses these labels. Submit C12MAKE in ISPF. In SDSF inspect JESJCL and both listings. After the owner accepts the build, have the authorized binder submit C12BIND. Stop and resolve any bypassed step or nonzero code before deploying.</li></ul>
+  <h4>CICS COBOL history inquiry with static SQL</h4>
+  <div class="download-row"><a download href="../labs/module12/BNKQ12.cbl">Download BNKQ12.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">BNKQ12.cbl</span></div>
+  <pre data-source="BNKQ12.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. BNKQ12.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY B04SET.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
+       01  WS-STATE.
+           05 WS-VERSION PIC X(2) VALUE &#x27;12&#x27;.
+           05 WS-LAST    PIC X(5) VALUE &#x27;-----&#x27;.
+           05 WS-AFTER   PIC X(4) VALUE &#x27;0000&#x27;.
+       COPY DFHAID.
+       01  WS-RC        PIC S9(8) COMP.
+       01  WS-R2        PIC S9(8) COMP.
+       01  WS-LEN       PIC S9(4) COMP.
+       01  WS-KEY       PIC X(5).
+       01  HV-AFTER     PIC S9(9) COMP-5.
+       01  HV-LINE      PIC S9(9) COMP-5.
+       01  HV-COUNT     PIC S9(9) COMP-5.
+       01  HV-ID        PIC X(8).
+       01  HV-OP        PIC X.
+       01  HV-FROM      PIC X(5).
+       01  HV-TO        PIC X(5).
+       01  HV-TO-IND    PIC S9(4) COMP-5.
+       01  HV-AMT       PIC S9(7)V99 COMP-3.
+       01  HV-AMT-IND   PIC S9(4) COMP-5.
+       01  HV-STATUS    PIC X.
+       01  WS-SIDE      PIC X(4).
+       01  WS-EDIT      PIC ZZZZZZ9.99.
+       01  WS-PRICE     PIC X(10).
+       01  WS-MESSAGE   PIC X(60).
+       01  WS-STATUS    PIC X VALUE &#x27;I&#x27;.
+       01  WS-CODE      PIC -9(9).
+       01  WS-AFTER-NUM PIC 9(4).
+       01  WS-SQL-STEP  PIC X(6).
+       01  WS-QUIT      PIC X VALUE &#x27;N&#x27;.
+       01  WS-GOODBYE   PIC X(18) VALUE &#x27;BANK INQUIRY ENDED&#x27;.
+       01  WS-STEP      PIC X(8).
+       01  WS-SNAPSHOT.
+           05 WS-SAVED-STEP PIC X(8).
+           05 WS-SAVED-RC   PIC -9(8).
+           05 WS-SAVED-R2   PIC -9(8).
+       LINKAGE SECTION.
+       01  DFHCOMMAREA PIC X(11).
+       PROCEDURE DIVISION.
+           EXEC SQL
+               DECLARE H12 CURSOR FOR
+                 SELECT T.SOURCE_LINE, T.TXN_ID, T.OPERATION,
+                        T.FROM_ACCOUNT, T.TO_ACCOUNT,
+                        T.AMOUNT, O.STATUS
+                   FROM BANK_TXN T JOIN BANK_OUTCOME O
+                     ON O.SOURCE_LINE = T.SOURCE_LINE
+                  WHERE T.SOURCE_LINE &gt; :HV-AFTER
+                    AND (T.FROM_ACCOUNT = :WS-KEY
+                      OR T.TO_ACCOUNT = :WS-KEY)
+                  ORDER BY T.SOURCE_LINE
+                  FOR READ ONLY
+           END-EXEC
+           MOVE LENGTH OF WS-STATE TO WS-LEN
+           EVALUATE TRUE
+               WHEN EIBCALEN = ZERO
+                   MOVE &#x27;HISTORY - ENTER ACCOUNT ID&#x27; TO WS-MESSAGE
+               WHEN EIBCALEN NOT = WS-LEN
+                   MOVE &#x27;STATE RESET - REENTER KEY&#x27; TO WS-MESSAGE
+               WHEN DFHCOMMAREA(1:2) NOT = &#x27;12&#x27;
+                   MOVE &#x27;STATE RESET - REENTER KEY&#x27; TO WS-MESSAGE
+               WHEN OTHER
+                   MOVE DFHCOMMAREA(3:5) TO WS-LAST
+                   MOVE DFHCOMMAREA(8:4) TO WS-AFTER
+                   PERFORM READ-REQUEST
+           END-EVALUATE
+           IF WS-QUIT = &#x27;Y&#x27;
+               PERFORM FINISH-SESSION
+           ELSE
+               PERFORM SEND-PANEL
+           END-IF.
+       READ-REQUEST.
+           MOVE LOW-VALUES TO B04MAPI
+           MOVE &#x27;RECEIVE&#x27; TO WS-STEP
+           EXEC CICS RECEIVE MAP(&#x27;B04MAP&#x27;)
+               MAPSET(&#x27;B04SET&#x27;) INTO(B04MAPI)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           EVALUATE TRUE
+               WHEN WS-RC NOT = DFHRESP(NORMAL)
+                 AND WS-RC NOT = DFHRESP(MAPFAIL)
+                   PERFORM SAVE-ERROR
+                   MOVE &#x27;INPUT UNAVAILABLE&#x27; TO WS-GOODBYE
+                   MOVE &#x27;Y&#x27; TO WS-QUIT
+               WHEN EIBAID = DFHPF3
+                   MOVE &#x27;Y&#x27; TO WS-QUIT
+               WHEN EIBAID = DFHCLEAR
+                   MOVE &#x27;-----&#x27; TO WS-LAST
+                   MOVE &#x27;0000&#x27; TO WS-AFTER
+                   MOVE &#x27;CLEARED - ENTER ID&#x27; TO WS-MESSAGE
+               WHEN EIBAID = DFHPF8
+                   EVALUATE TRUE
+                       WHEN WS-RC = DFHRESP(NORMAL) AND KEYINL &gt; 0
+                           MOVE &#x27;USE ENTER FOR A NEW ID&#x27;
+                             TO WS-MESSAGE
+                       WHEN WS-LAST NOT NUMERIC
+                       WHEN WS-AFTER NOT NUMERIC
+                           MOVE &#x27;ENTER ACCOUNT ID FIRST&#x27;
+                             TO WS-MESSAGE
+                       WHEN OTHER
+                           MOVE WS-LAST TO WS-KEY
+                           PERFORM LOAD-HISTORY
+                   END-EVALUATE
+               WHEN EIBAID NOT = DFHENTER
+                   MOVE &#x27;USE ENTER, PF8 OR PF3&#x27; TO WS-MESSAGE
+               WHEN WS-RC = DFHRESP(MAPFAIL) OR KEYINL = 0
+                   MOVE &#x27;ENTER AN ACCOUNT ID&#x27; TO WS-MESSAGE
+               WHEN KEYINL NOT = 5 OR KEYINI IS NOT NUMERIC
+                   MOVE &#x27;USE FIVE DIGITS&#x27; TO WS-MESSAGE
+               WHEN OTHER
+                   MOVE KEYINI TO WS-KEY
+                   MOVE &#x27;-----&#x27; TO WS-LAST
+                   MOVE &#x27;0000&#x27; TO WS-AFTER
+                   PERFORM CHECK-MASTER
+           END-EVALUATE.
+       CHECK-MASTER.
+           MOVE &#x27;MASTER&#x27; TO WS-SQL-STEP
+           EXEC SQL
+               SELECT COUNT(*) INTO :HV-COUNT
+                 FROM BANK_ACCOUNT WHERE ACCOUNT_ID = :WS-KEY
+           END-EXEC
+           EVALUATE TRUE
+               WHEN SQLCODE NOT = 0 OR SQLWARN0 NOT = SPACE
+                   PERFORM SQL-FAILED
+               WHEN HV-COUNT = 0
+                   MOVE &#x27;ACCOUNT NOT FOUND&#x27; TO WS-MESSAGE
+               WHEN OTHER
+                   MOVE WS-KEY TO WS-LAST
+                   PERFORM LOAD-HISTORY
+           END-EVALUATE.
+       LOAD-HISTORY.
+           MOVE FUNCTION NUMVAL(WS-AFTER) TO HV-AFTER
+           MOVE &#x27;OPEN&#x27; TO WS-SQL-STEP
+           EXEC SQL OPEN H12 END-EXEC
+           IF SQLCODE NOT = 0
+               PERFORM SQL-FAILED
+               EXIT PARAGRAPH
+           END-IF
+           IF SQLWARN0 = &#x27;W&#x27;
+               PERFORM SQL-FAILED
+           ELSE
+               PERFORM FETCH-ROW
+           END-IF
+           MOVE &#x27;CLOSE&#x27; TO WS-SQL-STEP
+           EXEC SQL CLOSE H12 END-EXEC
+           IF SQLCODE NOT = 0 OR SQLWARN0 NOT = SPACE
+               PERFORM SQL-FAILED
+           END-IF
+           EVALUATE WS-STATUS
+               WHEN &#x27;R&#x27;
+                   MOVE HV-LINE TO WS-AFTER-NUM
+                   MOVE WS-AFTER-NUM TO WS-AFTER
+                   PERFORM FORMAT-ROW
+               WHEN &#x27;E&#x27;
+                   MOVE &#x27;END OF HISTORY - ENTER TO RESTART&#x27;
+                     TO WS-MESSAGE
+           END-EVALUATE.
+       FETCH-ROW.
+           MOVE &#x27;FETCH&#x27; TO WS-SQL-STEP
+           EXEC SQL
+               FETCH H12 INTO :HV-LINE, :HV-ID, :HV-OP,
+                   :HV-FROM, :HV-TO :HV-TO-IND,
+                   :HV-AMT :HV-AMT-IND, :HV-STATUS
+           END-EXEC
+           EVALUATE TRUE
+               WHEN SQLCODE = 100 AND SQLWARN0 = SPACE
+                   MOVE &#x27;E&#x27; TO WS-STATUS
+               WHEN SQLCODE NOT = 0 OR SQLWARN0 NOT = SPACE
+                   PERFORM SQL-FAILED
+               WHEN HV-LINE &lt;= HV-AFTER OR HV-LINE &gt; 9999
+                   MOVE &#x27;F&#x27; TO WS-STATUS
+                   MOVE &#x27;CHECK SOURCE LINE RANGE&#x27; TO WS-MESSAGE
+               WHEN OTHER
+                   MOVE &#x27;R&#x27; TO WS-STATUS
+           END-EVALUATE.
+       FORMAT-ROW.
+           MOVE &#x27;FROM&#x27; TO WS-SIDE
+           IF HV-TO-IND = ZERO
+               IF HV-TO = WS-KEY
+                   IF HV-FROM = WS-KEY
+                       MOVE &#x27;BOTH&#x27; TO WS-SIDE
+                   ELSE
+                       MOVE &#x27;TO&#x27; TO WS-SIDE
+                   END-IF
+               END-IF
+           END-IF
+           IF HV-AMT-IND &lt; ZERO
+               MOVE &#x27;MISSING&#x27; TO WS-PRICE
+           ELSE
+               MOVE HV-AMT TO WS-EDIT
+               MOVE WS-EDIT TO WS-PRICE
+           END-IF
+           MOVE SPACES TO WS-MESSAGE
+           STRING WS-AFTER SPACE HV-ID SPACE HV-OP SPACE
+                  WS-SIDE SPACE WS-PRICE SPACE HV-STATUS
+                  DELIMITED BY SIZE INTO WS-MESSAGE
+           END-STRING.
+       SQL-FAILED.
+           MOVE SQLCODE TO WS-CODE
+           DISPLAY &#x27;BQ12 &#x27; WS-SQL-STEP &#x27; CODE=&#x27; WS-CODE
+               &#x27; STATE=&#x27; SQLSTATE &#x27; WARN=&#x27; SQLWARN0
+           MOVE &#x27;F&#x27; TO WS-STATUS
+           MOVE &#x27;HISTORY UNAVAILABLE - REF BQ12D&#x27; TO WS-MESSAGE.
+       SAVE-ERROR.
+           MOVE WS-STEP TO WS-SAVED-STEP
+           MOVE WS-RC TO WS-SAVED-RC
+           MOVE WS-R2 TO WS-SAVED-R2
+           DISPLAY &#x27;BQ12 &#x27; WS-SAVED-STEP &#x27; RC=&#x27; WS-SAVED-RC
+               &#x27; R2=&#x27; WS-SAVED-R2.
+       SEND-PANEL.
+           MOVE LOW-VALUES TO B04MAPO
+           MOVE WS-LAST TO LASTOKO
+           MOVE WS-MESSAGE TO NARRO
+           MOVE &#x27;ENTER=START PF8=NEXT PF3=EXIT LINE ID OP SIDE AMT A/R&#x27;
+             TO HINTO
+           IF WS-STATUS = &#x27;R&#x27;
+               MOVE WS-KEY TO BIDO
+               MOVE &#x27;HELD INPUT HISTORY&#x27; TO BNAMEO
+           END-IF
+           MOVE &#x27;SEND MAP&#x27; TO WS-STEP
+           EXEC CICS SEND MAP(&#x27;B04MAP&#x27;)
+               MAPSET(&#x27;B04SET&#x27;) FROM(B04MAPO)
+               ERASE FREEKB FRSET
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               PERFORM SAVE-ERROR
+               EXEC CICS ABEND ABCODE(&#x27;BCSN&#x27;) NODUMP END-EXEC
+           END-IF
+           MOVE &#x27;RETURN&#x27; TO WS-STEP
+           EXEC CICS RETURN TRANSID(&#x27;BQ12&#x27;)
+               COMMAREA(WS-STATE) LENGTH(WS-LEN)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           PERFORM SAVE-ERROR
+           EXEC CICS ABEND ABCODE(&#x27;BCRT&#x27;) NODUMP END-EXEC.
+       FINISH-SESSION.
+           MOVE LENGTH OF WS-GOODBYE TO WS-LEN
+           MOVE &#x27;SEND END&#x27; TO WS-STEP
+           EXEC CICS SEND TEXT FROM(WS-GOODBYE)
+               LENGTH(WS-LEN) ERASE FREEKB WAIT
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               PERFORM SAVE-ERROR
+               EXEC CICS ABEND ABCODE(&#x27;BCEX&#x27;) NODUMP END-EXEC
+           END-IF
+           EXEC CICS RETURN END-EXEC.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="BNKQ12.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Begin the online COBOL program in the fixed-format identification area.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. BNKQ12.</td><td>Match the source, binder member and initial program installed for BQ12.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Introduce the private data and the caller-supplied area.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Prepare fresh data for a single invocation. The next terminal task receives state explicitly.</td></tr><tr><td>5</td><td class="source-line">       COPY B04SET.</td><td>Use the Module 04 symbolic BMS member matching the physical training map.</td></tr><tr><td>6</td><td class="source-line">           EXEC SQL INCLUDE SQLCA END-EXEC.</td><td>Ask the SQL coprocessor to supply SQLCODE, SQLSTATE, warning flags and diagnostic fields for each executable statement.</td></tr><tr><td>7</td><td class="source-line">       01  WS-STATE.</td><td>Keep the continuation independent of the current SQLCA, row and BMS buffers.</td></tr><tr><td>8</td><td class="source-line">           05 WS-VERSION PIC X(2) VALUE &#x27;12&#x27;.</td><td>Tag this eleven-byte layout with the consumer version.</td></tr><tr><td>9</td><td class="source-line">           05 WS-LAST    PIC X(5) VALUE &#x27;-----&#x27;.</td><td>Keep the five-digit master selection for PF8. Five hyphens identify a turn with no valid selection.</td></tr><tr><td>10</td><td class="source-line">           05 WS-AFTER   PIC X(4) VALUE &#x27;0000&#x27;.</td><td>Carry only the last displayed source position. These four text bytes must be numeric before conversion.</td></tr><tr><td>11</td><td class="source-line">       COPY DFHAID.</td><td>Import symbolic attention keys for Enter, PF keys and Clear from the CICS copy library.</td></tr><tr><td>12</td><td class="source-line">       01  WS-RC        PIC S9(8) COMP.</td><td>Receive the primary response in a signed fullword for comparison with DFHRESP.</td></tr><tr><td>13</td><td class="source-line">       01  WS-R2        PIC S9(8) COMP.</td><td>Keep command-specific secondary information in another fullword.</td></tr><tr><td>14</td><td class="source-line">       01  WS-LEN       PIC S9(4) COMP.</td><td>Supply the halfword COMMAREA size on the outgoing RETURN.</td></tr><tr><td>15</td><td class="source-line">       01  WS-KEY       PIC X(5).</td><td>Save exactly five characters from the map before its output view is reset.</td></tr><tr><td>16</td><td class="source-line">       01  HV-AFTER     PIC S9(9) COMP-5.</td><td>Supply a fullword bound for SOURCE_LINE, independent of the terminal display picture.</td></tr><tr><td>17</td><td class="source-line">       01  HV-LINE      PIC S9(9) COMP-5.</td><td>Receive the actual Db2 INTEGER returned by the ordered cursor.</td></tr><tr><td>18</td><td class="source-line">       01  HV-COUNT     PIC S9(9) COMP-5.</td><td>Receive zero or one for the exact master existence check.</td></tr><tr><td>19</td><td class="source-line">       01  HV-ID        PIC X(8).</td><td>Keep all eight transaction characters including leading zeroes.</td></tr><tr><td>20</td><td class="source-line">       01  HV-OP        PIC X.</td><td>Receive the original operation, including the rejected code X.</td></tr><tr><td>21</td><td class="source-line">       01  HV-FROM      PIC X(5).</td><td>Keep the initiating account for the relative direction label.</td></tr><tr><td>22</td><td class="source-line">       01  HV-TO        PIC X(5).</td><td>Use this target only when its accompanying short indicator establishes a value.</td></tr><tr><td>23</td><td class="source-line">       01  HV-TO-IND    PIC S9(4) COMP-5.</td><td>Receive a signed null indicator for the optional destination.</td></tr><tr><td>24</td><td class="source-line">       01  HV-AMT       PIC S9(7)V99 COMP-3.</td><td>Match the nine decimal digits and implied scale of AMOUNT.</td></tr><tr><td>25</td><td class="source-line">       01  HV-AMT-IND   PIC S9(4) COMP-5.</td><td>Distinguish the missing parsed amount from an actual zero.</td></tr><tr><td>26</td><td class="source-line">       01  HV-STATUS    PIC X.</td><td>Show the outcome supplied by the held run rather than reapplying the batch rules.</td></tr><tr><td>27</td><td class="source-line">       01  WS-SIDE      PIC X(4).</td><td>Label the selected account as FROM, TO or BOTH for a self-reference.</td></tr><tr><td>28</td><td class="source-line">       01  WS-EDIT      PIC ZZZZZZ9.99.</td><td>Provide ten printable positions for unsigned training amounts up to 9999999.99.</td></tr><tr><td>29</td><td class="source-line">       01  WS-PRICE     PIC X(10).</td><td>Choose an edited value or the explicit missing marker without converting null storage.</td></tr><tr><td>30</td><td class="source-line">       01  WS-MESSAGE   PIC X(60).</td><td>Fit one complete row or one request outcome in the protected narrative field.</td></tr><tr><td>31</td><td class="source-line">       01  WS-STATUS    PIC X VALUE &#x27;I&#x27;.</td><td>Stage one of I for idle, E for end, R for row or F for failure.</td></tr><tr><td>32</td><td class="source-line">       01  WS-CODE      PIC -9(9).</td><td>Edit the SQL result for the restricted diagnostic log.</td></tr><tr><td>33</td><td class="source-line">       01  WS-AFTER-NUM PIC 9(4).</td><td>Zero-fill a validated source position before moving it to text in the outgoing state.</td></tr><tr><td>34</td><td class="source-line">       01  WS-SQL-STEP  PIC X(6).</td><td>Tag each SQL failure before another statement can overwrite its result.</td></tr><tr><td>35</td><td class="source-line">       01  WS-QUIT      PIC X VALUE &#x27;N&#x27;.</td><td>Track whether this turn must end without a successor.</td></tr><tr><td>36</td><td class="source-line">       01  WS-GOODBYE   PIC X(18) VALUE &#x27;BANK INQUIRY ENDED&#x27;.</td><td>Reuse the 18-byte termination text from the earlier inquiry so the PF3 path has a known output length.</td></tr><tr><td>37</td><td class="source-line">       01  WS-STEP      PIC X(8).</td><td>Identify the command being evaluated so a support analyst can associate the saved response with the right API.</td></tr><tr><td>38</td><td class="source-line">       01  WS-SNAPSHOT.</td><td>Retain a diagnostic copy of the first failing command in this task until the protected message is emitted.</td></tr><tr><td>39</td><td class="source-line">           05 WS-SAVED-STEP PIC X(8).</td><td>Store a constant step label without including data entered at the terminal.</td></tr><tr><td>40</td><td class="source-line">           05 WS-SAVED-RC   PIC -9(8).</td><td>Edit the primary fullword to a signed printable value for the site-approved diagnostic stream.</td></tr><tr><td>41</td><td class="source-line">           05 WS-SAVED-R2   PIC -9(8).</td><td>Format the secondary detail separately. Interpret it under the matching command and condition.</td></tr><tr><td>42</td><td class="source-line">       LINKAGE SECTION.</td><td>Let the translated program see state owned by CICS.</td></tr><tr><td>43</td><td class="source-line">       01  DFHCOMMAREA PIC X(11).</td><td>Describe two version bytes, five key bytes and four digits of history position.</td></tr><tr><td>44</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Begin the terminal turn with a new task-local cursor definition.</td></tr><tr><td>45</td><td class="source-line">           EXEC SQL</td><td>Introduce the static history query processed during compilation.</td></tr><tr><td>46</td><td class="source-line">               DECLARE H12 CURSOR FOR</td><td>Identify the cursor whose position lives only for this task.</td></tr><tr><td>47</td><td class="source-line">                 SELECT T.SOURCE_LINE, T.TXN_ID, T.OPERATION,</td><td>Keep input sequence, original reference and operation in fetch order.</td></tr><tr><td>48</td><td class="source-line">                        T.FROM_ACCOUNT, T.TO_ACCOUNT,</td><td>Retrieve both endpoints so the holder can see incoming transfers.</td></tr><tr><td>49</td><td class="source-line">                        T.AMOUNT, O.STATUS</td><td>Return the nullable typed value and the original outcome.</td></tr><tr><td>50</td><td class="source-line">                   FROM BANK_TXN T JOIN BANK_OUTCOME O</td><td>Associate each transaction occurrence with its recorded decision.</td></tr><tr><td>51</td><td class="source-line">                     ON O.SOURCE_LINE = T.SOURCE_LINE</td><td>Use the unique line key even when transaction IDs repeat.</td></tr><tr><td>52</td><td class="source-line">                  WHERE T.SOURCE_LINE &gt; :HV-AFTER</td><td>Seek strictly after the last row actually displayed for this account.</td></tr><tr><td>53</td><td class="source-line">                    AND (T.FROM_ACCOUNT = :WS-KEY</td><td>Apply the lower bound to rows initiated by the selected account.</td></tr><tr><td>54</td><td class="source-line">                      OR T.TO_ACCOUNT = :WS-KEY)</td><td>Include a matching credit, counting a self-transfer once through the same predicate.</td></tr><tr><td>55</td><td class="source-line">                  ORDER BY T.SOURCE_LINE</td><td>Use the unique arrival sequence to ensure deterministic PF8 progression.</td></tr><tr><td>56</td><td class="source-line">                  FOR READ ONLY</td><td>Declare read intent so this cursor never positions an update.</td></tr><tr><td>57</td><td class="source-line">           END-EXEC</td><td>End the declaration. The executable SQL begins only after an input action.</td></tr><tr><td>58</td><td class="source-line">           MOVE LENGTH OF WS-STATE TO WS-LEN</td><td>Supply the exact outgoing COMMAREA capacity.</td></tr><tr><td>59</td><td class="source-line">           EVALUATE TRUE</td><td>Check task entry before touching any input linkage bytes.</td></tr><tr><td>60</td><td class="source-line">               WHEN EIBCALEN = ZERO</td><td>A first invocation has no preceding map to receive.</td></tr><tr><td>61</td><td class="source-line">                   MOVE &#x27;HISTORY - ENTER ACCOUNT ID&#x27; TO WS-MESSAGE</td><td>Show the starting prompt without allocating a Db2 cursor.</td></tr><tr><td>62</td><td class="source-line">               WHEN EIBCALEN NOT = WS-LEN</td><td>Reject every nonzero length other than eleven before dereferencing the linkage layout.</td></tr><tr><td>63</td><td class="source-line">                   MOVE &#x27;STATE RESET - REENTER KEY&#x27; TO WS-MESSAGE</td><td>Retain the initialized empty continuation.</td></tr><tr><td>64</td><td class="source-line">               WHEN DFHCOMMAREA(1:2) NOT = &#x27;12&#x27;</td><td>Verify that a correctly sized area belongs to this version.</td></tr><tr><td>65</td><td class="source-line">                   MOVE &#x27;STATE RESET - REENTER KEY&#x27; TO WS-MESSAGE</td><td>Discard an incompatible version before interpreting the key.</td></tr><tr><td>66</td><td class="source-line">               WHEN OTHER</td><td>The complete version 12 layout is addressable.</td></tr><tr><td>67</td><td class="source-line">                   MOVE DFHCOMMAREA(3:5) TO WS-LAST</td><td>Restore the selected holder ID independently of any new typed value.</td></tr><tr><td>68</td><td class="source-line">                   MOVE DFHCOMMAREA(8:4) TO WS-AFTER</td><td>Keep the position as text until PF8 explicitly needs it.</td></tr><tr><td>69</td><td class="source-line">                   PERFORM READ-REQUEST</td><td>Dispatch the current AID and any newly supplied data.</td></tr><tr><td>70</td><td class="source-line">           END-EVALUATE</td><td>Join the initial, recovery and normal return paths.</td></tr><tr><td>71</td><td class="source-line">           IF WS-QUIT = &#x27;Y&#x27;</td><td>Test whether this turn ended interaction.</td></tr><tr><td>72</td><td class="source-line">               PERFORM FINISH-SESSION</td><td>Release the transaction without a successor on exit.</td></tr><tr><td>73</td><td class="source-line">           ELSE</td><td>A prompt, inquiry result or recoverable error still needs a panel.</td></tr><tr><td>74</td><td class="source-line">               PERFORM SEND-PANEL</td><td>Send after the cursor and its resources have been handled.</td></tr><tr><td>75</td><td class="source-line">           END-IF.</td><td>End the entry logic before the named paragraphs.</td></tr><tr><td>76</td><td class="source-line">       READ-REQUEST.</td><td>Read and classify this task&#x27;s single terminal event.</td></tr><tr><td>77</td><td class="source-line">           MOVE LOW-VALUES TO B04MAPI</td><td>Clear the symbolic input area before attempting to receive a modified field.</td></tr><tr><td>78</td><td class="source-line">           MOVE &#x27;RECEIVE&#x27; TO WS-STEP</td><td>Separate a failed map receive from a later SQL failure by saving the current command name.</td></tr><tr><td>79</td><td class="source-line">           EXEC CICS RECEIVE MAP(&#x27;B04MAP&#x27;)</td><td>Map the input from the prior screen and obtain the current attention key.</td></tr><tr><td>80</td><td class="source-line">               MAPSET(&#x27;B04SET&#x27;) INTO(B04MAPI)</td><td>Use the installed physical layout and the generated symbolic input view.</td></tr><tr><td>81</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Take control of the response locally, including a possible MAPFAIL for an AID without field data.</td></tr><tr><td>82</td><td class="source-line">           END-EXEC</td><td>Read the result before any other CICS command can replace the execution evidence.</td></tr><tr><td>83</td><td class="source-line">           EVALUATE TRUE</td><td>Dispatch by command status first, then by key and finally by field validity.</td></tr><tr><td>84</td><td class="source-line">               WHEN WS-RC NOT = DFHRESP(NORMAL)</td><td>Begin the two-part test for an unexpected receive failure.</td></tr><tr><td>85</td><td class="source-line">                 AND WS-RC NOT = DFHRESP(MAPFAIL)</td><td>Allow MAPFAIL into the key decisions since PF3 and Clear can return no mapped data.</td></tr><tr><td>86</td><td class="source-line">                   PERFORM SAVE-ERROR</td><td>Capture both response fields before attempting a final terminal message.</td></tr><tr><td>87</td><td class="source-line">                   MOVE &#x27;INPUT UNAVAILABLE&#x27; TO WS-GOODBYE</td><td>Return a neutral message that contains no raw technical detail.</td></tr><tr><td>88</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO WS-QUIT</td><td>End this broken conversation and let the learner restart after a diagnosis.</td></tr><tr><td>89</td><td class="source-line">               WHEN EIBAID = DFHPF3</td><td>Recognize the emulator&#x27;s actual PF3 AID even if the input field was untouched.</td></tr><tr><td>90</td><td class="source-line">                   MOVE &#x27;Y&#x27; TO WS-QUIT</td><td>Select plain RETURN after the closing message.</td></tr><tr><td>91</td><td class="source-line">               WHEN EIBAID = DFHCLEAR</td><td>Allow a reset when no fields were modified.</td></tr><tr><td>92</td><td class="source-line">                   MOVE &#x27;-----&#x27; TO WS-LAST</td><td>Forget the holder selected in a previous task.</td></tr><tr><td>93</td><td class="source-line">                   MOVE &#x27;0000&#x27; TO WS-AFTER</td><td>Reset the next range to the start of the fixture.</td></tr><tr><td>94</td><td class="source-line">                   MOVE &#x27;CLEARED - ENTER ID&#x27; TO WS-MESSAGE</td><td>Display an empty inquiry ready for a fresh Enter.</td></tr><tr><td>95</td><td class="source-line">               WHEN EIBAID = DFHPF8</td><td>Accept navigation after MAPFAIL when the key field is untouched.</td></tr><tr><td>96</td><td class="source-line">                   EVALUATE TRUE</td><td>Reject conflicting inputs before opening the range.</td></tr><tr><td>97</td><td class="source-line">                       WHEN WS-RC = DFHRESP(NORMAL) AND KEYINL &gt; 0</td><td>Protect against entering a new key while also asking to continue.</td></tr><tr><td>98</td><td class="source-line">                           MOVE &#x27;USE ENTER FOR A NEW ID&#x27;</td><td>Clarify how to replace the saved account.</td></tr><tr><td>99</td><td class="source-line">                             TO WS-MESSAGE</td><td>Leave the former position intact for a later unmodified PF8.</td></tr><tr><td>100</td><td class="source-line">                       WHEN WS-LAST NOT NUMERIC</td><td>Require a known account before navigation.</td></tr><tr><td>101</td><td class="source-line">                       WHEN WS-AFTER NOT NUMERIC</td><td>Avoid numeric conversion of a malformed token.</td></tr><tr><td>102</td><td class="source-line">                           MOVE &#x27;ENTER ACCOUNT ID FIRST&#x27;</td><td>Choose an explicit recovery prompt for missing state.</td></tr><tr><td>103</td><td class="source-line">                             TO WS-MESSAGE</td><td>Keep the protected result fields empty.</td></tr><tr><td>104</td><td class="source-line">                       WHEN OTHER</td><td>The selected account and position are usable.</td></tr><tr><td>105</td><td class="source-line">                           MOVE WS-LAST TO WS-KEY</td><td>Reuse the account instead of relying on map storage from the previous task.</td></tr><tr><td>106</td><td class="source-line">                           PERFORM LOAD-HISTORY</td><td>Ask for the first unseen row above the saved position.</td></tr><tr><td>107</td><td class="source-line">                   END-EVALUATE</td><td>Complete PF8 without running ordinary Enter validation.</td></tr><tr><td>108</td><td class="source-line">               WHEN EIBAID NOT = DFHENTER</td><td>Reject unrelated AIDs before processing a typed ID.</td></tr><tr><td>109</td><td class="source-line">                   MOVE &#x27;USE ENTER, PF8 OR PF3&#x27; TO WS-MESSAGE</td><td>Steer the learner back to valid inquiry actions.</td></tr><tr><td>110</td><td class="source-line">               WHEN WS-RC = DFHRESP(MAPFAIL) OR KEYINL = 0</td><td>An empty Enter carries no new inquiry.</td></tr><tr><td>111</td><td class="source-line">                   MOVE &#x27;ENTER AN ACCOUNT ID&#x27; TO WS-MESSAGE</td><td>Require a key without reusing an old symbolic field.</td></tr><tr><td>112</td><td class="source-line">               WHEN KEYINL NOT = 5 OR KEYINI IS NOT NUMERIC</td><td>Require the external CHAR(5) contract.</td></tr><tr><td>113</td><td class="source-line">                   MOVE &#x27;USE FIVE DIGITS&#x27; TO WS-MESSAGE</td><td>Keep malformed text away from SQL.</td></tr><tr><td>114</td><td class="source-line">               WHEN OTHER</td><td>A valid Enter explicitly starts a new account range.</td></tr><tr><td>115</td><td class="source-line">                   MOVE KEYINI TO WS-KEY</td><td>Save the key before clearing the overlaid map.</td></tr><tr><td>116</td><td class="source-line">                   MOVE &#x27;-----&#x27; TO WS-LAST</td><td>Discard the previous holder while checking this account.</td></tr><tr><td>117</td><td class="source-line">                   MOVE &#x27;0000&#x27; TO WS-AFTER</td><td>Seek from the beginning even for a repeat of the same account.</td></tr><tr><td>118</td><td class="source-line">                   PERFORM CHECK-MASTER</td><td>Distinguish unknown accounts from known accounts without a history.</td></tr><tr><td>119</td><td class="source-line">           END-EVALUATE.</td><td>Finish input routing.</td></tr><tr><td>120</td><td class="source-line">       CHECK-MASTER.</td><td>Validate the selected account once at the start of a new inquiry.</td></tr><tr><td>121</td><td class="source-line">           MOVE &#x27;MASTER&#x27; TO WS-SQL-STEP</td><td>Tag the singleton lookup for error reporting.</td></tr><tr><td>122</td><td class="source-line">           EXEC SQL</td><td>Start the aggregate existence test.</td></tr><tr><td>123</td><td class="source-line">               SELECT COUNT(*) INTO :HV-COUNT</td><td>Expect one count value even if no account matches.</td></tr><tr><td>124</td><td class="source-line">                 FROM BANK_ACCOUNT WHERE ACCOUNT_ID = :WS-KEY</td><td>Preserve the fixed character key and use the primary index.</td></tr><tr><td>125</td><td class="source-line">           END-EXEC</td><td>Inspect the SQLCA immediately after this query.</td></tr><tr><td>126</td><td class="source-line">           EVALUATE TRUE</td><td>Separate service failure from the numeric count.</td></tr><tr><td>127</td><td class="source-line">               WHEN SQLCODE NOT = 0 OR SQLWARN0 NOT = SPACE</td><td>Adopt a strict training policy on successful statements with warnings.</td></tr><tr><td>128</td><td class="source-line">                   PERFORM SQL-FAILED</td><td>Capture the original master query result.</td></tr><tr><td>129</td><td class="source-line">               WHEN HV-COUNT = 0</td><td>A zero count identifies an unknown customer.</td></tr><tr><td>130</td><td class="source-line">                   MOVE &#x27;ACCOUNT NOT FOUND&#x27; TO WS-MESSAGE</td><td>Keep the continuation empty and avoid cursor work for a miss.</td></tr><tr><td>131</td><td class="source-line">               WHEN OTHER</td><td>The master key constraint guarantees a single matching account.</td></tr><tr><td>132</td><td class="source-line">                   MOVE WS-KEY TO WS-LAST</td><td>Authorize paging of this validated fixture key.</td></tr><tr><td>133</td><td class="source-line">                   PERFORM LOAD-HISTORY</td><td>Read one row of its ordered history.</td></tr><tr><td>134</td><td class="source-line">           END-EVALUATE.</td><td>End the master check.</td></tr><tr><td>135</td><td class="source-line">       LOAD-HISTORY.</td><td>Get one fresh page from the immutable training snapshot.</td></tr><tr><td>136</td><td class="source-line">           MOVE FUNCTION NUMVAL(WS-AFTER) TO HV-AFTER</td><td>Convert the validated four digits to a signed integer lower bound.</td></tr><tr><td>137</td><td class="source-line">           MOVE &#x27;OPEN&#x27; TO WS-SQL-STEP</td><td>Identify an error during statement initialization or attachment.</td></tr><tr><td>138</td><td class="source-line">           EXEC SQL OPEN H12 END-EXEC</td><td>Evaluate the current holder and lower bound in this task.</td></tr><tr><td>139</td><td class="source-line">           IF SQLCODE NOT = 0</td><td>Treat any nonzero OPEN as a failed page and verify exceptional warnings with support.</td></tr><tr><td>140</td><td class="source-line">               PERFORM SQL-FAILED</td><td>Preserve the OPEN response before returning to terminal processing.</td></tr><tr><td>141</td><td class="source-line">               EXIT PARAGRAPH</td><td>Leave without a FETCH on a failed OPEN.</td></tr><tr><td>142</td><td class="source-line">           END-IF</td><td>A successful OPEN has a cursor to close.</td></tr><tr><td>143</td><td class="source-line">           IF SQLWARN0 = &#x27;W&#x27;</td><td>Block a page when a successful OPEN has warnings.</td></tr><tr><td>144</td><td class="source-line">               PERFORM SQL-FAILED</td><td>Record the warning and flow through the common CLOSE.</td></tr><tr><td>145</td><td class="source-line">           ELSE</td><td>The cursor is ready for one result.</td></tr><tr><td>146</td><td class="source-line">               PERFORM FETCH-ROW</td><td>Stage the data and saved code before closing the cursor.</td></tr><tr><td>147</td><td class="source-line">           END-IF</td><td>Every opened cursor joins the close path.</td></tr><tr><td>148</td><td class="source-line">           MOVE &#x27;CLOSE&#x27; TO WS-SQL-STEP</td><td>Identify cleanup separately so primary failure evidence survives.</td></tr><tr><td>149</td><td class="source-line">           EXEC SQL CLOSE H12 END-EXEC</td><td>Release the cursor before any wait for the user.</td></tr><tr><td>150</td><td class="source-line">           IF SQLCODE NOT = 0 OR SQLWARN0 NOT = SPACE</td><td>A close problem invalidates the tentative page.</td></tr><tr><td>151</td><td class="source-line">               PERFORM SQL-FAILED</td><td>Record close diagnostics even if a prior fetch also failed.</td></tr><tr><td>152</td><td class="source-line">           END-IF</td><td>Publish only after confirming cleanup.</td></tr><tr><td>153</td><td class="source-line">           EVALUATE WS-STATUS</td><td>Select a screen result independently of the latest SQLCA.</td></tr><tr><td>154</td><td class="source-line">               WHEN &#x27;R&#x27;</td><td>A valid fetched row and successful close permit a position change.</td></tr><tr><td>155</td><td class="source-line">                   MOVE HV-LINE TO WS-AFTER-NUM</td><td>Store the displayed key with all four digits.</td></tr><tr><td>156</td><td class="source-line">                   MOVE WS-AFTER-NUM TO WS-AFTER</td><td>Replace the lower bound only with a complete displayable result.</td></tr><tr><td>157</td><td class="source-line">                   PERFORM FORMAT-ROW</td><td>Build one protected audit summary.</td></tr><tr><td>158</td><td class="source-line">               WHEN &#x27;E&#x27;</td><td>The ordered range has no further record at this bound.</td></tr><tr><td>159</td><td class="source-line">                   MOVE &#x27;END OF HISTORY - ENTER TO RESTART&#x27;</td><td>Leave the saved key on its last actual row.</td></tr><tr><td>160</td><td class="source-line">                     TO WS-MESSAGE</td><td>Explain why no transaction detail appears.</td></tr><tr><td>161</td><td class="source-line">           END-EVALUATE.</td><td>Preserve a service failure message on all other paths.</td></tr><tr><td>162</td><td class="source-line">       FETCH-ROW.</td><td>Inspect one result from the current range.</td></tr><tr><td>163</td><td class="source-line">           MOVE &#x27;FETCH&#x27; TO WS-SQL-STEP</td><td>Record the operation that can return the end-of-range marker.</td></tr><tr><td>164</td><td class="source-line">           EXEC SQL</td><td>Start the single-row fetch into task-local variables.</td></tr><tr><td>165</td><td class="source-line">               FETCH H12 INTO :HV-LINE, :HV-ID, :HV-OP,</td><td>Match the integer line, eight-character ID and one-character operation.</td></tr><tr><td>166</td><td class="source-line">                   :HV-FROM, :HV-TO :HV-TO-IND,</td><td>Use an indicator for the nullable five-byte target.</td></tr><tr><td>167</td><td class="source-line">                   :HV-AMT :HV-AMT-IND, :HV-STATUS</td><td>Associate the amount indicator with the packed field and then fetch status.</td></tr><tr><td>168</td><td class="source-line">           END-EXEC</td><td>Check this response before any CLOSE can replace it.</td></tr><tr><td>169</td><td class="source-line">           EVALUATE TRUE</td><td>Treat only a clean fetch as displayable.</td></tr><tr><td>170</td><td class="source-line">               WHEN SQLCODE = 100 AND SQLWARN0 = SPACE</td><td>Recognize normal cursor exhaustion on this statement.</td></tr><tr><td>171</td><td class="source-line">                   MOVE &#x27;E&#x27; TO WS-STATUS</td><td>Block use of stale output buffers on an empty page.</td></tr><tr><td>172</td><td class="source-line">               WHEN SQLCODE NOT = 0 OR SQLWARN0 NOT = SPACE</td><td>Treat errors and warning flags as a support case.</td></tr><tr><td>173</td><td class="source-line">                   PERFORM SQL-FAILED</td><td>Log the original fetch code and state before cleanup.</td></tr><tr><td>174</td><td class="source-line">               WHEN HV-LINE &lt;= HV-AFTER OR HV-LINE &gt; 9999</td><td>Guard the continuation against nonprogress and four-digit overflow.</td></tr><tr><td>175</td><td class="source-line">                   MOVE &#x27;F&#x27; TO WS-STATUS</td><td>Reject this row but still close the cursor.</td></tr><tr><td>176</td><td class="source-line">                   MOVE &#x27;CHECK SOURCE LINE RANGE&#x27; TO WS-MESSAGE</td><td>Ask for a layout review instead of wrapping the saved key.</td></tr><tr><td>177</td><td class="source-line">               WHEN OTHER</td><td>The clean, increasing key can be staged.</td></tr><tr><td>178</td><td class="source-line">                   MOVE &#x27;R&#x27; TO WS-STATUS</td><td>Delay advancing the saved key until CLOSE also succeeds.</td></tr><tr><td>179</td><td class="source-line">           END-EVALUATE.</td><td>Leave the cursor open only for the caller to close immediately.</td></tr><tr><td>180</td><td class="source-line">       FORMAT-ROW.</td><td>Present the source line without exposing raw staging bytes.</td></tr><tr><td>181</td><td class="source-line">           MOVE &#x27;FROM&#x27; TO WS-SIDE</td><td>Default the account to the initiating side, including deposits.</td></tr><tr><td>182</td><td class="source-line">           IF HV-TO-IND = ZERO</td><td>Use the target only when this row has one.</td></tr><tr><td>183</td><td class="source-line">               IF HV-TO = WS-KEY</td><td>The selected ID received a credit or appears on both sides.</td></tr><tr><td>184</td><td class="source-line">                   IF HV-FROM = WS-KEY</td><td>The input is the rejected self-transfer in the fixture.</td></tr><tr><td>185</td><td class="source-line">                       MOVE &#x27;BOTH&#x27; TO WS-SIDE</td><td>Report one row with both roles.</td></tr><tr><td>186</td><td class="source-line">                   ELSE</td><td>The source differs from the selected recipient.</td></tr><tr><td>187</td><td class="source-line">                       MOVE &#x27;TO&#x27; TO WS-SIDE</td><td>Label an incoming transfer from another account.</td></tr><tr><td>188</td><td class="source-line">                   END-IF</td><td>End the self-reference check.</td></tr><tr><td>189</td><td class="source-line">               END-IF</td><td>Leave ordinary outgoing transactions on the FROM path.</td></tr><tr><td>190</td><td class="source-line">           END-IF</td><td>Finish the optional destination check.</td></tr><tr><td>191</td><td class="source-line">           IF HV-AMT-IND &lt; ZERO</td><td>A negative indicator marks an unavailable parsed amount.</td></tr><tr><td>192</td><td class="source-line">               MOVE &#x27;MISSING&#x27; TO WS-PRICE</td><td>Do not use any earlier numeric bytes for line twelve.</td></tr><tr><td>193</td><td class="source-line">           ELSE</td><td>The amount exists, including a real 0.00.</td></tr><tr><td>194</td><td class="source-line">               MOVE HV-AMT TO WS-EDIT</td><td>Edit the implied two decimal digits into display form.</td></tr><tr><td>195</td><td class="source-line">               MOVE WS-EDIT TO WS-PRICE</td><td>Supply the fixed-width price slot for the narrative.</td></tr><tr><td>196</td><td class="source-line">           END-IF</td><td>Finish the amount conversion.</td></tr><tr><td>197</td><td class="source-line">           MOVE SPACES TO WS-MESSAGE</td><td>Wipe all unused characters before constructing the new row.</td></tr><tr><td>198</td><td class="source-line">           STRING WS-AFTER SPACE HV-ID SPACE HV-OP SPACE</td><td>Begin with source line, transaction reference and the original operation.</td></tr><tr><td>199</td><td class="source-line">                  WS-SIDE SPACE WS-PRICE SPACE HV-STATUS</td><td>Keep the status visible for all input rows including rejects.</td></tr><tr><td>200</td><td class="source-line">                  DELIMITED BY SIZE INTO WS-MESSAGE</td><td>Fit the fixed fields into the 60-byte protected narrative.</td></tr><tr><td>201</td><td class="source-line">           END-STRING.</td><td>Complete the row in working storage before a terminal command.</td></tr><tr><td>202</td><td class="source-line">       SQL-FAILED.</td><td>Handle statement errors and warnings on the protected support route.</td></tr><tr><td>203</td><td class="source-line">           MOVE SQLCODE TO WS-CODE</td><td>Edit the original signed code before another SQL statement can change the SQLCA.</td></tr><tr><td>204</td><td class="source-line">           DISPLAY &#x27;BQ12 &#x27; WS-SQL-STEP &#x27; CODE=&#x27; WS-CODE</td><td>Label the release and failing operation without account data.</td></tr><tr><td>205</td><td class="source-line">               &#x27; STATE=&#x27; SQLSTATE &#x27; WARN=&#x27; SQLWARN0</td><td>Include the statement state and warning flag for authorized support.</td></tr><tr><td>206</td><td class="source-line">           MOVE &#x27;F&#x27; TO WS-STATUS</td><td>Suppress the current page and prevent the bound from advancing.</td></tr><tr><td>207</td><td class="source-line">           MOVE &#x27;HISTORY UNAVAILABLE - REF BQ12D&#x27; TO WS-MESSAGE.</td><td>Send a stable support reference to the terminal.</td></tr><tr><td>208</td><td class="source-line">       SAVE-ERROR.</td><td>Format a stable diagnostic before issuing another EXEC CICS command.</td></tr><tr><td>209</td><td class="source-line">           MOVE WS-STEP TO WS-SAVED-STEP</td><td>Preserve the command label. It gives the two numeric codes their meaning.</td></tr><tr><td>210</td><td class="source-line">           MOVE WS-RC TO WS-SAVED-RC</td><td>Convert the primary binary code to signed display digits in the snapshot.</td></tr><tr><td>211</td><td class="source-line">           MOVE WS-R2 TO WS-SAVED-R2</td><td>Retain the observed secondary value. Interpret it only when documented for this primary response.</td></tr><tr><td>212</td><td class="source-line">           DISPLAY &#x27;BQ12 &#x27; WS-SAVED-STEP &#x27; RC=&#x27; WS-SAVED-RC</td><td>Write a diagnostic prefix and the primary code to the authorized COBOL output destination.</td></tr><tr><td>213</td><td class="source-line">               &#x27; R2=&#x27; WS-SAVED-R2.</td><td>Append the secondary number. The event contains no banking payload or terminal credentials.</td></tr><tr><td>214</td><td class="source-line">       SEND-PANEL.</td><td>Publish only the current task&#x27;s validated row.</td></tr><tr><td>215</td><td class="source-line">           MOVE LOW-VALUES TO B04MAPO</td><td>Clear the output overlay before populating this turn. A stale amount on an end-of-range panel could look like another posting.</td></tr><tr><td>216</td><td class="source-line">           MOVE WS-LAST TO LASTOKO</td><td>Display the selected account separately from the history row.</td></tr><tr><td>217</td><td class="source-line">           MOVE WS-MESSAGE TO NARRO</td><td>Publish the row, boundary message or service reference in the narrative.</td></tr><tr><td>218</td><td class="source-line">           MOVE &#x27;ENTER=START PF8=NEXT PF3=EXIT LINE ID OP SIDE AMT A/R&#x27;</td><td>Describe the navigation and the six printed columns.</td></tr><tr><td>219</td><td class="source-line">             TO HINTO</td><td>Keep instructions inside the protected sixty-character hint.</td></tr><tr><td>220</td><td class="source-line">           IF WS-STATUS = &#x27;R&#x27;</td><td>Only a fully completed fetch can populate the result ID.</td></tr><tr><td>221</td><td class="source-line">               MOVE WS-KEY TO BIDO</td><td>Confirm the selected holder above the narrative only after the fetched row survives CLOSE.</td></tr><tr><td>222</td><td class="source-line">               MOVE &#x27;HELD INPUT HISTORY&#x27; TO BNAMEO</td><td>Use the holder slot to identify the type of inquiry during this map reuse.</td></tr><tr><td>223</td><td class="source-line">           END-IF</td><td>Leave the balance field empty throughout the history exercise.</td></tr><tr><td>224</td><td class="source-line">           MOVE &#x27;SEND MAP&#x27; TO WS-STEP</td><td>Prepare to identify a terminal output failure separately from a lookup failure.</td></tr><tr><td>225</td><td class="source-line">           EXEC CICS SEND MAP(&#x27;B04MAP&#x27;)</td><td>Repaint the approved banking panel using its physical map.</td></tr><tr><td>226</td><td class="source-line">               MAPSET(&#x27;B04SET&#x27;) FROM(B04MAPO)</td><td>Transmit the symbolic output group populated for this turn.</td></tr><tr><td>227</td><td class="source-line">               ERASE FREEKB FRSET</td><td>Erase prior values, unlock the keyboard and reset MDT flags for the next independent request.</td></tr><tr><td>228</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Keep the result of this output separate from the earlier input status.</td></tr><tr><td>229</td><td class="source-line">           END-EXEC</td><td>End the display operation and test its primary response immediately.</td></tr><tr><td>230</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Block another screen turn if the display was unsuccessful.</td></tr><tr><td>231</td><td class="source-line">               PERFORM SAVE-ERROR</td><td>Keep the SEND evidence and avoid issuing another attempt on the same failed screen.</td></tr><tr><td>232</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;BCSN&#x27;) NODUMP END-EXEC</td><td>Use the approved training abend code for a failed map send. Confirm the site&#x27;s diagnostic policy.</td></tr><tr><td>233</td><td class="source-line">           END-IF</td><td>A successful terminal update can proceed to the continuation request.</td></tr><tr><td>234</td><td class="source-line">           MOVE &#x27;RETURN&#x27; TO WS-STEP</td><td>Mark a failed request to start the next terminal turn. A successful top-level RETURN ends the task.</td></tr><tr><td>235</td><td class="source-line">           EXEC CICS RETURN TRANSID(&#x27;BQ12&#x27;)</td><td>Associate the next terminal input with this release&#x27;s transaction.</td></tr><tr><td>236</td><td class="source-line">               COMMAREA(WS-STATE) LENGTH(WS-LEN)</td><td>Pass all eleven version, account and position bytes to the successor. WS-LEN is the binary halfword that describes this layout.</td></tr><tr><td>237</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Request local handling if CICS rejects this return operation.</td></tr><tr><td>238</td><td class="source-line">           END-EXEC</td><td>A successful top-level return ends the task. Only a failed return reaches the following statements.</td></tr><tr><td>239</td><td class="source-line">           PERFORM SAVE-ERROR</td><td>Record why the continuation request failed while those response fields are current.</td></tr><tr><td>240</td><td class="source-line">           EXEC CICS ABEND ABCODE(&#x27;BCRT&#x27;) NODUMP END-EXEC.</td><td>Stop after a rejected continuation. Never retry the failed RETURN in a loop.</td></tr><tr><td>241</td><td class="source-line">       FINISH-SESSION.</td><td>End the inquiry on PF3 or an unrecoverable input issue.</td></tr><tr><td>242</td><td class="source-line">           MOVE LENGTH OF WS-GOODBYE TO WS-LEN</td><td>Use the text length for this final SEND instead of the earlier state size.</td></tr><tr><td>243</td><td class="source-line">           MOVE &#x27;SEND END&#x27; TO WS-STEP</td><td>Name the last terminal command so an exit-screen failure is recognizable.</td></tr><tr><td>244</td><td class="source-line">           EXEC CICS SEND TEXT FROM(WS-GOODBYE)</td><td>Display a short closing message on the same terminal.</td></tr><tr><td>245</td><td class="source-line">               LENGTH(WS-LEN) ERASE FREEKB WAIT</td><td>Replace the old map with the closing line, restore the keyboard and wait for output completion.</td></tr><tr><td>246</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Capture the outcome of the final terminal write.</td></tr><tr><td>247</td><td class="source-line">           END-EXEC</td><td>Finish the farewell request.</td></tr><tr><td>248</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Handle an unsuccessful farewell before ending normally.</td></tr><tr><td>249</td><td class="source-line">               PERFORM SAVE-ERROR</td><td>Save the command result without another attempt to use the failed terminal.</td></tr><tr><td>250</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;BCEX&#x27;) NODUMP END-EXEC</td><td>Mark the failed final display for authorized diagnosis.</td></tr><tr><td>251</td><td class="source-line">           END-IF</td><td>Finish the exit guard.</td></tr><tr><td>252</td><td class="source-line">           EXEC CICS RETURN END-EXEC.</td><td>End the task without arming the next turn or supplying any more state.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Integrated COBOL, CICS and Db2 build</h4>
+  <div class="download-row"><a download href="../labs/module12/C12L02_BUILD.jcl">Download C12L02_BUILD.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C12L02_BUILD.jcl</span></div>
+  <pre data-source="C12L02_BUILD.jcl">//C12MAKE  JOB (ACCT),&#x27;BANK HISTORY&#x27;,CLASS=A,MSGCLASS=H,
+//             MSGLEVEL=(1,1)
+//* ADAPT ALL PREFIXES. PRIVATE DBRM AND LOAD TARGETS ONLY.
+//CBL      EXEC PGM=IGYCRCTL,REGION=0M,
+//  PARM=&#x27;CICS,SQL(&#x27;&#x27;STDSQL(NO)&#x27;&#x27;),RENT,NODYNAM,OBJECT,NODECK&#x27;
+//STEPLIB  DD DSN=IGY.V6R5M0.SIGYCOMP,DISP=SHR
+//         DD DSN=CICSTS63.CICS.SDFHLOAD,DISP=SHR
+//         DD DSN=DSNT.SDSNEXIT,DISP=SHR
+//         DD DSN=DSNT.SDSNLOAD,DISP=SHR
+//         DD DSN=CEE.SCEERUN,DISP=SHR
+//         DD DSN=CEE.SCEERUN2,DISP=SHR
+//SYSIN    DD DSN=ZUSER.CICS.TRN.SOURCE(BNKQ12),DISP=SHR
+//SYSLIB   DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR
+//         DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR
+//DBRMLIB  DD DSN=ZUSER.CICS.TRN.DBRM(BNKQ12),DISP=OLD
+//SYSPRINT DD SYSOUT=*
+//SYSLIN   DD DSN=&amp;&amp;OBJ12,DISP=(NEW,PASS,DELETE),UNIT=SYSDA,
+//            SPACE=(TRK,(5,5)),DCB=(RECFM=FB,LRECL=80,
+//            BLKSIZE=3200)
+//SYSUT1   DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSUT2   DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSUT3   DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSUT4   DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSUT5   DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSUT6   DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSUT7   DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSUT8   DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSUT9   DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSUT10  DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSUT11  DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSUT12  DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSUT13  DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSUT14  DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSUT15  DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//SYSMDECK DD UNIT=SYSDA,SPACE=(TRK,(5,5))
+//GOODCBL  IF (CBL.RC = 0) THEN
+//LKED     EXEC PGM=IEWL,PARM=&#x27;LIST,MAP,XREF,RENT,AMODE=31,RMODE=ANY&#x27;
+//CICSLIB  DD DSN=CICSTS63.CICS.SDFHLOAD,DISP=SHR
+//DB2LIB   DD DSN=DSNT.SDSNLOAD,DISP=SHR
+//SYSLIB   DD DSN=CEE.SCEELKED,DISP=SHR
+//SYSLMOD  DD DSN=ZUSER.CICS.TRN.LOAD,DISP=OLD
+//SYSPRINT DD SYSOUT=*
+//SYSLIN   DD *
+  INCLUDE CICSLIB(DFHELII)
+  INCLUDE DB2LIB(DSNCLI)
+/*
+//         DD DSN=&amp;&amp;OBJ12,DISP=(OLD,DELETE)
+//         DD *
+  NAME BNKQ12(R)
+/*
+//         ENDIF
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C12L02_BUILD.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C12MAKE  JOB (ACCT),&#x27;BANK HISTORY&#x27;,CLASS=A,MSGCLASS=H,</td><td>Send the translated inquiry build to the approved training class and collect the full listing.</td></tr><tr><td>2</td><td class="source-line">//             MSGLEVEL=(1,1)</td><td>Include procedure expansion and allocation messages for dependency checks.</td></tr><tr><td>3</td><td class="source-line">//* ADAPT ALL PREFIXES. PRIVATE DBRM AND LOAD TARGETS ONLY.</td><td>Match the compiler, region and Db2 release libraries with the site change record.</td></tr><tr><td>4</td><td class="source-line">//CBL      EXEC PGM=IGYCRCTL,REGION=0M,</td><td>Invoke Enterprise COBOL with site-managed virtual-storage limits.</td></tr><tr><td>5</td><td class="source-line">//  PARM=&#x27;CICS,SQL(&#x27;&#x27;STDSQL(NO)&#x27;&#x27;),RENT,NODYNAM,OBJECT,NODECK&#x27;</td><td>Enable the integrated CICS translator and SQL coprocessor. Preserve SQLCA, generate reentrant code and bind static calls.</td></tr><tr><td>6</td><td class="source-line">//STEPLIB  DD DSN=IGY.V6R5M0.SIGYCOMP,DISP=SHR</td><td>Find the site&#x27;s installed COBOL compiler.</td></tr><tr><td>7</td><td class="source-line">//         DD DSN=CICSTS63.CICS.SDFHLOAD,DISP=SHR</td><td>Supply the integrated CICS translation components at the region release.</td></tr><tr><td>8</td><td class="source-line">//         DD DSN=DSNT.SDSNEXIT,DISP=SHR</td><td>Use the site&#x27;s approved Db2 defaults and exits before the product library.</td></tr><tr><td>9</td><td class="source-line">//         DD DSN=DSNT.SDSNLOAD,DISP=SHR</td><td>Resolve the Db2 coprocessor components for this compile.</td></tr><tr><td>10</td><td class="source-line">//         DD DSN=CEE.SCEERUN,DISP=SHR</td><td>Provide the Language Environment runtime for the compiler.</td></tr><tr><td>11</td><td class="source-line">//         DD DSN=CEE.SCEERUN2,DISP=SHR</td><td>Complete the site runtime concatenation for the selected compiler.</td></tr><tr><td>12</td><td class="source-line">//SYSIN    DD DSN=ZUSER.CICS.TRN.SOURCE(BNKQ12),DISP=SHR</td><td>Read the exact reviewed CICS COBOL source member.</td></tr><tr><td>13</td><td class="source-line">//SYSLIB   DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR</td><td>Locate the symbolic B04SET generated by the same release as the installed map.</td></tr><tr><td>14</td><td class="source-line">//         DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR</td><td>Find the CICS COBOL definitions including DFHAID.</td></tr><tr><td>15</td><td class="source-line">//DBRMLIB  DD DSN=ZUSER.CICS.TRN.DBRM(BNKQ12),DISP=OLD</td><td>Write this compilation&#x27;s static SQL under the name that the package job binds.</td></tr><tr><td>16</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Review translator, SQL and COBOL messages as well as the option summary.</td></tr><tr><td>17</td><td class="source-line">//SYSLIN   DD DSN=&amp;&amp;OBJ12,DISP=(NEW,PASS,DELETE),UNIT=SYSDA,</td><td>Keep the temporary deck in the job so the binder sees this compilation.</td></tr><tr><td>18</td><td class="source-line">//            SPACE=(TRK,(5,5)),DCB=(RECFM=FB,LRECL=80,</td><td>Allocate fixed card images for the relocatable object.</td></tr><tr><td>19</td><td class="source-line">//            BLKSIZE=3200)</td><td>Finish the eighty-byte blocking attributes.</td></tr><tr><td>20</td><td class="source-line">//SYSUT1   DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 1 in the sample V6 allocation. Match SYSUT1 to the installed compiler procedure.</td></tr><tr><td>21</td><td class="source-line">//SYSUT2   DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 2 in the sample V6 allocation. Match SYSUT2 to the installed compiler procedure.</td></tr><tr><td>22</td><td class="source-line">//SYSUT3   DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 3 in the sample V6 allocation. Match SYSUT3 to the installed compiler procedure.</td></tr><tr><td>23</td><td class="source-line">//SYSUT4   DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 4 in the sample V6 allocation. Match SYSUT4 to the installed compiler procedure.</td></tr><tr><td>24</td><td class="source-line">//SYSUT5   DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 5 in the sample V6 allocation. Match SYSUT5 to the installed compiler procedure.</td></tr><tr><td>25</td><td class="source-line">//SYSUT6   DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 6 in the sample V6 allocation. Match SYSUT6 to the installed compiler procedure.</td></tr><tr><td>26</td><td class="source-line">//SYSUT7   DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 7 in the sample V6 allocation. Match SYSUT7 to the installed compiler procedure.</td></tr><tr><td>27</td><td class="source-line">//SYSUT8   DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 8 in the sample V6 allocation. Match SYSUT8 to the installed compiler procedure.</td></tr><tr><td>28</td><td class="source-line">//SYSUT9   DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 9 in the sample V6 allocation. Match SYSUT9 to the installed compiler procedure.</td></tr><tr><td>29</td><td class="source-line">//SYSUT10  DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 10 in the sample V6 allocation. Match SYSUT10 to the installed compiler procedure.</td></tr><tr><td>30</td><td class="source-line">//SYSUT11  DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 11 in the sample V6 allocation. Match SYSUT11 to the installed compiler procedure.</td></tr><tr><td>31</td><td class="source-line">//SYSUT12  DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 12 in the sample V6 allocation. Match SYSUT12 to the installed compiler procedure.</td></tr><tr><td>32</td><td class="source-line">//SYSUT13  DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 13 in the sample V6 allocation. Match SYSUT13 to the installed compiler procedure.</td></tr><tr><td>33</td><td class="source-line">//SYSUT14  DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 14 in the sample V6 allocation. Match SYSUT14 to the installed compiler procedure.</td></tr><tr><td>34</td><td class="source-line">//SYSUT15  DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Reserve compiler scratch area 15 in the sample V6 allocation. Match SYSUT15 to the installed compiler procedure.</td></tr><tr><td>35</td><td class="source-line">//SYSMDECK DD UNIT=SYSDA,SPACE=(TRK,(5,5))</td><td>Supply the compiler work file required for the integrated preparation route.</td></tr><tr><td>36</td><td class="source-line">//GOODCBL  IF (CBL.RC = 0) THEN</td><td>Keep a failed or warning-bearing compile outside the binder in this controlled release.</td></tr><tr><td>37</td><td class="source-line">//LKED     EXEC PGM=IEWL,PARM=&#x27;LIST,MAP,XREF,RENT,AMODE=31,RMODE=ANY&#x27;</td><td>Ask the binder to report cross-references and produce a reentrant 31-bit program object.</td></tr><tr><td>38</td><td class="source-line">//CICSLIB  DD DSN=CICSTS63.CICS.SDFHLOAD,DISP=SHR</td><td>Point the explicit CICS interface INCLUDE at the target release.</td></tr><tr><td>39</td><td class="source-line">//DB2LIB   DD DSN=DSNT.SDSNLOAD,DISP=SHR</td><td>Expose the CICS Db2 language interface to the binder.</td></tr><tr><td>40</td><td class="source-line">//SYSLIB   DD DSN=CEE.SCEELKED,DISP=SHR</td><td>Resolve remaining COBOL runtime references from the approved LE binder library.</td></tr><tr><td>41</td><td class="source-line">//SYSLMOD  DD DSN=ZUSER.CICS.TRN.LOAD,DISP=OLD</td><td>Write the accepted training object into private staging only.</td></tr><tr><td>42</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Keep the binder map with the compile and coprocessor evidence.</td></tr><tr><td>43</td><td class="source-line">//SYSLIN   DD *</td><td>Begin explicit interface control statements before the application object deck.</td></tr><tr><td>44</td><td class="source-line">  INCLUDE CICSLIB(DFHELII)</td><td>Supply the CICS COBOL language interface before the translated object.</td></tr><tr><td>45</td><td class="source-line">  INCLUDE DB2LIB(DSNCLI)</td><td>Resolve static Db2 calls through the CICS attachment for this preparation method.</td></tr><tr><td>46</td><td class="source-line">/*</td><td>End the first control stream while leaving the concatenation open.</td></tr><tr><td>47</td><td class="source-line">//         DD DSN=&amp;&amp;OBJ12,DISP=(OLD,DELETE)</td><td>Consume the object paired with this job&#x27;s DBRM.</td></tr><tr><td>48</td><td class="source-line">//         DD *</td><td>Resume binder input with the object name control statement.</td></tr><tr><td>49</td><td class="source-line">  NAME BNKQ12(R)</td><td>Write the reviewed member to the private build library. The R option permits replacement there.</td></tr><tr><td>50</td><td class="source-line">/*</td><td>Terminate binder control input and check the resulting entry point and included stubs.</td></tr><tr><td>51</td><td class="source-line">//         ENDIF</td><td>End the compilation acceptance gate. Review the actual step results before submitting the separate bind job.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Static package and plan in an unused namespace</h4>
+  <div class="download-row"><a download href="../labs/module12/C12L02_BIND.jcl">Download C12L02_BIND.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C12L02_BIND.jcl</span></div>
+  <pre data-source="C12L02_BIND.jcl">//C12BIND  JOB (ACCT),&#x27;HISTORY BIND&#x27;,CLASS=A,MSGCLASS=H
+//* SUBMIT AFTER ACCEPTED C12MAKE ONLY. RESERVE NEW NAMES.
+//PKG      EXEC PGM=IKJEFT1B,DYNAMNBR=20
+//STEPLIB  DD DSN=DSNT.SDSNEXIT,DISP=SHR
+//         DD DSN=DSNT.SDSNLOAD,DISP=SHR
+//SYSTSPRT DD SYSOUT=*
+//SYSPRINT DD SYSOUT=*
+//SYSTSIN  DD *
+ DSN SYSTEM(DBT1)
+ BIND PACKAGE(B12C001) MEMBER(BNKQ12) -
+   LIBRARY(&#x27;ZUSER.CICS.TRN.DBRM&#x27;) ACTION(ADD) -
+   QUALIFIER(ZTRAIN) VALIDATE(BIND) SQLERROR(NOPACKAGE) -
+   ISOLATION(CS)
+ END
+/*
+//PKGOK    IF (PKG.RC = 0) THEN
+//PLAN     EXEC PGM=IKJEFT1B,DYNAMNBR=20
+//STEPLIB  DD DSN=DSNT.SDSNEXIT,DISP=SHR
+//         DD DSN=DSNT.SDSNLOAD,DISP=SHR
+//SYSTSPRT DD SYSOUT=*
+//SYSPRINT DD SYSOUT=*
+//SYSTSIN  DD *
+ DSN SYSTEM(DBT1)
+ BIND PLAN(B12P001) PKLIST(B12C001.BNKQ12) -
+   ACTION(ADD) VALIDATE(BIND)
+ END
+/*
+//         ENDIF
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C12L02_BIND.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C12BIND  JOB (ACCT),&#x27;HISTORY BIND&#x27;,CLASS=A,MSGCLASS=H</td><td>Use the approved training accounting and output classes for the DBA-run job.</td></tr><tr><td>2</td><td class="source-line">//* SUBMIT AFTER ACCEPTED C12MAKE ONLY. RESERVE NEW NAMES.</td><td>Require the reviewed DBRM, object and unused package and plan identities together.</td></tr><tr><td>3</td><td class="source-line">//PKG      EXEC PGM=IKJEFT1B,DYNAMNBR=20</td><td>Start a TSO command session for the first controlled bind.</td></tr><tr><td>4</td><td class="source-line">//STEPLIB  DD DSN=DSNT.SDSNEXIT,DISP=SHR</td><td>Select the site&#x27;s subsystem defaults and exits.</td></tr><tr><td>5</td><td class="source-line">//         DD DSN=DSNT.SDSNLOAD,DISP=SHR</td><td>Resolve the training Db2 DSN command processor.</td></tr><tr><td>6</td><td class="source-line">//SYSTSPRT DD SYSOUT=*</td><td>Collect the command return messages and complete DSN transcript.</td></tr><tr><td>7</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Preserve any bind diagnostics routed to the print stream.</td></tr><tr><td>8</td><td class="source-line">//SYSTSIN  DD *</td><td>Supply host commands through the TSO input stream.</td></tr><tr><td>9</td><td class="source-line"> DSN SYSTEM(DBT1)</td><td>Target the subsystem matched to DB2CONN in the owner route sheet.</td></tr><tr><td>10</td><td class="source-line"> BIND PACKAGE(B12C001) MEMBER(BNKQ12) -</td><td>Use the program DBRM name as package member in an unused collection.</td></tr><tr><td>11</td><td class="source-line">   LIBRARY(&#x27;ZUSER.CICS.TRN.DBRM&#x27;) ACTION(ADD) -</td><td>Read the library from C12MAKE. ADD catches a reused package identity.</td></tr><tr><td>12</td><td class="source-line">   QUALIFIER(ZTRAIN) VALIDATE(BIND) SQLERROR(NOPACKAGE) -</td><td>Resolve unqualified tables in the agreed schema and require successful static SQL validation.</td></tr><tr><td>13</td><td class="source-line">   ISOLATION(CS)</td><td>Use cursor stability for this short read-only training range.</td></tr><tr><td>14</td><td class="source-line"> END</td><td>Leave the package DSN session and inspect its separate result.</td></tr><tr><td>15</td><td class="source-line">/*</td><td>Finish the package command stream.</td></tr><tr><td>16</td><td class="source-line">//PKGOK    IF (PKG.RC = 0) THEN</td><td>Prevent plan creation if the package step failed the sample acceptance rule.</td></tr><tr><td>17</td><td class="source-line">//PLAN     EXEC PGM=IKJEFT1B,DYNAMNBR=20</td><td>Use an independently visible step for the private plan.</td></tr><tr><td>18</td><td class="source-line">//STEPLIB  DD DSN=DSNT.SDSNEXIT,DISP=SHR</td><td>Use the same site overrides for the plan session.</td></tr><tr><td>19</td><td class="source-line">//         DD DSN=DSNT.SDSNLOAD,DISP=SHR</td><td>Use the same Db2 release for both halves of the bind.</td></tr><tr><td>20</td><td class="source-line">//SYSTSPRT DD SYSOUT=*</td><td>Save the plan bind transcript as release evidence.</td></tr><tr><td>21</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Keep the plan-level diagnostic report.</td></tr><tr><td>22</td><td class="source-line">//SYSTSIN  DD *</td><td>Start the second DSN command stream.</td></tr><tr><td>23</td><td class="source-line"> DSN SYSTEM(DBT1)</td><td>Maintain the same attachment target selected in the first step.</td></tr><tr><td>24</td><td class="source-line"> BIND PLAN(B12P001) PKLIST(B12C001.BNKQ12) -</td><td>Point the plan at the exact package name made by the accepted package step.</td></tr><tr><td>25</td><td class="source-line">   ACTION(ADD) VALIDATE(BIND)</td><td>Require a new isolated plan and request validation during this bind.</td></tr><tr><td>26</td><td class="source-line"> END</td><td>Complete the plan session. Obtain owner approval of execution rights before routing any task here.</td></tr><tr><td>27</td><td class="source-line">/*</td><td>End the in-stream TSO commands.</td></tr><tr><td>28</td><td class="source-line">//         ENDIF</td><td>Close the plan gate. A skipped PLAN step cannot be signed off.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>One accepted translation produces a DBRM and its companion program. The package binds in the agreed schema and the new plan includes that exact member.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-02.txt</span></div>
+  <pre data-expected="expected-02.txt">Reference gates for the sample names
+C12MAKE   CBL   RC=0  CICS + SQL  DBRM(BNKQ12) and object
+C12MAKE   LKED  RC=0  DFHELII and DSNCLI present, LOAD(BNKQ12)
+C12BIND   PKG   RC=0  DBT1  B12C001.BNKQ12  QUALIFIER ZTRAIN
+C12BIND   PLAN  RC=0  B12P001 includes B12C001.BNKQ12
+Record the actual compile ID, bind ID and token from your region.
+Release status  staged, awaiting owner activation
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module12/expected-02.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Capture both build identifiers, binder cross-reference lines, collection, program, application plan, qualifier, version and package consistency token. Compare them with the promotion manifest.</li><li>On paper, let the compiler fail while a prior object remains in LOAD. Explain how the build gate, separate bind approval and release identity prevent an old executable from passing as the new build.</li></ul>
+</article>
+<article class="job-section" id="C12L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Install the route and prove the held history</h3>
+  <p class="job-goal">Follow the task through the region attachment, prove both transfer directions and isolate an apparent release failure using the actual program and package pair.</p>
+  <h4>Before you run</h4>
+  <ul><li>Obtain the owner’s approval for a local training region with its existing Db2 attachment and empty resource names. Match every identifier with the route sheet from Lab 1, and verify both Lab 2 jobs and security approvals.</li><li>Use CEDA and CEMT with the region owner or the managed equivalents on your site. Send NOTE lines to the reviewer as actions. Reserve a 24 by 80 terminal for the walkthrough.</li><li>Run the terminal script for a complete pass. The three exceptions are desk traces. Preserve service availability and keep troubleshooting separate from the accepted build.</li></ul>
+  <h4>Region activation and backout checklist</h4>
+  <div class="download-row"><a download href="../labs/module12/C12L03_DEPLOY.txt">Download C12L03_DEPLOY.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C12L03_DEPLOY.txt</span></div>
+  <pre data-source="C12L03_DEPLOY.txt">NOTE One line per clear screen. NOTE lines are operator instructions.
+NOTE Reserve BNKD12 and B12ENT. Hold terminal entry during install.
+CEMT INQUIRE DB2CONN
+NOTE Confirm authorization and absence of competing BQ12 mappings.
+NOTE Promote accepted BNKQ12 to the private region-visible library.
+CEDA DEFINE PROGRAM(BNKQ12) GROUP(BNKD12) LANGUAGE(COBOL)
+CEDA DEFINE TRANSACTION(BQ12) GROUP(BNKD12) PROGRAM(BNKQ12)
+CEDA DEFINE DB2ENTRY(B12ENT) GROUP(BNKD12) PLAN(B12P001)
+NOTE On that panel enter TRANSID BQ12 and save with the owner.
+NOTE Check enabled status, thread limit and the approved auth type.
+NOTE Confirm the matching B04SET is already installed in this region.
+CEDA INSTALL GROUP(BNKD12)
+CEMT INQUIRE TRANSACTION(BQ12)
+CEMT INQUIRE PROGRAM(BNKQ12)
+CEMT INQUIRE PROGRAM(B04SET)
+CEMT INQUIRE DB2ENTRY(B12ENT)
+CEMT INQUIRE DB2TRAN
+NOTE Owner authorizes the private smoke test on a fresh terminal.
+BQ12
+NOTE On rejection stop admission and keep the evidence.
+NOTE Restore the approved program, plan and route as a matched set.
+NOTE Repeat the control key, next row and PF3 after any recovery.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C12L03_DEPLOY.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE One line per clear screen. NOTE lines are operator instructions.</td><td>Separate commands from worksheet notes. Use the assigned development region and an approved change window.</td></tr><tr><td>2</td><td class="source-line">NOTE Reserve BNKD12 and B12ENT. Hold terminal entry during install.</td><td>Keep test traffic off the transaction until its program, attachment and plan agree.</td></tr><tr><td>3</td><td class="source-line">CEMT INQUIRE DB2CONN</td><td>Confirm that the current region attachment is connected to the agreed DBT1 target. Escalate any unexpected target.</td></tr><tr><td>4</td><td class="source-line">NOTE Confirm authorization and absence of competing BQ12 mappings.</td><td>Verify that the transaction can use the release identity and that no wildcard or private route redirects the lab.</td></tr><tr><td>5</td><td class="source-line">NOTE Promote accepted BNKQ12 to the private region-visible library.</td><td>Match the released module to its binder map and package consistency token before activation.</td></tr><tr><td>6</td><td class="source-line">CEDA DEFINE PROGRAM(BNKQ12) GROUP(BNKD12) LANGUAGE(COBOL)</td><td>Register the online program under the exact name written in the binder step.</td></tr><tr><td>7</td><td class="source-line">CEDA DEFINE TRANSACTION(BQ12) GROUP(BNKD12) PROGRAM(BNKQ12)</td><td>Route the four-character inquiry to the staged program after acceptance.</td></tr><tr><td>8</td><td class="source-line">CEDA DEFINE DB2ENTRY(B12ENT) GROUP(BNKD12) PLAN(B12P001)</td><td>Start the private dedicated entry definition and review the actual plan on the expanded resource panel.</td></tr><tr><td>9</td><td class="source-line">NOTE On that panel enter TRANSID BQ12 and save with the owner.</td><td>Use the simple transaction association. CICS creates its corresponding DB2TRAN when the entry is installed.</td></tr><tr><td>10</td><td class="source-line">NOTE Check enabled status, thread limit and the approved auth type.</td><td>The region owner specifies local capacity, wait strategy and user context. Reject any unapproved shared route.</td></tr><tr><td>11</td><td class="source-line">NOTE Confirm the matching B04SET is already installed in this region.</td><td>Both the symbolic layout and physical map must correspond to the build copy. Keep its common release under owner control.</td></tr><tr><td>12</td><td class="source-line">CEDA INSTALL GROUP(BNKD12)</td><td>Install the accepted training definitions and review each resource outcome with the region owner.</td></tr><tr><td>13</td><td class="source-line">CEMT INQUIRE TRANSACTION(BQ12)</td><td>Confirm the route resolves to BNKQ12 in the correct application-owning region.</td></tr><tr><td>14</td><td class="source-line">CEMT INQUIRE PROGRAM(BNKQ12)</td><td>Check availability and compare the active object version against the release ID.</td></tr><tr><td>15</td><td class="source-line">CEMT INQUIRE PROGRAM(B04SET)</td><td>Check the matching screen object alongside the program in the runtime library route.</td></tr><tr><td>16</td><td class="source-line">CEMT INQUIRE DB2ENTRY(B12ENT)</td><td>Verify the installed plan selection, state and thread options before opening the exercise.</td></tr><tr><td>17</td><td class="source-line">CEMT INQUIRE DB2TRAN</td><td>Find the active BQ12 association and record its actual entry. Use the installed mapping as the check.</td></tr><tr><td>18</td><td class="source-line">NOTE Owner authorizes the private smoke test on a fresh terminal.</td><td>Start the training transaction only after the resource release gate passes.</td></tr><tr><td>19</td><td class="source-line">BQ12</td><td>A successful initial map proves route and display. A valid key in the next task will exercise static SQL.</td></tr><tr><td>20</td><td class="source-line">NOTE On rejection stop admission and keep the evidence.</td><td>Freeze further traffic on this private release. Collect the program, resource, SQL and task details for the owner.</td></tr><tr><td>21</td><td class="source-line">NOTE Restore the approved program, plan and route as a matched set.</td><td>Use the local deployment tool to restore a prior accepted revision or withdraw a first-time training route.</td></tr><tr><td>22</td><td class="source-line">NOTE Repeat the control key, next row and PF3 after any recovery.</td><td>Prove the selected package actually serves a request and that the terminal still exits cleanly.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>3270 acceptance script and incident worksheet</h4>
+  <div class="download-row"><a download href="../labs/module12/C12L03_TEST.txt">Download C12L03_TEST.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C12L03_TEST.txt</span></div>
+  <pre data-source="C12L03_TEST.txt">BQ12
+NOTE Type 10001 and press Enter. Save line 0001 and the decision.
+NOTE Press PF8 once with no new input. Save line 0002.
+NOTE Press PF8 seven more times. Copy each source position.
+NOTE Press PF8 once more. Record the result ID and position.
+NOTE Retype 20002 and press Enter, then PF8 twice.
+NOTE Retype 30003 and press Enter, then PF8 twice.
+NOTE Enter 99999 and then press PF8 without input.
+NOTE Enter 12A45 and press Enter. Press Clear and PF3.
+NOTE Desk drill A. Terminal unavailable, OPEN SQLCODE -805.
+NOTE Desk drill B. FETCH SQLCODE -305 followed by CLOSE 0.
+NOTE Desk drill C. CLOSE fails after a successful FETCH.
+NOTE Capture actual evidence and record a release decision.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C12L03_TEST.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">BQ12</td><td>Begin on a clear screen after private installation. Record the region, user role, transaction and initial program.</td></tr><tr><td>2</td><td class="source-line">NOTE Type 10001 and press Enter. Save line 0001 and the decision.</td><td>Verify the earliest matching arrival with the first output row in the independent control.</td></tr><tr><td>3</td><td class="source-line">NOTE Press PF8 once with no new input. Save line 0002.</td><td>Require a new task, the same selected holder and a strictly greater source position.</td></tr><tr><td>4</td><td class="source-line">NOTE Press PF8 seven more times. Copy each source position.</td><td>Collect the remaining Grace rows including the self-transfer, duplicate pair and null amount case.</td></tr><tr><td>5</td><td class="source-line">NOTE Press PF8 once more. Record the result ID and position.</td><td>Verify normal end-of-history, a blank current row and a retained position of 0012.</td></tr><tr><td>6</td><td class="source-line">NOTE Retype 20002 and press Enter, then PF8 twice.</td><td>Test the credit side of the first transfer, the withdrawal and the two-row boundary.</td></tr><tr><td>7</td><td class="source-line">NOTE Retype 30003 and press Enter, then PF8 twice.</td><td>Check that the refused withdrawal precedes the valid 123.45 deposit.</td></tr><tr><td>8</td><td class="source-line">NOTE Enter 99999 and then press PF8 without input.</td><td>Test an absent master that appears in an attempted transfer and verify loss of the former page token.</td></tr><tr><td>9</td><td class="source-line">NOTE Enter 12A45 and press Enter. Press Clear and PF3.</td><td>Check that malformed text stays outside Db2 and exit does not schedule another inquiry.</td></tr><tr><td>10</td><td class="source-line">NOTE Desk drill A. Terminal unavailable, OPEN SQLCODE -805.</td><td>Identify the loaded program token, subsystem, actual plan list, package identity and current authorization route.</td></tr><tr><td>11</td><td class="source-line">NOTE Desk drill B. FETCH SQLCODE -305 followed by CLOSE 0.</td><td>Trace the original failure through cleanup. Inspect the amount and target indicators before clearing any evidence.</td></tr><tr><td>12</td><td class="source-line">NOTE Desk drill C. CLOSE fails after a successful FETCH.</td><td>Ensure the tentative page stays hidden and the continuation remains at the prior displayed line.</td></tr><tr><td>13</td><td class="source-line">NOTE Capture actual evidence and record a release decision.</td><td>Mark each observation as a host run or desk walkthrough. Keep the region and Db2 evidence together with the control totals.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The opening inquiry and PF8 visits reproduce all held input rows for each selected account. Duplicate IDs remain separate and a missing amount never reuses an earlier display.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-03.txt</span></div>
+  <pre data-expected="expected-03.txt">Expected logical terminal evidence, repeated spaces collapsed
+BQ12 -&gt; HISTORY - ENTER ACCOUNT ID
+10001 ENTER followed by eight PF8 turns
+0001 00000003 T FROM 200.00 A
+0002 00000001 D FROM 100.00 A
+0005 00000005 T FROM 1.00 R
+0006 00000006 T BOTH 1.00 R
+0007 00000007 D FROM 0.00 R
+0008 00000008 D FROM 1.00 R
+0009 00000008 W FROM 1.00 R
+0010 00000009 X FROM 1.00 R
+0012 00000011 D FROM MISSING R
+PF8 -&gt; END OF HISTORY - ENTER TO RESTART
+20002 ENTER followed by one PF8
+0001 00000003 T TO 200.00 A
+0003 00000002 W FROM 50.00 A
+PF8 -&gt; END OF HISTORY - ENTER TO RESTART
+30003 ENTER followed by one PF8
+0004 00000004 W FROM 1.00 R
+0011 00000010 D FROM 123.45 A
+PF8 -&gt; END OF HISTORY - ENTER TO RESTART
+99999 ENTER -&gt; ACCOUNT NOT FOUND
+PF8 -&gt; ENTER ACCOUNT ID FIRST
+12A45 ENTER -&gt; USE FIVE DIGITS
+CLEAR -&gt; CLEARED - ENTER ID
+PF3 -&gt; BANK INQUIRY ENDED
+Desk A  OPEN -805, protected service reference BQ12D
+Desk B  FETCH -305 survives CLOSE 0 in the first log entry
+Desk C  failed CLOSE, new key withheld and prior bound retained
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module12/expected-03.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Compare source positions and statuses with the original control, then explain why the sum of the three screen row counts exceeds the number of input records by one.</li><li>Save the first failing SQL operation, SQLCODE, SQLSTATE, warning byte, CICS task number, subsystem and loaded revision. Label simulated faults separately from region events.</li><li>Give the release owner a pass or hold recommendation backed by one successful continuation, one known end of data and the matching package evidence.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Predict the evidence you will see, then check your reasoning against the worked self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Trace the teller’s claim</h3>
+  <p>A teller sees 00000008 twice for Grace. Identify the two distinct rows, amounts and decisions. Decide what can be inferred about changes to her balance.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Line 8 is D for 1.00 and line 9 is W for 1.00. Each outcome is R. The duplicate ID describes two rejected source records. Neither posted. A zero net change alone would also be consistent with two accepted offsetting entries, so use the two decisions as evidence.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Validate the input controls</h3>
+  <p>BANK_TXN and BANK_OUTCOME both have 12 rows. An inner join returns 11. Construct one possible reason and describe the checkpoint before promotion.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>For example, outcome 12 was replaced by an unrelated outcome 13. Both tables still have twelve distinct keys. The input-to-outcome anti-join exposes missing line 12. Reverse the join to find the extra line 13. Hold the release until the fixture owner proves the original 1–12 pairing.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Compute both directions</h3>
+  <p>A developer uses only FROM_ACCOUNT for the key 20002. List the visible positions before and after fixing the filter. Which additional case would a naive UNION ALL break?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The first version returns withdrawal 3. Parenthesized sender-or-recipient also returns incoming transfer 1 before 3. With a UNION ALL, source 6 names 10001 on both sides and could show twice. The single-row predicate avoids that extra appearance.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Read a continuation dump</h3>
+  <p>You receive 12100010007 on a PF8 turn. Decode the fields, name the next two events and show both outgoing tokens.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Layout 12, account 10001, bound 0007. The first next task displays line 8, deposit 00000008, and returns 12100010008. The following task displays line 9, withdrawal under the same reference, and returns 12100010009. The SQL bound never uses the repeated ID.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Handle conflicting terminal input</h3>
+  <p>The selected holder is 10001 at line 2. The operator types 20002 and presses PF8, then retypes 20002 and presses Enter. Predict what reaches file or database control on both turns.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>A modified ID with PF8 yields USE ENTER FOR A NEW ID. The previous continuation stays 12100010002 and the task runs no SQL. Enter discards that position, checks the master, and shows source 1 as TO for 20002 with continuation 12200020001. Neither request issues a VSAM operation.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Explain a master miss</h3>
+  <p>The SQL control finds a reference to 99999. Explain why the program refuses to page it. What happens to the continuation and the next PF8?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>A reference to the unknown destination on line 5 is preserved for audit. The master aggregate returns zero with a clean SQL status. The program leaves the dashed selection and lower bound 0000, sends ACCOUNT NOT FOUND and skips OPEN. An empty PF8 then prompts ENTER ACCOUNT ID FIRST.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Protect an empty amount</h3>
+  <p>The previous fetch returned 1.00. On position 12 assume a negative amount indicator and unchanged numeric bytes. Predict the display and compare it to position 7.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Position 12 must show MISSING with a rejected status. The numeric cell belongs to a prior or unspecified value until the indicator permits inspection. Position 7 has a zero indicator, a zero packed amount and status R. It edits to 0.00. Reusing a numeric cell would incorrectly report 1.00 for the malformed input.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Save a primary failure</h3>
+  <p>Write the terminal and diagnostic sequence when a fetch returns -305 and its close succeeds. Now make CLOSE fail too.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Preserve FETCH, -305, the returned SQLSTATE and warning flag immediately. On CLOSE 0 keep the failed state and send HISTORY UNAVAILABLE - REF BQ12D with no new detail. On a failed CLOSE retain a second protected entry for CLOSE in addition to the original. In both cases leave the prior lower bound unchanged.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Compute the work per account</h3>
+  <p>From a new screen, request Ada from the beginning, inspect the second row and press PF8 one more time. Count the actual executable SQL steps and name the last FETCH status.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The first valid Enter issues COUNT, OPEN, FETCH and CLOSE. The two PF8 tasks each run OPEN, FETCH and CLOSE, for ten statements in total. The opening transaction issues none. The third FETCH reports +100 and cleanup still runs. The last successfully shown source key remains 0011.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Review a failed build gate</h3>
+  <p>In SDSF, CBL returned 8, LKED was bypassed, and a prior BNKQ12 is visible in the private load library. Decide whether the binder can submit C12BIND and what must be rebuilt.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Hold both bind and promotion. Capture the first SQL or COBOL error, check source columns and COPY release, and correct through the approved build. Require a clean compiler run and a binder map paired with the new DBRM. A visible prior member only proves a prior object existed.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Explain successful SQL on the wrong screen</h3>
+  <p>An SPUFI control returns nine rows for Grace while the deployed inquiry returns a clean end on the first fetch. List three checks that can distinguish a data mismatch from a paging bug.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>First compare the active subsystem and package qualifier with the SQL session’s target and schema. Next verify the fixture load generation, commit and join controls. Finally inspect a redacted Enter trace for WS-KEY and lower bound zero. A held key from a previous version can exclude all rows even on the right data.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Diagnose a release after a plan change</h3>
+  <p>The prompt works. An inquiry returns -805 after switching the plan. The package catalog shows the right member name. State which additional evidence decides whether the new release is usable.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Read the loaded program revision and requested token from the operation evidence. Match location, collection, name, version and consistency token to the actual runtime subsystem and plan’s package list. Verify the installed BQ12 association, owner and execution identity. A package with a matching name in another collection cannot satisfy this specific request.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Find the misplaced commit</h3>
+  <p>A code review suggests EXEC SQL COMMIT immediately before SEND MAP to free read resources. Explain the task boundary and propose the change for this inquiry.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Close H12 on every successful OPEN and return from the top-level task after the panel send. CICS controls the unit of work and coordinates attached Db2 work. Remove the batch-style SQL COMMIT proposal. The task issues read-only statements and the continuation contains only the key and lower bound. There is no reason to hold a cursor across user think time.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Make a release decision</h3>
+  <p>The opening map succeeds and 10001 Enter returns line 1. PF8 returns line 1 again. The plan is correct. Give a precise stop or go decision, two technical checks and an acceptance test after repair.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Hold the route. Inspect outbound bytes 8–11 at RETURN and verify that the next task receives 0001 under version 12. Check the generated predicate for a strict greater-than comparison applied to both account roles. After a matched release, Grace must reach line 2 then 5. Alan must reach line 1 then 3. Capture the normal end state and PF3 exit before recommending activation.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module12/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module12/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>Use COBOL Module 15 and the JCL held input to prove what arrived. Db2’s original outcome table supplies the audit decision for each record. The Module 09 online transfer uses separate recoverable files. Its status is outside this history. At capstone handover, label each piece of evidence by business reference and run generation.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a> ·
+    <a href="../../VSAM/Practice/banking/README.md">Banking KSDS fixture</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Explain both occurrences of 00000008 and reconcile the single accepted transfer on both holder screens.</li><li>Read the eleven state bytes and demonstrate that no cursor survives a task boundary.</li><li>Give a support analyst sufficient evidence to distinguish a release pairing error from a bad amount or a routing fault.</li></ul><ul><li>The four-digit continuation assumes a frozen source generation with positive positions through 9999. The amount editor covers the nonnegative training amounts.</li><li>Expected outputs are reference results. Obtain actual translator, binder, authorization, region and Db2 measurements for host sign-off.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Check the online preparation sequence for the language and translator installed at your site. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=production-cics-db2-program-preparation">IBM · CICS Db2 program preparation</a></li><li>Check the compiler integration, release libraries and online interfaces. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=translator-using-integrated-cics">IBM · Using the integrated CICS translator</a></li><li>Compare the order of the CICS interface and object deck with the private binder job. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=programs-using-your-own-job-streams">IBM · Using your own job streams</a></li><li>Trace static SQL from the DBRM to a package and a plan. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=zos-binding-application-packages-plans">IBM · Binding application packages and plans</a></li><li>Check the differing package and plan execution contexts. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=applications-authorization-checking-executing-packages">IBM · Authorization checking for executing packages</a></li><li>Look up the installed entry, plan and thread settings. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-db2entry">IBM · CEMT INQUIRE DB2ENTRY</a></li><li>Resolve an individual transaction association and understand routing to a dedicated entry. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=attributes-db2tran-resource-definitions">IBM · DB2TRAN resource definitions</a></li><li>Check how terminal input length and the current attention key affect a new task. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-map">IBM · EXEC CICS RECEIVE MAP</a></li><li>Review how the next task receives the saved bytes after terminal output. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · EXEC CICS RETURN</a></li><li>Follow the declaration, open, fetch and close sequence on Db2 for z/OS. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=applications-row-retrieval-cursor">IBM · Row retrieval with a cursor</a></li><li>Check target order, indicators and end-of-data rules. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=statements-fetch">IBM · Db2 FETCH statement</a></li><li>Match external COBOL storage to SQL types and nullable values. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=v-host-variables">IBM · Db2 host variables</a></li><li>Read statement status and the SQL warning byte before executing cleanup. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=conditions-sqlcode">IBM · SQLCODE and warning conditions</a></li><li>Compare package resolution, collection, token and effective plan evidence. <a href="https://www.ibm.com/docs/en/db2-for-zos/13.0.0?topic=codes-805">IBM · Db2 message for SQLCODE -805</a></li><li>Interpret incompatible preparation timestamps when this code is reported. <a href="https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=codes-818">IBM · Db2 message for SQLCODE -818</a></li><li>Check why a nullable expression needs an indicator before displaying it. <a href="https://www.ibm.com/docs/en/db2-for-zos/12.0.0?topic=codes-305">IBM · Db2 message for SQLCODE -305</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-11-data-queues.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 11 · Temporary and Transient Data Queues</span></a><div class="next-planned"><span class="nav-label">Next lesson · Planned</span><span class="nav-title">Module 13 · Debugging and Production Triage</span></div></nav>
+<footer><p>Mainframe Mastery · CICS Module 12 · COBOL, CICS, and Db2</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

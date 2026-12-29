@@ -1,0 +1,973 @@
+{
+  "execution": "cics-ksds",
+  "jobs": [
+    {
+      "id": "C07L01",
+      "member": "C07L01",
+      "title": "Load the account master and open BQACCT",
+      "purpose": "Trace a display key through a fixed sequential record, the catalog and the installed read-only FILE.",
+      "preparation": [
+        "Confirm the three Module 02 BANKIN records in ISPF with COLS ON. If missing, run C02L02_STAGE once under a fresh assigned name.",
+        "Reserve an unused SMS cluster, an isolated development group and the local resource BQACCT. Replace ZUSER and site options across the deck and owner sheet.",
+        "Submit as C07L01, inspect the definition and load in SDSF, then give the region owner the accepted spool and DSNAME."
+      ],
+      "expected": "The private cluster contains exactly three sorted 34-byte rows. The active local definition points at that generation.",
+      "output_file": "expected-01.txt",
+      "observations": [
+        "Compare the three PRINT images character for character. Record the catalog name, data and index components and the active CICS DSNAME.",
+        "If the load is partial, hold installation and request a fresh name after diagnosis. Keep the original evidence."
+      ],
+      "filename": "C07L01_SEED.jcl",
+      "source_label": "Private cluster allocation and load",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Use the approved training JOB card and capture the assigned JES identifier."
+        },
+        {
+          "line": 2,
+          "text": "Reserve fresh names and check the three opening rows before submission."
+        },
+        {
+          "line": 3,
+          "text": "Define the private clusters before attempting allocation by a loader."
+        },
+        {
+          "line": 4,
+          "text": "Review catalog and allocation messages in the definition step."
+        },
+        {
+          "line": 5,
+          "text": "Start access method services control statements."
+        },
+        {
+          "line": 6,
+          "text": "Reserve a new catalog entry using the approved qualifier for this lab. The dash continues an IDCAMS statement."
+        },
+        {
+          "line": 7,
+          "text": "Make the first 5 bytes the unique primary key. The second operand counts bytes from zero."
+        },
+        {
+          "line": 8,
+          "text": "Match both record lengths to the 34-byte buffer and request a small training allocation."
+        },
+        {
+          "line": 9,
+          "text": "Specify sharing attributes for this private allocation. Quiesce other access before batch work."
+        },
+        {
+          "line": 10,
+          "text": "Give the data component a recognizable name under the same generation."
+        },
+        {
+          "line": 11,
+          "text": "Name the primary index used to resolve keys in this cluster."
+        },
+        {
+          "line": 12,
+          "text": "End the in-stream definition cards."
+        },
+        {
+          "line": 13,
+          "text": "Permit the load only after every requested definition succeeds."
+        },
+        {
+          "line": 14,
+          "text": "Load the newly defined private training generation offline."
+        },
+        {
+          "line": 15,
+          "text": "Collect the copy counts and character dump for reconciliation."
+        },
+        {
+          "line": 16,
+          "text": "Use the existing sorted FB 34 seed from the Module 02 staging job."
+        },
+        {
+          "line": 17,
+          "text": "Hold exclusive batch use of the fresh account cluster during initialization."
+        },
+        {
+          "line": 18,
+          "text": "Feed the data movement commands to IDCAMS."
+        },
+        {
+          "line": 19,
+          "text": "Copy all three ascending accounts and reject duplicate insertions."
+        },
+        {
+          "line": 20,
+          "text": "Inspect the three logical images after a clean load."
+        },
+        {
+          "line": 21,
+          "text": "Verify the catalog name, data and index components and actual geometry for this account generation."
+        },
+        {
+          "line": 22,
+          "text": "Terminate the account copy and verification command stream."
+        },
+        {
+          "line": 23,
+          "text": "Close the outer fresh-definition gate. Review partial allocations with the owner before any rerun."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "C07L01_FILES.txt",
+          "source_label": "Owner FILE definition and open worksheet",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Allow the loader to release its exclusive allocations. Compare every printed field with the opening image."
+            },
+            {
+              "line": 2,
+              "text": "Check for existing definitions and conflicting DD statements. Substitute all names as one set."
+            },
+            {
+              "line": 3,
+              "text": "Use a clear 3270 screen for each transaction and the site procedure for restricted definitions."
+            },
+            {
+              "line": 4,
+              "text": "Start the private BQACCT definition. Complete the attributes below on the expanded panel before accepting it."
+            },
+            {
+              "line": 5,
+              "text": "Supply the cataloged cluster name and select local non-RLS processing. Verify the region user has the required authority."
+            },
+            {
+              "line": 6,
+              "text": "Read fixed records, allow file requests and plan an explicit owner open for the smoke check."
+            },
+            {
+              "line": 7,
+              "text": "Grant the operations needed for exact reads and ordered browse. Keep insert and removal outside this lab."
+            },
+            {
+              "line": 8,
+              "text": "Check the accepted DSNAME, access mode, key length and service permissions for BQACCT."
+            },
+            {
+              "line": 9,
+              "text": "Check each FILE install result separately before enabling the application route."
+            },
+            {
+              "line": 10,
+              "text": "Ask the owner to open BQACCT now to isolate allocation problems from program failures."
+            },
+            {
+              "line": 11,
+              "text": "Expand the runtime information. Match the DSNAME, open status and effective access flags to the accepted definition."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C07L02",
+      "member": "C07L02",
+      "title": "Compile and deploy the keyed inquiry",
+      "purpose": "Replace the compiled table with one file buffer, then connect the transaction to the installed read-only FILE.",
+      "preparation": [
+        "Use Module 02 private FB 80 libraries, approved JOB parameters and site procedure names. Transfer source as host text once, retaining columns and case.",
+        "Review every expanded step in SDSF, including procedure overrides, diagnostics and binder output. Record the accepted version and release ticket.",
+        "Stage COPYLIB(BKACCT), Module 05 BQSTATE and the generated Module 04 B04SET. Retain the matching physical map and site DFHAID. Upload SOURCE(BNKQ07) and the build member to JCL(C07L02).",
+        "Submit the build and check the integrated translator, compiler and binder before using the deployment sheet. Reserve BNKD07, BNKQ07 and BQ07."
+      ],
+      "expected": "The initial task prompts for a key. A second task proves that the deployed program can reach Grace through file control.",
+      "output_file": "expected-02.txt",
+      "observations": [
+        "Compare the compiler COPY listing with the actual record and screen layouts and verify the binder target is in the approved LOAD path.",
+        "Have the owner verify the initial program, file, map and transaction in the serving region. Save the promotion evidence with the smoke result."
+      ],
+      "filename": "C07L02_BUILD.jcl",
+      "source_label": "Integrated translation, compile and bind",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Give this batch build an owner and JES routing. Apply the job-card policy from Module 02."
+        },
+        {
+          "line": 2,
+          "text": "Find the actual procedure and CICS release in the host's expanded JCL before submitting."
+        },
+        {
+          "line": 3,
+          "text": "Run integrated CICS translation, COBOL compilation and link-editing. Direct the binder to the private program-object library."
+        },
+        {
+          "line": 4,
+          "text": "Compile the reviewed BNKQ07 source member using shared input access."
+        },
+        {
+          "line": 5,
+          "text": "Search the learner's generated B04SET and training copybooks first. Inspect the expanded procedure for any other required concatenations."
+        },
+        {
+          "line": 6,
+          "text": "Keep the matching CICS COBOL definitions available. Replace CICSTS63.CICS with the release prefix supplied by the region owner."
+        },
+        {
+          "line": 7,
+          "text": "Pass the binder control card to the procedure's link-edit step."
+        },
+        {
+          "line": 8,
+          "text": "Name the accepted executable BNKQ07. R allows replacement in the private build library."
+        },
+        {
+          "line": 9,
+          "text": "End the in-stream binder input. Verify the compiler options and the new member in JES output."
+        }
+      ],
+      "additional_sources": [
+        {
+          "filename": "BKACCT.cpy",
+          "source_label": "KSDS account copybook",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Reserve a single contiguous KSDS record. The key is part of this buffer."
+            },
+            {
+              "line": 2,
+              "text": "Match the five display bytes at displacement zero. Preserve leading zeroes in the key."
+            },
+            {
+              "line": 3,
+              "text": "Keep the holder and right padding in positions 6 through 25."
+            },
+            {
+              "line": 4,
+              "text": "Interpret the last nine display digits with implied cents. The decimal point occupies no storage."
+            }
+          ]
+        },
+        {
+          "filename": "BNKQ07.cbl",
+          "source_label": "Online COBOL program",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "Begin the online COBOL program in the fixed-format identification area."
+            },
+            {
+              "line": 2,
+              "text": "Match the source, binder member and initial program installed for BQ07."
+            },
+            {
+              "line": 3,
+              "text": "Introduce the private data and the caller-supplied area."
+            },
+            {
+              "line": 4,
+              "text": "Prepare fresh data for a single invocation. The next terminal task receives state explicitly."
+            },
+            {
+              "line": 5,
+              "text": "Use the Module 04 symbolic BMS member matching the physical training map."
+            },
+            {
+              "line": 6,
+              "text": "Use the same 34-byte record layout as the loaded cluster for each file request."
+            },
+            {
+              "line": 7,
+              "text": "Define the seven bytes sent forward, including the two-byte format marker and five-byte history."
+            },
+            {
+              "line": 8,
+              "text": "Import symbolic attention keys for Enter, PF keys and Clear from the CICS copy library."
+            },
+            {
+              "line": 9,
+              "text": "Receive the primary response in a signed fullword for comparison with DFHRESP."
+            },
+            {
+              "line": 10,
+              "text": "Keep command-specific secondary information in another fullword."
+            },
+            {
+              "line": 11,
+              "text": "Supply the halfword COMMAREA size on the outgoing RETURN."
+            },
+            {
+              "line": 12,
+              "text": "Save exactly five characters from the map before its output view is reset."
+            },
+            {
+              "line": 13,
+              "text": "Supply and inspect the file record length in a binary halfword."
+            },
+            {
+              "line": 14,
+              "text": "Convert the selected amount to the same seven-character image used by BQ04."
+            },
+            {
+              "line": 15,
+              "text": "Give the operator a single, bounded outcome for the turn."
+            },
+            {
+              "line": 16,
+              "text": "Track whether this turn must end without a successor."
+            },
+            {
+              "line": 17,
+              "text": "Supply a short final screen for PF3. It fits in one line on the training terminal."
+            },
+            {
+              "line": 18,
+              "text": "Identify the command being evaluated so a support analyst can associate the saved response with the right API."
+            },
+            {
+              "line": 19,
+              "text": "Retain a diagnostic copy of the first failing command in this task until the protected message is emitted."
+            },
+            {
+              "line": 20,
+              "text": "Store a constant step label without including data entered at the terminal."
+            },
+            {
+              "line": 21,
+              "text": "Edit the primary fullword to a signed printable value for the site-approved diagnostic stream."
+            },
+            {
+              "line": 22,
+              "text": "Format the secondary detail separately. Interpret it under the matching command and condition."
+            },
+            {
+              "line": 23,
+              "text": "Describe the area addressed by CICS on a later task."
+            },
+            {
+              "line": 24,
+              "text": "Establish the incoming contract. Test EIBCALEN before touching any of these bytes."
+            },
+            {
+              "line": 25,
+              "text": "Start at the top of a new terminal task for every AID."
+            },
+            {
+              "line": 26,
+              "text": "Obtain seven from the current layout so the outgoing length agrees with the defined fields."
+            },
+            {
+              "line": 27,
+              "text": "Give the next turn this release's two-byte signature."
+            },
+            {
+              "line": 28,
+              "text": "Start with an explicit empty history marker until a validated prior key or lookup replaces it."
+            },
+            {
+              "line": 29,
+              "text": "Choose an entry path before receiving screen data."
+            },
+            {
+              "line": 30,
+              "text": "Recognize the first invocation, entered using the transaction ID."
+            },
+            {
+              "line": 31,
+              "text": "Invite a direct read from the private account master on the next task."
+            },
+            {
+              "line": 32,
+              "text": "Reject a nonzero length that cannot contain exactly this version's contract."
+            },
+            {
+              "line": 33,
+              "text": "Explain the reset without reading the incoming area."
+            },
+            {
+              "line": 34,
+              "text": "Pass the repair instruction to the common screen builder."
+            },
+            {
+              "line": 35,
+              "text": "Only after validating length, check the format stamp in the first two bytes."
+            },
+            {
+              "line": 36,
+              "text": "Reset the history following an incompatible program change."
+            },
+            {
+              "line": 37,
+              "text": "Use the same visible recovery outcome for either contract mismatch."
+            },
+            {
+              "line": 38,
+              "text": "A valid area belongs to this transaction version."
+            },
+            {
+              "line": 39,
+              "text": "Restore only the last successful ID from bytes 3 through 7."
+            },
+            {
+              "line": 40,
+              "text": "Process the terminal input for this later task."
+            },
+            {
+              "line": 41,
+              "text": "Join all paths at the output decision."
+            },
+            {
+              "line": 42,
+              "text": "Choose the exit path after the AID or a serious input failure."
+            },
+            {
+              "line": 43,
+              "text": "Send the final line and return without a new transaction ID."
+            },
+            {
+              "line": 44,
+              "text": "Keep a valid inquiry at the terminal for another turn."
+            },
+            {
+              "line": 45,
+              "text": "Build one fresh output map and arm the next user action."
+            },
+            {
+              "line": 46,
+              "text": "Close the top-level branch. Each successful route ends inside its own RETURN."
+            },
+            {
+              "line": 47,
+              "text": "Read and classify this task's single terminal event."
+            },
+            {
+              "line": 48,
+              "text": "Clear the symbolic input area before attempting to receive a modified field."
+            },
+            {
+              "line": 49,
+              "text": "Tag the input command before issuing it."
+            },
+            {
+              "line": 50,
+              "text": "Map the input from the prior screen and obtain the current attention key."
+            },
+            {
+              "line": 51,
+              "text": "Use the installed physical layout and the generated symbolic input view."
+            },
+            {
+              "line": 52,
+              "text": "Take control of the response locally, including a possible MAPFAIL for an AID without field data."
+            },
+            {
+              "line": 53,
+              "text": "Read the result before any other CICS command can replace the execution evidence."
+            },
+            {
+              "line": 54,
+              "text": "Dispatch by command status first, then by key and finally by field validity."
+            },
+            {
+              "line": 55,
+              "text": "Begin the two-part test for an unexpected receive failure."
+            },
+            {
+              "line": 56,
+              "text": "Allow MAPFAIL into the key decisions since PF3 and Clear can return no mapped data."
+            },
+            {
+              "line": 57,
+              "text": "Capture both response fields before attempting a final terminal message."
+            },
+            {
+              "line": 58,
+              "text": "Return a neutral message that contains no raw technical detail."
+            },
+            {
+              "line": 59,
+              "text": "End this broken conversation and let the learner restart after a diagnosis."
+            },
+            {
+              "line": 60,
+              "text": "Recognize the emulator's actual PF3 AID even if the input field was untouched."
+            },
+            {
+              "line": 61,
+              "text": "Select plain RETURN after the closing message."
+            },
+            {
+              "line": 62,
+              "text": "Interpret the 3270 Clear key as a request for a fresh display."
+            },
+            {
+              "line": 63,
+              "text": "Reset the remembered success without changing the account file."
+            },
+            {
+              "line": 64,
+              "text": "Explain the fresh screen and preserve a valid next-task contract."
+            },
+            {
+              "line": 65,
+              "text": "Catch unsupported keys before applying Enter-specific validation."
+            },
+            {
+              "line": 66,
+              "text": "Show the supported keys for normal inquiry and exit."
+            },
+            {
+              "line": 67,
+              "text": "Treat an Enter with no mapped data as a prompt for input."
+            },
+            {
+              "line": 68,
+              "text": "Give a corrective instruction without using stale KEYINI bytes."
+            },
+            {
+              "line": 69,
+              "text": "A normal map can still lack a usable field, for example after a field was erased."
+            },
+            {
+              "line": 70,
+              "text": "Provide the same correction as a no-data Enter on this particular screen."
+            },
+            {
+              "line": 71,
+              "text": "Reject short entries and nondigit text before any keyed lookup."
+            },
+            {
+              "line": 72,
+              "text": "Explain the field contract and leave the prior success intact."
+            },
+            {
+              "line": 73,
+              "text": "Only a normal Enter of five digits reaches the inquiry."
+            },
+            {
+              "line": 74,
+              "text": "Save the characters before output preparation overwrites the shared map area."
+            },
+            {
+              "line": 75,
+              "text": "Use the validated key to select an opening record."
+            },
+            {
+              "line": 76,
+              "text": "Finish classifying the terminal event and return to the shared display decision."
+            },
+            {
+              "line": 77,
+              "text": "Resolve an exact inquiry and publish account fields only after validation."
+            },
+            {
+              "line": 78,
+              "text": "Tag any service failure before issuing file control."
+            },
+            {
+              "line": 79,
+              "text": "Restore the destination capacity even if an earlier operation set a smaller length."
+            },
+            {
+              "line": 80,
+              "text": "Select the installed local account FILE for a direct retrieval."
+            },
+            {
+              "line": 81,
+              "text": "Use the entire character key. The absence of GTEQ requires equality."
+            },
+            {
+              "line": 82,
+              "text": "Receive the complete record and the actual length returned."
+            },
+            {
+              "line": 83,
+              "text": "Capture both response fields in the task work area."
+            },
+            {
+              "line": 84,
+              "text": "Inspect the READ response before using any returned data."
+            },
+            {
+              "line": 85,
+              "text": "Separate business absence from service failures."
+            },
+            {
+              "line": 86,
+              "text": "Only a successful command supplies a candidate row."
+            },
+            {
+              "line": 87,
+              "text": "Check the layout and the returned account identity."
+            },
+            {
+              "line": 88,
+              "text": "Require nine valid display digits before decimal comparisons."
+            },
+            {
+              "line": 89,
+              "text": "Protect the seven-column B04MAP balance field from truncation."
+            },
+            {
+              "line": 90,
+              "text": "Remember this validated match in the conversation."
+            },
+            {
+              "line": 91,
+              "text": "Enable the result moves in SEND-PANEL."
+            },
+            {
+              "line": 92,
+              "text": "The file layout supports larger balances than this screen."
+            },
+            {
+              "line": 93,
+              "text": "Explain a display constraint without losing leading digits."
+            },
+            {
+              "line": 94,
+              "text": "Leave all three result fields empty."
+            },
+            {
+              "line": 95,
+              "text": "End the screen-width check."
+            },
+            {
+              "line": 96,
+              "text": "A successful retrieval can still contain malformed business data."
+            },
+            {
+              "line": 97,
+              "text": "Withhold the row and escalate a layout or data-quality issue."
+            },
+            {
+              "line": 98,
+              "text": "Finish validating the successful read."
+            },
+            {
+              "line": 99,
+              "text": "Recognize the absence of this exact five-byte key."
+            },
+            {
+              "line": 100,
+              "text": "Keep the previous good history and present an empty current result."
+            },
+            {
+              "line": 101,
+              "text": "Route disabled, unauthorized and other exceptional reads to support."
+            },
+            {
+              "line": 102,
+              "text": "Capture the original response before SEND MAP changes it."
+            },
+            {
+              "line": 103,
+              "text": "Give support a stable reference while withholding infrastructure details."
+            },
+            {
+              "line": 104,
+              "text": "Return a recoverable operator message to the inquiry screen."
+            },
+            {
+              "line": 105,
+              "text": "Finish the exact lookup without altering the KSDS."
+            },
+            {
+              "line": 106,
+              "text": "Format a stable diagnostic before issuing another EXEC CICS command."
+            },
+            {
+              "line": 107,
+              "text": "Preserve the command label. It gives the two numeric codes their meaning."
+            },
+            {
+              "line": 108,
+              "text": "Convert the primary binary code to signed display digits in the snapshot."
+            },
+            {
+              "line": 109,
+              "text": "Retain the observed secondary value. Interpret it only when documented for this primary response."
+            },
+            {
+              "line": 110,
+              "text": "Write a diagnostic prefix and the primary code to the authorized COBOL output destination."
+            },
+            {
+              "line": 111,
+              "text": "Append the secondary number. The event contains no banking payload or terminal credentials."
+            },
+            {
+              "line": 112,
+              "text": "Build one deterministic full refresh from the result of this turn."
+            },
+            {
+              "line": 113,
+              "text": "Clear the overlay after all needed input has been saved. Reset the previous result, including the old balance."
+            },
+            {
+              "line": 114,
+              "text": "Paint the last successful lookup separately from the current result."
+            },
+            {
+              "line": 115,
+              "text": "Place the decision message into the protected status field."
+            },
+            {
+              "line": 116,
+              "text": "Advertise the read-only inquiry and task navigation."
+            },
+            {
+              "line": 117,
+              "text": "Copy the instruction into the generated output item."
+            },
+            {
+              "line": 118,
+              "text": "Permit output details only after the search reached a matching row."
+            },
+            {
+              "line": 119,
+              "text": "Show the ID from the matched fixture record."
+            },
+            {
+              "line": 120,
+              "text": "Show the matching padded account name."
+            },
+            {
+              "line": 121,
+              "text": "Edit the implied cents for display without changing the stored value."
+            },
+            {
+              "line": 122,
+              "text": "Publish the edited amount including zero, which is a valid balance."
+            },
+            {
+              "line": 123,
+              "text": "For all other outcomes the reset output fields remain empty."
+            },
+            {
+              "line": 124,
+              "text": "Prepare to identify a terminal output failure separately from a lookup failure."
+            },
+            {
+              "line": 125,
+              "text": "Repaint the approved banking panel using its physical map."
+            },
+            {
+              "line": 126,
+              "text": "Transmit the symbolic output group populated for this turn."
+            },
+            {
+              "line": 127,
+              "text": "Erase prior values, unlock the keyboard and reset MDT flags for the next independent request."
+            },
+            {
+              "line": 128,
+              "text": "Keep the result of this output separate from the earlier input status."
+            },
+            {
+              "line": 129,
+              "text": "End the display operation and test its primary response immediately."
+            },
+            {
+              "line": 130,
+              "text": "Block another screen turn if the display was unsuccessful."
+            },
+            {
+              "line": 131,
+              "text": "Keep the SEND evidence and avoid issuing another attempt on the same failed screen."
+            },
+            {
+              "line": 132,
+              "text": "Use the approved training abend code for a failed map send. Confirm the site's diagnostic policy."
+            },
+            {
+              "line": 133,
+              "text": "A successful terminal update can proceed to the continuation request."
+            },
+            {
+              "line": 134,
+              "text": "Mark a failed request to start the next terminal turn. A successful top-level RETURN ends the task."
+            },
+            {
+              "line": 135,
+              "text": "Associate the next terminal input with this release's transaction."
+            },
+            {
+              "line": 136,
+              "text": "Pass only the seven bytes of validated dialogue state and their halfword length."
+            },
+            {
+              "line": 137,
+              "text": "Request local handling if CICS rejects this return operation."
+            },
+            {
+              "line": 138,
+              "text": "A successful top-level return ends the task. Only a failed return reaches the following statements."
+            },
+            {
+              "line": 139,
+              "text": "Record why the continuation request failed while those response fields are current."
+            },
+            {
+              "line": 140,
+              "text": "Stop after a rejected continuation. Never retry the failed RETURN in a loop."
+            },
+            {
+              "line": 141,
+              "text": "End the inquiry on PF3 or an unrecoverable input issue."
+            },
+            {
+              "line": 142,
+              "text": "Use the text length for this final SEND instead of the earlier state size."
+            },
+            {
+              "line": 143,
+              "text": "Name the last terminal command so an exit-screen failure is recognizable."
+            },
+            {
+              "line": 144,
+              "text": "Display a short closing message on the same terminal."
+            },
+            {
+              "line": 145,
+              "text": "Replace the old map with the closing line, restore the keyboard and wait for output completion."
+            },
+            {
+              "line": 146,
+              "text": "Capture the outcome of the final terminal write."
+            },
+            {
+              "line": 147,
+              "text": "Finish the farewell request."
+            },
+            {
+              "line": 148,
+              "text": "Handle an unsuccessful farewell before ending normally."
+            },
+            {
+              "line": 149,
+              "text": "Save the command result without another attempt to use the failed terminal."
+            },
+            {
+              "line": 150,
+              "text": "Mark the failed final display for authorized diagnosis."
+            },
+            {
+              "line": 151,
+              "text": "Finish the exit guard."
+            },
+            {
+              "line": 152,
+              "text": "End the task without arming the next turn or supplying any more state."
+            }
+          ]
+        },
+        {
+          "filename": "C07L02_DEPLOY.txt",
+          "source_label": "Region owner deployment worksheet",
+          "explanations": [
+            {
+              "line": 1,
+              "text": "In SDSF match the accepted step codes, binder name and build timestamp to the region-visible library selected by the owner."
+            },
+            {
+              "line": 2,
+              "text": "Use a clear training screen for each command. Reserve an unused group and review each definition before accepting it."
+            },
+            {
+              "line": 3,
+              "text": "Register the accepted COBOL program as the initial entry point in the training group."
+            },
+            {
+              "line": 4,
+              "text": "Connect the four-character terminal ID to the binder member and check the local security profile."
+            },
+            {
+              "line": 5,
+              "text": "Activate the reviewed definitions together. Inspect individual results for incomplete installation."
+            },
+            {
+              "line": 6,
+              "text": "Confirm the transaction is enabled in the intended region and starts the right name."
+            },
+            {
+              "line": 7,
+              "text": "Check the program is usable and the selected release is accessible through the effective library chain."
+            },
+            {
+              "line": 8,
+              "text": "Check the physical layout loaded by this region against the generated COPY member revision."
+            },
+            {
+              "line": 9,
+              "text": "Check that BQACCT is enabled and open against the assigned DSNAME before a customer key is entered."
+            },
+            {
+              "line": 10,
+              "text": "Remove the operator panel so that the next four characters start a new transaction."
+            },
+            {
+              "line": 11,
+              "text": "Verify the initial screen and transaction with the matching expected result. Use PF3 to end the smoke test."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "C07L03",
+      "member": "C07L03",
+      "title": "Prove exact matches and safe misses",
+      "purpose": "Compare a business miss with malformed input and a service exception. Capture the file request and the visible screen on each turn.",
+      "preparation": [
+        "Begin on an empty screen with the accepted BQ07 revision. Use a private training terminal and an approved trace or instructor walkthrough.",
+        "Read NOTE lines as actions. Use the supplied exception as a paper trace when a controlled fault environment is unavailable."
+      ],
+      "expected": "Only matching rows populate the account panel. History survives a miss and Clear removes it.",
+      "output_file": "expected-03.txt",
+      "observations": [
+        "Count four keyed READs for the five typed entries. Use the protected log to correlate a service event with READ, region, task and timestamp.",
+        "Capture both a zero balance and an empty result to demonstrate the business difference."
+      ],
+      "filename": "C07L03_KEYS.txt",
+      "source_label": "3270 inquiry and trace worksheet",
+      "explanations": [
+        {
+          "line": 1,
+          "text": "Enter the transaction ID on a clear terminal. The zero-length first task should issue no account read."
+        },
+        {
+          "line": 2,
+          "text": "Record Grace and 1000.00. With approved CEDF inspect RIDFLD, INTO and returned length immediately after READ."
+        },
+        {
+          "line": 3,
+          "text": "Check that the new task replaces all result fields with Alan and 500.00."
+        },
+        {
+          "line": 4,
+          "text": "An exact miss between keys leaves the current row empty and the prior match in history."
+        },
+        {
+          "line": 5,
+          "text": "Verify that validation completes without a file call or a recycled balance."
+        },
+        {
+          "line": 6,
+          "text": "Check Ada and an edited zero. An existing zero balance is a successful inquiry."
+        },
+        {
+          "line": 7,
+          "text": "Verify the history resets and a plain RETURN ends the transaction."
+        },
+        {
+          "line": 8,
+          "text": "Apply WHEN OTHER on paper. Record the file name, response pair, region and task for support without changing a live resource."
+        },
+        {
+          "line": 9,
+          "text": "Have the operator confirm the active dataset and access status for the incident worksheet."
+        }
+      ],
+      "additional_sources": []
+    }
+  ]
+}
