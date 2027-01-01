@@ -331,7 +331,7 @@ def main() -> int:
     for p in html_files:
         rel = norm_rel(p)
         raw = p.read_text(encoding="utf-8", errors="replace")
-        noindex = rel == "404.html"
+        noindex = rel in ("404.html", "guide.html")
         title, desc, ld = extract_page_meta(raw, rel, module_map)
         block = build_seo_block(p, title, desc, ld, noindex=noindex)
         new_text = inject_head(raw, block)
