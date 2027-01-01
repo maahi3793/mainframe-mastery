@@ -1,0 +1,562 @@
+{
+  "module": 14,
+  "slug": "module-14-change-release.html",
+  "title": "Enterprise Change and Release",
+  "hero_title": [
+    "Enterprise Change",
+    "and Release"
+  ],
+  "subtitle": "Deliver a visible teller improvement using two private builds. Follow the selected member through promotion, test all three accounts and prove a return to the original screen.",
+  "objectives": [
+    "Translate a display request into a bounded impact assessment and a five-case acceptance sheet.",
+    "Build the same online program with two independently controlled COPY inputs.",
+    "Read expanded JCL, compiler output, binder maps and the member copy report as release evidence.",
+    "Predict which private LIBRARY supplies a fresh copy and verify the actual serving program.",
+    "Rehearse a measured backout with the owner and record a defensible release decision."
+  ],
+  "preparation": [
+    "Complete Module 07 and retain the unchanged opening BQACCT and BKACCT. Bring the Module 02 allocation approach and Module 03 translation, compilation and binding practice. Revisit Module 10 for unformatted terminal input.",
+    "Arrange an isolated CSD-managed region with private release libraries, an authorized owner, an independent admission gate and a named smoke-test user. Reserve BQ14, BNKQ14, BNKG14, B14BASE and B14CAND."
+  ],
+  "sections": [
+    {
+      "id": "counter",
+      "title": "Start with the operator who requested the change",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Grace calls the teller about her opening figure. The ungrouped 1000.00 is correct but easy to read too quickly. A teller supervisor asks for 1,000.00 on the new training inquiry. You have a private 3270, the Module 07 opening file and one rehearsal window. Before opening ISPF, decide how the supervisor will tell a successful correction from a wrong balance with tidy punctuation."
+        },
+        {
+          "type": "p",
+          "text": "Separate two questions in the change record. Does 10001 still retrieve the same 34-byte account? Does the terminal now group whole thousands while preserving cents, names and the other cases? The first question needs a stable input control. The second needs a deliberately selected account and a previous screen to compare."
+        },
+        {
+          "type": "p",
+          "text": "Use BQ14 for the entire rehearsal. Its initial release carries the visible tag A1. Its candidate carries B2. The teller asked for the comma. The short tag gives the class an independent clue to the code path. Your worksheet must record both observations."
+        }
+      ],
+      "source_ids": [
+        "receive",
+        "read"
+      ]
+    },
+    {
+      "id": "freeze",
+      "title": "Choose the right image of the bank",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Describe the thing you are measuring before quoting a balance. BQACCT points to the opening copy used by BQ07. Its five-byte key selects a twenty-character holder and nine unsigned digits with two implied decimal positions. The only allowed application operation here is a direct READ. Ask the file owner to record the actual data set name and access window."
+        },
+        {
+          "type": "p",
+          "text": "The separate Module 09 posting exercise can leave Grace at 900.00 and Alan at 600.00. Those two values still add to the same total. They would also erase the only built-in opportunity to see a thousands separator on a real opening balance. Select the correct generation before comparing replies."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Key",
+            "Opening holder",
+            "Stored amount bytes",
+            "A1 edit",
+            "B2 edit"
+          ],
+          "rows": [
+            [
+              "10001",
+              "Grace Hopper",
+              "000100000",
+              "1000.00",
+              "1,000.00"
+            ],
+            [
+              "20002",
+              "Alan Turing",
+              "000050000",
+              "500.00",
+              "500.00"
+            ],
+            [
+              "30003",
+              "Ada Lovelace",
+              "000000000",
+              "0.00",
+              "0.00"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Compare historical opening images with historical opening images. Preserve the JCL and Db2 batch controls for their own reconciliation. The target here is 1500.00 in unchanged opening values, accompanied by three per-account checks."
+        }
+      ],
+      "source_ids": [
+        "read"
+      ]
+    },
+    {
+      "id": "contract",
+      "title": "Measure the exact display change",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Visualize an edited picture as a row of output cells. The source BANK-AMOUNT has seven integer digits followed by two implied cents. A1 reserves ten printable cells. B2 adds two possible group separators to represent amounts up to 9,999,999.99. For zero, the compulsory units position supplies a printed zero and both decimal positions remain visible."
+        },
+        {
+          "type": "p",
+          "text": "Store an amount in display bytes only after verifying its numeric class. MOVE to the edited picture inserts punctuation. Group separators to the left of the first significant digit are suppressed. There is no additional cent in the storage image. An over-eager change to the nine source digits could invalidate the previously accepted BKACCT layout and turn a small visual change into a file conversion."
+        },
+        {
+          "type": "p",
+          "text": "Add the payload lengths. Two marker characters and one blank use three bytes. Five key digits and a blank add six. The padded name and a blank add twenty-one. With the ten-cell or twelve-cell edit, the reply carries 40 or 42 significant layout positions in a sixty-character area. The terminal still receives sixty bytes including the right padding."
+        }
+      ],
+      "source_ids": [
+        "receive",
+        "ret"
+      ]
+    },
+    {
+      "id": "matrix",
+      "title": "Assign an owner to each boundary",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Begin an impact review by walking through one complete request in the running region. Which transaction attaches? Which program issues the READ? Which account definition does it open? Who owns the load library, and who can admit or withhold a release? Find each answer in a listing, owner record or live inquiry before accepting a name copied from a ticket."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Boundary",
+            "Evidence before change",
+            "Owner question"
+          ],
+          "rows": [
+            [
+              "Terminal",
+              "BQ14, a space and five digits",
+              "Can the tester reach just this entry route?"
+            ],
+            [
+              "COBOL",
+              "BNKQ14 and two COPY expansions",
+              "Who accepted the exact compiled layout?"
+            ],
+            [
+              "Bank data",
+              "BQACCT and opening DSNAME",
+              "Will this be the same source through backout?"
+            ],
+            [
+              "Load path",
+              "B14BASE and B14CAND",
+              "Which enabled library wins for BNKQ14?"
+            ],
+            [
+              "Control",
+              "Transaction definition in BNKG14",
+              "Who can gate new starts and watch remaining tasks?"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Record dependencies that the sample avoids. There is no symbolic BMS change, static SQL statement, Db2 bind, online mutation or incoming COMMAREA in BNKQ14. If your own reviewed item changes any such boundary, include the affected consumers, versions and data treatment in the release decision before borrowing this route."
+        }
+      ],
+      "source_ids": [
+        "read",
+        "where",
+        "install"
+      ]
+    },
+    {
+      "id": "package",
+      "title": "Make the change record executable by another shift",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Give the rehearsal a unique site ticket and a named decision owner. Capture the training APPLID, exact application region, window, source revision, reason, tester, resource owner, baseline ID, candidate ID, target libraries, service checks, fallback action and stop time. The owner can then determine what to do if the developer leaves midway."
+        },
+        {
+          "type": "p",
+          "text": "Roles vary across Indian mainframe teams. A developer may check out through Endevor or another local change tool. A separate build service may submit JCL, a systems programmer may authorize region actions, and a tester may hold acceptance evidence. Translate each role into the actual host process. Replace every sample job card and prefix with assigned values under one recorded substitution sheet."
+        },
+        {
+          "type": "p",
+          "text": "Agree on a verbal handoff. The operator reads the APPLID and the active member back to the reviewer. The reviewer checks this against the release record. A technically correct command issued in the other learner’s region can still be a change failure. Stop on any disagreement before enabling a new route."
+        }
+      ],
+      "source_ids": [
+        "inspect",
+        "where"
+      ]
+    },
+    {
+      "id": "inputs",
+      "title": "Freeze two input sets before you build",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "In ISPF 3.4 locate the two private generation prefixes. Copy the reviewed BNKQ14 into each SOURCE library. Put the same BKACCT in each COPYLIB. The shared source asks for BK14VIEW in both cases. Stage BK14A.cpy as member BK14VIEW in R14A.COPYLIB and BK14B.cpy as BK14VIEW in R14B.COPYLIB. The download names distinguish the files during transfer. The host member names satisfy the common COPY statement."
+        },
+        {
+          "type": "p",
+          "text": "Run a member comparison in the approved source tool or ISPF SuperC. The controller and account layout should have no unexplained differences. Check that the view change consists of the marker and edited picture. Save this comparison with the request ID. If an additional member changes, re-evaluate the impact before submitting anything."
+        },
+        {
+          "type": "p",
+          "text": "Use fresh program-object staging libraries. Freeze the source revision and capture the job stream. A second compilation after someone edits a copybook can produce another valid BNKQ14 under the same name. A member label identifies a destination. The input listing tells you which behavior was compiled."
+        }
+      ],
+      "source_ids": [
+        "build"
+      ]
+    },
+    {
+      "id": "host-build",
+      "title": "Follow the job from submission to the binder map",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "From ISPF submit the approved A and B build members individually. In SDSF locate the assigned job IDs and open the expanded JCL. Follow PROGLIB to the actual binder output. Check COBOL.SYSIN and the concatenated COBOL.SYSLIB from the expanded procedure. A local catalogue can change step names, release prefixes or DD search order. A correct-looking override on the submitted card can miss its intended step."
+        },
+        {
+          "type": "p",
+          "text": "Read diagnostics in order. Check CICS translation, COBOL expansion and compile options, then the binder listing, effective entry point, return code and written member. With the integrated translator, translation and compilation share a compiler step. Use the appropriate listing sections for those two functions. The site controls procedure availability and binder input conventions."
+        },
+        {
+          "type": "p",
+          "text": "Require a clean result at every required training stage. A step omitted after a preceding error has no accepted output for this build. Check both physical member creation and the tag and amount picture in the correct listing. Match the resulting object with its release utility identity or owner-approved fingerprint. Preserve the fallback using the same care as the candidate."
+        }
+      ],
+      "source_ids": [
+        "build",
+        "copy"
+      ]
+    },
+    {
+      "id": "promote",
+      "title": "Distinguish successful copying from online selection",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Treat R14A.STAGE and R14B.STAGE as the accepted build outputs. Lab 3 uses IEBCOPY to place those specific program objects into R14A.LOAD and R14B.LOAD before the region allocates either data set. Every target in this example is a new private executable PDSE. A previous run needs a new assigned pair or the site’s controlled release workflow."
+        },
+        {
+          "type": "p",
+          "text": "Observe both member counts in SYSPRINT. The job contains two copy groups in a single utility step. An A success followed by a B failure leaves a partial pair. Keep it outside the route, preserve the spool, and use a fresh pair after investigation. An empty target cannot be rescued by a clean compiler listing."
+        },
+        {
+          "type": "p",
+          "text": "Record both immutable release identities. Mark accepted libraries read only under the site’s promotion process. If a staging object must be rebuilt, give the result a new release identity and redo the checks. Avoid promoting a late development rebuild into an already signed training window."
+        }
+      ],
+      "source_ids": [
+        "copy",
+        "lib"
+      ]
+    },
+    {
+      "id": "resolve",
+      "title": "Predict which program object CICS will choose",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A transaction names the initial program. The loaded program is the executable already selected for a region. A dynamic LIBRARY resource points at eligible data sets for programs. The order matters whenever the same name occurs on two eligible paths. The owner inspects the actual search order in the application-owning region using the approved Explorer resource view."
+        },
+        {
+          "type": "p",
+          "text": "DFHRPL has the predefined ranking 10. The private demonstration uses rankings 15 and 20. Lower ranking numbers have earlier priority. Check that DFHRPL and every earlier eligible library lack the private name BNKQ14. Both private choices come after DFHRPL. Two definitions with the expected DSNAMEs cannot override an earlier duplicate by the mere act of installation."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Window",
+            "B14CAND rank 15",
+            "B14BASE rank 20",
+            "Expected next selection"
+          ],
+          "rows": [
+            [
+              "Establish A",
+              "Disabled",
+              "Enabled",
+              "R14A.LOAD"
+            ],
+            [
+              "Admit candidate",
+              "Enabled",
+              "Enabled",
+              "R14B.LOAD"
+            ],
+            [
+              "Restore A",
+              "Disabled",
+              "Enabled",
+              "R14A.LOAD"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Confirm the object after it runs. An installed program may still have a copy resident from an earlier search. Enabling B14CAND makes a new lookup eligible for B. A new task, an accepted refresh and the execution evidence together establish what actually served the request."
+        }
+      ],
+      "source_ids": [
+        "lib",
+        "view",
+        "inspect"
+      ]
+    },
+    {
+      "id": "owner-gate",
+      "title": "Hold entry and drain before NEWCOPY",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use a private transaction with a region-owner access gate. Before a switch, the owner disables new BQ14 entries and watches existing work finish. A disabled transaction can coexist with an active task. Existing callers can still reach the program through routes that must be checked independently, including other transactions and local links."
+        },
+        {
+          "type": "p",
+          "text": "The instructor confirms no outstanding use of this program, no retained LOAD HOLD and no other caller. Observe the current resource count rather than a cumulative historical use total. A cumulative value can be positive after every task has finished. Collect the inquiry just before changing library eligibility."
+        },
+        {
+          "type": "p",
+          "text": "During smoke testing, only the named verifier may start BQ14. The region owner must enforce that restriction using the actual training controls because enabling a transaction merely restores admission for otherwise authorized work. Track the release decision separately from the terminal command response. This independent gate also protects a failed backout."
+        }
+      ],
+      "source_ids": [
+        "admit",
+        "inspect",
+        "where"
+      ]
+    },
+    {
+      "id": "refresh",
+      "title": "Explain NEWCOPY, PHASEIN and the first proof",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "With the program idle and candidate library checked, the owner requests NEWCOPY for the local, classic program. Existing use can reject the request. Record the actual response. Confirm the eligible library first. A refresh can select the wrong object again if a duplicate earlier member remains in the route."
+        },
+        {
+          "type": "p",
+          "text": "PHASEIN allows new requests to acquire a new version while existing users complete with their prior copy. That can be appropriate when both versions safely coexist. Overlap is unacceptable for our three strictly sequenced acceptance passes. A busy NEWCOPY therefore sends the owner back to the drain decision. A sudden switch to PHASEIN would weaken the evidence contract."
+        },
+        {
+          "type": "p",
+          "text": "Identify the installation model. A bundle-managed program follows the bundle or application version lifecycle, and a held artifact needs its owner’s review. Route the change through the applicable deployment mechanism. This exercise uses a local, separate, standalone COBOL program specifically so the controlled CSD and program operations have a clear scope."
+        }
+      ],
+      "source_ids": [
+        "fresh",
+        "cemt",
+        "inspect"
+      ]
+    },
+    {
+      "id": "smoke",
+      "title": "Select a smoke case that can fail for the right reason",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Type BQ14 10001 from a Clear terminal after each accepted transition. Observe the release tag, the full ID, the holder, the grouped or ungrouped text and the cents. Capture the corresponding program inquiry and accepted library identity in the same window. A first response for Ada alone would let the missing comma defect pass on every build."
+        },
+        {
+          "type": "p",
+          "text": "Use 20002 to check suppression below a thousand and 30003 to check a real zero. Use a non-existing numeric training ID for the NOTFND branch. Type the invalid five-character key last and prove the file read is skipped on that path using an authorized desk walkthrough or trace. A fresh full send must erase the previous holder on errors."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Observation for Grace",
+            "Possible cause",
+            "Decision"
+          ],
+          "rows": [
+            [
+              "B2 and 1,000.00 from B",
+              "Candidate build reached the intended route",
+              "Continue the remaining cases"
+            ],
+            [
+              "B2 and 1000.00 from B",
+              "Wrong amount picture or bad accepted build",
+              "Reject content and restore A"
+            ],
+            [
+              "A1 and 1000.00 after switch",
+              "Earlier object or stale route",
+              "Hold the gate and check runtime identity"
+            ],
+            [
+              "B2 and 900.00",
+              "Different fixture generation",
+              "Suspend verdict and verify the actual FILE"
+            ]
+          ]
+        }
+      ],
+      "source_ids": [
+        "read",
+        "receive",
+        "ret"
+      ]
+    },
+    {
+      "id": "restore",
+      "title": "Practise a reversible backout and measure its cost",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "On a failed control the named owner stops admission, saves the current evidence and proves an idle program again. The owner removes the candidate from eligibility by disabling only B14CAND, checks that the retained A1 is now the first eligible BNKQ14, and requests another NEWCOPY. The same five keys must reproduce the old behavior once the authorized tester is readmitted."
+        },
+        {
+          "type": "p",
+          "text": "Schedule a full backout rehearsal even after a successful B2 run. Record when the hold was issued and when the last valid restored control was independently confirmed. The elapsed duration includes drain, owner actions, verification and communication. Use that duration plus a reserve to decide how long the next change window actually needs."
+        },
+        {
+          "type": "p",
+          "text": "The inquiry only reads opening records. Reverting its executable changes the visible presentation. A change that posted transfers would require separate recovery and reconciliation against authoritative evidence, because selecting an earlier executable cannot reverse a committed debit. Keep this boundary explicit when transferring the procedure to later work."
+        }
+      ],
+      "source_ids": [
+        "lib",
+        "view",
+        "fresh",
+        "admit"
+      ]
+    },
+    {
+      "id": "signed",
+      "title": "Close the change with evidence another shift can reproduce",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A useful release note lets another operator reconstruct one request end to end. Begin with region, transaction, observation time and expected result. Attach expanded build steps, copybook revisions, binder maps, two object identities, promotion output, installed route and state changes. Include actual test outcomes and the person who accepted them."
+        },
+        {
+          "type": "p",
+          "text": "Consider two different closing statements. The first reads, code moved and looks fine. The second identifies the private region, the accepted A object, the exclusion of B14CAND, fifteen terminal observations, the final application inquiry and who owns remaining access. The second statement tells support how to reproduce the current state and what remains to be checked after a restart."
+        },
+        {
+          "type": "p",
+          "text": "Runtime changes and persisted CSD definitions have distinct lifetimes. The classroom starts with B disabled and ends with B disabled. Confirm that this agrees with the assigned restart policy, any automation and regional cleanup schedule. Have the owner withdraw training permissions or retain the approved baseline under the handoff agreement."
+        }
+      ],
+      "source_ids": [
+        "where",
+        "inspect",
+        "resources"
+      ]
+    }
+  ],
+  "run_steps": [
+    "Inspect the opening inquiry and compare the two format COPY members. Sign the scope and sample evidence sheet.",
+    "Submit the independent build decks to empty private targets. Review the expanded listings and assign each accepted object an identity.",
+    "Copy the approved pair with the owner. Observe A1, rehearse B2 and restore A1 using the same five terminal inputs on each pass."
+  ],
+  "notes": [
+    "The A and B source filenames differ only for the physical format copies. Both stage under BK14VIEW in different copy libraries.",
+    "Use exactly one space after BQ14 and type the complete text from a Clear terminal. Expected lines collapse padding for readability. Enter NOTE actions as worksheet steps only.",
+    "The signed rehearsal returns to the original A1 baseline. A later retained candidate release would need matching persistent route definitions and separate approval."
+  ],
+  "recap": [
+    "Explain how a copybook-only difference can reach an installed program.",
+    "Read a build acceptance sheet alongside the actual library search path and terminal evidence.",
+    "Defend an admission hold, a release approval and a rollback decision using the recorded conditions."
+  ],
+  "limitations": [
+    "The lab assumes a local non-bundle COBOL object, two owner-managed private dynamic libraries and an unchanged read-only fixture. An automated deployment pipeline or distributed topology requires its own owner-approved process.",
+    "All program, job and panel outputs are expected results. Supply actual JES identifiers, CICS responses, command authority, object IDs and measured backout timings to claim a host run."
+  ],
+  "capstone_connection": "The inquiry reuses the three opening records from COBOL Module 15 and JCL Module 17 through the unchanged Module 07 KSDS. Keep its release manifest beside the Module 12 binder and Db2 package evidence. The later capstone needs both the correct runtime release and a reconciliation of any committed business work.",
+  "sources": [
+    {
+      "id": "receive",
+      "title": "IBM · RECEIVE for a logical 3270",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-3270-logical",
+      "context": "Check how an initial command line, returned length and maximum size interact on this terminal."
+    },
+    {
+      "id": "read",
+      "title": "IBM · Direct reading using READ",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command",
+      "context": "Check the private account lookup, record length and key contract."
+    },
+    {
+      "id": "ret",
+      "title": "IBM · RETURN",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return",
+      "context": "Identify where the last task relinquishes control and why the next smoke case is a fresh invocation."
+    },
+    {
+      "id": "build",
+      "title": "IBM · Using the integrated CICS translator",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=translator-using-integrated-cics",
+      "context": "Inspect the translator, compiler and language support required by the approved procedure."
+    },
+    {
+      "id": "copy",
+      "title": "IBM · IEBCOPY library copy program",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=utilities-iebcopy-library-copy-program",
+      "context": "Check selected member copying between program libraries and the processing report."
+    },
+    {
+      "id": "install",
+      "title": "IBM · Installing resource definitions",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install",
+      "context": "Rehearse the first private group install separately from later program object changes."
+    },
+    {
+      "id": "lib",
+      "title": "IBM · LIBRARY definitions in CICS",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=definitions-library-libdef",
+      "context": "Check the enabled search path, DSNAME positions and numeric ranking."
+    },
+    {
+      "id": "view",
+      "title": "IBM · LIBRARY view, including DFHRPL",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=views-librarys-including-dfhrpl-library",
+      "context": "Ask the region owner to demonstrate the active library order, inclusion or exclusion and enable failures."
+    },
+    {
+      "id": "inspect",
+      "title": "IBM · CEMT INQUIRE PROGRAM",
+      "url": "https://www.ibm.com/docs/en/cics-ts/5.5.0?topic=commands-cemt-inquire-program",
+      "context": "Review runtime program information and use counts on the local terminal. Compare the expanded display with the installed release."
+    },
+    {
+      "id": "fresh",
+      "title": "IBM · SET PROGRAM",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=sc-set-program",
+      "context": "Review the NEWCOPY and PHASEIN conditions, restrictions on held programs and bundle management."
+    },
+    {
+      "id": "cemt",
+      "title": "IBM · CEMT SET PROGRAM",
+      "url": "https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=commands-cemt-set-program",
+      "context": "Check the terminal command forms for the two copy policies and the restrictions that change the release route."
+    },
+    {
+      "id": "where",
+      "title": "IBM · CEMT INQUIRE TRANSACTION",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-transaction",
+      "context": "Inspect the actual entry program and routing before testing."
+    },
+    {
+      "id": "admit",
+      "title": "IBM · CEMT SET TRANSACTION",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-set-transaction",
+      "context": "Review how a transaction admission change affects future starts and work already in progress."
+    },
+    {
+      "id": "resources",
+      "title": "IBM · CICS Explorer views for CEMT users",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=cemt-cics-explorer-views-users",
+      "context": "Locate equivalent owner views for transaction, program and physical resource evidence."
+    }
+  ]
+}

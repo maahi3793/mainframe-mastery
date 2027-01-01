@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CICS Module 13 · Debugging and Production Triage · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+<!-- MM-SEO-START -->
+<meta name="description" content="Trace a teller complaint from a 3270 command to the exact reply, match a program check to the active object and reproduce a format defect on private cards." />
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="https://mainframe-mastery.vercel.app/CICS/modules/module-13-debugging-triage.html" />
+<link rel="icon" type="image/png" href="../../assets/favicon.png" />
+<link rel="apple-touch-icon" href="../../assets/favicon.png" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Mainframe Mastery" />
+<meta property="og:title" content="CICS Module 13 · Debugging and Production Triage · Mainframe Mastery" />
+<meta property="og:description" content="Trace a teller complaint from a 3270 command to the exact reply, match a program check to the active object and reproduce a format defect on private cards." />
+<meta property="og:url" content="https://mainframe-mastery.vercel.app/CICS/modules/module-13-debugging-triage.html" />
+<meta property="og:image" content="https://mainframe-mastery.vercel.app/assets/og-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="CICS Module 13 · Debugging and Production Triage · Mainframe Mastery" />
+<meta name="twitter:description" content="Trace a teller complaint from a 3270 command to the exact reply, match a program check to the active object and reproduce a format defect on private cards." />
+<meta name="twitter:image" content="https://mainframe-mastery.vercel.app/assets/og-card.png" />
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Debugging and Production Triage", "description": "Trace a teller complaint from a 3270 command to the exact reply, match a program check to the active object and reproduce a format defect on private cards.", "url": "https://mainframe-mastery.vercel.app/CICS/modules/module-13-debugging-triage.html", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Mainframe Mastery", "url": "https://mainframe-mastery.vercel.app/"}, "author": {"@type": "Organization", "name": "Mainframe Mastery"}, "educationalLevel": "Intermediate to Senior", "keywords": "CICS, mainframe, Debugging and Production Triage, interview preparation"}</script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<!-- MM-SEO-END -->
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · CICS</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All CICS Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">CICS Module 13</div>
+  <h1 class="main-title">Debugging and<br>Production Triage</h1>
+  <p class="subtitle">Trace a teller complaint from a 3270 command to the exact reply, match a program check to the active object and reproduce a format defect on private cards.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#first-report">Turn a screen complaint into one testable question</a><a href="#installed-release">Distinguish a compiled member from the code that ran</a><a href="#first-response">Find the correct command and condition pair</a><a href="#timeline">Reconstruct an incident across two streams</a><a href="#input-evidence">Prove the byte that cannot be edited safely</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Banking fixture and host setup</strong>
+    <p>Use the opening BQACCT and BKACCT in an isolated local training region. Reserve BQ13, the optional owner-controlled BF13 route and the missing FILE name. Bring the matching object listing and arrange the private four-card batch replay. Use the supplied desk case when live debugging is unavailable.</p>
+    <a href="../Practice/banking/README.md">Banking data and host guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Record task identity and distinguish terminal validation, business absence and command failure.</li><li>Capture a READ result before an unrelated SEND overwrites the response fields.</li><li>Build BNKQ13, verify the installed inquiry route and follow an approved CEDF session.</li><li>Map a supplied ASRA instruction offset to the correct Enterprise COBOL compile unit and data layout.</li><li>Prepare reproducible host evidence, an offline numeric guard test and a clear owner handoff.</li></ul></section>
+<section id="first-report"><h2>Turn a screen complaint into one testable question</h2><p>At 09:41 a learner says the balance screen failed three times. The first request contains a mistyped letter. The second ID belongs to nobody in the opening file. A separate instructor route reports that the service is unavailable. You have three different tickets to classify before anyone reaches for the latest source member.</p><p>Ask which terminal sent the request, which key ended the input, what appeared, and which time zone the clock used. Record the application-owning region, transaction, task and program version as those facts become available. Use a masked request reference when you need to involve support. One 3270 terminal starts several different tasks in just a few seconds.</p><p>Make a prediction that can fail. If the five digits fail validation, the controller should never ask file control for a record. If the account is absent, a READ must have occurred against a usable FILE. Identify the first command where those two traces can diverge, then choose a control input that distinguishes them.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-transaction">IBM · CEMT INQUIRE TRANSACTION</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a></p></section>
+<section id="private-controls"><h2>Build a control set that exposes the wrong conclusion</h2><p>Bring the original Module 07 private KSDS back into view. This exercise reads the three 34-byte opening rows in BQACCT. The Module 09 transfer deliberately changed a different generation. If Grace returns 900.00 here, stop and verify the mapping and generation before changing the program. A completely normal CICS response can accompany an inquiry into the wrong physical copy.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Input</th><th>Control question</th><th>Expected first distinction</th></tr></thead><tbody><tr><td>BQ13 10001</td><td>Does the opening amount still render?</td><td>One READ and 1000.00</td></tr><tr><td>BQ13 15000</td><td>Can the service distinguish a miss?</td><td>One READ and a handled absence</td></tr><tr><td>BQ13 30003</td><td>Can zero identify a real row?</td><td>One READ and Ada with 0.00</td></tr><tr><td>BQ13 12A45</td><td>Will the controller block invalid text?</td><td>Zero READ requests</td></tr></tbody></table></div><p>Run a positive control on both sides of a fault case. Hold the training route, program version, region and input generation steady. On a shared terminal pool, save the actual serving region for both observations. A different region could use a different object or local data set under the same name.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-3270-logical">IBM · RECEIVE for logical 3270 input</a></p></section>
+<section id="request-path"><h2>Draw the task path before pressing Enter</h2><p>Clear the dedicated emulator. Type the entire ten-position request on the unformatted screen. Positions 1 through 4 hold the transaction, position 5 is one space, and positions 6 through 10 carry the ID. In BNKQ13 the first RECEIVE obtains that logical text and the actual length. A transaction started through a menu might receive different input or start at another program.</p><p>Trace three landmarks in the expanded COBOL listing. Input validation happens before GET-BALANCE. That paragraph reads the account and fills WS-ANSWER. SHOW-RESULT sends the text and passes control back to the top-level RETURN. This controller has one turn. Restart from a clear screen to create another task. Waiting in EDF changes elapsed time, so leave paused tasks out of performance comparisons.</p><p>Use the control path from the preceding unit to avoid an easy support mistake. A successful BQ12 opening panel establishes the map and entry route before any SQL. Here a successful opening-account result already required READ. Always name which function your positive test exercised.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-3270-logical">IBM · RECEIVE for logical 3270 input</a> · <a href="https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=summary-send-text">IBM · EXEC CICS SEND TEXT</a></p></section>
+<section id="installed-release"><h2>Distinguish a compiled member from the code that ran</h2><p>Use ISPF to browse the approved SOURCE member and the private COPYLIB entry. Save the release ID and compare the program name in the compiler listing with the binder name. A successful build produces a candidate object. The region owner still has to make it visible through the actual DFHRPL or LIBRARY search path and activate the application definition.</p><p>CEDA DISPLAY searches saved definitions. CEMT INQUIRE describes the resources installed for a running region. Match the task’s TRANSACTION to its initial PROGRAM. Resolve the name through the serving region’s release manifest, load-library evidence and build details. A current editor timestamp cannot prove which copy a task entered.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Evidence</th><th>Question it answers</th><th>Remaining gap</th></tr></thead><tbody><tr><td>SDSF binder map</td><td>Which entry and interfaces were built?</td><td>Promotion and library precedence</td></tr><tr><td>Installed TRANSACTION</td><td>Which initial program did the route select?</td><td>Actual object revision</td></tr><tr><td>Installed FILE</td><td>Which local name and mapping were in effect?</td><td>Historical state at the incident time</td></tr><tr><td>Task evidence</td><td>Which calls and responses occurred on that turn?</td><td>Underlying record provenance</td></tr></tbody></table></div><p>During the drill, the owner installs BF13 separately. Keep the ordinary BQ13 program assignment fixed. This is how the class can change one diagnostic input without taking an active account file away from other learners.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-transaction">IBM · CEMT INQUIRE TRANSACTION</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-inquire-program">IBM · INQUIRE PROGRAM</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-display">IBM · CEDA DISPLAY</a></p></section>
+<section id="spool"><h2>Read SDSF in the order the host used</h2><p>Start with the exact assignment from submission, including user, job name and JES job ID. A second job with the same name may contain a perfectly good build from another morning. Locate the job in the output or status display and open its individual data sets using the site’s normal selection flow.</p><p>Read expanded JESJCL for resolved procedure names and DD substitutions. Match the compiler SYSIN to BNKQ13 and the COPY search order to BKACCT. Review JESYSMSG for allocation errors or conditionally bypassed steps. In the compiler listing, check the options actually used and the first serious diagnostic. Follow the object to the binder report. Inspect the target library, output member and entry point before recording release readiness.</p><p>Write down each executed step and return code, plus any skipped steps and the reason. A missing LKED after a compile error and a successful old object in the release path can coexist. On the host the site controls procedure names and acceptable warning codes. The training gate requires clean evidence for every required step.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=psf-jobs-job-groups-output-groups-sysinsysout-data-sets">IBM · Jobs, steps, output groups and SYSOUT</a> · <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=ecco-offset">IBM · OFFSET</a></p></section>
+<section id="snapshots"><h2>Protect the original response from a later command</h2><p>On the BQ13 happy path the same two binary fullwords are reused by RECEIVE, READ and SEND. A response belongs to one operation. Insert an evidence boundary immediately after the command of interest. The program sets WS-STEP before each call, and the SNAPSHOT paragraph copies that step and both replies into printable fields.</p><p>The private BF13 path captures every READ so you can examine the successful SEND that follows a failed request. At SEND entry the active step is SEND. SAVE-STEP still identifies READ. On successful exit WS-CMD-RC changes to zero and the saved READ result remains 12. If delivery itself fails, the second diagnostic can replace the in-memory snapshot. Arrival order and task identity in the approved log preserve both events.</p><p>The public service code BQ13F labels a family of faults. To find a particular occurrence, combine it with transaction ID, task number, region and capture time. Record a secondary number where the command documents its meaning. A normal response does not automatically assign a useful diagnostic value to its second word.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options">IBM · RESP and RESP2 options</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a></p></section>
+<section id="first-response"><h2>Find the correct command and condition pair</h2><p>For the exact local VSAM READ on this snapshot, the error classification has two dimensions. First identify the object. Does a local definition exist, does the region own it, and did it point to the intended private data? Then inspect record resolution. A customer can be missing on a fully usable file. Inspect the READ result before touching any bytes left in the receiving area.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>READ result</th><th>Evidence it supports</th><th>Field to inspect next</th></tr></thead><tbody><tr><td>NORMAL, primary 0</td><td>A row was supplied</td><td>Length, matching ID and numeric amount</td></tr><tr><td>NOTFND, 13 and 80</td><td>This exact search failed on the local KSDS</td><td>Key bytes and current fixture generation</td></tr><tr><td>FILENOTFOUND, 12 and 1</td><td>The supplied logical FILE has no definition here</td><td>Name and installed region mapping</td></tr><tr><td>Other primary or detail</td><td>A different condition needs its own definition</td><td>First failing operation and command-specific documentation</td></tr></tbody></table></div><p>The program uses DFHRESP names in control flow. Write the observed numbers alongside those names in the evidence sheet. Restrict the numeric pairs above to the documented local READ case. A similar number from a map command or a remote request can have very different implications.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options">IBM · RESP and RESP2 options</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-inquire-file">IBM · INQUIRE FILE</a></p></section>
+<section id="edf"><h2>Use the command boundary as a breakpoint</h2><p>Use EDF only in the designated development task. It can reveal buffers and delay work while the user examines a screen. Confirm the instructor’s clearance, the application’s EDF eligibility, the initial terminal mode and the operator responsible for ending the session. In this exercise the effective program supports EDF and the test has no outstanding update intent.</p><p>Start CEDF in a known-off, single-screen session, read the acknowledgement and clear the emulator before entering the new transaction. Follow the specific controls offered on the EDF display. At the pre-READ screen record the resource and complete key length. At the post-READ screen compare the response and, on a clean return, the destination length and account bytes. Keep a task trace in the exact order observed.</p><p>You can see a validation branch by observing which commands the task reaches. MOVE, EVALUATE and ordinary arithmetic are COBOL operations. A missing CICS stop at a particular COBOL instruction is expected. Use a matching listing or the authorized source debugger to inspect the path between two consecutive EXEC boundaries. End the active EDF session and check normal execution again.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=transactions-cedf-cedg-cedx-cedy">IBM · CEDF, CEDG, CEDX and CEDY</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-3270-logical">IBM · RECEIVE for logical 3270 input</a></p></section>
+<section id="isolate"><h2>Create one missing resource without disabling a customer file</h2><p>The region owner reserves BQ13MISS as absent and lets a restricted BF13 transaction select it. Inspect both the saved CSD and the installed FILE resources, confirm local execution, and rule out any creation procedure that might supply a definition during the request. Keep the ordinary BQACCT definition in place. When the isolation conditions are unavailable, the included trace cards supply the alternate case for a desk walkthrough.</p><p>Change only the route on the known Grace lookup. The effective file changes in the controller and the submitted business key stays fixed. A local FILENOTFOUND reply is the intended fault. If another result arrives, stop the trial, record it and ask the region owner to revisit routing. The diagnostic route avoids disclosing any record that an unexpected binding could return.</p><p>Compare the saved file-control response and the public terminal text. The program handles the trial response and returns normally, so a missing transaction dump can be consistent with the exact design. The region owner withdraws the private BF13 route after the exercise, then a fresh BQ13 request proves ordinary inquiry still works.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-display">IBM · CEDA DISPLAY</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-inquire-file">IBM · INQUIRE FILE</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-transaction">IBM · CEMT INQUIRE TRANSACTION</a></p></section>
+<section id="timeline"><h2>Reconstruct an incident across two streams</h2><p>Place the 3270 result, task evidence and support stream on parallel lines. Normalize the timestamp and time zone before sorting. Give every occurrence a tuple containing the application-owning region, transaction, task number, timestamp and active release. Task numbers alone can repeat or appear independently in two regions. Job IDs identify a region or preparation job and cannot serve as transaction task IDs.</p><p>Use the supplied desk timeline. LABA task 4811 has a business miss. Task 4812 proves the service can return a valid zero. Task 4813 fails its diagnostic lookup. Task 4814 checks the original path after the exercise. LABB later contains another 4811 with a different program check. Mixing the two regions would incorrectly connect a customer miss to the later exception.</p><p>Find the DISPLAY destination chosen by support for this program and region. Depending on the runtime it can reach a region output destination or an approved spool stream. If the support events lack a timestamp, retain the surrounding region or collector time markers and document their resolution. Preserve a restricted reference to the log entry rather than pasting its entire payload into the student worksheet.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=transactions-cedf-cedg-cedx-cedy">IBM · CEDF, CEDG, CEDX and CEDY</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options">IBM · RESP and RESP2 options</a> · <a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=psf-jobs-job-groups-output-groups-sysinsysout-data-sets">IBM · Jobs, steps, output groups and SYSOUT</a></p></section>
+<section id="program-check"><h2>Separate handled faults from a language exception</h2><p>A program check can arise after CICS has transferred an account successfully. The separate desk incident uses ASRA with an interruption code of 7 and an old unguarded balance conversion. The transaction code identifies a program-check case. The decoded interrupt, instruction location and data at that time tell us which specific defect to investigate. Keep a failed command, an explicit application abend and a program interruption on different branches of the analysis.</p><p>Request the first diagnostic with its abend time, task, region, program and release ID. Ask which permitted dump or trace survived. A region can suppress duplicates or follow local capture rules. Preserve existing evidence first. A fresh run should have a documented objective and a controlled development input.</p><p>The controller in Lab 1 includes explicit abends for failed RECEIVE and SEND operations after preserving diagnostics. Those paths label terminal problems under private codes. Do not infer that a missing record produced a machine exception from a nearby task’s unrelated message.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=messages-dfhsr0001">IBM · DFHSR0001</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=dumps-taking-cics-transaction">IBM · Taking CICS transaction dumps</a> · <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=debugging-using-compiler-options">IBM · Debugging using compiler options</a></p></section>
+<section id="offsets"><h2>Read a hexadecimal offset against a matched build</h2><p>Start with the normalized offset supplied by the owner in C13L03_CASE. On a host, the program status word can describe a location after the instruction and several compile units can be present. Ask the owner for the resolved failing unit and relative instruction location. Subtracting an arbitrary module base from an unmapped absolute address gives a number that can look convincing while identifying the wrong program.</p><p>Match object tag 713A to the archived compile listing. In the synthetic excerpt the range begins at hexadecimal 294 and ends just before 2AC. The offset 29A is six bytes into this interval. Its statement is the old MOVE to WS-EDIT. The new object tag 819B connects the same number with a different paragraph. Preserve the mismatch as a rejected hypothesis.</p><p>An OFFSET report and full generated-code LIST furnish different levels of detail. Review the effective COBOL options and obtain compatible listings through the site procedure. Optimizers can reorder, combine or eliminate instructions. Use statement locations as leads, then test the mapped data and failing operation together.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=ecco-offset">IBM · OFFSET</a> · <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=debugging-using-compiler-options">IBM · Debugging using compiler options</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=messages-dfhsr0001">IBM · DFHSR0001</a></p></section>
+<section id="input-evidence"><h2>Prove the byte that cannot be edited safely</h2><p>Write the copybook lengths on paper. Five bytes of key and twenty name positions occupy columns 1 through 25. The unsigned implied-decimal field occupies 26 through 34. Zero-based dump offsets 25 through 33 cover those same nine display positions. The old evidence ends in hexadecimal E7, an X in this exercise’s EBCDIC code page. The preceding eight bytes resemble a familiar amount. The final non-digit makes the whole value unsuitable for decimal editing.</p><p>Keep the token and file storage conventions separate. The frozen input encodes display cents. Dividing the integer 100000 by 100 yields 1000.00. The control 000000000 is numeric and displays 0.00. On the damaged card, validate the original storage with the numeric class before any arithmetic or MOVE to a formatted numeric field. A group move into WS-ACCOUNT retains the character representation for this test.</p><p>Use IGYWCLG to test the guard under the accepted bank layout, then match the GO output to four exact training images. A private fourth card lets you observe rejection without introducing a damaged online record. The test cannot identify the producer of the incident bytes. Request the source generation, expanded COPY, transfer path and load record evidence next.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=ecco-offset">IBM · OFFSET</a> · <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=procedure-compile-link-edit-run-igywclg">IBM · COBOL compile, link and run procedure</a></p></section>
+<section id="handover"><h2>Make the next support action easy to verify</h2><p>Begin your incident note with the user-visible effect, its scope and the time of the last known good action. Include the region, route, release and earliest abnormal evidence. Then state what is still unknown. For the batch replay, an invalid amount is confirmed in the control image. The point where the upstream process supplied or changed that byte remains an open question.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Evidence available</th><th>Send to</th><th>Acceptance evidence</th></tr></thead><tbody><tr><td>Unexpected active FILE binding</td><td>Region owner</td><td>Correct local definition and unchanged opening control</td></tr><tr><td>Data exception at old edit</td><td>Program and data owners</td><td>Matched listing, controlled rejection and verified source feed</td></tr><tr><td>Failed terminal delivery</td><td>Terminal support and application lead</td><td>Recovered terminal plus successful fresh comparison</td></tr><tr><td>Incomplete build evidence</td><td>Release owner</td><td>Approved listing, matching object and serving version</td></tr></tbody></table></div><p>Use a measurable release decision. Retest the ordinary positive, the missing key and the legitimate zero. Confirm the bad input still stops before file control and that the alternate route has been retired. If evidence disagrees, hold the private release and request the missing comparison. Carry this record into Module 14 so a later promotion has an explicit baseline, functional gate and withdrawal point.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-inquire-program">IBM · INQUIRE PROGRAM</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-inquire-file">IBM · INQUIRE FILE</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=dumps-taking-cics-transaction">IBM · Taking CICS transaction dumps</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <div class="download-row"><a href="../Practice/module13/README.md">Module practice guide</a></div>
+  <article class="job-section" id="C13L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Prove the last working inquiry</h3>
+  <p class="job-goal">Build an instrumented copy of the read-only inquiry. Check the installed transaction and distinguish three terminal outcomes before tracing commands.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use the private Module 02 libraries with the Module 07 file and BKACCT. Allocate the new group and program names with the instructor. Keep the opening image locked to this test generation.</li><li>Upload the COBOL member in host text and stage C13L01 as a JCL member. Check the JOB card, DFHZITCL equivalents and local names. Ask for an integrated CICS translation with EDF support, SOURCE, MAP and OFFSET plus the binder map using the approved procedure controls.</li><li>In ISPF submit the build. In SDSF locate the actual job ID. Check JESJCL, the translator and compiler messages, effective options, COPY expansion, binder RC and output identity before the owner promotes the private object. Follow the host worksheet with approval in the serving region.</li></ul>
+  <h4>Instrumented one-turn inquiry</h4>
+  <div class="download-row"><a download href="../labs/module13/BNKQ13.cbl">Download BNKQ13.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">BNKQ13.cbl</span></div>
+  <pre data-source="BNKQ13.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. BNKQ13.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY BKACCT.
+       01 WS-CMD-RC   PIC S9(8) COMP.
+       01 WS-CMD-R2   PIC S9(8) COMP.
+       01 WS-LINE     PIC X(80).
+       01 WS-LEN      PIC S9(4) COMP.
+       01 WS-KEY      PIC X(5).
+       01 WS-FILE     PIC X(8) VALUE &#x27;BQACCT&#x27;.
+       01 WS-SIZE     PIC S9(4) COMP.
+       01 WS-ANSWER   PIC X(62) VALUE SPACES.
+       01 WS-EDIT     PIC ZZZZZZ9.99.
+       01 WS-STEP     PIC X(8).
+       01 WS-SAVED.
+           05 SAVE-STEP PIC X(8).
+           05 SAVE-RC   PIC -9(8).
+           05 SAVE-R2   PIC -9(8).
+       PROCEDURE DIVISION.
+           MOVE &#x27;RECEIVE&#x27; TO WS-STEP
+           MOVE 80 TO WS-LEN
+           EXEC CICS RECEIVE INTO(WS-LINE)
+               LENGTH(WS-LEN) MAXLENGTH(80)
+               RESP(WS-CMD-RC) RESP2(WS-CMD-R2)
+           END-EXEC
+           EVALUATE TRUE
+               WHEN WS-CMD-RC NOT = DFHRESP(NORMAL)
+                   PERFORM SNAPSHOT
+                   EXEC CICS ABEND ABCODE(&#x27;B1IN&#x27;) NODUMP END-EXEC
+               WHEN WS-LEN NOT = 10
+               WHEN WS-LINE(1:4) NOT = EIBTRNID
+               WHEN WS-LINE(5:1) NOT = SPACE
+                   MOVE &#x27;USE TRANSID SPACE FIVE DIGITS&#x27; TO WS-ANSWER
+               WHEN WS-LINE(6:5) IS NOT NUMERIC
+                   MOVE &#x27;USE FIVE DIGITS&#x27; TO WS-ANSWER
+               WHEN OTHER
+                   MOVE WS-LINE(6:5) TO WS-KEY
+                   IF EIBTRNID = &#x27;BF13&#x27;
+                       MOVE &#x27;BQ13MISS&#x27; TO WS-FILE
+                   END-IF
+                   PERFORM GET-BALANCE
+           END-EVALUATE
+           PERFORM SHOW-RESULT
+           EXEC CICS RETURN END-EXEC.
+       GET-BALANCE.
+           MOVE &#x27;READ&#x27; TO WS-STEP
+           MOVE LENGTH OF WS-ACCOUNT TO WS-SIZE
+           EXEC CICS READ FILE(WS-FILE)
+               RIDFLD(WS-KEY) KEYLENGTH(5)
+               INTO(WS-ACCOUNT) LENGTH(WS-SIZE)
+               RESP(WS-CMD-RC) RESP2(WS-CMD-R2)
+           END-EXEC
+           IF EIBTRNID = &#x27;BF13&#x27;
+               PERFORM SNAPSHOT
+               IF WS-CMD-RC = DFHRESP(FILENOTFOUND)
+                   MOVE &#x27;SERVICE UNAVAILABLE - REF BQ13F&#x27;
+                     TO WS-ANSWER
+               ELSE
+                   MOVE &#x27;STOP DRILL - CHECK ROUTE&#x27; TO WS-ANSWER
+               END-IF
+               EXIT PARAGRAPH
+           END-IF
+           EVALUATE WS-CMD-RC
+               WHEN DFHRESP(NORMAL)
+                   EVALUATE TRUE
+                       WHEN WS-SIZE NOT = 34
+                       WHEN BANK-ID NOT = WS-KEY
+                       WHEN BANK-AMOUNT IS NOT NUMERIC
+                           MOVE &#x27;CHECK ACCOUNT IMAGE&#x27; TO WS-ANSWER
+                       WHEN OTHER
+                           MOVE BANK-AMOUNT TO WS-EDIT
+                           STRING BANK-ID SPACE BANK-NAME SPACE
+                               WS-EDIT DELIMITED BY SIZE
+                               INTO WS-ANSWER
+                           END-STRING
+                   END-EVALUATE
+               WHEN DFHRESP(NOTFND)
+                   MOVE &#x27;ACCOUNT NOT FOUND&#x27; TO WS-ANSWER
+               WHEN OTHER
+                   PERFORM SNAPSHOT
+                   MOVE &#x27;SERVICE UNAVAILABLE - REF BQ13F&#x27;
+                     TO WS-ANSWER
+           END-EVALUATE.
+       SNAPSHOT.
+           MOVE WS-STEP TO SAVE-STEP
+           MOVE WS-CMD-RC TO SAVE-RC
+           MOVE WS-CMD-R2 TO SAVE-R2
+           DISPLAY &#x27;M13 &#x27; EIBTRNID &#x27; TASK=&#x27; EIBTASKN
+               &#x27; STEP=&#x27; SAVE-STEP &#x27; FILE=&#x27; WS-FILE
+               &#x27; RC=&#x27; SAVE-RC &#x27; R2=&#x27; SAVE-R2.
+       SHOW-RESULT.
+           MOVE &#x27;SEND&#x27; TO WS-STEP
+           MOVE LENGTH OF WS-ANSWER TO WS-LEN
+           EXEC CICS SEND TEXT FROM(WS-ANSWER)
+               LENGTH(WS-LEN) ERASE FREEKB WAIT
+               RESP(WS-CMD-RC) RESP2(WS-CMD-R2)
+           END-EXEC
+           IF WS-CMD-RC NOT = DFHRESP(NORMAL)
+               PERFORM SNAPSHOT
+               EXEC CICS ABEND ABCODE(&#x27;B1SN&#x27;) NODUMP END-EXEC
+           END-IF.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="BNKQ13.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Start a fixed-format Enterprise COBOL source member with its program identity.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. BNKQ13.</td><td>Match this entry to the binder member, CICS PROGRAM and both controlled transactions.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Declare the account image and the separate investigation evidence.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Allocate fresh task-local data so two inquiry tasks do not share a result.</td></tr><tr><td>5</td><td class="source-line">       COPY BKACCT.</td><td>Reuse the exact Module 07 account layout, including the unedited nine amount bytes.</td></tr><tr><td>6</td><td class="source-line">       01 WS-CMD-RC   PIC S9(8) COMP.</td><td>Receive each current CICS primary response in a binary fullword.</td></tr><tr><td>7</td><td class="source-line">       01 WS-CMD-R2   PIC S9(8) COMP.</td><td>Provide another fullword for secondary detail where CICS defines it.</td></tr><tr><td>8</td><td class="source-line">       01 WS-LINE     PIC X(80).</td><td>Provide room for initial terminal input and the four-character transaction prefix.</td></tr><tr><td>9</td><td class="source-line">       01 WS-LEN      PIC S9(4) COMP.</td><td>Use a binary halfword both for the returned input length and the later SEND length.</td></tr><tr><td>10</td><td class="source-line">       01 WS-KEY      PIC X(5).</td><td>Keep the submitted key separate so the returned ID can be checked against it.</td></tr><tr><td>11</td><td class="source-line">       01 WS-FILE     PIC X(8) VALUE &#x27;BQACCT&#x27;.</td><td>Select the assigned opening account definition unless the controlled alternate route is active.</td></tr><tr><td>12</td><td class="source-line">       01 WS-SIZE     PIC S9(4) COMP.</td><td>Restore the receive capacity before the file read and check the returned length.</td></tr><tr><td>13</td><td class="source-line">       01 WS-ANSWER   PIC X(62) VALUE SPACES.</td><td>Construct a protected logical result independent of any previous action.</td></tr><tr><td>14</td><td class="source-line">       01 WS-EDIT     PIC ZZZZZZ9.99.</td><td>Display all seven possible whole digits and two fractional digits, including a valid zero.</td></tr><tr><td>15</td><td class="source-line">       01 WS-STEP     PIC X(8).</td><td>Mark the command before execution so support knows which result was saved.</td></tr><tr><td>16</td><td class="source-line">       01 WS-SAVED.</td><td>Keep a separate printable snapshot even when a later command succeeds.</td></tr><tr><td>17</td><td class="source-line">           05 SAVE-STEP PIC X(8).</td><td>Preserve the operation name as it stood when the response arrived.</td></tr><tr><td>18</td><td class="source-line">           05 SAVE-RC   PIC -9(8).</td><td>Convert the binary primary response into signed display digits.</td></tr><tr><td>19</td><td class="source-line">           05 SAVE-R2   PIC -9(8).</td><td>Edit the secondary result independently of the first word.</td></tr><tr><td>20</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Start the transaction program in the current task.</td></tr><tr><td>21</td><td class="source-line">           MOVE &#x27;RECEIVE&#x27; TO WS-STEP</td><td>Tag terminal acquisition before issuing it.</td></tr><tr><td>22</td><td class="source-line">           MOVE 80 TO WS-LEN</td><td>Set the input capacity rather than assuming the operator entered ten bytes.</td></tr><tr><td>23</td><td class="source-line">           EXEC CICS RECEIVE INTO(WS-LINE)</td><td>Read initial unformatted input from the cleared training terminal.</td></tr><tr><td>24</td><td class="source-line">               LENGTH(WS-LEN) MAXLENGTH(80)</td><td>Ask for the actual input length with an explicit limit on the buffer.</td></tr><tr><td>25</td><td class="source-line">               RESP(WS-CMD-RC) RESP2(WS-CMD-R2)</td><td>Handle input exceptions without letting an unexamined command abend hide the reason.</td></tr><tr><td>26</td><td class="source-line">           END-EXEC</td><td>Return to the COBOL decision at the first evidence boundary.</td></tr><tr><td>27</td><td class="source-line">           EVALUATE TRUE</td><td>Decide whether this task is allowed to reach file control.</td></tr><tr><td>28</td><td class="source-line">               WHEN WS-CMD-RC NOT = DFHRESP(NORMAL)</td><td>An unexpected terminal reply invalidates the input area.</td></tr><tr><td>29</td><td class="source-line">                   PERFORM SNAPSHOT</td><td>Log the failing input operation and its original response pair.</td></tr><tr><td>30</td><td class="source-line">                   EXEC CICS ABEND ABCODE(&#x27;B1IN&#x27;) NODUMP END-EXEC</td><td>Stop a broken terminal turn under a private application code without a dump request.</td></tr><tr><td>31</td><td class="source-line">               WHEN WS-LEN NOT = 10</td><td>Require exactly the route, one space and the five-digit ID.</td></tr><tr><td>32</td><td class="source-line">               WHEN WS-LINE(1:4) NOT = EIBTRNID</td><td>Reject a prefix different from the transaction that owns this task.</td></tr><tr><td>33</td><td class="source-line">               WHEN WS-LINE(5:1) NOT = SPACE</td><td>Require the one-character operator separator before the ID.</td></tr><tr><td>34</td><td class="source-line">                   MOVE &#x27;USE TRANSID SPACE FIVE DIGITS&#x27; TO WS-ANSWER</td><td>Answer a layout error before extracting a key.</td></tr><tr><td>35</td><td class="source-line">               WHEN WS-LINE(6:5) IS NOT NUMERIC</td><td>Apply display-digit validation to the five-byte field.</td></tr><tr><td>36</td><td class="source-line">                   MOVE &#x27;USE FIVE DIGITS&#x27; TO WS-ANSWER</td><td>Give a distinct input correction without issuing READ.</td></tr><tr><td>37</td><td class="source-line">               WHEN OTHER</td><td>The complete input contract now holds.</td></tr><tr><td>38</td><td class="source-line">                   MOVE WS-LINE(6:5) TO WS-KEY</td><td>Copy the exact character key so leading zeros remain available.</td></tr><tr><td>39</td><td class="source-line">                   IF EIBTRNID = &#x27;BF13&#x27;</td><td>Select the failure exercise only for the owner-installed alternate route.</td></tr><tr><td>40</td><td class="source-line">                       MOVE &#x27;BQ13MISS&#x27; TO WS-FILE</td><td>Use the reserved absent logical name. Do not change the state of BQACCT.</td></tr><tr><td>41</td><td class="source-line">                   END-IF</td><td>The normal route retains the opening account FILE.</td></tr><tr><td>42</td><td class="source-line">                   PERFORM GET-BALANCE</td><td>Perform exactly one read-only file request for valid input.</td></tr><tr><td>43</td><td class="source-line">           END-EVALUATE</td><td>Join all nonfatal paths before terminal output.</td></tr><tr><td>44</td><td class="source-line">           PERFORM SHOW-RESULT</td><td>Report the answer after any needed file snapshot has been captured.</td></tr><tr><td>45</td><td class="source-line">           EXEC CICS RETURN END-EXEC.</td><td>Finish this task without registering a successor transaction.</td></tr><tr><td>46</td><td class="source-line">       GET-BALANCE.</td><td>Separate file access from message construction and terminal transmission.</td></tr><tr><td>47</td><td class="source-line">           MOVE &#x27;READ&#x27; TO WS-STEP</td><td>Mark the application log with the precise file-control operation.</td></tr><tr><td>48</td><td class="source-line">           MOVE LENGTH OF WS-ACCOUNT TO WS-SIZE</td><td>Offer the full 34-byte destination before the service fills it.</td></tr><tr><td>49</td><td class="source-line">           EXEC CICS READ FILE(WS-FILE)</td><td>Resolve the effective logical FILE in the executing training region.</td></tr><tr><td>50</td><td class="source-line">               RIDFLD(WS-KEY) KEYLENGTH(5)</td><td>Supply the complete primary ID and require an exact key.</td></tr><tr><td>51</td><td class="source-line">               INTO(WS-ACCOUNT) LENGTH(WS-SIZE)</td><td>Receive the candidate record and its actual size together.</td></tr><tr><td>52</td><td class="source-line">               RESP(WS-CMD-RC) RESP2(WS-CMD-R2)</td><td>Keep the command outcome in task-local fields that a later SEND can overwrite.</td></tr><tr><td>53</td><td class="source-line">           END-EXEC</td><td>Stop here in the debugger after the service has returned.</td></tr><tr><td>54</td><td class="source-line">           IF EIBTRNID = &#x27;BF13&#x27;</td><td>Log every diagnostic-route read, including unexpected successes.</td></tr><tr><td>55</td><td class="source-line">               PERFORM SNAPSHOT</td><td>Preserve the first decision before an intervening terminal operation.</td></tr><tr><td>56</td><td class="source-line">               IF WS-CMD-RC = DFHRESP(FILENOTFOUND)</td><td>Require the precise absent-resource condition reserved by the instructor.</td></tr><tr><td>57</td><td class="source-line">                   MOVE &#x27;SERVICE UNAVAILABLE - REF BQ13F&#x27;</td><td>Prepare the service reference without disclosing the resource to the teller.</td></tr><tr><td>58</td><td class="source-line">                     TO WS-ANSWER</td><td>Publish only the application message, keeping codes in the support stream.</td></tr><tr><td>59</td><td class="source-line">               ELSE</td><td>A different result means the instructor&#x27;s preflight evidence needs review.</td></tr><tr><td>60</td><td class="source-line">                   MOVE &#x27;STOP DRILL - CHECK ROUTE&#x27; TO WS-ANSWER</td><td>Invalidate this trial and suppress any row that an unexpected definition returned.</td></tr><tr><td>61</td><td class="source-line">               END-IF</td><td>Finish the missing-resource experiment without reusing the normal read path.</td></tr><tr><td>62</td><td class="source-line">               EXIT PARAGRAPH</td><td>Return directly to the common display routine.</td></tr><tr><td>63</td><td class="source-line">           END-IF</td><td>Continue with the ordinary BQ13 result contract.</td></tr><tr><td>64</td><td class="source-line">           EVALUATE WS-CMD-RC</td><td>Branch on the response from READ before issuing any other command.</td></tr><tr><td>65</td><td class="source-line">               WHEN DFHRESP(NORMAL)</td><td>CICS transferred a row. Validate its business representation separately.</td></tr><tr><td>66</td><td class="source-line">                   EVALUATE TRUE</td><td>Keep length, ID and numeric checks ahead of any arithmetic.</td></tr><tr><td>67</td><td class="source-line">                       WHEN WS-SIZE NOT = 34</td><td>A mismatched fixed layout is unsuitable for this account definition.</td></tr><tr><td>68</td><td class="source-line">                       WHEN BANK-ID NOT = WS-KEY</td><td>Reject a physical row that disagrees with its requested identity.</td></tr><tr><td>69</td><td class="source-line">                       WHEN BANK-AMOUNT IS NOT NUMERIC</td><td>Notice malformed zoned digits before numeric editing.</td></tr><tr><td>70</td><td class="source-line">                           MOVE &#x27;CHECK ACCOUNT IMAGE&#x27; TO WS-ANSWER</td><td>Suppress holder and amount on all record-format failures.</td></tr><tr><td>71</td><td class="source-line">                       WHEN OTHER</td><td>Only a clean row is eligible for display.</td></tr><tr><td>72</td><td class="source-line">                           MOVE BANK-AMOUNT TO WS-EDIT</td><td>Convert implied cents to a printable decimal using the validated bytes.</td></tr><tr><td>73</td><td class="source-line">                           STRING BANK-ID SPACE BANK-NAME SPACE</td><td>Keep the five-character key and twenty-character padded holder.</td></tr><tr><td>74</td><td class="source-line">                               WS-EDIT DELIMITED BY SIZE</td><td>Append ten edited positions including the decimal point.</td></tr><tr><td>75</td><td class="source-line">                               INTO WS-ANSWER</td><td>Complete the fixed-width result in the answer area.</td></tr><tr><td>76</td><td class="source-line">                           END-STRING</td><td>End row formatting without another CICS command.</td></tr><tr><td>77</td><td class="source-line">                   END-EVALUATE</td><td>Finish interpreting the returned record.</td></tr><tr><td>78</td><td class="source-line">               WHEN DFHRESP(NOTFND)</td><td>A known file can lack the requested key between two opening accounts.</td></tr><tr><td>79</td><td class="source-line">                   MOVE &#x27;ACCOUNT NOT FOUND&#x27; TO WS-ANSWER</td><td>Represent absence as an ordinary inquiry outcome, leaving no residual money field.</td></tr><tr><td>80</td><td class="source-line">               WHEN OTHER</td><td>Unexpected conditions require file-control evidence for support.</td></tr><tr><td>81</td><td class="source-line">                   PERFORM SNAPSHOT</td><td>Capture the failing READ before any map or text command reuses the response areas.</td></tr><tr><td>82</td><td class="source-line">                   MOVE &#x27;SERVICE UNAVAILABLE - REF BQ13F&#x27;</td><td>Use the same public reference across file service failures.</td></tr><tr><td>83</td><td class="source-line">                     TO WS-ANSWER</td><td>Keep resource details out of the training terminal message.</td></tr><tr><td>84</td><td class="source-line">           END-EVALUATE.</td><td>Finish the normal inquiry result.</td></tr><tr><td>85</td><td class="source-line">       SNAPSHOT.</td><td>Format the failing request in the approved development log.</td></tr><tr><td>86</td><td class="source-line">           MOVE WS-STEP TO SAVE-STEP</td><td>Preserve the operation tag before a later SEND can replace it.</td></tr><tr><td>87</td><td class="source-line">           MOVE WS-CMD-RC TO SAVE-RC</td><td>Retain the exact primary reply in a printable field.</td></tr><tr><td>88</td><td class="source-line">           MOVE WS-CMD-R2 TO SAVE-R2</td><td>Preserve the associated secondary value even when its interpretation is release-specific.</td></tr><tr><td>89</td><td class="source-line">           DISPLAY &#x27;M13 &#x27; EIBTRNID &#x27; TASK=&#x27; EIBTASKN</td><td>Correlate the action with the current region&#x27;s task number and time window.</td></tr><tr><td>90</td><td class="source-line">               &#x27; STEP=&#x27; SAVE-STEP &#x27; FILE=&#x27; WS-FILE</td><td>Show which command and configured FILE candidate the operator should review.</td></tr><tr><td>91</td><td class="source-line">               &#x27; RC=&#x27; SAVE-RC &#x27; R2=&#x27; SAVE-R2.</td><td>End the support line without emitting account or terminal input data.</td></tr><tr><td>92</td><td class="source-line">       SHOW-RESULT.</td><td>Handle the delivery path separately from the saved business outcome.</td></tr><tr><td>93</td><td class="source-line">           MOVE &#x27;SEND&#x27; TO WS-STEP</td><td>Ensure that a failed display has its own error location.</td></tr><tr><td>94</td><td class="source-line">           MOVE LENGTH OF WS-ANSWER TO WS-LEN</td><td>Pass the exact full halfword-sized text length for the final response.</td></tr><tr><td>95</td><td class="source-line">           EXEC CICS SEND TEXT FROM(WS-ANSWER)</td><td>Write the logical answer on the training terminal.</td></tr><tr><td>96</td><td class="source-line">               LENGTH(WS-LEN) ERASE FREEKB WAIT</td><td>Replace prior characters, unlock the keyboard and wait for the send operation.</td></tr><tr><td>97</td><td class="source-line">               RESP(WS-CMD-RC) RESP2(WS-CMD-R2)</td><td>The new response pair now concerns the terminal only.</td></tr><tr><td>98</td><td class="source-line">           END-EXEC</td><td>Compare the response with the snapshot taken before this command.</td></tr><tr><td>99</td><td class="source-line">           IF WS-CMD-RC NOT = DFHRESP(NORMAL)</td><td>A result prepared in memory may still have failed to reach the screen.</td></tr><tr><td>100</td><td class="source-line">               PERFORM SNAPSHOT</td><td>Add a second log entry with SEND as the failing stage.</td></tr><tr><td>101</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;B1SN&#x27;) NODUMP END-EXEC</td><td>End the broken turn under the private send failure code.</td></tr><tr><td>102</td><td class="source-line">           END-IF.</td><td>Return to the single top-level RETURN on successful display.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Online build and evidence member</h4>
+  <div class="download-row"><a download href="../labs/module13/C13L01_BUILD.jcl">Download C13L01_BUILD.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C13L01_BUILD.jcl</span></div>
+  <pre data-source="C13L01_BUILD.jcl">//C13MAKE  JOB (ACCT),&#x27;BANK TRACE&#x27;,CLASS=A,MSGCLASS=H
+//* USE THE SITE CICS PROC AND A PRIVATE RELEASE LIBRARY.
+//BUILD    EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD
+//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BNKQ13),DISP=SHR
+//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR
+//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR
+//LKED.SYSIN DD *
+  NAME BNKQ13(R)
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C13L01_BUILD.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C13MAKE  JOB (ACCT),&#x27;BANK TRACE&#x27;,CLASS=A,MSGCLASS=H</td><td>Request a private build and retain the job ID assigned by JES.</td></tr><tr><td>2</td><td class="source-line">//* USE THE SITE CICS PROC AND A PRIVATE RELEASE LIBRARY.</td><td>Review the procedure, library order and prefixes in the expanded JCL.</td></tr><tr><td>3</td><td class="source-line">//BUILD    EXEC DFHZITCL,PROGLIB=ZUSER.CICS.TRN.LOAD</td><td>Drive the integrated translator, compiler and binder into a staging library.</td></tr><tr><td>4</td><td class="source-line">//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BNKQ13),DISP=SHR</td><td>Read the approved fixed-column program source.</td></tr><tr><td>5</td><td class="source-line">//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR</td><td>Resolve the Module 07 BKACCT contract before searching the product copies.</td></tr><tr><td>6</td><td class="source-line">//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR</td><td>Concatenate the region&#x27;s matched CICS COBOL definitions.</td></tr><tr><td>7</td><td class="source-line">//LKED.SYSIN DD *</td><td>Supply explicit binder naming after the procedure&#x27;s CICS interface and object.</td></tr><tr><td>8</td><td class="source-line">  NAME BNKQ13(R)</td><td>Target the private program member. Restrict replacement to that release library.</td></tr><tr><td>9</td><td class="source-line">/*</td><td>Close control input. Inspect the actual step names, messages and binder map before promotion.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Initial release worksheet and baseline</h4>
+  <div class="download-row"><a download href="../labs/module13/C13L01_HOST.txt">Download C13L01_HOST.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C13L01_HOST.txt</span></div>
+  <pre data-source="C13L01_HOST.txt">NOTE Reserve free names and an isolated local terminal.
+NOTE Confirm BQACCT is the Module 07 private opening snapshot.
+CEMT INQUIRE FILE(BQACCT)
+NOTE Save compile, link map, date and program fingerprints.
+NOTE Owner stages the accepted member on the private route.
+NOTE The owner verifies EDF support for the accepted object.
+CEDA DEFINE PROGRAM(BNKQ13) GROUP(BNKG13) LANGUAGE(COBOL)
+CEDA DEFINE TRANSACTION(BQ13) GROUP(BNKG13) PROGRAM(BNKQ13)
+CEDA INSTALL GROUP(BNKG13)
+CEMT INQUIRE PROGRAM(BNKQ13)
+CEMT INQUIRE TRANSACTION(BQ13)
+NOTE Before each trial clear the 3270, then type the whole line.
+BQ13 10001
+BQ13 15000
+BQ13 30003
+BQ13 12A45
+NOTE Save observations and the region&#x27;s approved diagnostic route.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C13L01_HOST.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Reserve free names and an isolated local terminal.</td><td>Agree the private application-owning region, time window and test transaction with its owner.</td></tr><tr><td>2</td><td class="source-line">NOTE Confirm BQACCT is the Module 07 private opening snapshot.</td><td>Check all three rows against BANKIN and verify read permission without changing the installed file.</td></tr><tr><td>3</td><td class="source-line">CEMT INQUIRE FILE(BQACCT)</td><td>Have the owner inspect current access, open state and actual data set mapping.</td></tr><tr><td>4</td><td class="source-line">NOTE Save compile, link map, date and program fingerprints.</td><td>Export approved build evidence from SDSF and record the exact member promoted.</td></tr><tr><td>5</td><td class="source-line">NOTE Owner stages the accepted member on the private route.</td><td>Check the release library is the one the executing region searches.</td></tr><tr><td>6</td><td class="source-line">NOTE The owner verifies EDF support for the accepted object.</td><td>Review translation options and resource attributes before the later command walkthrough.</td></tr><tr><td>7</td><td class="source-line">CEDA DEFINE PROGRAM(BNKQ13) GROUP(BNKG13) LANGUAGE(COBOL)</td><td>Define the controller for the private local test group and review its active language setting.</td></tr><tr><td>8</td><td class="source-line">CEDA DEFINE TRANSACTION(BQ13) GROUP(BNKG13) PROGRAM(BNKQ13)</td><td>Add only the everyday read-only route for the first exercise.</td></tr><tr><td>9</td><td class="source-line">CEDA INSTALL GROUP(BNKG13)</td><td>Have the owner accept the two definitions after a clean build and route review.</td></tr><tr><td>10</td><td class="source-line">CEMT INQUIRE PROGRAM(BNKQ13)</td><td>Match the active runtime program to the approved release and region.</td></tr><tr><td>11</td><td class="source-line">CEMT INQUIRE TRANSACTION(BQ13)</td><td>Verify the four-character BQ13 resolves to this program for the smoke test.</td></tr><tr><td>12</td><td class="source-line">NOTE Before each trial clear the 3270, then type the whole line.</td><td>Preserve the single separator and avoid a menu wrapper that consumes the first RECEIVE.</td></tr><tr><td>13</td><td class="source-line">BQ13 10001</td><td>Test a normal row for Grace and the implied cents edit.</td></tr><tr><td>14</td><td class="source-line">BQ13 15000</td><td>Request an absent five-digit key between the first and second accounts.</td></tr><tr><td>15</td><td class="source-line">BQ13 30003</td><td>Check that Ada&#x27;s zero is rendered as an amount on an existing account.</td></tr><tr><td>16</td><td class="source-line">BQ13 12A45</td><td>Introduce a nonnumeric ID and predict which branch prevents a file call.</td></tr><tr><td>17</td><td class="source-line">NOTE Save observations and the region&#x27;s approved diagnostic route.</td><td>Record where the site delivers DISPLAY evidence and retain program-version information with each screen.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>One task receives the request, at most one keyed read occurs, and the final screen contains either the selected record or a single message. Read the sample after trimming right padding only.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-01.txt</span></div>
+  <pre data-expected="expected-01.txt">Training acceptance targets, not collected host output
+C13MAKE    all required steps executed and accepted
+Region     local BQ13 -&gt; BNKQ13, BQACCT on Module 07 generation
+BQ13 10001
+10001 Grace Hopper            1000.00
+BQ13 15000
+ACCOUNT NOT FOUND
+BQ13 30003
+30003 Ada Lovelace               0.00
+BQ13 12A45
+USE FIVE DIGITS
+READ count for the four independent requests = 3
+No record is updated.
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module13/expected-01.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Save the three account outcomes, the original five input positions on the validation case and one map-to-program release correlation. Record any host-specific step RCs individually.</li><li>Use Lab 2 to establish the actual READ counts rather than inferring a command solely from its screen.</li></ul>
+</article>
+<article class="job-section" id="C13L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Catch the first failure before SEND replaces it</h3>
+  <p class="job-goal">Compare a missing ID with an undefined local FILE. Record task and response evidence before advancing to the next command.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use the accepted Lab 1 program and save its build ID. Reserve the missing name and BF13 only with the instructor in an isolated local region. Keep BQACCT enabled under the original mapping.</li><li>For a host run the operator controls EDF access, routes, diagnostic output and cleanup. For a desk run follow the second file as a timeline. Mark your evidence source in both cases.</li><li>Use a clear screen between requests. Advance using the displayed EDF controls. If EDF access is restricted, annotate the supplied command snapshots and request a trainer demonstration.</li></ul>
+  <h4>Owner setup and observation sequence</h4>
+  <div class="download-row"><a download href="../labs/module13/C13L02_TRACE.txt">Download C13L02_TRACE.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C13L02_TRACE.txt</span></div>
+  <pre data-source="C13L02_TRACE.txt">NOTE Preflight applies to an unused private training region.
+NOTE Keep CEDF off at entry. Get a clear independent terminal.
+CEDA DISPLAY GROUP(*) FILE(BQ13MISS)
+CEMT INQUIRE FILE(BQ13MISS)
+NOTE Owner excludes remote routing, aliasing and FILE creation.
+NOTE If any check fails, use C13L02_CASES only for the BF13 case.
+CEDA DEFINE TRANSACTION(BF13) GROUP(BNKG13F) PROGRAM(BNKQ13)
+CEDA INSTALL GROUP(BNKG13F)
+CEMT INQUIRE TRANSACTION(BF13)
+CEMT INQUIRE FILE(BQACCT)
+NOTE Use single-screen CEDF on the dedicated training session.
+CEDF
+BQ13 12A45
+NOTE Finish each task and cycle CEDF only if required locally.
+BQ13 15000
+NOTE Save the READ result before advancing through the SEND.
+BQ13 30003
+NOTE Confirm BQ13MISS remains reserved absent with the owner.
+BF13 10001
+NOTE At SEND entry inspect WS-SAVED and WS-STEP separately.
+NOTE At SEND exit compare WS-CMD-RC with SAVE-RC.
+NOTE Finish the task and verify EDF is off before leaving.
+NOTE Owner retires the diagnostic transaction via site control.
+BQ13 10001
+NOTE Match task, transaction, time and region to the DISPLAY row.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C13L02_TRACE.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Preflight applies to an unused private training region.</td><td>Require written instructor control of both terminal access and the resource namespace before the alternate case.</td></tr><tr><td>2</td><td class="source-line">NOTE Keep CEDF off at entry. Get a clear independent terminal.</td><td>Verify test IDs and retain a recovery contact for any session left paused.</td></tr><tr><td>3</td><td class="source-line">CEDA DISPLAY GROUP(*) FILE(BQ13MISS)</td><td>Have the owner search the approved CSD for same-name definitions across groups.</td></tr><tr><td>4</td><td class="source-line">CEMT INQUIRE FILE(BQ13MISS)</td><td>Confirm the absent live FILE in the executing region. CSD evidence alone cannot establish runtime state.</td></tr><tr><td>5</td><td class="source-line">NOTE Owner excludes remote routing, aliasing and FILE creation.</td><td>Require a reserved, absent local name and a route without autoinstall rules that could resolve it during the test.</td></tr><tr><td>6</td><td class="source-line">NOTE If any check fails, use C13L02_CASES only for the BF13 case.</td><td>Keep the controlled error on paper if the owner cannot prove private isolation.</td></tr><tr><td>7</td><td class="source-line">CEDA DEFINE TRANSACTION(BF13) GROUP(BNKG13F) PROGRAM(BNKQ13)</td><td>Add a separate instructor-only route after checking the role and unused group name.</td></tr><tr><td>8</td><td class="source-line">CEDA INSTALL GROUP(BNKG13F)</td><td>Have the owner install just the trial entry point, keeping ordinary inquiry definitions independent.</td></tr><tr><td>9</td><td class="source-line">CEMT INQUIRE TRANSACTION(BF13)</td><td>Prove the alternate transaction selects the exact same accepted program.</td></tr><tr><td>10</td><td class="source-line">CEMT INQUIRE FILE(BQACCT)</td><td>Check that the ordinary resource continues to point to the private opening image.</td></tr><tr><td>11</td><td class="source-line">NOTE Use single-screen CEDF on the dedicated training session.</td><td>The owner approves support access and the expected delay while a single command is examined.</td></tr><tr><td>12</td><td class="source-line">CEDF</td><td>Enable EDF in the known-off personal session. Read the confirmation and Clear before starting the task.</td></tr><tr><td>13</td><td class="source-line">BQ13 12A45</td><td>Observe RECEIVE followed by the corrective SEND and task return. Continue on the screen prompts.</td></tr><tr><td>14</td><td class="source-line">NOTE Finish each task and cycle CEDF only if required locally.</td><td>Confirm the debugger is active before each turn. Some sites use a separate diagnostic terminal.</td></tr><tr><td>15</td><td class="source-line">BQ13 15000</td><td>Stop at READ before and after execution. Record file, key length and the missing-key response pair.</td></tr><tr><td>16</td><td class="source-line">NOTE Save the READ result before advancing through the SEND.</td><td>Write the read return to the trace sheet while it is still the latest command.</td></tr><tr><td>17</td><td class="source-line">BQ13 30003</td><td>Check a successful 34-byte row whose nine amount positions are all zero.</td></tr><tr><td>18</td><td class="source-line">NOTE Confirm BQ13MISS remains reserved absent with the owner.</td><td>Ensure the special diagnostic precondition still holds immediately before the alternate transaction.</td></tr><tr><td>19</td><td class="source-line">BF13 10001</td><td>Request the same logical holder on the isolated absent-file route. Record the actual READ response.</td></tr><tr><td>20</td><td class="source-line">NOTE At SEND entry inspect WS-SAVED and WS-STEP separately.</td><td>Compare the preserved READ location with the active SEND marker and the public reference.</td></tr><tr><td>21</td><td class="source-line">NOTE At SEND exit compare WS-CMD-RC with SAVE-RC.</td><td>A normal terminal send can replace the primary response while the protected READ evidence survives.</td></tr><tr><td>22</td><td class="source-line">NOTE Finish the task and verify EDF is off before leaving.</td><td>End EDF through the displayed PF3 option when available or use the site toggle on a known-on session after completion. Confirm mode is off with the instructor.</td></tr><tr><td>23</td><td class="source-line">NOTE Owner retires the diagnostic transaction via site control.</td><td>Withdraw only the private BF13 drill while retaining the accepted BQ13 route for inquiry.</td></tr><tr><td>24</td><td class="source-line">BQ13 10001</td><td>Re-establish a clean normal inquiry in the same release after the drill.</td></tr><tr><td>25</td><td class="source-line">NOTE Match task, transaction, time and region to the DISPLAY row.</td><td>Locate the earliest matching record in the site-designated output and preserve the redacted fields.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Simulated task cards for response reconstruction</h4>
+  <div class="download-row"><a download href="../labs/module13/C13L02_CASES.txt">Download C13L02_CASES.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C13L02_CASES.txt</span></div>
+  <pre data-source="C13L02_CASES.txt">TEACHING SNAPSHOT / LOCAL REGION LABA / PRIVATE BUILD R13A
+T=09:41:03 TASK=004811 BQ13 RECEIVE NORMAL LEN=10
+T=09:41:03 TASK=004811 READ BQACCT KEYLEN=5 RC=13 R2=80
+T=09:41:03 TASK=004811 SEND RC=0 RETURN
+T=09:41:12 TASK=004812 BQ13 RECEIVE NORMAL LEN=10
+T=09:41:12 TASK=004812 READ BQACCT KEYLEN=5 RC=0 LEN=34
+T=09:41:12 TASK=004812 SEND RC=0 RETURN
+T=09:41:19 TASK=004813 BF13 RECEIVE NORMAL LEN=10
+T=09:41:19 TASK=004813 READ BQ13MISS KEYLEN=5 RC=12 R2=1
+T=09:41:19 TASK=004813 SNAPSHOT STEP=READ RC=12 R2=1
+T=09:41:19 TASK=004813 SEND RC=0 SAVE-RC=12 SAVE-R2=1
+T=09:41:19 TASK=004813 RETURN
+T=09:41:55 TASK=004814 BQ13 READ BQACCT RC=0 LEN=34
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C13L02_CASES.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">TEACHING SNAPSHOT / LOCAL REGION LABA / PRIVATE BUILD R13A</td><td>Treat the times, task numbers and release label as synthetic evidence for a desk reconstruction.</td></tr><tr><td>2</td><td class="source-line">T=09:41:03 TASK=004811 BQ13 RECEIVE NORMAL LEN=10</td><td>Confirm the missing-account trial reached the correct initial program with valid input shape.</td></tr><tr><td>3</td><td class="source-line">T=09:41:03 TASK=004811 READ BQACCT KEYLEN=5 RC=13 R2=80</td><td>Recognize a full-key local KSDS miss under the verified opening snapshot.</td></tr><tr><td>4</td><td class="source-line">T=09:41:03 TASK=004811 SEND RC=0 RETURN</td><td>Close the interaction as a handled missing key with no service incident.</td></tr><tr><td>5</td><td class="source-line">T=09:41:12 TASK=004812 BQ13 RECEIVE NORMAL LEN=10</td><td>Keep the successful zero-balance task separate while clocks are close.</td></tr><tr><td>6</td><td class="source-line">T=09:41:12 TASK=004812 READ BQACCT KEYLEN=5 RC=0 LEN=34</td><td>Prove that the account exists and the returned buffer length is appropriate.</td></tr><tr><td>7</td><td class="source-line">T=09:41:12 TASK=004812 SEND RC=0 RETURN</td><td>Finish the successful inquiry with its formatted zero.</td></tr><tr><td>8</td><td class="source-line">T=09:41:19 TASK=004813 BF13 RECEIVE NORMAL LEN=10</td><td>Start a different task through the approved private fault route.</td></tr><tr><td>9</td><td class="source-line">T=09:41:19 TASK=004813 READ BQ13MISS KEYLEN=5 RC=12 R2=1</td><td>Distinguish an absent FILE from the earlier absent row. Carry both response words with this command.</td></tr><tr><td>10</td><td class="source-line">T=09:41:19 TASK=004813 SNAPSHOT STEP=READ RC=12 R2=1</td><td>Locate the application evidence taken before any terminal request.</td></tr><tr><td>11</td><td class="source-line">T=09:41:19 TASK=004813 SEND RC=0 SAVE-RC=12 SAVE-R2=1</td><td>Compare successful transport with the saved failure that motivated the service reference.</td></tr><tr><td>12</td><td class="source-line">T=09:41:19 TASK=004813 RETURN</td><td>Record a handled task completion. The diagnostic branch does not rely on an unhandled abend.</td></tr><tr><td>13</td><td class="source-line">T=09:41:55 TASK=004814 BQ13 READ BQACCT RC=0 LEN=34</td><td>Verify the original resource still retrieves the control account after the owner withdraws the drill.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The normal route treats absence as a business outcome. The controlled route saves an infrastructure response before its next successful terminal command.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-02.txt</span></div>
+  <pre data-expected="expected-02.txt">Logical controls for the local configuration
+BQ13 12A45  RECEIVE -&gt; validation -&gt; SEND -&gt; RETURN   READ count 0
+BQ13 15000  READ BQACCT   13/80  ACCOUNT NOT FOUND
+BQ13 30003  READ BQACCT    0     30003 Ada Lovelace  0.00
+BF13 10001  READ BQ13MISS 12/1   SERVICE UNAVAILABLE - REF BQ13F
+At SEND completion WS-CMD-RC=0, SAVE-RC=12, SAVE-R2=1, SAVE-STEP=READ
+Normalized simulated support event (spacing and zero padding removed)
+M13 BF13 TASK=4813 STEP=READ FILE=BQ13MISS RC=12 R2=1
+After EDF and the alternate route are retired
+BQ13 10001  READ BQACCT    0     10001 Grace Hopper  1000.00
+Unexpected BF13 response: STOP DRILL - CHECK ROUTE. Stop and notify owner.
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module13/expected-02.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Compare the invalid-input path and the valid miss. Explain why a MOVE or PERFORM has no separate EXEC command boundary at which EDF must stop.</li><li>Hand off the command name, response pair and resource for task 4813. Identify the task that proves ordinary access still works without modifying an installed file.</li></ul>
+</article>
+<article class="job-section" id="C13L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Match an ASRA to the correct listing and test the guard</h3>
+  <p class="job-goal">Use a synthetic program check to choose a source statement. Run a separate batch replay that demonstrates the safe conversion boundary without updating the online master.</p>
+  <h4>Before you run</h4>
+  <ul><li>Work the supplied case on paper. Its older BNKQ13 is an invented incident revision. The current Lab 1 program already contains the numeric guard. No real task needs to abend for this exercise.</li><li>Stage SOURCE(BK13PLAY) and submit a private copy of C13L03 with the approved batch procedure. Confirm COPYLIB(BKACCT), GO.SYSIN and compile procedure overrides. Preserve the first 34 positions of the three original cards and the one deliberately damaged control.</li><li>In SDSF locate C13PLAY by job ID, examine the expanded steps, save the compiler listing, then compare the GO display with the raw card positions. Keep the offline listing and the illustrative incident listing separately identified.</li></ul>
+  <h4>Synthetic fault summary and two candidate builds</h4>
+  <div class="download-row"><a download href="../labs/module13/C13L03_CASE.txt">Download C13L03_CASE.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C13L03_CASE.txt</span></div>
+  <pre data-source="C13L03_CASE.txt">CASE   CS13-4   TRAINING RECORD ONLY   SNAPSHOT 10:22 LOCAL
+TASK   LABB 004811   BQ13   BNKQ13   ASRA   PROGRAM CHECK 7
+ACTIVE LABB   BNKQ13   RELEASE R13OLD   OBJECT TAG 713A
+DUMP   RELATIVE INSTRUCTION OFFSET 0000029A HEX   OWNER DECODE
+TRACE  READ BQACCT   RESP 0   LENGTH 34   NO LATER SEND
+DUMP   ACCOUNT BUFFER OFFSETS 25-33    F0F0F0F1F0F0F0F0E7
+OLD    713A   00000288   00190   MOVE BANK-NAME TO HOLDER-OUT
+OLD    713A   00000294   00191   MOVE BANK-AMOUNT TO WS-EDIT
+OLD    713A   000002AC   00192   PERFORM SEND-RESULT
+OTHER  819B   00000294   00204   PERFORM FORMAT-NAME
+OTHER  819B   000002AC   00205   IF BANK-AMOUNT IS NUMERIC
+OWNER  Confirm input source and generation before reopening access.
+DESK   Preserve the object, controls and first diagnostic.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C13L03_CASE.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">CASE   CS13-4   TRAINING RECORD ONLY   SNAPSHOT 10:22 LOCAL</td><td>Start a desk incident under one time window and a private evidence label.</td></tr><tr><td>2</td><td class="source-line">TASK   LABB 004811   BQ13   BNKQ13   ASRA   PROGRAM CHECK 7</td><td>Identify the failing application-owning region and distinguish this task from the same number in Lab 2.</td></tr><tr><td>3</td><td class="source-line">ACTIVE LABB   BNKQ13   RELEASE R13OLD   OBJECT TAG 713A</td><td>Use the region owner&#x27;s release manifest and approved object identity to select the correct compilation.</td></tr><tr><td>4</td><td class="source-line">DUMP   RELATIVE INSTRUCTION OFFSET 0000029A HEX   OWNER DECODE</td><td>Use the instruction address already localized to this compile unit. The worksheet supplies a decoded offset.</td></tr><tr><td>5</td><td class="source-line">TRACE  READ BQACCT   RESP 0   LENGTH 34   NO LATER SEND</td><td>Position the fault after a successful file transfer and before evidence of terminal output.</td></tr><tr><td>6</td><td class="source-line">DUMP   ACCOUNT BUFFER OFFSETS 25-33    F0F0F0F1F0F0F0F0E7</td><td>Examine the nine DISPLAY amount bytes in the aligned control image. The last position contains the training letter X.</td></tr><tr><td>7</td><td class="source-line">OLD    713A   00000288   00190   MOVE BANK-NAME TO HOLDER-OUT</td><td>Begin the old offset excerpt before the suspect arithmetic conversion.</td></tr><tr><td>8</td><td class="source-line">OLD    713A   00000294   00191   MOVE BANK-AMOUNT TO WS-EDIT</td><td>Identify the old statement containing the failing relative instruction.</td></tr><tr><td>9</td><td class="source-line">OLD    713A   000002AC   00192   PERFORM SEND-RESULT</td><td>Mark the upper exclusive bound of the candidate statement range.</td></tr><tr><td>10</td><td class="source-line">OTHER  819B   00000294   00204   PERFORM FORMAT-NAME</td><td>Demonstrate why the same numeric offset in a newer listing can falsely implicate name formatting.</td></tr><tr><td>11</td><td class="source-line">OTHER  819B   000002AC   00205   IF BANK-AMOUNT IS NUMERIC</td><td>This unmatched release contains a later check but cannot explain the original task.</td></tr><tr><td>12</td><td class="source-line">OWNER  Confirm input source and generation before reopening access.</td><td>The old listing and damaged display digits explain the symptom. Ownership of the malformed source data still needs evidence.</td></tr><tr><td>13</td><td class="source-line">DESK   Preserve the object, controls and first diagnostic.</td><td>Save the evidence references before any instructor-approved private correction or release comparison.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Private batch replay of the post-READ format guard</h4>
+  <div class="download-row"><a download href="../labs/module13/BK13PLAY.cbl">Download BK13PLAY.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">BK13PLAY.cbl</span></div>
+  <pre data-source="BK13PLAY.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. BK13PLAY.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY BKACCT.
+       01 CARD-IN   PIC X(80).
+       01 WS-EDIT   PIC ZZZZZZ9.99.
+       01 ACCEPTED  PIC 9 VALUE ZERO.
+       01 REJECTED  PIC 9 VALUE ZERO.
+       PROCEDURE DIVISION.
+           PERFORM 4 TIMES
+               MOVE SPACES TO CARD-IN
+               ACCEPT CARD-IN FROM SYSIN
+               MOVE CARD-IN(1:34) TO WS-ACCOUNT
+               EVALUATE TRUE
+                   WHEN CARD-IN(35:46) NOT = SPACES
+                       PERFORM REPORT-BAD
+                   WHEN BANK-ID IS NOT NUMERIC
+                       PERFORM REPORT-BAD
+                   WHEN BANK-AMOUNT IS NOT NUMERIC
+                       PERFORM REPORT-BAD
+                   WHEN OTHER
+                       MOVE BANK-AMOUNT TO WS-EDIT
+                       DISPLAY &#x27;EDIT &#x27; BANK-ID &#x27; &#x27; WS-EDIT
+                       ADD 1 TO ACCEPTED
+               END-EVALUATE
+           END-PERFORM
+           DISPLAY &#x27;VALID=&#x27; ACCEPTED &#x27; HELD=&#x27; REJECTED
+           IF ACCEPTED = 3 AND REJECTED = 1
+               MOVE ZERO TO RETURN-CODE
+           ELSE
+               MOVE 8 TO RETURN-CODE
+           END-IF
+           GOBACK.
+       REPORT-BAD.
+           ADD 1 TO REJECTED
+           DISPLAY &#x27;HOLD CARD &#x27; BANK-ID &#x27; BEFORE EDIT&#x27;.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="BK13PLAY.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Create a separate batch test executable with its own name and no CICS attachment.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. BK13PLAY.</td><td>Match SOURCE(BK13PLAY) and the private compile procedure for the support drill.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Define an eighty-column card, the account contract and the edited money field.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Use a standalone replay buffer so no active CICS file or held task participates.</td></tr><tr><td>5</td><td class="source-line">       COPY BKACCT.</td><td>Reuse the exact four definitions expanded in BNKQ13 and the recorded listing.</td></tr><tr><td>6</td><td class="source-line">       01 CARD-IN   PIC X(80).</td><td>Keep all card positions, including embedded blanks in the holder.</td></tr><tr><td>7</td><td class="source-line">       01 WS-EDIT   PIC ZZZZZZ9.99.</td><td>Use the same implied-cents conversion as the 3270 controller.</td></tr><tr><td>8</td><td class="source-line">       01 ACCEPTED  PIC 9 VALUE ZERO.</td><td>Count rows whose numeric display data permits formatting in this four-record exercise.</td></tr><tr><td>9</td><td class="source-line">       01 REJECTED  PIC 9 VALUE ZERO.</td><td>Track how many rows are deliberately stopped before decimal editing.</td></tr><tr><td>10</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Start the private batch replay.</td></tr><tr><td>11</td><td class="source-line">           PERFORM 4 TIMES</td><td>Process three frozen opening rows and exactly one separate damaged control card.</td></tr><tr><td>12</td><td class="source-line">               MOVE SPACES TO CARD-IN</td><td>Clear all positions so a short card cannot inherit digits from its predecessor.</td></tr><tr><td>13</td><td class="source-line">               ACCEPT CARD-IN FROM SYSIN</td><td>Read a host card from the procedure&#x27;s GO.SYSIN override.</td></tr><tr><td>14</td><td class="source-line">               MOVE CARD-IN(1:34) TO WS-ACCOUNT</td><td>Copy the entire byte image as a group without a numeric conversion.</td></tr><tr><td>15</td><td class="source-line">               EVALUATE TRUE</td><td>Classify the record before applying the decimal picture.</td></tr><tr><td>16</td><td class="source-line">                   WHEN CARD-IN(35:46) NOT = SPACES</td><td>Require all remaining 46 positions of the 80-byte card to be blank.</td></tr><tr><td>17</td><td class="source-line">                       PERFORM REPORT-BAD</td><td>Reject any extra bytes after the 34-byte training image.</td></tr><tr><td>18</td><td class="source-line">                   WHEN BANK-ID IS NOT NUMERIC</td><td>Require a valid display key for support reconciliation.</td></tr><tr><td>19</td><td class="source-line">                       PERFORM REPORT-BAD</td><td>Keep invalid IDs out of the normal value edit.</td></tr><tr><td>20</td><td class="source-line">                   WHEN BANK-AMOUNT IS NOT NUMERIC</td><td>Detect an invalid zone or digit before moving the amount to a numeric-edited receiver.</td></tr><tr><td>21</td><td class="source-line">                       PERFORM REPORT-BAD</td><td>Record the diagnostic result and continue to the next isolated control.</td></tr><tr><td>22</td><td class="source-line">                   WHEN OTHER</td><td>This card meets the tested key and amount checks.</td></tr><tr><td>23</td><td class="source-line">                       MOVE BANK-AMOUNT TO WS-EDIT</td><td>Render the implied decimal only on the clean branch.</td></tr><tr><td>24</td><td class="source-line">                       DISPLAY &#x27;EDIT &#x27; BANK-ID &#x27; &#x27; WS-EDIT</td><td>Report the account ID and amount for this synthetic data set only.</td></tr><tr><td>25</td><td class="source-line">                       ADD 1 TO ACCEPTED</td><td>Count a safely edited row.</td></tr><tr><td>26</td><td class="source-line">               END-EVALUATE</td><td>Finish the per-card evidence decision.</td></tr><tr><td>27</td><td class="source-line">           END-PERFORM</td><td>The loop ends after the agreed four records.</td></tr><tr><td>28</td><td class="source-line">           DISPLAY &#x27;VALID=&#x27; ACCEPTED &#x27; HELD=&#x27; REJECTED</td><td>Reconcile edited and rejected card counts in the GO output.</td></tr><tr><td>29</td><td class="source-line">           IF ACCEPTED = 3 AND REJECTED = 1</td><td>Match the training oracle before returning a successful batch code.</td></tr><tr><td>30</td><td class="source-line">               MOVE ZERO TO RETURN-CODE</td><td>Accept the drill when the population behaves as predicted.</td></tr><tr><td>31</td><td class="source-line">           ELSE</td><td>The card layout, order, count or guard requires another review.</td></tr><tr><td>32</td><td class="source-line">               MOVE 8 TO RETURN-CODE</td><td>Fail the offline acceptance gate when the counts diverge.</td></tr><tr><td>33</td><td class="source-line">           END-IF</td><td>End batch control-total checking.</td></tr><tr><td>34</td><td class="source-line">           GOBACK.</td><td>Return to the Language Environment batch caller.</td></tr><tr><td>35</td><td class="source-line">       REPORT-BAD.</td><td>Consolidate rejection reporting without moving an invalid field to a numeric receiver.</td></tr><tr><td>36</td><td class="source-line">           ADD 1 TO REJECTED</td><td>Count a held record once irrespective of which contract check fired.</td></tr><tr><td>37</td><td class="source-line">           DISPLAY &#x27;HOLD CARD &#x27; BANK-ID &#x27; BEFORE EDIT&#x27;.</td><td>Preserve the test record location without claiming that a live row was repaired.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Offline compile, link and four-image test</h4>
+  <div class="download-row"><a download href="../labs/module13/C13L03_PLAY.jcl">Download C13L03_PLAY.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C13L03_PLAY.jcl</span></div>
+  <pre data-source="C13L03_PLAY.jcl">//C13PLAY  JOB (ACCT),&#x27;BANK REPLAY&#x27;,CLASS=A,MSGCLASS=H
+//* SITE IGYWCLG WITH MATCHING COPYBOOK. NO ONLINE FILE DD.
+//REPLAY   EXEC IGYWCLG,PARM.COBOL=&#x27;SOURCE,MAP,OFFSET&#x27;
+//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BK13PLAY),DISP=SHR
+//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR
+//GO.SYSIN DD *
+10001Grace Hopper        000100000
+20002Alan Turing         000050000
+30003Ada Lovelace        000000000
+10001Grace Hopper        00010000X
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C13L03_PLAY.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C13PLAY  JOB (ACCT),&#x27;BANK REPLAY&#x27;,CLASS=A,MSGCLASS=H</td><td>Ask JES to retain private batch diagnostics under an independent job identifier.</td></tr><tr><td>2</td><td class="source-line">//* SITE IGYWCLG WITH MATCHING COPYBOOK. NO ONLINE FILE DD.</td><td>Keep the replay independent of region allocation and the CICS transaction route.</td></tr><tr><td>3</td><td class="source-line">//REPLAY   EXEC IGYWCLG,PARM.COBOL=&#x27;SOURCE,MAP,OFFSET&#x27;</td><td>Use the site&#x27;s batch compile, binder and execution procedure with source and offset evidence.</td></tr><tr><td>4</td><td class="source-line">//COBOL.SYSIN DD DSN=ZUSER.CICS.TRN.SOURCE(BK13PLAY),DISP=SHR</td><td>Compile the standalone control program in the source library already assigned.</td></tr><tr><td>5</td><td class="source-line">//COBOL.SYSLIB DD DSN=ZUSER.CICS.TRN.COPYLIB,DISP=SHR</td><td>Resolve the same generated bank account contract used for the application.</td></tr><tr><td>6</td><td class="source-line">//GO.SYSIN DD *</td><td>Supply character cards for the exercise only. The data after byte 34 should be blank.</td></tr><tr><td>7</td><td class="source-line">10001Grace Hopper        000100000</td><td>Reproduce the unchanged first opening record and its implied decimal.</td></tr><tr><td>8</td><td class="source-line">20002Alan Turing         000050000</td><td>Check the second opening value independently of the first account.</td></tr><tr><td>9</td><td class="source-line">30003Ada Lovelace        000000000</td><td>Demonstrate that a real zero balance passes the class test.</td></tr><tr><td>10</td><td class="source-line">10001Grace Hopper        00010000X</td><td>Change only the final digit on this fourth disposable card to X. The original KSDS stays untouched.</td></tr><tr><td>11</td><td class="source-line">/*</td><td>Close the four-card stream and inspect the procedure execution output in SDSF.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The old instruction range points to an unsafe edit. The standalone test accepts the three opening rows and holds the fourth card. The host result is a predicted logical comparison.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-03.txt</span></div>
+  <pre data-expected="expected-03.txt">Desk case CS13-4
+Serving release R13OLD, object tag 713A
+X&#x27;294&#x27; &lt;= X&#x27;29A&#x27; &lt; X&#x27;2AC&#x27; -&gt; old statement 00191
+Failing image byte 34 = X&#x27;E7&#x27; = X in the exercise code page
+Next evidence request = input generation and record provenance
+Batch control, spaces retained within the edited field
+EDIT 10001    1000.00
+EDIT 20002     500.00
+EDIT 30003       0.00
+HOLD CARD 10001 BEFORE EDIT
+VALID=3 HELD=1
+GO step target RC=0
+Protected master changes = 0
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module13/expected-03.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Mark which part of the cause is demonstrated by bytes and which part is still an upstream hypothesis. Explain why offset 29A in tag 819B is irrelevant to task 4811 in LABB.</li><li>Write a handoff with impact, containment, first failure, release identity, evidence from the replay, owner of the next check and criteria to reopen. Include one zero-amount control.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Predict the evidence you will see, then check your reasoning against the worked self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Correct a misleading incident title</h3>
+  <p>The first report says “night interest broke online banking.” You have a screen with ACCOUNT NOT FOUND, local time 09:41 and no release information. Write two requests for evidence and a narrower working title.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Request the original route, key format and ID through the approved masked test channel. Ask support for the serving region, task, first READ response and current generation in that window. Use “One unconfirmed BQ13 account miss around 09:41” until those facts establish the impact. A screen alone provides no causal link to the night job.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Prove the command count</h3>
+  <p>The teller enters BQ13 10001, BQ13 12A45, BQ13 15000 and BQ13 30003. Assuming successful terminal commands, count the tasks, logical receives, reads and sends. Which check isolates the validation branch?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Four clear-screen starts produce four tasks, four RECEIVE operations, three READ requests and four SEND operations. The second request has ten positions, but 12A45 fails the digit test. Its command path jumps from RECEIVE to SEND, so the private FILE state cannot explain that result.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Find the shifted request</h3>
+  <p>An operator inserts two spaces after BQ13 before typing 10001. Predict the logical length, the first rejected rule and whether a five-digit input error or syntax prompt appears.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The length is four plus two plus five, which equals eleven. The controller checks the exact ten-byte layout before the digit test. It issues USE TRANSID SPACE FIVE DIGITS. Record the actual returned terminal length and the inserted separator in a private trace. No READ follows the malformed layout.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Check an unexpected balance</h3>
+  <p>Grace appears with 900.00 at BQ13 immediately after an earlier transfer drill. The READ returned NORMAL and the five digits match. Give three separate checks in the order you would make them.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Confirm the serving region and selected transaction and program version. Inspect the effective BQACCT mapping and actual DSNAME against the accepted read-only generation. Finally reconcile the opening control and nearby keys against the three Module 07 records. A match to the later drill is a mapping clue. It supplies no basis for adjusting an online amount.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Rescue a pair after SEND</h3>
+  <p>Saved values show READ, 12 and 1 on BF13. The latest response is zero and WS-STEP now contains SEND. What should the ticket say? What would clear the infrastructure question?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Record that the controlled READ failed on the intentionally absent BQ13MISS and the error text was subsequently delivered. Confirm that the owner reserved the name in this local region and that the alternate route selected the approved missing resource. Keep 12 and 1 attached to READ. The later zero confirms a different operation.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Interpret the opening controls</h3>
+  <p>Compare BQ13 15000 with BQ13 30003. Someone suggests treating either an all-zero balance or a blank name as a missing account. Write the acceptance decision for each.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>On 15000 a local exact READ returns 13/80. Display ACCOUNT NOT FOUND and disregard the record buffer. On 30003 the primary response is zero, the returned length is 34, ID matches and amount is numeric. Format Ada’s 0.00. Use record status and independent validation for both cases. A holder display is not the lookup predicate.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Choose between CEDA and CEMT</h3>
+  <p>A colleague finds no BQ13MISS in the named teaching group. CEMT on the private serving region returns an installed FILE under that name. May BF13 be run? Name the next evidence source.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Hold the alternate drill. A different group, dynamic resource or earlier region activity could explain the installed name. Ask the owner for the live mapping, install history, routing and resource creation rules. Continue with the supplied desk cards. The training exercise does not require removing a real FILE definition.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Read two independent diagnostics</h3>
+  <p>Suppose a task has already logged READ 12/1 and its SEND fails too. State the two pieces of evidence and the expected controller branch. Why might the terminal capture be missing?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The first diagnostic is the saved READ failure. A second snapshot records SEND and the actual terminal response before the private B1SN abend. Terminal delivery itself failed, so the message might never arrive. Use the approved support stream and available region evidence in task order. The last in-memory snapshot can now describe SEND.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Decide whether the build was active</h3>
+  <p>SDSF shows compile 0, binder 0 and a target library ending in LOAD. The region owner finds an earlier program object in a LIBRARY that precedes that destination. What must be proved before accepting the diagnostic route?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Trace the promoted object, library precedence, runtime program evidence and accepted compilation ID for the serving task. The listed job proves that a candidate exists. Ask the release owner to resolve the private activation path and repeat a known positive test before interpreting diagnostic snapshots from that object.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Use the right task number</h3>
+  <p>Compare LABA task 004811 at 09:41 with LABB task 004811 at 10:22. List the separate first symptoms and identify the evidence that would prove a relationship.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>LABA reports an expected business miss under READ 13/80. LABB contains the synthetic ASRA after READ 0 on tag 713A. Keep those two records distinct. A common distributed request would need a verified correlation or routing reference and matching time and program context. Repeated task numbers alone cannot supply that connection.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Check the statement interval</h3>
+  <p>The owner hands you mapped relative offset X’29A’. Choose between the two listing excerpts, calculate the distance from the candidate start in decimal and name the next item you would examine.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>LABB identifies tag 713A. X’294’ through the byte before X’2AC’ covers the supplied offset. X’29A’ minus X’294’ is six bytes. Statement 00191 is the amount edit. Inspect the nine amount positions in the matching buffer and the expanded copy layout. Tag 819B belongs to a separate build.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Translate byte positions and cents</h3>
+  <p>A colleague points to the last byte at displacement 33 in the account image. Derive its one-based position, the amount bytes, the valid control amount and the consequence of E7 in the last byte.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The final position is 34. Columns 26–34 start after five key and twenty name bytes. In the training EBCDIC image, F0 F0 F0 F1 F0 F0 F0 F0 F0 represent 000100000, or 1000.00. Replacing the final F0 with E7 introduces X. Reject that image before converting it. Actual zero digits on the Ada row are safe.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Challenge the replay acceptance</h3>
+  <p>Someone moves the damaged nibble from the fourth control to Grace’s original first card and restores the fourth to a clean duplicate of Grace. Would the aggregate acceptance gate alone catch the change? How can the operator detect it?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The counters can still show three valid and one held. Even the same account ID can appear in the hold message. Compare GO display order to the prescribed sequence and match each card to its saved input position and expected result. If order changes are permitted, include a stable control-card sequence in the review record. Stop until both the ordering and control totals agree.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Write the next-shift handoff</h3>
+  <p>Prepare a five-point support note for the simulated ASRA after the batch guard succeeds. Include one fact that remains unknown and the gate before accepting a private correction.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Record one affected LABB inquiry and task time. Identify R13OLD tag 713A with statement 00191 after a clean 34-byte read. Document offset 33 and its invalid E7 plus the private three-valid, one-held replay. Assign the load owner to prove record generation and source correspondence. Require a matching accepted object, protected numeric guard, clean opening controls and a retained negative case before reopening the route.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module13/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module13/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>The COBOL Module 15 opening records, JCL Module 17 account contract and CICS Module 07 lookup give the same positive controls. The diagnostic exercise reads only opening rows. Preserve the confirmed version, first failing command and replay results for the release review in Module 14 and the operational handover in Module 15.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a> ·
+    <a href="../../VSAM/Practice/banking/README.md">Banking KSDS fixture</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Trace a request from validation to one exact READ and a separate terminal reply.</li><li>Identify the correct evidence for a missing row, an absent resource and a decimal-data interruption.</li><li>Connect support evidence to corrective action and prove the positive and negative controls after recovery.</li></ul><ul><li>The command cards and dump excerpt are simulated private evidence. Native translation, terminal control, region output, actual dump capture and compilation listings require site verification.</li><li>The four-card batch guard tests one copybook and four inputs. It cannot prove where the original damage originated or certify a live repair.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Use the mode, screen prompts and exit keys documented for EDF on your host. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=transactions-cedf-cedg-cedx-cedy">IBM · CEDF, CEDG, CEDX and CEDY</a></li><li>Check input length and the bytes delivered to the terminal program. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-3270-logical">IBM · RECEIVE for logical 3270 input</a></li><li>Review the send length, erase, keyboard and completion options. <a href="https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=summary-send-text">IBM · EXEC CICS SEND TEXT</a></li><li>Look up 13/80 and 12/1 for this local, full-key VSAM request. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read">IBM · EXEC CICS READ</a></li><li>Determine how to test command success and when a secondary response carries meaning. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options">IBM · RESP and RESP2 options</a></li><li>Find saved definitions by name and group with the owner. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-display">IBM · CEDA DISPLAY</a></li><li>Check file attributes and the active mapping in the executing region. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-inquire-file">IBM · INQUIRE FILE</a></li><li>Look up the live starting program and the current state of the ID. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-transaction">IBM · CEMT INQUIRE TRANSACTION</a></li><li>Identify runtime fields to correlate with the active release manifest. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-inquire-program">IBM · INQUIRE PROGRAM</a></li><li>Read the region evidence available after a program check and work with the offset reported for the correct release. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=messages-dfhsr0001">IBM · DFHSR0001</a></li><li>Understand how the site captures, suppresses and retains diagnostic evidence. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=dumps-taking-cics-transaction">IBM · Taking CICS transaction dumps</a></li><li>Locate the offset and statement map in an Enterprise COBOL compiler listing. <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=ecco-offset">IBM · OFFSET</a></li><li>Check which debugging aids and listing combinations apply at your compiler level. <a href="https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=debugging-using-compiler-options">IBM · Debugging using compiler options</a></li><li>Compare IGYWCLG step and override names with the local catalog procedure. <a href="https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=procedure-compile-link-edit-run-igywclg">IBM · COBOL compile, link and run procedure</a></li><li>Find per-step results and isolate the right output group in SDSF. <a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=psf-jobs-job-groups-output-groups-sysinsysout-data-sets">IBM · Jobs, steps, output groups and SYSOUT</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-12-cobol-cics-db2.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 12 · COBOL, CICS, and Db2</span></a><a class="next" href="module-14-change-release.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 14 · Enterprise Change and Release</span></a></nav>
+<footer><p>Mainframe Mastery · CICS Module 13 · Debugging and Production Triage</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>

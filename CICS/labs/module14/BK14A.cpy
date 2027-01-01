@@ -1,0 +1,2 @@
+       01 VIEW-TAG     PIC X(2) VALUE 'A1'.
+       01 VIEW-AMOUNT  PIC ZZZZZZ9.99.

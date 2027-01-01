@@ -1,0 +1,558 @@
+{
+  "module": 13,
+  "slug": "module-13-debugging-triage.html",
+  "title": "Debugging and Production Triage",
+  "hero_title": [
+    "Debugging and",
+    "Production Triage"
+  ],
+  "subtitle": "Trace a teller complaint from a 3270 command to the exact reply, match a program check to the active object and reproduce a format defect on private cards.",
+  "objectives": [
+    "Record task identity and distinguish terminal validation, business absence and command failure.",
+    "Capture a READ result before an unrelated SEND overwrites the response fields.",
+    "Build BNKQ13, verify the installed inquiry route and follow an approved CEDF session.",
+    "Map a supplied ASRA instruction offset to the correct Enterprise COBOL compile unit and data layout.",
+    "Prepare reproducible host evidence, an offline numeric guard test and a clear owner handoff."
+  ],
+  "preparation": [
+    "Reuse the Module 07 private read-only opening image, FILE BQACCT and BKACCT from its COPYLIB. Bring the host source, JCL and release libraries from Module 02.",
+    "Ask the instructor to reserve the private diagnostic routes, arrange the CICS COBOL build and authorize one 3270 EDF demonstration. A supplied trace supports the desk alternative."
+  ],
+  "sections": [
+    {
+      "id": "first-report",
+      "title": "Turn a screen complaint into one testable question",
+      "source_ids": [
+        "transaction",
+        "read"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "At 09:41 a learner says the balance screen failed three times. The first request contains a mistyped letter. The second ID belongs to nobody in the opening file. A separate instructor route reports that the service is unavailable. You have three different tickets to classify before anyone reaches for the latest source member."
+        },
+        {
+          "type": "p",
+          "text": "Ask which terminal sent the request, which key ended the input, what appeared, and which time zone the clock used. Record the application-owning region, transaction, task and program version as those facts become available. Use a masked request reference when you need to involve support. One 3270 terminal starts several different tasks in just a few seconds."
+        },
+        {
+          "type": "p",
+          "text": "Make a prediction that can fail. If the five digits fail validation, the controller should never ask file control for a record. If the account is absent, a READ must have occurred against a usable FILE. Identify the first command where those two traces can diverge, then choose a control input that distinguishes them."
+        }
+      ]
+    },
+    {
+      "id": "private-controls",
+      "title": "Build a control set that exposes the wrong conclusion",
+      "source_ids": [
+        "read",
+        "receive"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Bring the original Module 07 private KSDS back into view. This exercise reads the three 34-byte opening rows in BQACCT. The Module 09 transfer deliberately changed a different generation. If Grace returns 900.00 here, stop and verify the mapping and generation before changing the program. A completely normal CICS response can accompany an inquiry into the wrong physical copy."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Input",
+            "Control question",
+            "Expected first distinction"
+          ],
+          "rows": [
+            [
+              "BQ13 10001",
+              "Does the opening amount still render?",
+              "One READ and 1000.00"
+            ],
+            [
+              "BQ13 15000",
+              "Can the service distinguish a miss?",
+              "One READ and a handled absence"
+            ],
+            [
+              "BQ13 30003",
+              "Can zero identify a real row?",
+              "One READ and Ada with 0.00"
+            ],
+            [
+              "BQ13 12A45",
+              "Will the controller block invalid text?",
+              "Zero READ requests"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Run a positive control on both sides of a fault case. Hold the training route, program version, region and input generation steady. On a shared terminal pool, save the actual serving region for both observations. A different region could use a different object or local data set under the same name."
+        }
+      ]
+    },
+    {
+      "id": "request-path",
+      "title": "Draw the task path before pressing Enter",
+      "source_ids": [
+        "receive",
+        "send"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Clear the dedicated emulator. Type the entire ten-position request on the unformatted screen. Positions 1 through 4 hold the transaction, position 5 is one space, and positions 6 through 10 carry the ID. In BNKQ13 the first RECEIVE obtains that logical text and the actual length. A transaction started through a menu might receive different input or start at another program."
+        },
+        {
+          "type": "p",
+          "text": "Trace three landmarks in the expanded COBOL listing. Input validation happens before GET-BALANCE. That paragraph reads the account and fills WS-ANSWER. SHOW-RESULT sends the text and passes control back to the top-level RETURN. This controller has one turn. Restart from a clear screen to create another task. Waiting in EDF changes elapsed time, so leave paused tasks out of performance comparisons."
+        },
+        {
+          "type": "p",
+          "text": "Use the control path from the preceding unit to avoid an easy support mistake. A successful BQ12 opening panel establishes the map and entry route before any SQL. Here a successful opening-account result already required READ. Always name which function your positive test exercised."
+        }
+      ]
+    },
+    {
+      "id": "installed-release",
+      "title": "Distinguish a compiled member from the code that ran",
+      "source_ids": [
+        "transaction",
+        "runtime",
+        "display"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use ISPF to browse the approved SOURCE member and the private COPYLIB entry. Save the release ID and compare the program name in the compiler listing with the binder name. A successful build produces a candidate object. The region owner still has to make it visible through the actual DFHRPL or LIBRARY search path and activate the application definition."
+        },
+        {
+          "type": "p",
+          "text": "CEDA DISPLAY searches saved definitions. CEMT INQUIRE describes the resources installed for a running region. Match the task’s TRANSACTION to its initial PROGRAM. Resolve the name through the serving region’s release manifest, load-library evidence and build details. A current editor timestamp cannot prove which copy a task entered."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Evidence",
+            "Question it answers",
+            "Remaining gap"
+          ],
+          "rows": [
+            [
+              "SDSF binder map",
+              "Which entry and interfaces were built?",
+              "Promotion and library precedence"
+            ],
+            [
+              "Installed TRANSACTION",
+              "Which initial program did the route select?",
+              "Actual object revision"
+            ],
+            [
+              "Installed FILE",
+              "Which local name and mapping were in effect?",
+              "Historical state at the incident time"
+            ],
+            [
+              "Task evidence",
+              "Which calls and responses occurred on that turn?",
+              "Underlying record provenance"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "During the drill, the owner installs BF13 separately. Keep the ordinary BQ13 program assignment fixed. This is how the class can change one diagnostic input without taking an active account file away from other learners."
+        }
+      ]
+    },
+    {
+      "id": "spool",
+      "title": "Read SDSF in the order the host used",
+      "source_ids": [
+        "jes",
+        "listing"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start with the exact assignment from submission, including user, job name and JES job ID. A second job with the same name may contain a perfectly good build from another morning. Locate the job in the output or status display and open its individual data sets using the site’s normal selection flow."
+        },
+        {
+          "type": "p",
+          "text": "Read expanded JESJCL for resolved procedure names and DD substitutions. Match the compiler SYSIN to BNKQ13 and the COPY search order to BKACCT. Review JESYSMSG for allocation errors or conditionally bypassed steps. In the compiler listing, check the options actually used and the first serious diagnostic. Follow the object to the binder report. Inspect the target library, output member and entry point before recording release readiness."
+        },
+        {
+          "type": "p",
+          "text": "Write down each executed step and return code, plus any skipped steps and the reason. A missing LKED after a compile error and a successful old object in the release path can coexist. On the host the site controls procedure names and acceptable warning codes. The training gate requires clean evidence for every required step."
+        }
+      ]
+    },
+    {
+      "id": "snapshots",
+      "title": "Protect the original response from a later command",
+      "source_ids": [
+        "response",
+        "read"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "On the BQ13 happy path the same two binary fullwords are reused by RECEIVE, READ and SEND. A response belongs to one operation. Insert an evidence boundary immediately after the command of interest. The program sets WS-STEP before each call, and the SNAPSHOT paragraph copies that step and both replies into printable fields."
+        },
+        {
+          "type": "p",
+          "text": "The private BF13 path captures every READ so you can examine the successful SEND that follows a failed request. At SEND entry the active step is SEND. SAVE-STEP still identifies READ. On successful exit WS-CMD-RC changes to zero and the saved READ result remains 12. If delivery itself fails, the second diagnostic can replace the in-memory snapshot. Arrival order and task identity in the approved log preserve both events."
+        },
+        {
+          "type": "p",
+          "text": "The public service code BQ13F labels a family of faults. To find a particular occurrence, combine it with transaction ID, task number, region and capture time. Record a secondary number where the command documents its meaning. A normal response does not automatically assign a useful diagnostic value to its second word."
+        }
+      ]
+    },
+    {
+      "id": "first-response",
+      "title": "Find the correct command and condition pair",
+      "source_ids": [
+        "read",
+        "response",
+        "file"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "For the exact local VSAM READ on this snapshot, the error classification has two dimensions. First identify the object. Does a local definition exist, does the region own it, and did it point to the intended private data? Then inspect record resolution. A customer can be missing on a fully usable file. Inspect the READ result before touching any bytes left in the receiving area."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "READ result",
+            "Evidence it supports",
+            "Field to inspect next"
+          ],
+          "rows": [
+            [
+              "NORMAL, primary 0",
+              "A row was supplied",
+              "Length, matching ID and numeric amount"
+            ],
+            [
+              "NOTFND, 13 and 80",
+              "This exact search failed on the local KSDS",
+              "Key bytes and current fixture generation"
+            ],
+            [
+              "FILENOTFOUND, 12 and 1",
+              "The supplied logical FILE has no definition here",
+              "Name and installed region mapping"
+            ],
+            [
+              "Other primary or detail",
+              "A different condition needs its own definition",
+              "First failing operation and command-specific documentation"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The program uses DFHRESP names in control flow. Write the observed numbers alongside those names in the evidence sheet. Restrict the numeric pairs above to the documented local READ case. A similar number from a map command or a remote request can have very different implications."
+        }
+      ]
+    },
+    {
+      "id": "edf",
+      "title": "Use the command boundary as a breakpoint",
+      "source_ids": [
+        "edf",
+        "receive"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Use EDF only in the designated development task. It can reveal buffers and delay work while the user examines a screen. Confirm the instructor’s clearance, the application’s EDF eligibility, the initial terminal mode and the operator responsible for ending the session. In this exercise the effective program supports EDF and the test has no outstanding update intent."
+        },
+        {
+          "type": "p",
+          "text": "Start CEDF in a known-off, single-screen session, read the acknowledgement and clear the emulator before entering the new transaction. Follow the specific controls offered on the EDF display. At the pre-READ screen record the resource and complete key length. At the post-READ screen compare the response and, on a clean return, the destination length and account bytes. Keep a task trace in the exact order observed."
+        },
+        {
+          "type": "p",
+          "text": "You can see a validation branch by observing which commands the task reaches. MOVE, EVALUATE and ordinary arithmetic are COBOL operations. A missing CICS stop at a particular COBOL instruction is expected. Use a matching listing or the authorized source debugger to inspect the path between two consecutive EXEC boundaries. End the active EDF session and check normal execution again."
+        }
+      ]
+    },
+    {
+      "id": "isolate",
+      "title": "Create one missing resource without disabling a customer file",
+      "source_ids": [
+        "display",
+        "file",
+        "transaction"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The region owner reserves BQ13MISS as absent and lets a restricted BF13 transaction select it. Inspect both the saved CSD and the installed FILE resources, confirm local execution, and rule out any creation procedure that might supply a definition during the request. Keep the ordinary BQACCT definition in place. When the isolation conditions are unavailable, the included trace cards supply the alternate case for a desk walkthrough."
+        },
+        {
+          "type": "p",
+          "text": "Change only the route on the known Grace lookup. The effective file changes in the controller and the submitted business key stays fixed. A local FILENOTFOUND reply is the intended fault. If another result arrives, stop the trial, record it and ask the region owner to revisit routing. The diagnostic route avoids disclosing any record that an unexpected binding could return."
+        },
+        {
+          "type": "p",
+          "text": "Compare the saved file-control response and the public terminal text. The program handles the trial response and returns normally, so a missing transaction dump can be consistent with the exact design. The region owner withdraws the private BF13 route after the exercise, then a fresh BQ13 request proves ordinary inquiry still works."
+        }
+      ]
+    },
+    {
+      "id": "timeline",
+      "title": "Reconstruct an incident across two streams",
+      "source_ids": [
+        "edf",
+        "response",
+        "jes"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Place the 3270 result, task evidence and support stream on parallel lines. Normalize the timestamp and time zone before sorting. Give every occurrence a tuple containing the application-owning region, transaction, task number, timestamp and active release. Task numbers alone can repeat or appear independently in two regions. Job IDs identify a region or preparation job and cannot serve as transaction task IDs."
+        },
+        {
+          "type": "p",
+          "text": "Use the supplied desk timeline. LABA task 4811 has a business miss. Task 4812 proves the service can return a valid zero. Task 4813 fails its diagnostic lookup. Task 4814 checks the original path after the exercise. LABB later contains another 4811 with a different program check. Mixing the two regions would incorrectly connect a customer miss to the later exception."
+        },
+        {
+          "type": "p",
+          "text": "Find the DISPLAY destination chosen by support for this program and region. Depending on the runtime it can reach a region output destination or an approved spool stream. If the support events lack a timestamp, retain the surrounding region or collector time markers and document their resolution. Preserve a restricted reference to the log entry rather than pasting its entire payload into the student worksheet."
+        }
+      ]
+    },
+    {
+      "id": "program-check",
+      "title": "Separate handled faults from a language exception",
+      "source_ids": [
+        "abend",
+        "dump",
+        "options"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "A program check can arise after CICS has transferred an account successfully. The separate desk incident uses ASRA with an interruption code of 7 and an old unguarded balance conversion. The transaction code identifies a program-check case. The decoded interrupt, instruction location and data at that time tell us which specific defect to investigate. Keep a failed command, an explicit application abend and a program interruption on different branches of the analysis."
+        },
+        {
+          "type": "p",
+          "text": "Request the first diagnostic with its abend time, task, region, program and release ID. Ask which permitted dump or trace survived. A region can suppress duplicates or follow local capture rules. Preserve existing evidence first. A fresh run should have a documented objective and a controlled development input."
+        },
+        {
+          "type": "p",
+          "text": "The controller in Lab 1 includes explicit abends for failed RECEIVE and SEND operations after preserving diagnostics. Those paths label terminal problems under private codes. Do not infer that a missing record produced a machine exception from a nearby task’s unrelated message."
+        }
+      ]
+    },
+    {
+      "id": "offsets",
+      "title": "Read a hexadecimal offset against a matched build",
+      "source_ids": [
+        "listing",
+        "options",
+        "abend"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Start with the normalized offset supplied by the owner in C13L03_CASE. On a host, the program status word can describe a location after the instruction and several compile units can be present. Ask the owner for the resolved failing unit and relative instruction location. Subtracting an arbitrary module base from an unmapped absolute address gives a number that can look convincing while identifying the wrong program."
+        },
+        {
+          "type": "p",
+          "text": "Match object tag 713A to the archived compile listing. In the synthetic excerpt the range begins at hexadecimal 294 and ends just before 2AC. The offset 29A is six bytes into this interval. Its statement is the old MOVE to WS-EDIT. The new object tag 819B connects the same number with a different paragraph. Preserve the mismatch as a rejected hypothesis."
+        },
+        {
+          "type": "p",
+          "text": "An OFFSET report and full generated-code LIST furnish different levels of detail. Review the effective COBOL options and obtain compatible listings through the site procedure. Optimizers can reorder, combine or eliminate instructions. Use statement locations as leads, then test the mapped data and failing operation together."
+        }
+      ]
+    },
+    {
+      "id": "input-evidence",
+      "title": "Prove the byte that cannot be edited safely",
+      "source_ids": [
+        "listing",
+        "batch"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Write the copybook lengths on paper. Five bytes of key and twenty name positions occupy columns 1 through 25. The unsigned implied-decimal field occupies 26 through 34. Zero-based dump offsets 25 through 33 cover those same nine display positions. The old evidence ends in hexadecimal E7, an X in this exercise’s EBCDIC code page. The preceding eight bytes resemble a familiar amount. The final non-digit makes the whole value unsuitable for decimal editing."
+        },
+        {
+          "type": "p",
+          "text": "Keep the token and file storage conventions separate. The frozen input encodes display cents. Dividing the integer 100000 by 100 yields 1000.00. The control 000000000 is numeric and displays 0.00. On the damaged card, validate the original storage with the numeric class before any arithmetic or MOVE to a formatted numeric field. A group move into WS-ACCOUNT retains the character representation for this test."
+        },
+        {
+          "type": "p",
+          "text": "Use IGYWCLG to test the guard under the accepted bank layout, then match the GO output to four exact training images. A private fourth card lets you observe rejection without introducing a damaged online record. The test cannot identify the producer of the incident bytes. Request the source generation, expanded COPY, transfer path and load record evidence next."
+        }
+      ]
+    },
+    {
+      "id": "handover",
+      "title": "Make the next support action easy to verify",
+      "source_ids": [
+        "runtime",
+        "file",
+        "dump"
+      ],
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Begin your incident note with the user-visible effect, its scope and the time of the last known good action. Include the region, route, release and earliest abnormal evidence. Then state what is still unknown. For the batch replay, an invalid amount is confirmed in the control image. The point where the upstream process supplied or changed that byte remains an open question."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Evidence available",
+            "Send to",
+            "Acceptance evidence"
+          ],
+          "rows": [
+            [
+              "Unexpected active FILE binding",
+              "Region owner",
+              "Correct local definition and unchanged opening control"
+            ],
+            [
+              "Data exception at old edit",
+              "Program and data owners",
+              "Matched listing, controlled rejection and verified source feed"
+            ],
+            [
+              "Failed terminal delivery",
+              "Terminal support and application lead",
+              "Recovered terminal plus successful fresh comparison"
+            ],
+            [
+              "Incomplete build evidence",
+              "Release owner",
+              "Approved listing, matching object and serving version"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Use a measurable release decision. Retest the ordinary positive, the missing key and the legitimate zero. Confirm the bad input still stops before file control and that the alternate route has been retired. If evidence disagrees, hold the private release and request the missing comparison. Carry this record into Module 14 so a later promotion has an explicit baseline, functional gate and withdrawal point."
+        }
+      ]
+    }
+  ],
+  "run_steps": [
+    "Collect the opening controls. Assemble the Lab 1 build record, have the private group installed and run the four requests on clear screens.",
+    "Trace each command boundary. Use the extra region-owner route only under the worksheet preconditions. Retire the alternate definition when finished.",
+    "Work the older-release incident excerpt and run the batch replay with four fixed cards. Preserve the two evidence streams separately."
+  ],
+  "notes": [
+    "The direct inquiry assumes a local, logical 3270 with no menu wrapper. Host commands in text worksheets are entered separately after approval.",
+    "Application DISPLAY placement, EDF permissions and resource promotion are assigned by the instructor. Use the provided teaching snapshots to rehearse support decisions.",
+    "Reference screens show logical text. Select the archived listing by the running object identity and record the actual primary and secondary replies when observed."
+  ],
+  "recap": [
+    "Trace a request from validation to one exact READ and a separate terminal reply.",
+    "Identify the correct evidence for a missing row, an absent resource and a decimal-data interruption.",
+    "Connect support evidence to corrective action and prove the positive and negative controls after recovery."
+  ],
+  "limitations": [
+    "The command cards and dump excerpt are simulated private evidence. Native translation, terminal control, region output, actual dump capture and compilation listings require site verification.",
+    "The four-card batch guard tests one copybook and four inputs. It cannot prove where the original damage originated or certify a live repair."
+  ],
+  "capstone_connection": "The COBOL Module 15 opening records, JCL Module 17 account contract and CICS Module 07 lookup give the same positive controls. The diagnostic exercise reads only opening rows. Preserve the confirmed version, first failing command and replay results for the release review in Module 14 and the operational handover in Module 15.",
+  "sources": [
+    {
+      "id": "edf",
+      "title": "IBM · CEDF, CEDG, CEDX and CEDY",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=transactions-cedf-cedg-cedx-cedy",
+      "context": "Use the mode, screen prompts and exit keys documented for EDF on your host."
+    },
+    {
+      "id": "receive",
+      "title": "IBM · RECEIVE for logical 3270 input",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-3270-logical",
+      "context": "Check input length and the bytes delivered to the terminal program."
+    },
+    {
+      "id": "send",
+      "title": "IBM · EXEC CICS SEND TEXT",
+      "url": "https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=summary-send-text",
+      "context": "Review the send length, erase, keyboard and completion options."
+    },
+    {
+      "id": "read",
+      "title": "IBM · EXEC CICS READ",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-read",
+      "context": "Look up 13/80 and 12/1 for this local, full-key VSAM request."
+    },
+    {
+      "id": "response",
+      "title": "IBM · RESP and RESP2 options",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=conditions-resp-resp2-options",
+      "context": "Determine how to test command success and when a secondary response carries meaning."
+    },
+    {
+      "id": "display",
+      "title": "IBM · CEDA DISPLAY",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-display",
+      "context": "Find saved definitions by name and group with the owner."
+    },
+    {
+      "id": "file",
+      "title": "IBM · INQUIRE FILE",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-inquire-file",
+      "context": "Check file attributes and the active mapping in the executing region."
+    },
+    {
+      "id": "transaction",
+      "title": "IBM · CEMT INQUIRE TRANSACTION",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-transaction",
+      "context": "Look up the live starting program and the current state of the ID."
+    },
+    {
+      "id": "runtime",
+      "title": "IBM · INQUIRE PROGRAM",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-inquire-program",
+      "context": "Identify runtime fields to correlate with the active release manifest."
+    },
+    {
+      "id": "abend",
+      "title": "IBM · DFHSR0001",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=messages-dfhsr0001",
+      "context": "Read the region evidence available after a program check and work with the offset reported for the correct release."
+    },
+    {
+      "id": "dump",
+      "title": "IBM · Taking CICS transaction dumps",
+      "url": "https://www.ibm.com/docs/en/cics-ts/6.x?topic=dumps-taking-cics-transaction",
+      "context": "Understand how the site captures, suppresses and retains diagnostic evidence."
+    },
+    {
+      "id": "listing",
+      "title": "IBM · OFFSET",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=ecco-offset",
+      "context": "Locate the offset and statement map in an Enterprise COBOL compiler listing."
+    },
+    {
+      "id": "options",
+      "title": "IBM · Debugging using compiler options",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.4.0?topic=debugging-using-compiler-options",
+      "context": "Check which debugging aids and listing combinations apply at your compiler level."
+    },
+    {
+      "id": "batch",
+      "title": "IBM · COBOL compile, link and run procedure",
+      "url": "https://www.ibm.com/docs/en/cobol-zos/6.3.0?topic=procedure-compile-link-edit-run-igywclg",
+      "context": "Compare IGYWCLG step and override names with the local catalog procedure."
+    },
+    {
+      "id": "jes",
+      "title": "IBM · Jobs, steps, output groups and SYSOUT",
+      "url": "https://www.ibm.com/docs/en/zos/3.1.0?topic=psf-jobs-job-groups-output-groups-sysinsysout-data-sets",
+      "context": "Find per-step results and isolate the right output group in SDSF."
+    }
+  ]
+}

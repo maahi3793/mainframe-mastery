@@ -11,7 +11,7 @@ from build_lessons import (bullets, escape, exercise_html, frame, hero, inline,
                            lab_paths, lab_sources, render_lab, section_html, source_link, unique_sources, write)
 
 
-LESSON_NUMBERS = range(1, 13)
+LESSON_NUMBERS = range(1, 16)
 ROADMAP = [
     ("CICS from Zero", "Open a 3270 session, run the banking demonstration and inspect the transaction and program."),
     ("Host Tools and Project Setup", "Use ISPF, submit jobs, read SDSF output, and prepare source and build libraries."),
@@ -44,6 +44,9 @@ LAB_PREPARATION = {
     "cics-programs": "Use the installed read-only BQACCT from Module 07, COPYLIB(BKACCT), the supplied BK10REQ and private Module 02 libraries. Reserve all three terminal routes before installing. Retain each accepted program for the next lab.",
     "cics-queues": "Start with the unchanged BQ07 accounts, BKACCT and owner-reserved private queue names. Have the owner confirm local TS routing, the two intrapartition destinations, trigger levels and effective recovery before testing dequeue or rollback.",
     "cics-db2": "Use the held Db2 bank fixture, the matched Module 04 B04SET release and an approved training CICS Db2 attachment. Reserve private build, collection and plan names. Obtain resource and bind reviews before releasing BQ12.",
+    "cics-debug": "Use the opening BQACCT and BKACCT in an isolated local training region. Reserve BQ13, the optional owner-controlled BF13 route and the missing FILE name. Bring the matching object listing and arrange the private four-card batch replay. Use the supplied desk case when live debugging is unavailable.",
+    "cics-release": "Reserve BQ14, BNKQ14 and two isolated private release routes. Stage each version of BK14VIEW under the correct member name and confirm the owner has an entry gate, a drain check and a backout path before admitting test traffic.",
+    "cics-operations": "Use private BQ15, the unchanged three opening records, an agreed training region and an approved role matrix. Arrange independent control and retest evidence with the operator. Use the supplied synthetic timeline when observation privileges are unavailable.",
 }
 
 
@@ -188,7 +191,7 @@ def render_home(lessons):
                      f'<span class="module-num">CICS Module {number:02} · {status}</span>'
                      f'<h3>{escape(title)}</h3><p>{escape(description)}</p>{link}</article>')
     intro = hero(f"CICS · Modules 01–{max(lessons):02} available", ["CICS", "Transaction Server"],
-                 "Build a 3270 banking application, read and page through accounts, then post and reconcile a recoverable transfer.")
+                 "Build a 3270 banking application, trace a failed inquiry, release a new balance display and prove that the right training roles can still use it.")
     return frame("CICS Track", f"""{intro}
 <main>
 <section>

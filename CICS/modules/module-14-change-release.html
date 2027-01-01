@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CICS Module 14 · Enterprise Change and Release · Mainframe Mastery</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&amp;family=Space+Grotesk:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="../../JCL/css/jcl.css">
+<!-- MM-SEO-START -->
+<meta name="description" content="Deliver a visible teller improvement using two private builds. Follow the selected member through promotion, test all three accounts and prove a return to…" />
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="https://mainframe-mastery.vercel.app/CICS/modules/module-14-change-release.html" />
+<link rel="icon" type="image/png" href="../../assets/favicon.png" />
+<link rel="apple-touch-icon" href="../../assets/favicon.png" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Mainframe Mastery" />
+<meta property="og:title" content="CICS Module 14 · Enterprise Change and Release · Mainframe Mastery" />
+<meta property="og:description" content="Deliver a visible teller improvement using two private builds. Follow the selected member through promotion, test all three accounts and prove a return to…" />
+<meta property="og:url" content="https://mainframe-mastery.vercel.app/CICS/modules/module-14-change-release.html" />
+<meta property="og:image" content="https://mainframe-mastery.vercel.app/assets/og-card.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="CICS Module 14 · Enterprise Change and Release · Mainframe Mastery" />
+<meta name="twitter:description" content="Deliver a visible teller improvement using two private builds. Follow the selected member through promotion, test all three accounts and prove a return to…" />
+<meta name="twitter:image" content="https://mainframe-mastery.vercel.app/assets/og-card.png" />
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Enterprise Change and Release", "description": "Deliver a visible teller improvement using two private builds. Follow the selected member through promotion, test all three accounts and prove a return to the original screen.", "url": "https://mainframe-mastery.vercel.app/CICS/modules/module-14-change-release.html", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "Mainframe Mastery", "url": "https://mainframe-mastery.vercel.app/"}, "author": {"@type": "Organization", "name": "Mainframe Mastery"}, "educationalLevel": "Intermediate to Senior", "keywords": "CICS, mainframe, Enterprise Change and Release, interview preparation"}</script>
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<!-- MM-SEO-END -->
+</head>
+<body class="jcl-track">
+<div class="bg-glow"></div>
+<nav class="top-nav" aria-label="Course">
+  <div class="nav-inner">
+    <a href="../index.html" class="logo">Mainframe Mastery · CICS</a>
+    <div class="nav-links">
+      <a href="../index.html#roadmap">All CICS Modules</a>
+      <a href="../../JCL/index.html">JCL Track</a>
+      <a href="../../index.html#roadmap">COBOL Course</a>
+    </div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+</nav>
+<header class="hero">
+  <div class="badge">CICS Module 14</div>
+  <h1 class="main-title">Enterprise Change<br>and Release</h1>
+  <p class="subtitle">Deliver a visible teller improvement using two private builds. Follow the selected member through promotion, test all three accounts and prove a return to the original screen.</p>
+</header>
+<main>
+<section>
+  <nav class="section-nav" aria-label="On this page"><a href="#counter">Start with the operator who requested the change</a><a href="#matrix">Assign an owner to each boundary</a><a href="#host-build">Follow the job from submission to the binder map</a><a href="#owner-gate">Hold entry and drain before NEWCOPY</a><a href="#restore">Practise a reversible backout and measure its cost</a><a href="#labs">Three labs</a><a href="#practice">Practice</a></nav>
+  <div class="callout info">
+    <strong>Banking fixture and host setup</strong>
+    <p>Reserve BQ14, BNKQ14 and two isolated private release routes. Stage each version of BK14VIEW under the correct member name and confirm the owner has an entry gate, a drain check and a backout path before admitting test traffic.</p>
+    <a href="../Practice/banking/README.md">Banking data and host guide</a>
+  </div>
+</section>
+<section id="objectives"><h2>What You Will <span class="highlight">Learn</span></h2><ul><li>Translate a display request into a bounded impact assessment and a five-case acceptance sheet.</li><li>Build the same online program with two independently controlled COPY inputs.</li><li>Read expanded JCL, compiler output, binder maps and the member copy report as release evidence.</li><li>Predict which private LIBRARY supplies a fresh copy and verify the actual serving program.</li><li>Rehearse a measured backout with the owner and record a defensible release decision.</li></ul></section>
+<section id="counter"><h2>Start with the operator who requested the change</h2><p>Grace calls the teller about her opening figure. The ungrouped 1000.00 is correct but easy to read too quickly. A teller supervisor asks for 1,000.00 on the new training inquiry. You have a private 3270, the Module 07 opening file and one rehearsal window. Before opening ISPF, decide how the supervisor will tell a successful correction from a wrong balance with tidy punctuation.</p><p>Separate two questions in the change record. Does 10001 still retrieve the same 34-byte account? Does the terminal now group whole thousands while preserving cents, names and the other cases? The first question needs a stable input control. The second needs a deliberately selected account and a previous screen to compare.</p><p>Use BQ14 for the entire rehearsal. Its initial release carries the visible tag A1. Its candidate carries B2. The teller asked for the comma. The short tag gives the class an independent clue to the code path. Your worksheet must record both observations.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-3270-logical">IBM · RECEIVE for a logical 3270</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command">IBM · Direct reading using READ</a></p></section>
+<section id="freeze"><h2>Choose the right image of the bank</h2><p>Describe the thing you are measuring before quoting a balance. BQACCT points to the opening copy used by BQ07. Its five-byte key selects a twenty-character holder and nine unsigned digits with two implied decimal positions. The only allowed application operation here is a direct READ. Ask the file owner to record the actual data set name and access window.</p><p>The separate Module 09 posting exercise can leave Grace at 900.00 and Alan at 600.00. Those two values still add to the same total. They would also erase the only built-in opportunity to see a thousands separator on a real opening balance. Select the correct generation before comparing replies.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Key</th><th>Opening holder</th><th>Stored amount bytes</th><th>A1 edit</th><th>B2 edit</th></tr></thead><tbody><tr><td>10001</td><td>Grace Hopper</td><td>000100000</td><td>1000.00</td><td>1,000.00</td></tr><tr><td>20002</td><td>Alan Turing</td><td>000050000</td><td>500.00</td><td>500.00</td></tr><tr><td>30003</td><td>Ada Lovelace</td><td>000000000</td><td>0.00</td><td>0.00</td></tr></tbody></table></div><p>Compare historical opening images with historical opening images. Preserve the JCL and Db2 batch controls for their own reconciliation. The target here is 1500.00 in unchanged opening values, accompanied by three per-account checks.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command">IBM · Direct reading using READ</a></p></section>
+<section id="contract"><h2>Measure the exact display change</h2><p>Visualize an edited picture as a row of output cells. The source BANK-AMOUNT has seven integer digits followed by two implied cents. A1 reserves ten printable cells. B2 adds two possible group separators to represent amounts up to 9,999,999.99. For zero, the compulsory units position supplies a printed zero and both decimal positions remain visible.</p><p>Store an amount in display bytes only after verifying its numeric class. MOVE to the edited picture inserts punctuation. Group separators to the left of the first significant digit are suppressed. There is no additional cent in the storage image. An over-eager change to the nine source digits could invalidate the previously accepted BKACCT layout and turn a small visual change into a file conversion.</p><p>Add the payload lengths. Two marker characters and one blank use three bytes. Five key digits and a blank add six. The padded name and a blank add twenty-one. With the ten-cell or twelve-cell edit, the reply carries 40 or 42 significant layout positions in a sixty-character area. The terminal still receives sixty bytes including the right padding.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-3270-logical">IBM · RECEIVE for a logical 3270</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · RETURN</a></p></section>
+<section id="matrix"><h2>Assign an owner to each boundary</h2><p>Begin an impact review by walking through one complete request in the running region. Which transaction attaches? Which program issues the READ? Which account definition does it open? Who owns the load library, and who can admit or withhold a release? Find each answer in a listing, owner record or live inquiry before accepting a name copied from a ticket.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Boundary</th><th>Evidence before change</th><th>Owner question</th></tr></thead><tbody><tr><td>Terminal</td><td>BQ14, a space and five digits</td><td>Can the tester reach just this entry route?</td></tr><tr><td>COBOL</td><td>BNKQ14 and two COPY expansions</td><td>Who accepted the exact compiled layout?</td></tr><tr><td>Bank data</td><td>BQACCT and opening DSNAME</td><td>Will this be the same source through backout?</td></tr><tr><td>Load path</td><td>B14BASE and B14CAND</td><td>Which enabled library wins for BNKQ14?</td></tr><tr><td>Control</td><td>Transaction definition in BNKG14</td><td>Who can gate new starts and watch remaining tasks?</td></tr></tbody></table></div><p>Record dependencies that the sample avoids. There is no symbolic BMS change, static SQL statement, Db2 bind, online mutation or incoming COMMAREA in BNKQ14. If your own reviewed item changes any such boundary, include the affected consumers, versions and data treatment in the release decision before borrowing this route.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command">IBM · Direct reading using READ</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-transaction">IBM · CEMT INQUIRE TRANSACTION</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install">IBM · Installing resource definitions</a></p></section>
+<section id="package"><h2>Make the change record executable by another shift</h2><p>Give the rehearsal a unique site ticket and a named decision owner. Capture the training APPLID, exact application region, window, source revision, reason, tester, resource owner, baseline ID, candidate ID, target libraries, service checks, fallback action and stop time. The owner can then determine what to do if the developer leaves midway.</p><p>Roles vary across Indian mainframe teams. A developer may check out through Endevor or another local change tool. A separate build service may submit JCL, a systems programmer may authorize region actions, and a tester may hold acceptance evidence. Translate each role into the actual host process. Replace every sample job card and prefix with assigned values under one recorded substitution sheet.</p><p>Agree on a verbal handoff. The operator reads the APPLID and the active member back to the reviewer. The reviewer checks this against the release record. A technically correct command issued in the other learner’s region can still be a change failure. Stop on any disagreement before enabling a new route.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/5.5.0?topic=commands-cemt-inquire-program">IBM · CEMT INQUIRE PROGRAM</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-transaction">IBM · CEMT INQUIRE TRANSACTION</a></p></section>
+<section id="inputs"><h2>Freeze two input sets before you build</h2><p>In ISPF 3.4 locate the two private generation prefixes. Copy the reviewed BNKQ14 into each SOURCE library. Put the same BKACCT in each COPYLIB. The shared source asks for BK14VIEW in both cases. Stage BK14A.cpy as member BK14VIEW in R14A.COPYLIB and BK14B.cpy as BK14VIEW in R14B.COPYLIB. The download names distinguish the files during transfer. The host member names satisfy the common COPY statement.</p><p>Run a member comparison in the approved source tool or ISPF SuperC. The controller and account layout should have no unexplained differences. Check that the view change consists of the marker and edited picture. Save this comparison with the request ID. If an additional member changes, re-evaluate the impact before submitting anything.</p><p>Use fresh program-object staging libraries. Freeze the source revision and capture the job stream. A second compilation after someone edits a copybook can produce another valid BNKQ14 under the same name. A member label identifies a destination. The input listing tells you which behavior was compiled.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=translator-using-integrated-cics">IBM · Using the integrated CICS translator</a></p></section>
+<section id="host-build"><h2>Follow the job from submission to the binder map</h2><p>From ISPF submit the approved A and B build members individually. In SDSF locate the assigned job IDs and open the expanded JCL. Follow PROGLIB to the actual binder output. Check COBOL.SYSIN and the concatenated COBOL.SYSLIB from the expanded procedure. A local catalogue can change step names, release prefixes or DD search order. A correct-looking override on the submitted card can miss its intended step.</p><p>Read diagnostics in order. Check CICS translation, COBOL expansion and compile options, then the binder listing, effective entry point, return code and written member. With the integrated translator, translation and compilation share a compiler step. Use the appropriate listing sections for those two functions. The site controls procedure availability and binder input conventions.</p><p>Require a clean result at every required training stage. A step omitted after a preceding error has no accepted output for this build. Check both physical member creation and the tag and amount picture in the correct listing. Match the resulting object with its release utility identity or owner-approved fingerprint. Preserve the fallback using the same care as the candidate.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=translator-using-integrated-cics">IBM · Using the integrated CICS translator</a> · <a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=utilities-iebcopy-library-copy-program">IBM · IEBCOPY library copy program</a></p></section>
+<section id="promote"><h2>Distinguish successful copying from online selection</h2><p>Treat R14A.STAGE and R14B.STAGE as the accepted build outputs. Lab 3 uses IEBCOPY to place those specific program objects into R14A.LOAD and R14B.LOAD before the region allocates either data set. Every target in this example is a new private executable PDSE. A previous run needs a new assigned pair or the site’s controlled release workflow.</p><p>Observe both member counts in SYSPRINT. The job contains two copy groups in a single utility step. An A success followed by a B failure leaves a partial pair. Keep it outside the route, preserve the spool, and use a fresh pair after investigation. An empty target cannot be rescued by a clean compiler listing.</p><p>Record both immutable release identities. Mark accepted libraries read only under the site’s promotion process. If a staging object must be rebuilt, give the result a new release identity and redo the checks. Avoid promoting a late development rebuild into an already signed training window.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=utilities-iebcopy-library-copy-program">IBM · IEBCOPY library copy program</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=definitions-library-libdef">IBM · LIBRARY definitions in CICS</a></p></section>
+<section id="resolve"><h2>Predict which program object CICS will choose</h2><p>A transaction names the initial program. The loaded program is the executable already selected for a region. A dynamic LIBRARY resource points at eligible data sets for programs. The order matters whenever the same name occurs on two eligible paths. The owner inspects the actual search order in the application-owning region using the approved Explorer resource view.</p><p>DFHRPL has the predefined ranking 10. The private demonstration uses rankings 15 and 20. Lower ranking numbers have earlier priority. Check that DFHRPL and every earlier eligible library lack the private name BNKQ14. Both private choices come after DFHRPL. Two definitions with the expected DSNAMEs cannot override an earlier duplicate by the mere act of installation.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Window</th><th>B14CAND rank 15</th><th>B14BASE rank 20</th><th>Expected next selection</th></tr></thead><tbody><tr><td>Establish A</td><td>Disabled</td><td>Enabled</td><td>R14A.LOAD</td></tr><tr><td>Admit candidate</td><td>Enabled</td><td>Enabled</td><td>R14B.LOAD</td></tr><tr><td>Restore A</td><td>Disabled</td><td>Enabled</td><td>R14A.LOAD</td></tr></tbody></table></div><p>Confirm the object after it runs. An installed program may still have a copy resident from an earlier search. Enabling B14CAND makes a new lookup eligible for B. A new task, an accepted refresh and the execution evidence together establish what actually served the request.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=definitions-library-libdef">IBM · LIBRARY definitions in CICS</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=views-librarys-including-dfhrpl-library">IBM · LIBRARY view, including DFHRPL</a> · <a href="https://www.ibm.com/docs/en/cics-ts/5.5.0?topic=commands-cemt-inquire-program">IBM · CEMT INQUIRE PROGRAM</a></p></section>
+<section id="owner-gate"><h2>Hold entry and drain before NEWCOPY</h2><p>Use a private transaction with a region-owner access gate. Before a switch, the owner disables new BQ14 entries and watches existing work finish. A disabled transaction can coexist with an active task. Existing callers can still reach the program through routes that must be checked independently, including other transactions and local links.</p><p>The instructor confirms no outstanding use of this program, no retained LOAD HOLD and no other caller. Observe the current resource count rather than a cumulative historical use total. A cumulative value can be positive after every task has finished. Collect the inquiry just before changing library eligibility.</p><p>During smoke testing, only the named verifier may start BQ14. The region owner must enforce that restriction using the actual training controls because enabling a transaction merely restores admission for otherwise authorized work. Track the release decision separately from the terminal command response. This independent gate also protects a failed backout.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-set-transaction">IBM · CEMT SET TRANSACTION</a> · <a href="https://www.ibm.com/docs/en/cics-ts/5.5.0?topic=commands-cemt-inquire-program">IBM · CEMT INQUIRE PROGRAM</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-transaction">IBM · CEMT INQUIRE TRANSACTION</a></p></section>
+<section id="refresh"><h2>Explain NEWCOPY, PHASEIN and the first proof</h2><p>With the program idle and candidate library checked, the owner requests NEWCOPY for the local, classic program. Existing use can reject the request. Record the actual response. Confirm the eligible library first. A refresh can select the wrong object again if a duplicate earlier member remains in the route.</p><p>PHASEIN allows new requests to acquire a new version while existing users complete with their prior copy. That can be appropriate when both versions safely coexist. Overlap is unacceptable for our three strictly sequenced acceptance passes. A busy NEWCOPY therefore sends the owner back to the drain decision. A sudden switch to PHASEIN would weaken the evidence contract.</p><p>Identify the installation model. A bundle-managed program follows the bundle or application version lifecycle, and a held artifact needs its owner’s review. Route the change through the applicable deployment mechanism. This exercise uses a local, separate, standalone COBOL program specifically so the controlled CSD and program operations have a clear scope.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=sc-set-program">IBM · SET PROGRAM</a> · <a href="https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=commands-cemt-set-program">IBM · CEMT SET PROGRAM</a> · <a href="https://www.ibm.com/docs/en/cics-ts/5.5.0?topic=commands-cemt-inquire-program">IBM · CEMT INQUIRE PROGRAM</a></p></section>
+<section id="smoke"><h2>Select a smoke case that can fail for the right reason</h2><p>Type BQ14 10001 from a Clear terminal after each accepted transition. Observe the release tag, the full ID, the holder, the grouped or ungrouped text and the cents. Capture the corresponding program inquiry and accepted library identity in the same window. A first response for Ada alone would let the missing comma defect pass on every build.</p><p>Use 20002 to check suppression below a thousand and 30003 to check a real zero. Use a non-existing numeric training ID for the NOTFND branch. Type the invalid five-character key last and prove the file read is skipped on that path using an authorized desk walkthrough or trace. A fresh full send must erase the previous holder on errors.</p><div class="table-wrap"><table class="tbl"><thead><tr><th>Observation for Grace</th><th>Possible cause</th><th>Decision</th></tr></thead><tbody><tr><td>B2 and 1,000.00 from B</td><td>Candidate build reached the intended route</td><td>Continue the remaining cases</td></tr><tr><td>B2 and 1000.00 from B</td><td>Wrong amount picture or bad accepted build</td><td>Reject content and restore A</td></tr><tr><td>A1 and 1000.00 after switch</td><td>Earlier object or stale route</td><td>Hold the gate and check runtime identity</td></tr><tr><td>B2 and 900.00</td><td>Different fixture generation</td><td>Suspend verdict and verify the actual FILE</td></tr></tbody></table></div><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command">IBM · Direct reading using READ</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-3270-logical">IBM · RECEIVE for a logical 3270</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · RETURN</a></p></section>
+<section id="restore"><h2>Practise a reversible backout and measure its cost</h2><p>On a failed control the named owner stops admission, saves the current evidence and proves an idle program again. The owner removes the candidate from eligibility by disabling only B14CAND, checks that the retained A1 is now the first eligible BNKQ14, and requests another NEWCOPY. The same five keys must reproduce the old behavior once the authorized tester is readmitted.</p><p>Schedule a full backout rehearsal even after a successful B2 run. Record when the hold was issued and when the last valid restored control was independently confirmed. The elapsed duration includes drain, owner actions, verification and communication. Use that duration plus a reserve to decide how long the next change window actually needs.</p><p>The inquiry only reads opening records. Reverting its executable changes the visible presentation. A change that posted transfers would require separate recovery and reconciliation against authoritative evidence, because selecting an earlier executable cannot reverse a committed debit. Keep this boundary explicit when transferring the procedure to later work.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=definitions-library-libdef">IBM · LIBRARY definitions in CICS</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=views-librarys-including-dfhrpl-library">IBM · LIBRARY view, including DFHRPL</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=sc-set-program">IBM · SET PROGRAM</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-set-transaction">IBM · CEMT SET TRANSACTION</a></p></section>
+<section id="signed"><h2>Close the change with evidence another shift can reproduce</h2><p>A useful release note lets another operator reconstruct one request end to end. Begin with region, transaction, observation time and expected result. Attach expanded build steps, copybook revisions, binder maps, two object identities, promotion output, installed route and state changes. Include actual test outcomes and the person who accepted them.</p><p>Consider two different closing statements. The first reads, code moved and looks fine. The second identifies the private region, the accepted A object, the exclusion of B14CAND, fifteen terminal observations, the final application inquiry and who owns remaining access. The second statement tells support how to reproduce the current state and what remains to be checked after a restart.</p><p>Runtime changes and persisted CSD definitions have distinct lifetimes. The classroom starts with B disabled and ends with B disabled. Confirm that this agrees with the assigned restart policy, any automation and regional cleanup schedule. Have the owner withdraw training permissions or retain the approved baseline under the handoff agreement.</p><p class="source-note"><a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-transaction">IBM · CEMT INQUIRE TRANSACTION</a> · <a href="https://www.ibm.com/docs/en/cics-ts/5.5.0?topic=commands-cemt-inquire-program">IBM · CEMT INQUIRE PROGRAM</a> · <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=cemt-cics-explorer-views-users">IBM · CICS Explorer views for CEMT users</a></p></section>
+<section id="labs">
+  <h2>Three Labs, <span class="highlight">Every Line Explained</span></h2>
+  <div class="download-row"><a href="../Practice/module14/README.md">Module practice guide</a></div>
+  <article class="job-section" id="C14L01">
+  <span class="section-tag">Topic lab 1</span>
+  <h3>Review the impact of a teller display change</h3>
+  <p class="job-goal">Introduce thousands separators on a new training transaction. Establish which objects must change and calculate a reliable business control before compiling.</p>
+  <h4>Before you run</h4>
+  <ul><li>Keep the original read-only BQACCT and BKACCT from Module 07. Reconcile the opening balances using BQ07. Retain the matching 34-byte copy member for both builds.</li><li>Use the Module 02 ISPF workflow and arrange two fresh private release paths. Reserve unused program, transaction, group and library resource names with the instructor. Use a single isolated application region.</li><li>Read the source and both format copies side by side in ISPF. Treat NOTE lines as actions for the named person. Capture the agreed changes and expected values in the change ticket.</li></ul>
+  <h4>Shared COBOL for both releases</h4>
+  <div class="download-row"><a download href="../labs/module14/BNKQ14.cbl">Download BNKQ14.cbl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">BNKQ14.cbl</span></div>
+  <pre data-source="BNKQ14.cbl">       IDENTIFICATION DIVISION.
+       PROGRAM-ID. BNKQ14.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       COPY BKACCT.
+       COPY BK14VIEW.
+       01 WS-RC     PIC S9(8) COMP.
+       01 WS-R2     PIC S9(8) COMP.
+       01 WS-INPUT  PIC X(80).
+       01 WS-LEN    PIC S9(4) COMP.
+       01 WS-KEY    PIC X(5).
+       01 WS-LINE   PIC X(60).
+       01 WS-STEP   PIC X(8).
+       PROCEDURE DIVISION.
+           MOVE &#x27;INPUT&#x27; TO WS-STEP
+           MOVE LENGTH OF WS-INPUT TO WS-LEN
+           EXEC CICS RECEIVE INTO(WS-INPUT)
+               LENGTH(WS-LEN) MAXLENGTH(80)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           EVALUATE TRUE
+               WHEN WS-RC NOT = DFHRESP(NORMAL)
+                   PERFORM COMMAND-FAILURE
+               WHEN WS-LEN NOT = 10
+               WHEN WS-INPUT(1:4) NOT = EIBTRNID
+               WHEN WS-INPUT(5:1) NOT = SPACE
+                   MOVE &#x27;USE BQ14 SPACE FIVE DIGITS&#x27; TO WS-LINE
+               WHEN WS-INPUT(6:5) IS NOT NUMERIC
+                   MOVE &#x27;USE FIVE DIGITS&#x27; TO WS-LINE
+               WHEN OTHER
+                   MOVE WS-INPUT(6:5) TO WS-KEY
+                   PERFORM LOOKUP-ACCOUNT
+           END-EVALUATE
+           MOVE LENGTH OF WS-LINE TO WS-LEN
+           EXEC CICS SEND TEXT FROM(WS-LINE)
+               LENGTH(WS-LEN) ERASE FREEKB WAIT
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           IF WS-RC NOT = DFHRESP(NORMAL)
+               DISPLAY &#x27;BNKQ14 SEND &#x27; WS-RC &#x27; &#x27; WS-R2
+               EXEC CICS ABEND ABCODE(&#x27;B4TX&#x27;) NODUMP END-EXEC
+           END-IF
+           EXEC CICS RETURN END-EXEC.
+       LOOKUP-ACCOUNT.
+           MOVE &#x27;READ&#x27; TO WS-STEP
+           MOVE LENGTH OF WS-ACCOUNT TO WS-LEN
+           EXEC CICS READ FILE(&#x27;BQACCT&#x27;)
+               RIDFLD(WS-KEY) KEYLENGTH(5)
+               INTO(WS-ACCOUNT) LENGTH(WS-LEN)
+               RESP(WS-RC) RESP2(WS-R2)
+           END-EXEC
+           EVALUATE WS-RC
+               WHEN DFHRESP(NORMAL)
+                   IF WS-LEN = 34 AND BANK-ID = WS-KEY
+                     AND BANK-AMOUNT IS NUMERIC
+                       MOVE BANK-AMOUNT TO VIEW-AMOUNT
+                       STRING VIEW-TAG SPACE BANK-ID SPACE
+                           BANK-NAME SPACE VIEW-AMOUNT
+                           DELIMITED BY SIZE INTO WS-LINE
+                       END-STRING
+                   ELSE
+                       MOVE &#x27;CHECK ACCOUNT FORMAT&#x27; TO WS-LINE
+                   END-IF
+               WHEN DFHRESP(NOTFND)
+                   MOVE &#x27;ACCOUNT NOT FOUND&#x27; TO WS-LINE
+               WHEN OTHER
+                   PERFORM COMMAND-FAILURE
+           END-EVALUATE.
+       COMMAND-FAILURE.
+           DISPLAY &#x27;BNKQ14 &#x27; WS-STEP &#x27; &#x27; WS-RC &#x27; &#x27; WS-R2
+           MOVE &#x27;INQUIRY UNAVAILABLE&#x27; TO WS-LINE.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="BNKQ14.cbl">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       IDENTIFICATION DIVISION.</td><td>Begin the fixed-format training source with the program identity.</td></tr><tr><td>2</td><td class="source-line">       PROGRAM-ID. BNKQ14.</td><td>Keep the installed entry stable for both release objects.</td></tr><tr><td>3</td><td class="source-line">       DATA DIVISION.</td><td>Separate the data contracts from the executable path.</td></tr><tr><td>4</td><td class="source-line">       WORKING-STORAGE SECTION.</td><td>Provide a fresh set of fields for this top-level task.</td></tr><tr><td>5</td><td class="source-line">       COPY BKACCT.</td><td>Use the 34-byte Module 07 layout without adding a release byte to the file.</td></tr><tr><td>6</td><td class="source-line">       COPY BK14VIEW.</td><td>Resolve the two display fields from exactly one version-controlled copy library.</td></tr><tr><td>7</td><td class="source-line">       01 WS-RC     PIC S9(8) COMP.</td><td>Capture the primary result of the most recent command.</td></tr><tr><td>8</td><td class="source-line">       01 WS-R2     PIC S9(8) COMP.</td><td>Capture command-specific secondary evidence alongside the primary code.</td></tr><tr><td>9</td><td class="source-line">       01 WS-INPUT  PIC X(80).</td><td>Accept a short 3270 line, including the transaction prefix.</td></tr><tr><td>10</td><td class="source-line">       01 WS-LEN    PIC S9(4) COMP.</td><td>Pass halfword lengths for terminal and file operations.</td></tr><tr><td>11</td><td class="source-line">       01 WS-KEY    PIC X(5).</td><td>Protect the five display digits as a character account identifier.</td></tr><tr><td>12</td><td class="source-line">       01 WS-LINE   PIC X(60).</td><td>Keep a common sixty-byte output capacity across the two revisions.</td></tr><tr><td>13</td><td class="source-line">       01 WS-STEP   PIC X(8).</td><td>Tag command failures without disclosing a customer&#x27;s name.</td></tr><tr><td>14</td><td class="source-line">       PROCEDURE DIVISION.</td><td>Start one complete read-only terminal task.</td></tr><tr><td>15</td><td class="source-line">           MOVE &#x27;INPUT&#x27; TO WS-STEP</td><td>Identify a receive problem before executing terminal control.</td></tr><tr><td>16</td><td class="source-line">           MOVE LENGTH OF WS-INPUT TO WS-LEN</td><td>Set the available capacity before the length field receives the actual size.</td></tr><tr><td>17</td><td class="source-line">           EXEC CICS RECEIVE INTO(WS-INPUT)</td><td>Read an initial unformatted command from the training terminal.</td></tr><tr><td>18</td><td class="source-line">               LENGTH(WS-LEN) MAXLENGTH(80)</td><td>Limit input to the declared area and obtain the actual byte count.</td></tr><tr><td>19</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Capture input failures locally before inspecting any bytes.</td></tr><tr><td>20</td><td class="source-line">           END-EXEC</td><td>Make the status available to the COBOL selection.</td></tr><tr><td>21</td><td class="source-line">           EVALUATE TRUE</td><td>Choose the first applicable result from service checks through input validation.</td></tr><tr><td>22</td><td class="source-line">               WHEN WS-RC NOT = DFHRESP(NORMAL)</td><td>A failed receive supplies no trustworthy command text.</td></tr><tr><td>23</td><td class="source-line">                   PERFORM COMMAND-FAILURE</td><td>Write protected diagnostic context and send a generic message.</td></tr><tr><td>24</td><td class="source-line">               WHEN WS-LEN NOT = 10</td><td>Reject a short or extra field before acting on buffer positions.</td></tr><tr><td>25</td><td class="source-line">               WHEN WS-INPUT(1:4) NOT = EIBTRNID</td><td>Require the initial four characters to match the current terminal transaction.</td></tr><tr><td>26</td><td class="source-line">               WHEN WS-INPUT(5:1) NOT = SPACE</td><td>Require exactly one separator before the key.</td></tr><tr><td>27</td><td class="source-line">                   MOVE &#x27;USE BQ14 SPACE FIVE DIGITS&#x27; TO WS-LINE</td><td>Group syntax errors into one instruction without a file call.</td></tr><tr><td>28</td><td class="source-line">               WHEN WS-INPUT(6:5) IS NOT NUMERIC</td><td>Check all five supplied account characters before the direct read.</td></tr><tr><td>29</td><td class="source-line">                   MOVE &#x27;USE FIVE DIGITS&#x27; TO WS-LINE</td><td>Keep the validation branch identical in A1 and B2.</td></tr><tr><td>30</td><td class="source-line">               WHEN OTHER</td><td>A properly formed command is eligible for one exact inquiry.</td></tr><tr><td>31</td><td class="source-line">                   MOVE WS-INPUT(6:5) TO WS-KEY</td><td>Save the validated key outside the terminal input area.</td></tr><tr><td>32</td><td class="source-line">                   PERFORM LOOKUP-ACCOUNT</td><td>Reuse the same read and edit path for every matched account.</td></tr><tr><td>33</td><td class="source-line">           END-EVALUATE</td><td>Finish choosing the reply without changing bank records.</td></tr><tr><td>34</td><td class="source-line">           MOVE LENGTH OF WS-LINE TO WS-LEN</td><td>Discard the previous file or input length before the sixty-byte send.</td></tr><tr><td>35</td><td class="source-line">           EXEC CICS SEND TEXT FROM(WS-LINE)</td><td>Send the prepared line once to the original terminal.</td></tr><tr><td>36</td><td class="source-line">               LENGTH(WS-LEN) ERASE FREEKB WAIT</td><td>Clear stale output, unlock the keyboard and wait for completion of the send.</td></tr><tr><td>37</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Capture transmission status separately from the earlier account decision.</td></tr><tr><td>38</td><td class="source-line">           END-EXEC</td><td>Check the send before declaring a completed smoke test.</td></tr><tr><td>39</td><td class="source-line">           IF WS-RC NOT = DFHRESP(NORMAL)</td><td>Detect a terminal failure even when the read succeeded.</td></tr><tr><td>40</td><td class="source-line">               DISPLAY &#x27;BNKQ14 SEND &#x27; WS-RC &#x27; &#x27; WS-R2</td><td>Record command evidence in the approved training diagnostic destination.</td></tr><tr><td>41</td><td class="source-line">               EXEC CICS ABEND ABCODE(&#x27;B4TX&#x27;) NODUMP END-EXEC</td><td>Terminate the failing training turn with the agreed code without generating a dump.</td></tr><tr><td>42</td><td class="source-line">           END-IF</td><td>A successful screen can now return control to the region.</td></tr><tr><td>43</td><td class="source-line">           EXEC CICS RETURN END-EXEC.</td><td>End this task without a successor transaction or saved state.</td></tr><tr><td>44</td><td class="source-line">       LOOKUP-ACCOUNT.</td><td>Start the read-only direct access paragraph.</td></tr><tr><td>45</td><td class="source-line">           MOVE &#x27;READ&#x27; TO WS-STEP</td><td>Identify an exceptional file-control response accurately.</td></tr><tr><td>46</td><td class="source-line">           MOVE LENGTH OF WS-ACCOUNT TO WS-LEN</td><td>Set the receiving limit from the actual record layout.</td></tr><tr><td>47</td><td class="source-line">           EXEC CICS READ FILE(&#x27;BQACCT&#x27;)</td><td>Resolve the private read-only opening file from Module 07.</td></tr><tr><td>48</td><td class="source-line">               RIDFLD(WS-KEY) KEYLENGTH(5)</td><td>Use the complete primary key with equality semantics.</td></tr><tr><td>49</td><td class="source-line">               INTO(WS-ACCOUNT) LENGTH(WS-LEN)</td><td>Retrieve the full record and the returned physical byte count.</td></tr><tr><td>50</td><td class="source-line">               RESP(WS-RC) RESP2(WS-R2)</td><td>Capture an exact miss apart from a file-control error.</td></tr><tr><td>51</td><td class="source-line">           END-EXEC</td><td>Inspect the response before displaying any holder fields.</td></tr><tr><td>52</td><td class="source-line">           EVALUATE WS-RC</td><td>Distinguish accepted data, an absent key and an operational failure.</td></tr><tr><td>53</td><td class="source-line">               WHEN DFHRESP(NORMAL)</td><td>Validate even a technically successful retrieval.</td></tr><tr><td>54</td><td class="source-line">                   IF WS-LEN = 34 AND BANK-ID = WS-KEY</td><td>Reject a physical layout or key disagreement at the service boundary.</td></tr><tr><td>55</td><td class="source-line">                     AND BANK-AMOUNT IS NUMERIC</td><td>Check all stored balance digits before applying the decimal edit.</td></tr><tr><td>56</td><td class="source-line">                       MOVE BANK-AMOUNT TO VIEW-AMOUNT</td><td>The selected copybook determines the position of the thousands separators.</td></tr><tr><td>57</td><td class="source-line">                       STRING VIEW-TAG SPACE BANK-ID SPACE</td><td>Build a visible release tag and five-byte account ID for each successful request.</td></tr><tr><td>58</td><td class="source-line">                           BANK-NAME SPACE VIEW-AMOUNT</td><td>Append the full padded holder and the edited opening amount.</td></tr><tr><td>59</td><td class="source-line">                           DELIMITED BY SIZE INTO WS-LINE</td><td>Preserve the edited field width, including suppressed leading positions.</td></tr><tr><td>60</td><td class="source-line">                       END-STRING</td><td>Complete the fixed display composition before returning to the terminal routine.</td></tr><tr><td>61</td><td class="source-line">                   ELSE</td><td>A bad physical image cannot be used to approve a release.</td></tr><tr><td>62</td><td class="source-line">                       MOVE &#x27;CHECK ACCOUNT FORMAT&#x27; TO WS-LINE</td><td>Present an explicit data quality failure without publishing the malformed row.</td></tr><tr><td>63</td><td class="source-line">                   END-IF</td><td>Keep the successful and invalid record paths exclusive.</td></tr><tr><td>64</td><td class="source-line">               WHEN DFHRESP(NOTFND)</td><td>An unused but valid five-digit ID is an expected business miss.</td></tr><tr><td>65</td><td class="source-line">                   MOVE &#x27;ACCOUNT NOT FOUND&#x27; TO WS-LINE</td><td>Provide a no-data regression case with an empty result.</td></tr><tr><td>66</td><td class="source-line">               WHEN OTHER</td><td>Access, state and I/O failures belong in the operational route.</td></tr><tr><td>67</td><td class="source-line">                   PERFORM COMMAND-FAILURE</td><td>Capture the original READ context before any SEND command.</td></tr><tr><td>68</td><td class="source-line">           END-EVALUATE.</td><td>End the file operation without writing or retaining a record lock.</td></tr><tr><td>69</td><td class="source-line">       COMMAND-FAILURE.</td><td>Provide one service diagnostic for input and file exceptions.</td></tr><tr><td>70</td><td class="source-line">           DISPLAY &#x27;BNKQ14 &#x27; WS-STEP &#x27; &#x27; WS-RC &#x27; &#x27; WS-R2</td><td>Report only the failing command and its response pair to the support stream.</td></tr><tr><td>71</td><td class="source-line">           MOVE &#x27;INQUIRY UNAVAILABLE&#x27; TO WS-LINE.</td><td>Return a stable message suitable for release-test evidence.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Baseline copy member to stage as BK14VIEW in A only</h4>
+  <div class="download-row"><a download href="../labs/module14/BK14A.cpy">Download BK14A.cpy</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">BK14A.cpy</span></div>
+  <pre data-source="BK14A.cpy">       01 VIEW-TAG     PIC X(2) VALUE &#x27;A1&#x27;.
+       01 VIEW-AMOUNT  PIC ZZZZZZ9.99.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="BK14A.cpy">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL copybook</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       01 VIEW-TAG     PIC X(2) VALUE &#x27;A1&#x27;.</td><td>Identify a successful result as the original training build.</td></tr><tr><td>2</td><td class="source-line">       01 VIEW-AMOUNT  PIC ZZZZZZ9.99.</td><td>Edit seven integer positions with leading blank suppression and two printed cents.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Candidate copy member to stage as BK14VIEW in B only</h4>
+  <div class="download-row"><a download href="../labs/module14/BK14B.cpy">Download BK14B.cpy</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">BK14B.cpy</span></div>
+  <pre data-source="BK14B.cpy">       01 VIEW-TAG     PIC X(2) VALUE &#x27;B2&#x27;.
+       01 VIEW-AMOUNT  PIC Z,ZZZ,ZZ9.99.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="BK14B.cpy">
+      <thead><tr><th scope="col">Line</th><th scope="col">COBOL copybook</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">       01 VIEW-TAG     PIC X(2) VALUE &#x27;B2&#x27;.</td><td>Give a result from the new display build its own short marker.</td></tr><tr><td>2</td><td class="source-line">       01 VIEW-AMOUNT  PIC Z,ZZZ,ZZ9.99.</td><td>Insert a separator only when the group to the left is significant. Preserve the nine numeric digits.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Impact worksheet and owner checks</h4>
+  <div class="download-row"><a download href="../labs/module14/C14L01_SCOPE.txt">Download C14L01_SCOPE.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C14L01_SCOPE.txt</span></div>
+  <pre data-source="C14L01_SCOPE.txt">NOTE Reserve BQ14, BNKQ14, BNKG14, B14BASE and B14CAND.
+NOTE Specify one isolated task-owning region and a test user.
+CEMT INQUIRE TRANSACTION(BQ14)
+CEMT INQUIRE PROGRAM(BNKQ14)
+CEMT INQUIRE FILE(BQACCT)
+NOTE Owner inspects search path, existing groups and transaction ACL.
+NOTE Verify BKACCT against the approved listing and BANKIN controls.
+NOTE Stage BNKQ14 twice in separate SOURCE libraries.
+NOTE Put BK14A in R14A.COPYLIB under member name BK14VIEW.
+NOTE Put BK14B in R14B.COPYLIB under member name BK14VIEW.
+NOTE Place identical BKACCT in each private COPYLIB.
+NOTE Approve input matrix, release window and time to back out.
+NOTE Sign the preflight only after the owner accepts the route.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C14L01_SCOPE.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Reserve BQ14, BNKQ14, BNKG14, B14BASE and B14CAND.</td><td>Check for collisions across the private CSD, both libraries and every potential source of requests.</td></tr><tr><td>2</td><td class="source-line">NOTE Specify one isolated task-owning region and a test user.</td><td>Fix the execution boundary and record who is permitted to control resources and who can run test keys.</td></tr><tr><td>3</td><td class="source-line">CEMT INQUIRE TRANSACTION(BQ14)</td><td>Confirm no other private transaction owns the four characters. Stop on an unexpected result.</td></tr><tr><td>4</td><td class="source-line">CEMT INQUIRE PROGRAM(BNKQ14)</td><td>Check for an installed or autoinstalled object before relying on a fresh start.</td></tr><tr><td>5</td><td class="source-line">CEMT INQUIRE FILE(BQACCT)</td><td>Compare the actual open local read-only file and its DSNAME against Module 07.</td></tr><tr><td>6</td><td class="source-line">NOTE Owner inspects search path, existing groups and transaction ACL.</td><td>Confirm that the selected names are free even in libraries whose programs have never been loaded.</td></tr><tr><td>7</td><td class="source-line">NOTE Verify BKACCT against the approved listing and BANKIN controls.</td><td>Reconstruct the boundary of the change from the copybook, fixed rows and direct-read layout.</td></tr><tr><td>8</td><td class="source-line">NOTE Stage BNKQ14 twice in separate SOURCE libraries.</td><td>Capture the identical program revision assigned to the A1 and B2 training objects.</td></tr><tr><td>9</td><td class="source-line">NOTE Put BK14A in R14A.COPYLIB under member name BK14VIEW.</td><td>Make the baseline copy resolve by the logical name used in the COBOL COPY.</td></tr><tr><td>10</td><td class="source-line">NOTE Put BK14B in R14B.COPYLIB under member name BK14VIEW.</td><td>Supply the candidate through a separate search path with the same logical COPY name.</td></tr><tr><td>11</td><td class="source-line">NOTE Place identical BKACCT in each private COPYLIB.</td><td>Hold positions, implied decimal and key contract constant across both builds.</td></tr><tr><td>12</td><td class="source-line">NOTE Approve input matrix, release window and time to back out.</td><td>Obtain agreement on the meaningful positive case and reserve time to restore A1.</td></tr><tr><td>13</td><td class="source-line">NOTE Sign the preflight only after the owner accepts the route.</td><td>Record the change ID, scope, hold points and named decision maker before submitting builds.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>The opening value for Grace is the acceptance discriminator. Both release copies fit a 60-byte output line while the input length and stored account bytes remain identical.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-01.txt</span></div>
+  <pre data-expected="expected-01.txt">Expected impact controls before release
+Training transaction BQ14 -&gt; BNKQ14
+Read-only dependency BQACCT  key 5  length 34
+Input length 10   example BQ14 10001
+A1 10001 Grace Hopper   1000.00
+B2 10001 Grace Hopper   1,000.00
+A1 visible payload 40 bytes   B2 visible payload 42 bytes
+Terminal send limit 60 bytes including right padding
+Opening total 1500.00   master changes 0
+Decision: prepare two private builds after scope approval
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module14/expected-01.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Count 3 bytes for tag and space, 6 for ID and space, and 21 for padded name and space. Adding 10 or 12 gives 40 or 42 bytes. Save the remaining display margin.</li><li>Record the matched resource inquiries and confirm the modules have private routes and no application writes. List the two compile inputs whose physical member names differ from the download filenames.</li></ul>
+</article>
+<article class="job-section" id="C14L02">
+  <span class="section-tag">Topic lab 2</span>
+  <h3>Produce two identifiable program objects</h3>
+  <p class="job-goal">Compile the same controller with two isolated symbolic settings. Determine the actual behavior of each load member from the compiler listing and binder output.</p>
+  <h4>Before you run</h4>
+  <ul><li>Use empty private training libraries named ZUSER.CICS.R14A and ZUSER.CICS.R14B with separate SOURCE and COPYLIB FB 80 members plus a site-standard executable STAGE PDSE under each prefix. Assign your own approved names throughout.</li><li>Complete the Lab 1 staging sheet. In ISPF submit the two decks from independent JCL members, for example C14A and C14B. Use the Module 03 integrated build model and compare each DD override with the expanded procedure before accepting output.</li><li>Use SDSF for both jobs. Keep the supplied comparison sheet beside the COBOL COPY expansions and binder maps. The sample lab expects a clean build at every required phase.</li></ul>
+  <h4>Build the fallback in its own staging PDSE</h4>
+  <div class="download-row"><a download href="../labs/module14/C14L02_MAKEA.jcl">Download C14L02_MAKEA.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C14L02_MAKEA.jcl</span></div>
+  <pre data-source="C14L02_MAKEA.jcl">//C14BLDA  JOB (ACCT),&#x27;VIEW A&#x27;,CLASS=A,MSGCLASS=H
+//* USE EMPTY PRIVATE STAGE AND VERIFIED SITE OVERRIDES.
+//BUILD    EXEC DFHZITCL,PROGLIB=ZUSER.CICS.R14A.STAGE
+//COBOL.SYSIN DD DSN=ZUSER.CICS.R14A.SOURCE(BNKQ14),DISP=SHR
+//COBOL.SYSLIB DD DSN=ZUSER.CICS.R14A.COPYLIB,DISP=SHR
+//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR
+//LKED.SYSIN DD *
+  NAME BNKQ14(R)
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C14L02_MAKEA.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C14BLDA  JOB (ACCT),&#x27;VIEW A&#x27;,CLASS=A,MSGCLASS=H</td><td>Assign the sample fallback build name and use the approved JES routing.</td></tr><tr><td>2</td><td class="source-line">//* USE EMPTY PRIVATE STAGE AND VERIFIED SITE OVERRIDES.</td><td>Reserve a new target for this build and inspect the expanded translator and binder procedure.</td></tr><tr><td>3</td><td class="source-line">//BUILD    EXEC DFHZITCL,PROGLIB=ZUSER.CICS.R14A.STAGE</td><td>Translate, compile and bind the fallback using the training procedure and its private output override.</td></tr><tr><td>4</td><td class="source-line">//COBOL.SYSIN DD DSN=ZUSER.CICS.R14A.SOURCE(BNKQ14),DISP=SHR</td><td>Select the frozen controller member in the fallback source set.</td></tr><tr><td>5</td><td class="source-line">//COBOL.SYSLIB DD DSN=ZUSER.CICS.R14A.COPYLIB,DISP=SHR</td><td>Resolve BK14VIEW and BKACCT from the A generation. Verify both expanded definitions in the listing.</td></tr><tr><td>6</td><td class="source-line">//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR</td><td>Complete the copy search with the region release&#x27;s approved CICS definitions.</td></tr><tr><td>7</td><td class="source-line">//LKED.SYSIN DD *</td><td>Check the actual binder step and supply the final member naming statement.</td></tr><tr><td>8</td><td class="source-line">  NAME BNKQ14(R)</td><td>Store the fallback in its fresh private staging target. The replacement flag requires a preflight check for an existing member.</td></tr><tr><td>9</td><td class="source-line">/*</td><td>End binder input. Record both the procedure step results and the effective output library.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Build the candidate in its own staging PDSE</h4>
+  <div class="download-row"><a download href="../labs/module14/C14L02_MAKEB.jcl">Download C14L02_MAKEB.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C14L02_MAKEB.jcl</span></div>
+  <pre data-source="C14L02_MAKEB.jcl">//C14BLDB  JOB (ACCT),&#x27;VIEW B&#x27;,CLASS=A,MSGCLASS=H
+//* USE EMPTY PRIVATE STAGE AND VERIFIED SITE OVERRIDES.
+//BUILD    EXEC DFHZITCL,PROGLIB=ZUSER.CICS.R14B.STAGE
+//COBOL.SYSIN DD DSN=ZUSER.CICS.R14B.SOURCE(BNKQ14),DISP=SHR
+//COBOL.SYSLIB DD DSN=ZUSER.CICS.R14B.COPYLIB,DISP=SHR
+//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR
+//LKED.SYSIN DD *
+  NAME BNKQ14(R)
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C14L02_MAKEB.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C14BLDB  JOB (ACCT),&#x27;VIEW B&#x27;,CLASS=A,MSGCLASS=H</td><td>Assign the sample candidate build name and use the approved JES routing.</td></tr><tr><td>2</td><td class="source-line">//* USE EMPTY PRIVATE STAGE AND VERIFIED SITE OVERRIDES.</td><td>Reserve a new target for this build and inspect the expanded translator and binder procedure.</td></tr><tr><td>3</td><td class="source-line">//BUILD    EXEC DFHZITCL,PROGLIB=ZUSER.CICS.R14B.STAGE</td><td>Translate, compile and bind the candidate using the training procedure and its private output override.</td></tr><tr><td>4</td><td class="source-line">//COBOL.SYSIN DD DSN=ZUSER.CICS.R14B.SOURCE(BNKQ14),DISP=SHR</td><td>Select the frozen controller member in the candidate source set.</td></tr><tr><td>5</td><td class="source-line">//COBOL.SYSLIB DD DSN=ZUSER.CICS.R14B.COPYLIB,DISP=SHR</td><td>Resolve BK14VIEW and BKACCT from the B generation. Verify both expanded definitions in the listing.</td></tr><tr><td>6</td><td class="source-line">//             DD DSN=CICSTS63.CICS.SDFHCOB,DISP=SHR</td><td>Complete the copy search with the region release&#x27;s approved CICS definitions.</td></tr><tr><td>7</td><td class="source-line">//LKED.SYSIN DD *</td><td>Check the actual binder step and supply the final member naming statement.</td></tr><tr><td>8</td><td class="source-line">  NAME BNKQ14(R)</td><td>Store the candidate in its fresh private staging target. The replacement flag requires a preflight check for an existing member.</td></tr><tr><td>9</td><td class="source-line">/*</td><td>End binder input. Record both the procedure step results and the effective output library.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Release manifest and independent review</h4>
+  <div class="download-row"><a download href="../labs/module14/C14L02_CHECK.txt">Download C14L02_CHECK.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C14L02_CHECK.txt</span></div>
+  <pre data-source="C14L02_CHECK.txt">NOTE Open the two completed jobs in SDSF by job ID.
+NOTE Save the expanded EXEC steps, PROC symbols and DD overrides.
+NOTE Match the program name BNKQ14 in both compiler listings.
+NOTE Read the expanded VIEW-TAG and VIEW-AMOUNT in each listing.
+NOTE Compare both BKACCT expansions and the account field offsets.
+NOTE Require the owner-approved translator, compiler and binder RCs.
+NOTE Match the binder map, entry and reentrant object to each run.
+NOTE Record the object identity using the site&#x27;s release utility.
+NOTE Reserve A and B for the same training release pair.
+NOTE Review the lab three commands and fallback decision with owner.
+NOTE On any mismatch hold both objects for review.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C14L02_CHECK.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Open the two completed jobs in SDSF by job ID.</td><td>Use the assigned system identifier rather than a reused job name to associate each spool with its libraries.</td></tr><tr><td>2</td><td class="source-line">NOTE Save the expanded EXEC steps, PROC symbols and DD overrides.</td><td>Confirm that each build actually selected the intended SOURCE, COPYLIB and STAGE libraries.</td></tr><tr><td>3</td><td class="source-line">NOTE Match the program name BNKQ14 in both compiler listings.</td><td>The logical member is constant even though the accepted program objects differ.</td></tr><tr><td>4</td><td class="source-line">NOTE Read the expanded VIEW-TAG and VIEW-AMOUNT in each listing.</td><td>Catch an unintended use of A&#x27;s format by a build labeled B in the scheduler.</td></tr><tr><td>5</td><td class="source-line">NOTE Compare both BKACCT expansions and the account field offsets.</td><td>Ensure that a display edit cannot silently reinterpret the customer ID, name or balance.</td></tr><tr><td>6</td><td class="source-line">NOTE Require the owner-approved translator, compiler and binder RCs.</td><td>Check skipped steps, unresolved external references and warnings individually, using a clean training build.</td></tr><tr><td>7</td><td class="source-line">NOTE Match the binder map, entry and reentrant object to each run.</td><td>Distinguish an old load member in a private PDSE from an object emitted by the current accepted job.</td></tr><tr><td>8</td><td class="source-line">NOTE Record the object identity using the site&#x27;s release utility.</td><td>Save the site-generated fingerprint or comparable object evidence with its input revision and build ID.</td></tr><tr><td>9</td><td class="source-line">NOTE Reserve A and B for the same training release pair.</td><td>Keep both versions and their release notes ready through the whole window, including backout.</td></tr><tr><td>10</td><td class="source-line">NOTE Review the lab three commands and fallback decision with owner.</td><td>Confirm authority and timing before any executable enters the online search path.</td></tr><tr><td>11</td><td class="source-line">NOTE On any mismatch hold both objects for review.</td><td>Rebuild failed work under a fresh generation and repeat the entrance checks as a pair.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Each approved staging library contains BNKQ14. A1 uses a ten-character amount and B2 uses twelve characters with conditional grouping. Both listings use the identical opening layout.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-02.txt</span></div>
+  <pre data-expected="expected-02.txt">Reference build gates using the sample names
+C14BLDA  private R14A.STAGE(BNKQ14)   A1  ZZZZZZ9.99
+C14BLDB  private R14B.STAGE(BNKQ14)   B2  Z,ZZZ,ZZ9.99
+Both    BKACCT same 34-byte layout, BQACCT read only
+Both    translator, compiler and binder accepted at training RC 0
+Both    record actual job IDs, expanded members and object identities
+Decision: candidates ready for controlled promotion
+No region activation in this lab
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module14/expected-02.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Compare the compiler expansion of VIEW-TAG to the JES job identity and the amount mask. Prove A and B came from different copy libraries even though the program member name is the same.</li><li>Record the actual load object IDs and name the owner who can prevent further writes. A failed build or a skipped binder leaves the release on hold.</li></ul>
+</article>
+<article class="job-section" id="C14L03">
+  <span class="section-tag">Cumulative lab</span>
+  <h3>Promote, switch and prove backout</h3>
+  <p class="job-goal">Move an accepted pair, establish A1, route to B2 and recover the original behavior after a controlled acceptance window.</p>
+  <h4>Before you run</h4>
+  <ul><li>Ask the owner to allocate two fresh, empty, standalone PDSE program libraries under R14A.LOAD and R14B.LOAD. Confirm neither is open to CICS during the batch copy. Check both staging members against Lab 2 and agree the change stop time.</li><li>Use only a private region with dynamic LIBRARY support and an existing steady read-only BQACCT. A named owner operates Explorer and the CSD panels. Require a classic local program with no bundle ownership, HOLD load, alternative caller or preexisting duplicate.</li><li>Submit C14MOVE only after the entry gate. Inspect both copy reports and identities. The owner completes the route worksheet using a separate control terminal, pausing after each result. Run the entire five-case test on each of the three passes.</li><li>Hold the test route closed on an unexpected result. If the object cannot be refreshed or the fallback cannot be identified, stop and have the owner use the approved regional recovery process.</li></ul>
+  <h4>Controlled promotion to two fresh private libraries</h4>
+  <div class="download-row"><a download href="../labs/module14/C14L03_COPY.jcl">Download C14L03_COPY.jcl</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C14L03_COPY.jcl</span></div>
+  <pre data-source="C14L03_COPY.jcl">//C14MOVE  JOB (ACCT),&#x27;BANK RELEASE&#x27;,CLASS=A,MSGCLASS=H
+//* ENTRY GATE TWO ACCEPTED STAGES AND TWO EMPTY PRIVATE TARGETS.
+//PAIR     EXEC PGM=IEBCOPY
+//SYSPRINT DD SYSOUT=*
+//FROMA    DD DSN=ZUSER.CICS.R14A.STAGE,DISP=SHR
+//TOA      DD DSN=ZUSER.CICS.R14A.LOAD,DISP=OLD
+//FROMB    DD DSN=ZUSER.CICS.R14B.STAGE,DISP=SHR
+//TOB      DD DSN=ZUSER.CICS.R14B.LOAD,DISP=OLD
+//SYSIN    DD *
+  COPY OUTDD=TOA,INDD=FROMA
+  SELECT MEMBER=(BNKQ14)
+  COPY OUTDD=TOB,INDD=FROMB
+  SELECT MEMBER=(BNKQ14)
+/*
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C14L03_COPY.jcl">
+      <thead><tr><th scope="col">Line</th><th scope="col">JCL source</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">//C14MOVE  JOB (ACCT),&#x27;BANK RELEASE&#x27;,CLASS=A,MSGCLASS=H</td><td>Identify the approved batch copy in the training change record.</td></tr><tr><td>2</td><td class="source-line">//* ENTRY GATE TWO ACCEPTED STAGES AND TWO EMPTY PRIVATE TARGETS.</td><td>Submit only after the release review. Confirm both new targets are outside every active search route.</td></tr><tr><td>3</td><td class="source-line">//PAIR     EXEC PGM=IEBCOPY</td><td>Use the z/OS library utility to move already accepted program objects without recompiling.</td></tr><tr><td>4</td><td class="source-line">//SYSPRINT DD SYSOUT=*</td><td>Retain the utility counts and member messages for each copy group.</td></tr><tr><td>5</td><td class="source-line">//FROMA    DD DSN=ZUSER.CICS.R14A.STAGE,DISP=SHR</td><td>Read the retained baseline object from its protected build generation.</td></tr><tr><td>6</td><td class="source-line">//TOA      DD DSN=ZUSER.CICS.R14A.LOAD,DISP=OLD</td><td>Reserve the empty, preallocated private baseline PDSE exclusively during this batch operation.</td></tr><tr><td>7</td><td class="source-line">//FROMB    DD DSN=ZUSER.CICS.R14B.STAGE,DISP=SHR</td><td>Select the reviewed candidate staging library rather than a later developer build.</td></tr><tr><td>8</td><td class="source-line">//TOB      DD DSN=ZUSER.CICS.R14B.LOAD,DISP=OLD</td><td>Target the separate unused candidate PDSE before the region allocates it.</td></tr><tr><td>9</td><td class="source-line">//SYSIN    DD *</td><td>Begin the two member-selective copy groups.</td></tr><tr><td>10</td><td class="source-line">  COPY OUTDD=TOA,INDD=FROMA</td><td>Prepare the baseline copy using the named DDs without a replace flag.</td></tr><tr><td>11</td><td class="source-line">  SELECT MEMBER=(BNKQ14)</td><td>Limit the baseline target to the standalone inquiry object with no aliases.</td></tr><tr><td>12</td><td class="source-line">  COPY OUTDD=TOB,INDD=FROMB</td><td>Switch both input and output DDs to the candidate generation.</td></tr><tr><td>13</td><td class="source-line">  SELECT MEMBER=(BNKQ14)</td><td>Require the same logical member in the candidate library as in the baseline.</td></tr><tr><td>14</td><td class="source-line">/*</td><td>Accept the pair only after checking one actual member copied to each target, the return code and both release identities.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Owner actions and 3270 change rehearsal</h4>
+  <div class="download-row"><a download href="../labs/module14/C14L03_ROUTE.txt">Download C14L03_ROUTE.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C14L03_ROUTE.txt</span></div>
+  <pre data-source="C14L03_ROUTE.txt">NOTE Owner confirms both copied objects, permissions and route.
+NOTE Enter each CEDA and CEMT command separately on Clear.
+CEDA DEFINE LIBRARY(B14BASE) GROUP(BNKG14)
+NOTE Set DSNAME01 ZUSER.CICS.R14A.LOAD RANKING 20 STATUS ENABLED.
+CEDA DEFINE LIBRARY(B14CAND) GROUP(BNKG14)
+NOTE Set DSNAME01 ZUSER.CICS.R14B.LOAD RANKING 15 STATUS DISABLED.
+CEDA DEFINE PROGRAM(BNKQ14) GROUP(BNKG14) LANGUAGE(COBOL)
+CEDA DEFINE TRANSACTION(BQ14) GROUP(BNKG14) PROGRAM(BNKQ14)
+NOTE Use a private group. Hold training admission at the access gate.
+CEDA INSTALL GROUP(BNKG14)
+CEMT INQUIRE TRANSACTION(BQ14)
+CEMT INQUIRE FILE(BQACCT)
+NOTE Owner checks the effective LIBRARY list in CICS Explorer.
+BQ14 10001
+CEMT INQUIRE PROGRAM(BNKQ14)
+NOTE Run the other four baseline keys in the acceptance sheet.
+CEMT SET TRANSACTION(BQ14) DISABLED
+CEMT INQUIRE PROGRAM(BNKQ14)
+NOTE Owner enables B14CAND in the CICS Explorer LIBRARY view.
+CEMT SET PROGRAM(BNKQ14) NEWCOPY
+CEMT SET TRANSACTION(BQ14) ENABLED
+BQ14 10001
+CEMT INQUIRE PROGRAM(BNKQ14)
+NOTE Complete B2 tests. Record the owner and business verdict.
+CEMT SET TRANSACTION(BQ14) DISABLED
+CEMT INQUIRE PROGRAM(BNKQ14)
+NOTE Owner disables only B14CAND in the Explorer LIBRARY view.
+NOTE Confirm the first eligible BNKQ14 member is back in A.
+CEMT SET PROGRAM(BNKQ14) NEWCOPY
+CEMT SET TRANSACTION(BQ14) ENABLED
+BQ14 10001
+CEMT INQUIRE PROGRAM(BNKQ14)
+NOTE Repeat the four remaining cases. Archive all three passes.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C14L03_ROUTE.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Owner confirms both copied objects, permissions and route.</td><td>Hold the two accepted members read-only under the site&#x27;s release process. Confirm a single training application-owning region.</td></tr><tr><td>2</td><td class="source-line">NOTE Enter each CEDA and CEMT command separately on Clear.</td><td>Use only the owner&#x27;s authorized training terminal. NOTE records refer to operator or panel actions.</td></tr><tr><td>3</td><td class="source-line">CEDA DEFINE LIBRARY(B14BASE) GROUP(BNKG14)</td><td>Start a private dynamic LIBRARY definition for the known opening release.</td></tr><tr><td>4</td><td class="source-line">NOTE Set DSNAME01 ZUSER.CICS.R14A.LOAD RANKING 20 STATUS ENABLED.</td><td>Use the full private A data set on the definition panel and save it enabled for the initial lookup.</td></tr><tr><td>5</td><td class="source-line">CEDA DEFINE LIBRARY(B14CAND) GROUP(BNKG14)</td><td>Define a second isolated library. Keep both library definitions outside the shared startup list.</td></tr><tr><td>6</td><td class="source-line">NOTE Set DSNAME01 ZUSER.CICS.R14B.LOAD RANKING 15 STATUS DISABLED.</td><td>Give B earlier priority when enabled. Saving it disabled leaves A first in the initial route.</td></tr><tr><td>7</td><td class="source-line">CEDA DEFINE PROGRAM(BNKQ14) GROUP(BNKG14) LANGUAGE(COBOL)</td><td>Define the first local program explicitly under owner control for this classic CSD exercise.</td></tr><tr><td>8</td><td class="source-line">CEDA DEFINE TRANSACTION(BQ14) GROUP(BNKG14) PROGRAM(BNKQ14)</td><td>Register a new four-character route and check transaction authorization and local execution before installation.</td></tr><tr><td>9</td><td class="source-line">NOTE Use a private group. Hold training admission at the access gate.</td><td>Restrict access to the named verifier even when the transaction definition temporarily becomes enabled.</td></tr><tr><td>10</td><td class="source-line">CEDA INSTALL GROUP(BNKG14)</td><td>Install the full group once. Examine each accepted definition for unexpected status or duplicate resources.</td></tr><tr><td>11</td><td class="source-line">CEMT INQUIRE TRANSACTION(BQ14)</td><td>Verify the installed route in the task-owning region and confirm it points to BNKQ14.</td></tr><tr><td>12</td><td class="source-line">CEMT INQUIRE FILE(BQACCT)</td><td>Confirm the approved read-only file and opening generation before issuing any lookup.</td></tr><tr><td>13</td><td class="source-line">NOTE Owner checks the effective LIBRARY list in CICS Explorer.</td><td>B14BASE must be eligible, B14CAND disabled and no earlier source may contain BNKQ14. Hold the test on a conflict.</td></tr><tr><td>14</td><td class="source-line">BQ14 10001</td><td>From a clear test terminal run the first baseline task and look for A1 with 1000.00.</td></tr><tr><td>15</td><td class="source-line">CEMT INQUIRE PROGRAM(BNKQ14)</td><td>Expand the inquiry. Save the library, actual dataset and current load evidence after the program has executed.</td></tr><tr><td>16</td><td class="source-line">NOTE Run the other four baseline keys in the acceptance sheet.</td><td>Establish the entire A1 reference before authorizing any replacement.</td></tr><tr><td>17</td><td class="source-line">CEMT SET TRANSACTION(BQ14) DISABLED</td><td>Have the region owner stop new entry through this private route and retain the response.</td></tr><tr><td>18</td><td class="source-line">CEMT INQUIRE PROGRAM(BNKQ14)</td><td>Check the current RESCOUNT and outstanding copies. Require zero use and no alternative caller before proceeding.</td></tr><tr><td>19</td><td class="source-line">NOTE Owner enables B14CAND in the CICS Explorer LIBRARY view.</td><td>Select the assigned local resource. Verify successful enable and B first for this name ahead of B14BASE.</td></tr><tr><td>20</td><td class="source-line">CEMT SET PROGRAM(BNKQ14) NEWCOPY</td><td>Request replacement of the eligible private program. Stop on any rejection and keep admission closed.</td></tr><tr><td>21</td><td class="source-line">CEMT SET TRANSACTION(BQ14) ENABLED</td><td>After owner acceptance allow only the named smoke tester through the independent training gate.</td></tr><tr><td>22</td><td class="source-line">BQ14 10001</td><td>Verify a new task reaches the candidate tag and the comma appears in 1,000.00.</td></tr><tr><td>23</td><td class="source-line">CEMT INQUIRE PROGRAM(BNKQ14)</td><td>Check the program source library after execution. An accepted refresh request alone cannot prove runtime identity.</td></tr><tr><td>24</td><td class="source-line">NOTE Complete B2 tests. Record the owner and business verdict.</td><td>Keep the private gate in force. Back out on any failed assertion and rehearse backout after a pass in this course.</td></tr><tr><td>25</td><td class="source-line">CEMT SET TRANSACTION(BQ14) DISABLED</td><td>Stop new private admissions again before moving back to the baseline path.</td></tr><tr><td>26</td><td class="source-line">CEMT INQUIRE PROGRAM(BNKQ14)</td><td>Require a fresh drained state even if the previous switch completed without contention.</td></tr><tr><td>27</td><td class="source-line">NOTE Owner disables only B14CAND in the Explorer LIBRARY view.</td><td>Remove this private candidate from the eligible search path while retaining the accepted baseline and both release objects.</td></tr><tr><td>28</td><td class="source-line">NOTE Confirm the first eligible BNKQ14 member is back in A.</td><td>Check the actual ordered list and any competing definitions before requesting a refresh.</td></tr><tr><td>29</td><td class="source-line">CEMT SET PROGRAM(BNKQ14) NEWCOPY</td><td>Select a fresh copy using the restored route and require an accepted response.</td></tr><tr><td>30</td><td class="source-line">CEMT SET TRANSACTION(BQ14) ENABLED</td><td>Allow only the authorized post-backout terminal through the private admission gate.</td></tr><tr><td>31</td><td class="source-line">BQ14 10001</td><td>Require the A1 tag and original 1000.00 text again.</td></tr><tr><td>32</td><td class="source-line">CEMT INQUIRE PROGRAM(BNKQ14)</td><td>Correlate the live baseline evidence with its original member and controlled manifest.</td></tr><tr><td>33</td><td class="source-line">NOTE Repeat the four remaining cases. Archive all three passes.</td><td>Confirm B14CAND remains excluded and A1 is the agreed final state. The owner controls subsequent availability.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Complete five-case acceptance sequence for each revision</h4>
+  <div class="download-row"><a download href="../labs/module14/C14L03_TEST.txt">Download C14L03_TEST.txt</a></div>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">C14L03_TEST.txt</span></div>
+  <pre data-source="C14L03_TEST.txt">NOTE Repeat this deck from the top for A1, B2 and restored A1.
+NOTE Clear between submissions and type one space after BQ14.
+BQ14 10001
+BQ14 20002
+BQ14 30003
+BQ14 15000
+BQ14 12A45
+NOTE Record region, time, route, object and all five lines.
+NOTE Desk branch: B2 tag with 1000.00 on Grace&#x27;s row.
+NOTE Desk branch: accepted refresh with A1 still displayed.
+</pre>
+</div>
+  <h4>Line-by-line explanation</h4>
+  <div class="table-wrap">
+    <table class="tbl line-table" data-explains="C14L03_TEST.txt">
+      <thead><tr><th scope="col">Line</th><th scope="col">Host step</th><th scope="col">Meaning</th></tr></thead>
+      <tbody><tr><td>1</td><td class="source-line">NOTE Repeat this deck from the top for A1, B2 and restored A1.</td><td>Compare identical keys on each generation while the rest of the banking fixture stays fixed.</td></tr><tr><td>2</td><td class="source-line">NOTE Clear between submissions and type one space after BQ14.</td><td>Use an unformatted terminal rather than appending the command to an existing result.</td></tr><tr><td>3</td><td class="source-line">BQ14 10001</td><td>Check the only opening amount that distinguishes comma insertion. Compare the release marker as a separate field.</td></tr><tr><td>4</td><td class="source-line">BQ14 20002</td><td>Check that the 500.00 edit has no dangling separator and the second name remains aligned.</td></tr><tr><td>5</td><td class="source-line">BQ14 30003</td><td>Ensure the mandatory integer zero and two decimal digits survive suppression.</td></tr><tr><td>6</td><td class="source-line">BQ14 15000</td><td>Look for ACCOUNT NOT FOUND. Confirm no prior holder or amount remains on the screen.</td></tr><tr><td>7</td><td class="source-line">BQ14 12A45</td><td>Require USE FIVE DIGITS and no file request for this malformed key.</td></tr><tr><td>8</td><td class="source-line">NOTE Record region, time, route, object and all five lines.</td><td>Separate actual console evidence from the training predictions. Treat any incomplete run as a hold.</td></tr><tr><td>9</td><td class="source-line">NOTE Desk branch: B2 tag with 1000.00 on Grace&#x27;s row.</td><td>Reject the candidate on content even when its name and diagnostic tag suggest the correct release.</td></tr><tr><td>10</td><td class="source-line">NOTE Desk branch: accepted refresh with A1 still displayed.</td><td>Recheck the active region, all earlier library members, privileges and accepted copy. Keep access limited until resolved.</td></tr></tbody>
+    </table>
+  </div>
+  <h4>Expected result</h4>
+  <p>Expect one copy to each isolated target, an A1 opening panel, a B2 panel with the grouped amount and a restored A1 result. Match display, owner inquiries and accepted object identity independently.</p>
+  <div class="code-block">
+  <div class="code-header"><span class="code-title">expected-03.txt</span></div>
+  <pre data-expected="expected-03.txt">Expected control trace. Screen padding is collapsed.
+C14MOVE  PAIR RC=0  TOA 1 member copied  TOB 1 member copied
+Private route BQ14 -&gt; BNKQ14, opening BQACCT, one training region
+A1 first load from B14BASE
+A1 10001 Grace Hopper 1000.00
+A1 20002 Alan Turing 500.00
+A1 30003 Ada Lovelace 0.00
+ACCOUNT NOT FOUND
+USE FIVE DIGITS
+Private entry held, zero active references, B14CAND first
+NEWCOPY accepted, tester admitted, verified from B14CAND
+B2 10001 Grace Hopper 1,000.00
+B2 20002 Alan Turing 500.00
+B2 30003 Ada Lovelace 0.00
+ACCOUNT NOT FOUND
+USE FIVE DIGITS
+Private entry held, zero active references, B14CAND excluded
+NEWCOPY accepted, tester admitted, verified from B14BASE
+A1 10001 Grace Hopper 1000.00
+A1 20002 Alan Turing 500.00
+A1 30003 Ada Lovelace 0.00
+ACCOUNT NOT FOUND
+USE FIVE DIGITS
+Final verified A1, 15 terminal observations, zero account changes
+Desk incident B2 with 1000.00 for 10001 -&gt; fail content, back out
+Desk incident A1 after promotion -&gt; hold and investigate path
+</pre>
+</div>
+  <div class="download-row"><a download href="../Practice/module14/expected-03.txt">Download expected result</a></div>
+  <h4>What to inspect</h4>
+  <ul><li>Write down the program resource, library DSNAME, release time, effective selection and purpose of each change. Keep the first observation after every switch.</li><li>For every pass compare all five responses, including release markers on successes and clean failures. A key miss does not independently identify the serving revision.</li><li>Finish with a rollback duration, the effective B14BASE route, owner acknowledgment and a private cleanup appointment. The injected cases are desk decisions only.</li></ul>
+</article>
+</section>
+<section id="practice">
+  <h2>Practice <span class="highlight">Exercises</span></h2>
+  <p>Predict the evidence you will see, then check your reasoning against the worked self-check.</p>
+  <article class="practice-item" id="E01">
+  <h3>1. Name the change being approved</h3>
+  <p>Grace asks for a comma in her opening value. A teammate proposes changing the input master and then rebuilding every reader. Draft a narrower change record.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Keep BQACCT and its 34-byte BKACCT constant. Change the numeric editing in the private BK14VIEW copied into BNKQ14 and label the two versions A1 and B2. Request one private transaction, two controlled libraries, a 10001 comparison and a tested fallback. No approved change requires rewriting account records.</p></div></details>
+</article>
+<article class="practice-item" id="E02">
+  <h3>2. Reconcile a tempting wrong control</h3>
+  <p>The available records show Grace 900.00, Alan 600.00 and Ada 0.00. The opening control total also reads 1500.00. Is this a suitable release target?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The total matches, but Grace has 100.00 less and Alan 100.00 more than the opening rows. The amounts resemble Module 09 after a transfer. Ask the owner to verify the actual read-only BQACCT generation before testing. This population has no opening value large enough to exercise the change.</p></div></details>
+</article>
+<article class="practice-item" id="E03">
+  <h3>3. Budget the terminal line</h3>
+  <p>Calculate the two edited field widths, the significant output length in each revision and the available space if the supervisor later requests a 19-character suffix including its separator.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>A1 reserves 7 + 1 + 2 = 10 bytes. B2 reserves 7 + 2 + 1 + 2 = 12. The common prefix uses 30 bytes. At 40 and 42 bytes respectively they leave 20 and 18 of 60. A 19-byte suffix gives B2 a 61-byte requirement. Review the layout before adding it.</p></div></details>
+</article>
+<article class="practice-item" id="E04">
+  <h3>4. Choose the best acceptance key</h3>
+  <p>Only one clear-screen inquiry can run before a time checkpoint. Choose a key and state exactly which two independent assertions it must satisfy after promotion.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Choose BQ14 10001. Require B2 on the result and the literal 1,000.00 for Grace alongside the correct ID. Obtain the runtime library evidence separately. Alan and Ada could both hide a missed thousands grouping. One pass alone earns continuation to the other checks, not final acceptance.</p></div></details>
+</article>
+<article class="practice-item" id="E05">
+  <h3>5. Catch the wrong COPY override</h3>
+  <p>The B job compiles with RC 0, yet its expansion shows VIEW-TAG A1 and ZZZZZZ9.99. Which evidence should the builder obtain and what should the reviewer do?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Check JESJCL for the effective procedure overrides and full COBOL.SYSLIB concatenation. Compare the expanded BK14VIEW with the B2 source member and listing date. Hold promotion, repair the private copy stage and recompile to a fresh candidate generation. Verify the other COPY against the unchanged BKACCT as well.</p></div></details>
+</article>
+<article class="practice-item" id="E06">
+  <h3>6. Explain the stable member name</h3>
+  <p>Both builds produce BNKQ14. Explain how a reviewer can distinguish them after a shift change even when job names have been reused.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Record each JES job ID, input revision, actual expanded view, resolved copy path, binder listing and staging member identity. Add the site release fingerprint or comparable program-object evidence, accepted target DSNAME and reviewer. The same logical member name is required for the stable program definition.</p></div></details>
+</article>
+<article class="practice-item" id="E07">
+  <h3>7. Read a partial promotion report</h3>
+  <p>IEBCOPY wrote one member to TOA and zero to TOB. The operator shows that BNKQ14 is already present in TOB. Make a gate decision.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Hold the pair. The preflight required an empty private B target and one actual copy. A preexisting object could have skipped replacement. Save both reports and the conflicting identity. Obtain a fresh owner-approved target or generation and repeat controlled promotion and identity checks before activating anything.</p></div></details>
+</article>
+<article class="practice-item" id="E08">
+  <h3>8. Solve the ordered search</h3>
+  <p>A display shows DFHRPL at 10, USERTEST at 12, B14CAND at 15 and B14BASE at 20. All are enabled. USERTEST and both B14 libraries contain BNKQ14. Predict selection if DFHRPL lacks it.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>USERTEST is searched ahead of both training releases. Its member wins a fresh lookup. Stop the switch and have the owner provide an isolated, conflict-free route or new unique names. Never disturb a shared library to force the sample to pass.</p></div></details>
+</article>
+<article class="practice-item" id="E09">
+  <h3>9. Decide whether the program is idle</h3>
+  <p>The owner has disabled BQ14. The task list shows a private caller still linked to BNKQ14, and its active use count is one. What do you record and when can the gate move?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>There is still an active program reference despite disabled terminal entry. Record the caller and task and let the owner drain it and control alternative starts. Reinspect the current use count, route and hold state. Proceed only with zero active use and owner clearance. The cumulative historical counter need not be zero.</p></div></details>
+</article>
+<article class="practice-item" id="E10">
+  <h3>10. Review a proposed PHASEIN</h3>
+  <p>A colleague suggests switching automatically to PHASEIN whenever a NEWCOPY fails. Explain the operational implication for the three-pass proof and give a safe next step.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>PHASEIN permits existing users to finish on their old copy while new uses acquire the new program. The lab depends on a controlled boundary with one active interpretation per pass. Maintain the hold, capture the refusal and recheck active references, held copies and deployment ownership. Use the approved owner route after correcting the cause.</p></div></details>
+</article>
+<article class="practice-item" id="E11">
+  <h3>11. Separate a tag from a result</h3>
+  <p>SDSF identifies the B release. The first teller line reads B2 10001 Grace Hopper 1000.00. What exactly failed and what evidence would you preserve?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The visible release tag suggests B, but the grouping control for 10001 has failed. Keep the timestamped response, active object inquiry, compiler expansion and library evidence. Record a business smoke failure and back out under the agreed gate. Check both the edit picture and the STRING path before submitting a replacement.</p></div></details>
+</article>
+<article class="practice-item" id="E12">
+  <h3>12. Calculate the last safe decision</h3>
+  <p>The change window ends at 21:40. Restoring the path takes 3 minutes, draining takes 2, confirmation takes 4 and the owner requires 3 minutes of reserve. At 21:29 the last candidate test is outstanding. Decide.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The protected interval is 3 + 2 + 4 + 3 = 12 minutes, so the decision deadline is 21:28. At 21:29 only eleven minutes remain. Stop candidate testing, notify the owner that the reserve is at risk and execute the approved recovery route. Do not invent a successful final case to complete the worksheet.</p></div></details>
+</article>
+<article class="practice-item" id="E13">
+  <h3>13. Prove backout after a restart</h3>
+  <p>The training route shows A1 after backout. The saved restart group still makes an earlier B candidate eligible in a second definition. Is the change ready to close?</p>
+  <details><summary>Check your work</summary><div class="solution"><p>The runtime observation is only one half of closure. Compare the current ordered path with the saved startup groups, library statuses, overrides and deployment automation. Have the owner reconcile the persistent route or keep the service on hold as agreed. Preserve the baseline acceptance and schedule another owner-verifiable startup check.</p></div></details>
+</article>
+<article class="practice-item" id="E14">
+  <h3>14. Write an operational handoff</h3>
+  <p>Prepare a handoff for a passing B2 rehearsal that deliberately restored A1. Include proof, user impact, responsibility and the boundary of what was recovered.</p>
+  <details><summary>Check your work</summary><div class="solution"><p>Example. In the assigned private application region BQ14 reached the accepted B2 member and Grace showed 1,000.00. All five cases agreed in each of three passes. The owner excluded B14CAND, refreshed the drained BNKQ14 from B14BASE and verified 1000.00 on the original read-only accounts. Attach actual region, times, job IDs, object evidence, measured recovery interval and owner sign-off. The route finishes on A1 with no posted business changes. The next shift confirms the assigned restart and cleanup plan.</p></div></details>
+</article>
+  <div class="download-row">
+    <a download href="../Practice/module14/practice-exercises.md">Exercises and self-checks</a>
+    <a download href="../Practice/module14/run-evidence-template.md">Run evidence worksheet</a>
+  </div>
+</section>
+<section id="capstone-connection">
+  <h2>Banking <span class="highlight">Capstone Connection</span></h2>
+  <p>The inquiry reuses the three opening records from COBOL Module 15 and JCL Module 17 through the unchanged Module 07 KSDS. Keep its release manifest beside the Module 12 binder and Db2 package evidence. The later capstone needs both the correct runtime release and a reconciliation of any committed business work.</p>
+  <p><a href="../../modules/module-15-integration.html#capstone">COBOL banking capstone</a> ·
+    <a href="../../JCL/Practice/capstone-bridge.md">JCL banking guide</a> ·
+    <a href="../../VSAM/Practice/banking/README.md">Banking KSDS fixture</a></p>
+</section>
+<section id="recap">
+  <h2>What You Can Now <span class="highlight">Demonstrate</span></h2>
+  <ul><li>Explain how a copybook-only difference can reach an installed program.</li><li>Read a build acceptance sheet alongside the actual library search path and terminal evidence.</li><li>Defend an admission hold, a release approval and a rollback decision using the recorded conditions.</li></ul><ul><li>The lab assumes a local non-bundle COBOL object, two owner-managed private dynamic libraries and an unchanged read-only fixture. An automated deployment pipeline or distributed topology requires its own owner-approved process.</li><li>All program, job and panel outputs are expected results. Supply actual JES identifiers, CICS responses, command authority, object IDs and measured backout timings to claim a host run.</li></ul>
+</section>
+<section id="references">
+  <h2>Technical <span class="highlight">References</span></h2>
+  <ul class="source-list"><li>Check how an initial command line, returned length and maximum size interact on this terminal. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-receive-3270-logical">IBM · RECEIVE for a logical 3270</a></li><li>Check the private account lookup, record length and key contract. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=records-direct-reading-using-read-command">IBM · Direct reading using READ</a></li><li>Identify where the last task relinquishes control and why the next smoke case is a fresh invocation. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=summary-return">IBM · RETURN</a></li><li>Inspect the translator, compiler and language support required by the approved procedure. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=translator-using-integrated-cics">IBM · Using the integrated CICS translator</a></li><li>Check selected member copying between program libraries and the processing report. <a href="https://www.ibm.com/docs/en/zos/3.1.0?topic=utilities-iebcopy-library-copy-program">IBM · IEBCOPY library copy program</a></li><li>Rehearse the first private group install separately from later program object changes. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-install">IBM · Installing resource definitions</a></li><li>Check the enabled search path, DSNAME positions and numeric ranking. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=definitions-library-libdef">IBM · LIBRARY definitions in CICS</a></li><li>Ask the region owner to demonstrate the active library order, inclusion or exclusion and enable failures. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=views-librarys-including-dfhrpl-library">IBM · LIBRARY view, including DFHRPL</a></li><li>Review runtime program information and use counts on the local terminal. Compare the expanded display with the installed release. <a href="https://www.ibm.com/docs/en/cics-ts/5.5.0?topic=commands-cemt-inquire-program">IBM · CEMT INQUIRE PROGRAM</a></li><li>Review the NEWCOPY and PHASEIN conditions, restrictions on held programs and bundle management. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=sc-set-program">IBM · SET PROGRAM</a></li><li>Check the terminal command forms for the two copy policies and the restrictions that change the release route. <a href="https://www.ibm.com/docs/en/cics-ts/5.6.0?topic=commands-cemt-set-program">IBM · CEMT SET PROGRAM</a></li><li>Inspect the actual entry program and routing before testing. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-inquire-transaction">IBM · CEMT INQUIRE TRANSACTION</a></li><li>Review how a transaction admission change affects future starts and work already in progress. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=commands-cemt-set-transaction">IBM · CEMT SET TRANSACTION</a></li><li>Locate equivalent owner views for transaction, program and physical resource evidence. <a href="https://www.ibm.com/docs/en/cics-ts/6.x?topic=cemt-cics-explorer-views-users">IBM · CICS Explorer views for CEMT users</a></li></ul>
+</section>
+</main>
+<nav class="module-nav" aria-label="Lessons"><a href="module-13-debugging-triage.html"><span class="nav-label">← Previous lesson</span><span class="nav-title">Module 13 · Debugging and Production Triage</span></a><a class="next" href="module-15-security-operations-handover.html"><span class="nav-label">Next lesson →</span><span class="nav-title">Module 15 · Security, Operations, and Handover</span></a></nav>
+<footer><p>Mainframe Mastery · CICS Module 14 · Enterprise Change and Release</p></footer>
+<script src="../../js/main.js"></script>
+</body>
+</html>
